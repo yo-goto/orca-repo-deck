@@ -57,3 +57,36 @@ test('invariant: pr-viewed-answer: a viewed mark changes only its file, only on 
     }),
   );
 });
+
+const mark = fc.record({ path: ids, viewed: fc.boolean(), ok: fc.boolean() });
+
+const answerAll = (s: PanelState, marks: readonly { path: string; viewed: boolean; ok: boolean }[]): PanelState =>
+  marks.reduce((state, { path, viewed, ok }) => {
+    const sent = update(state, { type: 'prViewing', id: 'PR_1', file: path, viewed });
+    return update(sent, { type: 'prViewed', id: 'PR_1', file: path, ok });
+  }, s);
+
+test('invariant: pr-viewed-outlives-load: a load keeps the marks GitHub accepted while it ran, and only those', () => {
+  fc.assert(
+    fc.property(
+      fc.uniqueArray(file, { selector: (f) => f.path }),
+      fc.array(mark),
+      fc.array(mark),
+      (files, earlier, during) => {
+        const before = answerAll({ ...withPr(files), selected: '/r' }, earlier);
+        const loading = answerAll(update(before, { type: 'prLoading' }), during);
+        // The answer was read before any of the marks reached GitHub.
+        const outcome = withPr(files).pr;
+        assert.ok(outcome.type === 'ready');
+        const after = update(loading, { type: 'prLoaded', path: '/r', load: loading.prLoad, outcome: outcome.value });
+        assert.ok(after.pr.type === 'ready' && after.pr.value.ok);
+        const accepted = new Map(during.filter((m) => m.ok).map((m) => [m.path, m.viewed]));
+        const expected = files.map((f) => {
+          const viewed = accepted.get(f.path);
+          return viewed === undefined ? f : { ...f, viewed: viewed ? 'viewed' : 'unviewed' };
+        });
+        assert.deepEqual(after.pr.value.pr.files, expected);
+      },
+    ),
+  );
+});
