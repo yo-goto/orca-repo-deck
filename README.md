@@ -38,19 +38,11 @@ The panel has a header and up to three panes: **Repositories**, **Details** (the
 with the Explorer, Bookmarks, Changes, Branches and Graph tabs) and **Commit** (the commit picked in the
 graph).
 
-- **Repositories**: branch, change counts, ahead/behind and stashes of every repository, grouped by folder, with search by path or branch, filtering and hiding.
-- **Header and status bar**: Fetch and refresh for all repositories, and a summary in Orca's status bar.
-- **Changes**: the changed files, with diff, stage, unstage and discard per file, folder or section.
-- **Commit**: commit the staged files, and undo the last commit.
-- **Diff**: side by side or in one column, in an editor tab.
-- **Diff from the editor**: in common source files, pick **Repo Deck Diff** beside Source to see the changes of the saved file.
-- **File history**: the commits that touched a file, following renames.
-- **Branches**: local and remote branches, with a switch that is never forced.
-- **Graph**: the commit graph, with the files and diffs of each commit.
-- **Explorer**: the files of the repository, with their state, diff, stage, new file and delete, and sending a file to an agent.
-- **Bookmarks**: starred files and folders, per repository or all repositories at once, with the diff of changed files.
-- **Context menu**: right-click a file or folder for the actions that have no button on its row.
-- **Search and sort**: filter by path, search the contents and sort the file lists.
+- **Repositories**: search, filter, hide and bookmark them, with a summary in Orca's status bar.
+- **Changes and commits**: stage, unstage and discard, commit, and undo the last commit.
+- **Diffs**: side by side or in one column, in an editor tab, also beside the source you are editing.
+- **History and branches**: commit graph, file history, and a branch switch that is never forced.
+- **Files**: explorer and bookmarks, search by path or contents, and sending a file to an agent.
 
 [Features and settings](docs/features.md) describes each of them.
 
@@ -61,31 +53,27 @@ graph).
 
 ## Install
 
-Repo Deck is listed in Orca's community catalog (unreviewed). Install it on each machine with the
-`orca` CLI, in one of two ways.
-
-**Newest release.** Without a version Orca installs the newest `vX.Y.Z` tag, pinned to its commit:
+Repo Deck is listed in Orca's community catalog (unreviewed). Install the newest release with the
+`orca` CLI, on each machine:
 
 ```sh
 orca plugin install yo-goto/orca-repo-deck
 ```
 
-**Pinned version.** Install one exact tag or commit:
+The command first stops with `approval_required` and prints the access the plugin asks for, the
+publisher (`yo-goto`), the source repository and the command to re-run with `--approve <fingerprint>`.
+Check them before running it. An update that asks for more access stops for approval again.
 
-```sh
-orca plugin install yo-goto/orca-repo-deck@<tag or commit>
-```
+To stay on one version, add `@<tag or commit>` to the repository name. `orca plugin update` never
+moves a commit pin, so upgrade by installing a newer one the same way.
 
-`orca plugin update` never moves a commit pin. To upgrade, install a newer one the same way.
+## Getting started
 
-Both ways first stop with `approval_required`. Orca prints the access the plugin asks for, the
-publisher (`yo-goto`) and the source repository, with the exact command to re-run with
-`--approve <fingerprint>`. Check them before running it. An update that asks for more access stops
-for approval again.
-
-After installing, the repository at the active workspace folder is scanned right away. Other
-repositories are listed as *not trusted yet*: press **Trust** next to one, or **Trust <folder>** to trust
-the whole workspace folder, or set **Trusted folders** in the plugin [settings](docs/features.md#settings).
+1. Open Orca's right sidebar and pick the **Repo Deck** tab.
+2. The repository at the active workspace folder is scanned right away. Other repositories are listed
+   as *not trusted yet*: press **Trust** next to one, or **Trust \<folder>** to trust the whole
+   workspace folder. You can also set **Trusted folders** in the plugin
+   [settings](docs/features.md#settings).
 
 ## Security
 
