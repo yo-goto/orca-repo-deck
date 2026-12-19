@@ -57,6 +57,8 @@ graph).
 
 - Orca `>= 1.4.291`
 - `git` >= 2.36 on `PATH` (`git worktree list -z`, `rev-parse --path-format`, `config --show-scope`)
+- Optional, for the **Pull request** tab only: [GitHub CLI](https://cli.github.com) (`gh`), logged in with
+  `gh auth login`
 
 ## Install
 
