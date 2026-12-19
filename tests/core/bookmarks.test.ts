@@ -83,12 +83,12 @@ test('bookmarkedRepos: the repos with a bookmark that are not hidden, in the ord
   assert.deepEqual(bookmarkedRepos(repos, new Set(['/b']), all), [{ path: '/c' }, { path: '/a' }]);
 });
 
-test('a repo bookmark covers every change', () => {
+test('a repo folder bookmark covers every change', () => {
   const changes = [{ path: 'README.md' }, { path: 'src/a.ts' }, { path: '.env.example' }];
   assert.deepEqual(filterBookmarked(changes, ['/']), changes);
 });
 
-test('a repo bookmark lists every file once, in place of the other bookmarks', () => {
+test('a repo folder bookmark lists every file once, in place of the other bookmarks', () => {
   const files = [
     { path: 'README.md', statusLetter: undefined },
     { path: 'src/a.ts', statusLetter: 'M' },
@@ -101,7 +101,7 @@ test('a repo bookmark lists every file once, in place of the other bookmarks', (
   assert.equal(bookmarkViews(['/'], { files: [] }, false)[0]?.missing, false);
 });
 
-test('a content search under a repo bookmark is not limited to paths', () => {
+test('a content search under a repo folder bookmark is not limited to paths', () => {
   assert.equal(searchedPaths(['/', 'src/']), undefined);
   assert.deepEqual(searchedPaths(['src/']), ['src/']);
 });
