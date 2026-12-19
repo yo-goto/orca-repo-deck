@@ -2,7 +2,7 @@
   "name": "orca-repo-deck",
   "private": true,
   "version": "0.10.0",
-  "description": "Orca plugin: one panel with the git status of every independent repo (own .git, no shared parent) in the active workspace folder.",
+  "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "scripts": {
     "types": "orca plugin types .",
     "typecheck": "pnpm run types && tsc -p tsconfig.json && tsc -p core/tsconfig.json",

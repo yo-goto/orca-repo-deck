@@ -3,7 +3,7 @@
 [← README](../README.md)
 
 The panel has a header and up to three panes: **Repositories**, **Details** (the selected repository,
-with the Explorer, Bookmarks, Changes, Branches and Graph tabs) and **Commit** (the commit picked in the
+with the Explorer, Bookmarks, Changes, Branches, Graph and Pull request tabs) and **Commit** (the commit picked in the
 graph).
 
 
@@ -54,6 +54,7 @@ graph).
 - **Alt+Left/Right** moves the focused tab.
 - The tab order is the same for every repository and survives panel reloads.
 - A list that fails to load shows the reason in its place.
+- Right-clicking a file or folder offers the actions that have no button on its row.
 
 ## Changes
 
@@ -96,6 +97,7 @@ graph).
 - A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams and tables drawn and the changed blocks marked.
 - Rendered keeps each changed block, one block around it and the heading above it, and folds the rest. **Show all** opens the whole document.
 - Of the HTML in the document, Rendered shows only tables (without attributes other than the spans) and the alt text of images. It loads no image and follows no link. A diff cut at 400 KB cannot be rendered.
+- In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history
 
@@ -120,6 +122,18 @@ graph).
 - **Load 300 more** extends the list.
 - Picking a commit opens the Commit pane with its author, date, message and files. The message after its first line opens on request.
 - Clicking a file of the commit opens its diff at that commit.
+
+## Pull request
+
+- It shows the GitHub pull request of the branch checked out in the selected repository, through `gh`.
+- It is read when the tab is opened, and when you refresh.
+- The title, state and base and head branches stay at the top, with a button that opens the pull request on GitHub.
+- **Description**, **Checks**, **Commits** and **Files** are sections. **Checks** starts open when a check is failing or running.
+- **Open full text** opens the description in an editor tab.
+- Clicking a file opens its diff. It is built from the local commits when they are there, and read from GitHub otherwise.
+- The box on a file marks it as **Viewed** on GitHub. A file that changed after you viewed it is marked **Updated**.
+- Commits that are not pushed yet are counted, as the pull request does not include them.
+- With `pullRequests` set to `off`, nothing is read from GitHub.
 
 ## Explorer
 
@@ -169,6 +183,7 @@ graph).
 
 | Key | Meaning |
 | --- | --- |
+| `pullRequests` | The Pull request tab: `on` (default) or `off`. A change applies when the panel is shown again. |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |
@@ -187,7 +202,7 @@ graph).
 ## Known limitations
 
 - The interface is English only (`src/core/i18n/i18n.ts`).
-- A change of `changesLayout`, `changesClick`, `htmlClick`, `fileIcons` or `bookmarkPathDisplay` applies when the panel is shown again
+- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons` or `bookmarkPathDisplay` applies when the panel is shown again
   (pick another sidebar tab and come back).
 - The active workspace is found by the id Orca reports. Without it (older Orca), workspaces with the same name and branch are ambiguous when mapping the active workspace to a folder.
 - Diffs larger than 400 KB are truncated.
