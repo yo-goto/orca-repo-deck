@@ -149,7 +149,7 @@ The `S` before the status letter of a file in the Explorer and Bookmarks tabs: i
 _Avoid_: staged badge
 
 **Bookmark filter**:
-The **Only bookmarked** toggle of the Changes tab: it lists the changes of bookmarked files and of files under bookmarked folders.
+An **Only bookmarked** toggle. In the Changes tab it lists the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it lists the repos that have a repo bookmark.
 _Avoid_: star filter
 
 **Shortened path**:

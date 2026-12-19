@@ -96,6 +96,7 @@ export type PanelState = {
   /** Repos with a fetch running (spinner on the row). */
   readonly fetching: ReadonlySet<string>;
   readonly onlyDirty: boolean;
+  readonly reposBookmarked: boolean;
   readonly repoSearch: RepoSearch;
   readonly hidden: ReadonlySet<string>;
   readonly showHidden: boolean;
@@ -194,6 +195,7 @@ export const initialState: PanelState = {
   notice: '',
   fetching: new Set(),
   onlyDirty: false,
+  reposBookmarked: false,
   repoSearch: { type: 'closed' },
   hidden: new Set(),
   showHidden: false,
@@ -252,6 +254,7 @@ export const initialState: PanelState = {
 
 export type Pref =
   | 'onlyDirty'
+  | 'reposBookmarked'
   | 'repoView'
   | 'tab'
   | 'tabOrder'
@@ -269,6 +272,7 @@ export type Prefs = Partial<Pick<PanelState, Pref>>;
 type Startup = Pick<
   PanelState,
   | 'onlyDirty'
+  | 'reposBookmarked'
   | 'hidden'
   | 'skipSeen'
   | 'repoView'

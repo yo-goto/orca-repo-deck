@@ -1,6 +1,7 @@
 import type { RepoStatus } from '../../protocol/protocol';
 
 import type { Key } from '../i18n/i18n';
+import type { Bookmarks } from '../repo/bookmarks';
 import { emptyReason, folderGroupRepos, lastSegment, repoTree, shownRepos, type FolderGroup } from '../repo/repotree';
 import { dirtyCount } from '../repo/summary';
 
@@ -21,6 +22,8 @@ export type ReposPaneState = SkippedNotice & {
   readonly hidden: ReadonlySet<string>;
   readonly showHidden: boolean;
   readonly onlyDirty: boolean;
+  readonly reposBookmarked: boolean;
+  readonly bookmarks: Bookmarks;
   readonly repoView: ListView;
   readonly blocked: string;
   readonly root: string;
@@ -58,11 +61,13 @@ export type RepoNodeView = {
 /** The folder the pane offers to trust. */
 export type RootTrust = { readonly path: string; readonly name: string };
 
+/** `changedOnly`: there are bookmarked repos, and "Only with changes" leaves none of them. */
 // oxfmt-ignore
 export type ReposBody =
   | { readonly type: 'flat'; readonly repos: readonly RepoStatus[] }
   | { readonly type: 'tree'; readonly folderGroup: FolderGroupView }
   | { readonly type: 'no-match'; readonly query: string }
+  | { readonly type: 'no-bookmarked'; readonly changedOnly: boolean }
   | {
       readonly type: 'empty';
       readonly reason: ReturnType<typeof emptyReason>;
@@ -74,6 +79,7 @@ export type ReposActions = {
   readonly skipped: { readonly count: number; readonly open: boolean } | undefined;
   readonly hidden: { readonly count: number; readonly active: boolean } | undefined;
   readonly onlyDirty: boolean;
+  readonly reposBookmarked: boolean;
   readonly repoView: ListView;
   readonly searchOpen: boolean;
 };
@@ -126,6 +132,8 @@ const offersRootTrust = (s: ReposPaneState): boolean =>
 const queryOf = (s: ReposPaneState): string => (s.repoSearch.type === 'open' ? s.repoSearch.query.trim() : '');
 
 const bodyOf = (s: ReposPaneState, listed: readonly RepoStatus[], shown: readonly RepoStatus[]): ReposBody => {
+  if (listed.length === 0 && s.reposBookmarked && s.repos.length > 0)
+    return { type: 'no-bookmarked', changedOnly: shownRepos(s.repos, { ...s, onlyDirty: false }).length > 0 };
   if (listed.length === 0)
     return {
       type: 'empty',
@@ -147,6 +155,7 @@ const actionsOf = (s: ReposPaneState): ReposActions => {
     skipped: s.skipped.length > 0 ? { count: s.skipped.length, open: noticeOpen(s) } : undefined,
     hidden: hiddenCount > 0 ? { count: hiddenCount, active: s.showHidden } : undefined,
     onlyDirty: s.onlyDirty,
+    reposBookmarked: s.reposBookmarked,
     repoView: s.repoView,
     searchOpen: s.repoSearch.type === 'open',
   };

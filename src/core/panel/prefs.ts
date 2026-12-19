@@ -16,6 +16,7 @@ const listView = (v: unknown): ListView => (v === 'flat' ? 'flat' : 'tree');
 
 export type StoredPrefs = {
   readonly onlyDirty: boolean;
+  readonly reposBookmarked: boolean;
   readonly hidden: readonly string[];
   readonly skipSeen: readonly string[];
   readonly repoView: ListView;
@@ -76,6 +77,7 @@ export const parsePrefs = (raw: Readonly<Record<string, unknown>>): StoredPrefs 
   const view = isRecord(raw.view) ? raw.view : {};
   return {
     onlyDirty: raw.onlyDirty === true,
+    reposBookmarked: raw.reposBookmarked === true,
     hidden: strings(raw.hidden),
     skipSeen: strings(raw.skipSeen),
     repoView: listView(raw.repoView),

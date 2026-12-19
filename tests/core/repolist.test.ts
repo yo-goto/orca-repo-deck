@@ -28,6 +28,8 @@ const names = (opts: { hidden?: string[]; showHidden?: boolean; onlyDirty?: bool
     hidden: new Set(opts.hidden),
     showHidden: opts.showHidden ?? false,
     onlyDirty: opts.onlyDirty ?? false,
+    reposBookmarked: false,
+    bookmarks: {},
   }).map((r) => r.name);
 
 test('shownRepos: most changed first, hidden ones only when asked for', () => {

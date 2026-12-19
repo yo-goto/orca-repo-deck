@@ -160,6 +160,8 @@ const en = {
   bookmarkMissing: 'not found',
   noChangedBookmarks: 'No bookmarks with changes.',
   noBookmarkedFiles: 'No files in this repo.',
+  noBookmarkedRepos: 'No bookmarked repos. Turn off Only bookmarked, then use the star on a repo row.',
+  noChangedBookmarkedRepos: 'No bookmarked repos with changes.',
   tipRepoChanges: 'Show the changes of this repo',
   // changes
   changeGroupConflicts: 'Conflicts',

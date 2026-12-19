@@ -84,6 +84,7 @@ void (async () => {
       (k) => orca.storage.get(k),
       [
         'onlyDirty',
+        'reposBookmarked',
         'hidden',
         'skipSeen',
         'repoView',
