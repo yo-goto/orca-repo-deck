@@ -491,6 +491,12 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
+  'repo-bookmarks': {
+    title: 'A whole repo bookmarked',
+    storage: selected('api', 'bookmarks', { bookmarks: { [`${ROOT}/api`]: ['/'] } }),
+    settings: {},
+    handlers: base(REPOS),
+  },
   'content-search-all-bookmarks': {
     title: 'Bookmarks of all repos searching the contents',
     storage: selected('api', 'changes', {

@@ -1,6 +1,6 @@
 import { type RepoStatus } from '../protocol/protocol';
 
-import { bookmarkedRepos } from '../core/repo/bookmarks';
+import { bookmarkedRepos, listedBookmarks } from '../core/repo/bookmarks';
 
 import { enterHint, hitRows, type HitRows } from './content-search';
 import { h, iconBtn, muted, rowBtn } from './dom';
@@ -93,7 +93,7 @@ const repoBookmarks = (repo: RepoStatus): HTMLElement[] => {
       key: `all:${repo.path}${filtered ? '?' : ''}`,
       title: repo.name,
       content: h('div', { class: 'tree' }, body),
-      count: S.bookmarks[repo.path]?.length,
+      count: listedBookmarks(S.bookmarks[repo.path] ?? []).length,
       extra: [rowBtn({ icon: 'diff', title: t('tipRepoChanges'), onclick: () => openChanges(repo) }, 'sum-btn')],
     }),
   ];
@@ -107,7 +107,7 @@ const emptyText = (): HTMLElement => {
 
 export const viewAllBookmarks = (): HTMLElement => {
   const repos = bookmarkedRepos(activeRepos(), S.hidden, S.bookmarks);
-  const count = repos.reduce((n, r) => n + (S.bookmarks[r.path]?.length ?? 0), 0);
+  const count = repos.reduce((n, r) => n + listedBookmarks(S.bookmarks[r.path] ?? []).length, 0);
   const rows = repos.flatMap(repoBookmarks);
   const body = (): HTMLElement => {
     if (repos.length === 0) return muted(t('noBookmarks'));

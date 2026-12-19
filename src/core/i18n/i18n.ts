@@ -159,6 +159,7 @@ const en = {
   noBookmarks: 'No bookmarks. Use the star on a file or folder in the Explorer tab.',
   bookmarkMissing: 'not found',
   noChangedBookmarks: 'No bookmarks with changes.',
+  noBookmarkedFiles: 'No files in this repo.',
   tipRepoChanges: 'Show the changes of this repo',
   // changes
   changeGroupConflicts: 'Conflicts',

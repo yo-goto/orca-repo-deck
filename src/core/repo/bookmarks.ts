@@ -12,6 +12,26 @@ export type BookmarkView = {
   readonly files: readonly ExplorerFile[];
 };
 
+/** The bookmark of a whole repo: a folder bookmark of its root, which no relative path collides with. */
+export const REPO_BOOKMARK = '/';
+
+export const isRepoBookmarked = (list: readonly string[] | undefined): boolean =>
+  list?.includes(REPO_BOOKMARK) ?? false;
+
+/** A bookmarked folder ends with `/` and covers everything under it. */
+export const covers = (bookmark: string, path: string): boolean => {
+  if (bookmark === REPO_BOOKMARK) return true;
+  return bookmark.endsWith('/') ? path.startsWith(bookmark) : path === bookmark;
+};
+
+/** A repo bookmark stands in for the others of the repo, which stay saved, so that no file is listed twice. */
+export const listedBookmarks = (list: readonly string[]): readonly string[] =>
+  isRepoBookmarked(list) ? [REPO_BOOKMARK] : list;
+
+/** What a content search under the bookmarks is limited to: nothing when the whole repo is bookmarked. */
+export const searchedPaths = (list: readonly string[] | undefined): readonly string[] | undefined =>
+  isRepoBookmarked(list) ? undefined : list;
+
 export const toggleBookmark = (list: readonly string[], path: string): readonly string[] => {
   return list.includes(path) ? list.filter((p) => p !== path) : [...list, path].sort((a, b) => a.localeCompare(b));
 };
@@ -40,16 +60,17 @@ export const bookmarkViews = (
   { files, dirs = [] }: BookmarkTree,
   onlyChanged: boolean,
 ): readonly BookmarkView[] => {
-  return list.flatMap((path) => {
+  return listedBookmarks(list).flatMap((path) => {
     const dir = path.endsWith('/');
-    const all = files.filter((f) => (dir ? f.path.startsWith(path) : f.path === path));
+    const all = files.filter((f) => covers(path, f.path));
     const statusLetter = all.reduce<string | undefined>(
       (c, f) => (f.statusLetter !== undefined ? stronger(c, f.statusLetter) : c),
       undefined,
     );
     const shown = onlyChanged ? all.filter((f) => f.statusLetter !== undefined) : all;
-    if (onlyChanged && !dir && all.length && !shown.length) return [];
-    const missing = all.length === 0 && !(dir && dirs.some((d) => d.startsWith(path)));
+    const whole = path === REPO_BOOKMARK;
+    if (onlyChanged && !shown.length && (whole || (!dir && all.length))) return [];
+    const missing = !whole && all.length === 0 && !(dir && dirs.some((d) => d.startsWith(path)));
     return [{ path, dir, missing, statusLetter, files: shown }];
   });
 };

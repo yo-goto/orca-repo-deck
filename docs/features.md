@@ -15,6 +15,7 @@ graph).
 - A row shows the number of stashes.
 - In the flat list, and within a folder group, the repositories with the most changes come first.
 - **Only with changes** hides the clean repositories.
+- The star on a repository row bookmarks the whole repository (see Bookmarks). Worktrees are bookmarked separately.
 - Repositories are grouped by folder. A chain of folders with a single child is one group, such as `projects/app/.worktrees`.
 - In the tree, a repository inside another repository's folder is shown under that repository's row. The root repository is the exception.
 - A folder group shows how many of its repositories have changes.
@@ -141,6 +142,7 @@ graph).
 
 - The star on a file or folder of the Explorer bookmarks it. Bookmarks are saved per repository.
 - A folder bookmark shows its files as a tree. A file bookmark shows the file with its folder.
+- A repository bookmarked from its row lists all of its files directly, including ones created later. While it is, the other bookmarks of that repository are not listed; they stay saved and come back when its star is removed.
 - Status colors and letters, stage, unstage, the context menu and Show in Changes work as in the Explorer.
 - **Only with changes** keeps the changed files of each bookmark and hides clean file bookmarks.
 - A bookmark whose path no longer exists is struck through, and can be removed with its star.

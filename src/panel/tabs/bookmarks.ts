@@ -1,9 +1,9 @@
 import { type RepoStatus } from '../../protocol/protocol';
 
 import { bookmarksWithHits, filterDirs, refineBookmarks, type SortKey } from '../../core/panel/listquery';
-import { bookmarkViews, type BookmarkView } from '../../core/repo/bookmarks';
+import { bookmarkViews, isRepoBookmarked, REPO_BOOKMARK, type BookmarkView } from '../../core/repo/bookmarks';
 import { explorerFiles, folderStatusLetters, type ExplorerFile } from '../../core/repo/explorer';
-import { subtree, type TreeNode } from '../../core/repo/filetree';
+import { buildTree, subtree, type TreeNode } from '../../core/repo/filetree';
 
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
 import { h, iconBtn, muted } from '../dom';
@@ -44,7 +44,11 @@ export const viewBookmarks = (repo: RepoStatus): HTMLElement => {
   return remoteView(S.tree, (tree) => {
     const query = pathQuery('bookmarks');
     const items = bookmarkRows({ ...tabRows(repo), list, tree, hits: undefined });
-    const body = items.childNodes.length || !query.trim() ? items : noMatch('bookmarks');
+    const nothing = (): HTMLElement => {
+      if (query.trim()) return noMatch('bookmarks');
+      return S.bookmarksChanged && isRepoBookmarked(list) ? muted(t('noChangedBookmarks')) : items;
+    };
+    const body = items.childNodes.length ? items : nothing();
     return h('div', { class: 'stack' }, toggle, contentHint('bookmarks'), body, treeCapped(tree));
   });
 };
@@ -118,6 +122,12 @@ export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }:
           ),
         ),
       ];
+    }
+    // The whole repo has no folder row of its own: what is in it is listed directly.
+    if (b.path === REPO_BOOKMARK) {
+      const dirs = S.bookmarksChanged ? [] : filterDirs(tree.dirs, query);
+      const nodes = treeNodes(buildTree(b.files, dirs), { scope, row: (f) => row(f), look });
+      return nodes.length || query.trim() ? nodes : [muted(t('noBookmarkedFiles'))];
     }
     const [file] = b.files;
     if (!b.dir && file) {

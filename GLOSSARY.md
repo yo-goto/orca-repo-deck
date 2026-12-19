@@ -32,6 +32,10 @@ What the panel remembers of each workspace and brings back when it becomes activ
 **Worktree**:
 A git worktree, never an Orca workspace.
 
+**Repo bookmark**:
+The bookmark of a whole repo, set with the star on its repo row. It covers every file of the repo, like a folder bookmark of its root.
+_Avoid_: favorite repo, pinned repo
+
 **Folder group**:
 A folder between the root and some repos, shown as one level of the repo tree.
 _Avoid_: group, directory section

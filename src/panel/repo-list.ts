@@ -10,9 +10,11 @@ import {
   type ReposActions,
   type ReposBody,
 } from '../core/panel/repos-pane';
+import { REPO_BOOKMARK } from '../core/repo/bookmarks';
 
 import { noticeError } from './actions';
 import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass, viewToggle } from './dom';
+import { bookmarkBtn } from './explorer-row';
 import { searchBox } from './list-tools';
 import { refresh, select } from './loaders';
 import { viewPane } from './pane';
@@ -79,6 +81,7 @@ const repoRow = (r: RepoStatus, tree = false): HTMLElement => {
       h('span', { class: 'fname', title: v.name.title }, v.name.text),
       v.arrows && h('span', { class: 'arrows', title: v.arrows.upstream }, `↑${v.arrows.ahead} ↓${v.arrows.behind}`),
       repoTrustButton(r),
+      bookmarkBtn(r, REPO_BOOKMARK, 'act-btn'),
       hideBtn([r.path], v.hidden, t(v.hideTip)),
     ),
     repoStatusLine(v.statusLine),
