@@ -1,6 +1,6 @@
 export const STYLE = `
 :root { --green:#73c991; --yellow:#e2c08d; --blue:#6cb6ff; --red:#f0705f; --purple:#b392f0; --orange:#ff9f43;
-  --c-ok:var(--green); --c-warn:var(--yellow); --c-info:var(--blue); --c-danger:var(--red); --c-purple:var(--purple); --c-conflict:var(--orange);
+  --c-ok:var(--green); --c-warn:var(--yellow); --c-info:var(--blue); --c-danger:var(--red); --c-purple:var(--purple); --c-conflict:var(--orange); --c-repo-mark:var(--c-purple);
   --accent:var(--orca-primary, var(--orca-foreground)); --on-accent:var(--orca-primary-foreground, var(--orca-background));
   --popup:var(--orca-popover, var(--orca-background)); --on-popup:var(--orca-popover-foreground, var(--orca-foreground)); --ring:var(--orca-ring, var(--c-info));
   --bg-err:color-mix(in srgb, var(--c-danger) 20%, transparent); --bg-warn:color-mix(in srgb, var(--c-warn) 20%, transparent); --bg-ok:color-mix(in srgb, var(--c-ok) 20%, transparent);
@@ -92,6 +92,7 @@ hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0 }
 .row-btn:hover { color:var(--orca-foreground) } .act-btn + .act-btn { margin-left:-5px }
 .row-btn.primary { opacity:1; color:var(--on-accent) }
 .row-btn.bm-on { opacity:1; color:var(--c-warn) } .bm-on svg { fill:currentcolor }
+.row-btn.bm-on.repo-mark { color:var(--c-repo-mark) }
 .row-btn:focus-visible, .row:hover > .title > .row-btn, summary:hover > .hide-btn, summary:hover > .sum-btn, .row.hidden .hide-btn { opacity:1 }
 .row:hover > .title > .act-btn, .row.cur > .title > .act-btn, .row:focus-within > .title > .act-btn { display:inline-flex; opacity:1 }
 .inline-hist { margin:2px 0 6px 20px; padding-left:8px; border-left:1px solid var(--line) }

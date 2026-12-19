@@ -48,7 +48,9 @@ const repoBookmarkBtn = (path: string): HTMLElement => {
     void orca.storage.set('repoBookmarks', [...S.repoBookmarks]);
   };
   const title = t(on ? 'tipUnbookmarkRepo' : 'tipBookmarkRepo');
-  return rowBtn({ icon: 'star', title, onclick: toggle }, on ? 'bm-on' : 'act-btn');
+  const b = rowBtn({ icon: 'star', title, onclick: toggle }, on ? 'bm-on' : 'act-btn');
+  b.classList.add('repo-mark');
+  return b;
 };
 
 const repoLead = (lead: RepoRowLead): HTMLElement =>

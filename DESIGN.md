@@ -17,6 +17,7 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 - The Commit pane is labeled `Commit:` followed by the first ten characters of the hash, in monospace and `--c-purple`. The tooltip shows the full hash, and the header stays the same when collapsed
 - Pack information densely. Choose text sizes from `--text-*` and corner radii from `--radius*` in `src/panel/style.ts` (stylelint rejects other `font-size` and `border-radius` values). Use `--radius-pill` for chips and badges. When none fits, add a token instead of writing the value inline
 - Choose colors by the meaning of the state: success `--c-ok`, warning `--c-warn`, info `--c-info`, danger `--c-danger`, conflict `--c-conflict`. Override the light values in `:root[data-theme='light']`
+- The star of a bookmarked repo is `--c-repo-mark`, apart from the `--c-warn` star of a bookmarked path: the two bookmarks do different things
 - Name the meaning of a state in `src/core/` with `SemanticStatus` (`src/core/status.ts`). Only the panel turns it into a class name, with `statusClass`
 - Build surfaces and lines from Orca's `--orca-background` and `--orca-foreground` with `color-mix` (`--surface`, `--line`, `--hover`, `--sel`, `--dim`). They follow the theme automatically. Orca's `--orca-card`, `--orca-border` and `--orca-muted-foreground` are not used, so that there is one way to build them
 - Make the background of a notice from its state color (`--bg-*`)

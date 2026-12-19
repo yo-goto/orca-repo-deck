@@ -131,3 +131,22 @@ test('panel: a content search of a bookmarked repo folder searches the whole rep
   await panel.setShown(true);
   assert.deepEqual(panel.requests('repo.grep'), [{ path: API, query: 'token' }]);
 });
+
+test('panel: the Bookmarks tab shows the repo folder bookmark and removes it', async () => {
+  await openTab('Bookmarks');
+  assert.equal(folderButton() === null, true);
+  await pressFolderButton('api');
+  await openTab('Bookmarks');
+  assert.equal(folderButton()?.getAttribute('aria-pressed'), 'true');
+  await panel.click(folderButton());
+  assert.deepEqual(panel.storage.get('bookmarks'), {});
+  assert.equal(folderButton() === null, true);
+  assert.deepEqual(fileNames(body()), []);
+});
+
+test('panel: a repo heading of all bookmarks shows the repo folder bookmark and removes it', async () => {
+  await pressFolderButton('api');
+  await toggleAll();
+  await panel.click(find('.all-bookmarks-body summary button[aria-label="Remove the bookmark"]'));
+  assert.deepEqual(panel.storage.get('bookmarks'), {});
+});

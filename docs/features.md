@@ -143,7 +143,7 @@ graph).
 
 - The star on a file or folder of the Explorer bookmarks it. Bookmarks are saved per repository.
 - A folder bookmark shows its files as a tree. A file bookmark shows the file with its folder.
-- **Bookmark the repo folder**, at the top of the Explorer, lists all of the repository's files directly in Bookmarks, including ones created later. While it is on, the other bookmarks of that repository are not listed; they stay saved and come back when it is turned off.
+- **Bookmark the repo folder**, at the top of the Explorer (and, while on, of the Bookmarks tab), lists all of the repository's files directly in Bookmarks, including ones created later. While it is on, the other bookmarks of that repository are not listed; they stay saved and come back when it is turned off.
 - Status colors and letters, stage, unstage, the context menu and Show in Changes work as in the Explorer.
 - **Only with changes** keeps the changed files of each bookmark and hides clean file bookmarks.
 - A bookmark whose path no longer exists is struck through, and can be removed with its star.

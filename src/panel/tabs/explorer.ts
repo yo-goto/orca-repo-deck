@@ -1,30 +1,18 @@
 import { type RepoStatus } from '../../protocol/protocol';
 
 import { filterDirs, filterFiles, sortFiles } from '../../core/panel/listquery';
-import { REPO_FOLDER_BOOKMARK } from '../../core/repo/bookmarks';
 import { explorerFiles, folderStatusLetters, type ExplorerFile } from '../../core/repo/explorer';
 import { allFiles, buildTree, type TreeNode } from '../../core/repo/filetree';
 
-import { isBookmarked, toggleBookmark } from '../actions';
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
-import { h, iconBtn } from '../dom';
+import { h } from '../dom';
 import { addEntryBtn, entryMenu } from '../entry-menu';
-import { bookmarkBtn, explorerRow } from '../explorer-row';
+import { bookmarkBtn, explorerRow, repoFolderBtn } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
 import { type DirLook, remoteView, treeNodes, treeCapped } from '../file-list';
 import { listTools, noMatch, searchScope } from '../list-tools';
 import { pathStageBtns } from '../stage';
-import { changedFiles, t, S, type FileTree } from '../state';
-
-/** The repo's own folder has no row to carry a star: its button heads the list. */
-const repoFolderBtn = (repo: RepoStatus): HTMLElement => {
-  const label = t('bookmarkRepoFolder');
-  const b = iconBtn({ icon: 'star', title: label, onclick: () => toggleBookmark(repo, REPO_FOLDER_BOOKMARK) });
-  b.classList.add('repo-folder-bm');
-  b.setAttribute('aria-pressed', String(isBookmarked(repo, REPO_FOLDER_BOOKMARK)));
-  b.append(label);
-  return b;
-};
+import { changedFiles, S, type FileTree } from '../state';
 
 export const viewExplorer = (repo: RepoStatus): HTMLElement => {
   return remoteView(S.tree, (tree) => explorerList(repo, tree));

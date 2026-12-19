@@ -13,7 +13,7 @@ import { buildTree, subtree, type TreeNode } from '../../core/repo/filetree';
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
 import { h, iconBtn, muted } from '../dom';
 import { addEntryBtn, entryMenu, missingMenu } from '../entry-menu';
-import { bookmarkBtn, diffBtns, explorerRow } from '../explorer-row';
+import { bookmarkBtn, diffBtns, explorerRow, repoFolderBtn } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
 import { type DirLook, remoteView, treeNodes, treeCapped } from '../file-list';
 import { listTools, noMatch, searchScope } from '../list-tools';
@@ -37,12 +37,14 @@ export const viewBookmarks = (repo: RepoStatus): HTMLElement => {
     }),
   );
   if (list.length === 0) return muted(t('noBookmarks'));
+  const folderToggle = isRepoFolderBookmarked(list) && repoFolderBtn(repo);
   if (searchingContents('bookmarks'))
     return remoteView(S.tree, (tree) =>
       h(
         'div',
         { class: 'stack' },
         toggle,
+        folderToggle,
         contentView('bookmarks', repo, (hits) => bookmarkRows({ ...tabRows(repo), list, tree, hits })),
       ),
     );
@@ -54,7 +56,7 @@ export const viewBookmarks = (repo: RepoStatus): HTMLElement => {
       return S.bookmarksChanged && isRepoFolderBookmarked(list) ? muted(t('noChangedBookmarks')) : items;
     };
     const body = items.childNodes.length ? items : nothing();
-    return h('div', { class: 'stack' }, toggle, contentHint('bookmarks'), body, treeCapped(tree));
+    return h('div', { class: 'stack' }, toggle, contentHint('bookmarks'), folderToggle, body, treeCapped(tree));
   });
 };
 
