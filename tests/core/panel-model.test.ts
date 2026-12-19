@@ -434,3 +434,10 @@ test('model: each workspace keeps its own repo search', () => {
     query: 'x',
   });
 });
+
+test('update: a repo bookmark toggles, apart from the path bookmarks', () => {
+  const on = update(initialState, { type: 'repoBookmark', repo: '/a' });
+  assert.deepEqual([...on.repoBookmarks], ['/a']);
+  assert.deepEqual(on.bookmarks, {});
+  assert.deepEqual([...update(on, { type: 'repoBookmark', repo: '/a' }).repoBookmarks], []);
+});

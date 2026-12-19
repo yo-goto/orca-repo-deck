@@ -41,6 +41,18 @@ const setHidden = (paths: readonly string[], hide: boolean): void => {
 const hideBtn = (paths: readonly string[], hidden: boolean, title: string): HTMLElement =>
   rowBtn({ icon: hidden ? 'eye' : 'eyeOff', title, onclick: () => setHidden(paths, !hidden) }, 'hide-btn');
 
+const repoBookmarkBtn = (path: string): HTMLElement => {
+  const on = S.repoBookmarks.has(path);
+  const toggle = (): void => {
+    dispatch({ type: 'repoBookmark', repo: path });
+    void orca.storage.set('repoBookmarks', [...S.repoBookmarks]);
+  };
+  const title = t(on ? 'tipUnbookmarkRepo' : 'tipBookmarkRepo');
+  const b = rowBtn({ icon: 'star', title, onclick: toggle }, on ? 'bm-on' : 'act-btn');
+  b.classList.add('repo-mark');
+  return b;
+};
+
 const repoLead = (lead: RepoRowLead): HTMLElement =>
   lead.type === 'spinner'
     ? h('span', { class: 'spin', title: t(lead.title) })
@@ -79,6 +91,7 @@ const repoRow = (r: RepoStatus, tree = false): HTMLElement => {
       h('span', { class: 'fname', title: v.name.title }, v.name.text),
       v.arrows && h('span', { class: 'arrows', title: v.arrows.upstream }, `↑${v.arrows.ahead} ↓${v.arrows.behind}`),
       repoTrustButton(r),
+      repoBookmarkBtn(r.path),
       hideBtn([r.path], v.hidden, t(v.hideTip)),
     ),
     repoStatusLine(v.statusLine),
@@ -110,6 +123,8 @@ const repoNodes = ({ repo, nested }: RepoNodeView): Node[] => [
 
 const viewRepos = (body: ReposBody): HTMLElement => {
   if (body.type === 'no-match') return muted(t('noRepoMatch', { q: body.query }));
+  if (body.type === 'no-bookmarked')
+    return muted(t(body.changedOnly ? 'noChangedBookmarkedRepos' : 'noBookmarkedRepos'));
   if (body.type === 'empty')
     return h(
       'div',
@@ -187,6 +202,14 @@ const changesFilter = (active: boolean): HTMLElement =>
     onclick: () => setPref('onlyDirty', !S.onlyDirty),
   });
 
+const bookmarkedFilter = (active: boolean): HTMLElement =>
+  iconBtn({
+    icon: 'star',
+    title: t('tipBookmarkedOnly'),
+    active,
+    onclick: () => setPref('reposBookmarked', !S.reposBookmarked),
+  });
+
 const SEARCH_ID = 'q-repos';
 
 const openSearch = (): void => {
@@ -237,6 +260,7 @@ const repoActions = (a: ReposActions | undefined): Child[] =>
         a.skipped && skippedCounter(a.skipped),
         a.hidden && hiddenCounter(a.hidden),
         changesFilter(a.onlyDirty),
+        bookmarkedFilter(a.reposBookmarked),
         ...viewToggle(a.repoView, [t('tipRepoFlat'), t('tipRepoTree')], setRepoView),
       ];
 

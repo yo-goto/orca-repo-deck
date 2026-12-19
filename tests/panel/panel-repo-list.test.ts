@@ -95,3 +95,82 @@ test('panel: nested repo rows are drawn under the parent row and hiding the pare
   assert.equal((panel.storage.get('hidden') as string[]).includes(`${ROOT}/api/lib`), false);
   assert.equal(folderGroup('api').querySelector('.row.repo .fname')?.textContent, 'lib');
 });
+
+const press = (label: string) => panel.click(panel.document.querySelector(`.pane-repos button[aria-label="${label}"]`));
+const starOf = (name: string): Element | null =>
+  row(name)?.querySelector('button[aria-label*="repo bookmark"], button[aria-label="Bookmark this repo"]') ?? null;
+const names = (): string[] => all('.pane-repos .row.repo .fname').map((e) => e.textContent ?? '');
+
+const openFolderGroups = (): void => {
+  for (const d of all('.pane-repos details:not([open])') as HTMLDetailsElement[]) {
+    d.open = true;
+    d.dispatchEvent(new panel.document.defaultView!.Event('toggle'));
+  }
+};
+
+/** Every repo listed again, with no star and no filter: earlier tests hide repos and close folders. */
+const reset = async (): Promise<void> => {
+  const hiddenToggle = () => panel.document.querySelector('.pane-repos button[aria-label*=" hidden"]');
+  if (hiddenToggle() !== null) {
+    await panel.click(hiddenToggle());
+    openFolderGroups();
+    while (panel.document.querySelector('.row.repo.hidden') !== null)
+      await panel.click(panel.document.querySelector('.row.repo.hidden .hide-btn'));
+  }
+  openFolderGroups();
+  const filter = (label: string) => panel.document.querySelector(`.pane-repos button[aria-label="${label}"]`);
+  for (const label of ['Only bookmarked', 'Only with changes'])
+    if (filter(label)?.getAttribute('aria-pressed') === 'true') await panel.click(filter(label));
+  const marked = () => panel.document.querySelector('.pane-repos button[aria-label="Remove the repo bookmark"]');
+  while (marked() !== null) await panel.click(marked());
+};
+
+test('panel: only bookmarked lists the bookmarked repos', async () => {
+  await reset();
+  const before = names();
+  await panel.click(starOf('web'));
+  await panel.click(starOf('docs'));
+  await press('Only bookmarked');
+  assert.deepEqual(names().sort(), ['docs', 'web']);
+  assert.equal(panel.storage.get('reposBookmarked'), true);
+  await press('Only bookmarked');
+  assert.deepEqual(names(), before);
+});
+
+test('panel: only bookmarked keeps the tree of bookmarked repos', async () => {
+  await reset();
+  await panel.click(starOf('ui'));
+  await press('Only bookmarked');
+  assert.deepEqual(names(), ['ui']);
+  assert.deepEqual(
+    all('.pane-repos details.dir > summary .stitle').map((e) => e.textContent),
+    ['packages'],
+  );
+});
+
+test('panel: only bookmarked explains an empty list', async () => {
+  await reset();
+  const pane = () => panel.document.querySelector('.pane-repos > .pane-body')?.textContent ?? '';
+  await press('Only bookmarked');
+  assert.match(pane(), /No bookmarked repos\. Turn off Only bookmarked/);
+  await press('Only bookmarked');
+  await panel.click(starOf('docs'));
+  await press('Only bookmarked');
+  await press('Only with changes');
+  assert.match(pane(), /No bookmarked repos with changes\./);
+});
+
+test('panel: only bookmarked survives a reload', async () => {
+  await reset();
+  await panel.click(starOf('web'));
+  await press('Only bookmarked');
+  Object.assign(SCENARIOS.changes.storage, Object.fromEntries(panel.storage));
+  const reloaded = await mountPanel(Window, 'changes', { 'repos.list': () => ({ ...base, repos }) });
+  const pressed = reloaded.document.querySelector('.pane-repos button[aria-label="Only bookmarked"]');
+  assert.equal(pressed?.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(
+    [...reloaded.document.querySelectorAll('.pane-repos .row.repo .fname')].map((e) => e.textContent),
+    ['web'],
+  );
+  await reloaded.close();
+});

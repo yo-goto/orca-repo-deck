@@ -7,6 +7,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | Invariant | Test file (under `tests/`) |
 |---|---|
 | all-bookmarks-keep-list-order | core/all-bookmarks-properties.test.ts |
+| repo-folder-bookmark-lists-each-file-once | core/all-bookmarks-properties.test.ts |
 | model-state-invariants-and-latest-answer-only | core/model-properties.test.ts |
 | model-content-search-follows-box | core/model-properties.test.ts |
 | model-single-repo-reread-equals-rescan | core/model-properties.test.ts |
@@ -146,6 +147,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | repos-pane-trust-offer | core/repos-pane-properties.test.ts |
 | repos-pane-actions-follow-state | core/repos-pane-properties.test.ts |
 | repos-pane-search-only-narrows | core/repos-pane-properties.test.ts |
+| repos-pane-bookmarked-only-narrows | core/repos-pane-properties.test.ts |
 | rendered-blocks-complete | core/diff-blocks-properties.test.ts |
 | rendered-folds-keep-changes | core/diff-blocks-properties.test.ts |
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |

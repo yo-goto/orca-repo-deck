@@ -1,9 +1,10 @@
 import { type RepoStatus } from '../protocol/protocol';
 
-import { bookmarkedRepos } from '../core/repo/bookmarks';
+import { bookmarkedRepos, isRepoFolderBookmarked, listedBookmarks, REPO_FOLDER_BOOKMARK } from '../core/repo/bookmarks';
 
 import { enterHint, hitRows, type HitRows } from './content-search';
 import { h, iconBtn, muted, rowBtn } from './dom';
+import { bookmarkBtn } from './explorer-row';
 import { remoteView, treeCapped } from './file-list';
 import { searchTools } from './list-tools';
 import { openFromAllBookmarks, searchAllBookmarks } from './loaders';
@@ -93,8 +94,11 @@ const repoBookmarks = (repo: RepoStatus): HTMLElement[] => {
       key: `all:${repo.path}${filtered ? '?' : ''}`,
       title: repo.name,
       content: h('div', { class: 'tree' }, body),
-      count: S.bookmarks[repo.path]?.length,
-      extra: [rowBtn({ icon: 'diff', title: t('tipRepoChanges'), onclick: () => openChanges(repo) }, 'sum-btn')],
+      count: listedBookmarks(S.bookmarks[repo.path] ?? []).length,
+      extra: [
+        isRepoFolderBookmarked(S.bookmarks[repo.path]) && bookmarkBtn(repo, REPO_FOLDER_BOOKMARK, 'sum-btn'),
+        rowBtn({ icon: 'diff', title: t('tipRepoChanges'), onclick: () => openChanges(repo) }, 'sum-btn'),
+      ],
     }),
   ];
 };
@@ -107,7 +111,7 @@ const emptyText = (): HTMLElement => {
 
 export const viewAllBookmarks = (): HTMLElement => {
   const repos = bookmarkedRepos(activeRepos(), S.hidden, S.bookmarks);
-  const count = repos.reduce((n, r) => n + (S.bookmarks[r.path]?.length ?? 0), 0);
+  const count = repos.reduce((n, r) => n + listedBookmarks(S.bookmarks[r.path] ?? []).length, 0);
   const rows = repos.flatMap(repoBookmarks);
   const body = (): HTMLElement => {
     if (repos.length === 0) return muted(t('noBookmarks'));

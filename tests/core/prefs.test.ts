@@ -6,6 +6,8 @@ import { parsePrefs, parseViewSettings, usesTree } from '../../src/core/panel/pr
 
 const defaults = {
   onlyDirty: false,
+  reposBookmarked: false,
+  repoBookmarks: [],
   hidden: [],
   skipSeen: [],
   repoView: 'tree',
@@ -33,6 +35,8 @@ test('parsePrefs: nothing saved gives the defaults', () => {
 test('parsePrefs: restores what was saved', () => {
   const saved = {
     onlyDirty: true,
+    reposBookmarked: true,
+    repoBookmarks: ['/a'],
     hidden: ['/a'],
     skipSeen: ['k'],
     repoView: 'flat',
@@ -60,6 +64,8 @@ test('parsePrefs: ignores values of the wrong shape', () => {
     changesBookmarked: 'yes',
     allBookmarks: 'yes',
     onlyDirty: 'yes',
+    reposBookmarked: 'yes',
+    repoBookmarks: '/a',
     hidden: [1],
     skipSeen: 'k',
     tab: 'nope',

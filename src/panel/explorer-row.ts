@@ -1,10 +1,11 @@
 import { type RepoStatus } from '../protocol/protocol';
 
+import { REPO_FOLDER_BOOKMARK } from '../core/repo/bookmarks';
 import { diffTarget, stagedState } from '../core/repo/changes';
 import { agentRef, type ExplorerFile } from '../core/repo/explorer';
 
 import { isBookmarked, clickFile, previewDiff, toggleBookmark } from './actions';
-import { h, rowBtn } from './dom';
+import { h, iconBtn, rowBtn } from './dom';
 import { entryMenu } from './entry-menu';
 import { stCls, rowIcon, viewStatusLetter } from './file-icons';
 import { pathStageBtns } from './stage';
@@ -16,6 +17,16 @@ export const bookmarkBtn = (repo: RepoStatus, path: string, cls: string): HTMLEl
     { icon: 'star', title: t(on ? 'tipUnbookmark' : 'tipBookmark'), onclick: () => toggleBookmark(repo, path) },
     on ? 'bm-on' : cls,
   );
+};
+
+/** The repo's own folder has no row to carry a star: its button heads the list. */
+export const repoFolderBtn = (repo: RepoStatus): HTMLElement => {
+  const label = t('bookmarkRepoFolder');
+  const b = iconBtn({ icon: 'star', title: label, onclick: () => toggleBookmark(repo, REPO_FOLDER_BOOKMARK) });
+  b.classList.add('repo-folder-bm');
+  b.setAttribute('aria-pressed', String(isBookmarked(repo, REPO_FOLDER_BOOKMARK)));
+  b.append(label);
+  return b;
 };
 
 /** The diff button of a path that has a change: none for a folder or an unchanged file. */

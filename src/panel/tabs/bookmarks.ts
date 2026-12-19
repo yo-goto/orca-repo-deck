@@ -1,14 +1,19 @@
 import { type RepoStatus } from '../../protocol/protocol';
 
 import { bookmarksWithHits, filterDirs, refineBookmarks, type SortKey } from '../../core/panel/listquery';
-import { bookmarkViews, type BookmarkView } from '../../core/repo/bookmarks';
+import {
+  bookmarkViews,
+  isRepoFolderBookmarked,
+  REPO_FOLDER_BOOKMARK,
+  type BookmarkView,
+} from '../../core/repo/bookmarks';
 import { explorerFiles, folderStatusLetters, type ExplorerFile } from '../../core/repo/explorer';
-import { subtree, type TreeNode } from '../../core/repo/filetree';
+import { buildTree, subtree, type TreeNode } from '../../core/repo/filetree';
 
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
 import { h, iconBtn, muted } from '../dom';
 import { addEntryBtn, entryMenu, missingMenu } from '../entry-menu';
-import { bookmarkBtn, diffBtns, explorerRow } from '../explorer-row';
+import { bookmarkBtn, diffBtns, explorerRow, repoFolderBtn } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
 import { type DirLook, remoteView, treeNodes, treeCapped } from '../file-list';
 import { listTools, noMatch, searchScope } from '../list-tools';
@@ -32,20 +37,26 @@ export const viewBookmarks = (repo: RepoStatus): HTMLElement => {
     }),
   );
   if (list.length === 0) return muted(t('noBookmarks'));
+  const folderToggle = isRepoFolderBookmarked(list) && repoFolderBtn(repo);
   if (searchingContents('bookmarks'))
     return remoteView(S.tree, (tree) =>
       h(
         'div',
         { class: 'stack' },
         toggle,
+        folderToggle,
         contentView('bookmarks', repo, (hits) => bookmarkRows({ ...tabRows(repo), list, tree, hits })),
       ),
     );
   return remoteView(S.tree, (tree) => {
     const query = pathQuery('bookmarks');
     const items = bookmarkRows({ ...tabRows(repo), list, tree, hits: undefined });
-    const body = items.childNodes.length || !query.trim() ? items : noMatch('bookmarks');
-    return h('div', { class: 'stack' }, toggle, contentHint('bookmarks'), body, treeCapped(tree));
+    const nothing = (): HTMLElement => {
+      if (query.trim()) return noMatch('bookmarks');
+      return S.bookmarksChanged && isRepoFolderBookmarked(list) ? muted(t('noChangedBookmarks')) : items;
+    };
+    const body = items.childNodes.length ? items : nothing();
+    return h('div', { class: 'stack' }, toggle, contentHint('bookmarks'), folderToggle, body, treeCapped(tree));
   });
 };
 
@@ -118,6 +129,12 @@ export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }:
           ),
         ),
       ];
+    }
+    // The whole repo has no folder row of its own: what is in it is listed directly.
+    if (b.path === REPO_FOLDER_BOOKMARK) {
+      const dirs = S.bookmarksChanged ? [] : filterDirs(tree.dirs, query);
+      const nodes = treeNodes(buildTree(b.files, dirs), { scope, row: (f) => row(f), look });
+      return nodes.length || query.trim() ? nodes : [muted(t('noBookmarkedFiles'))];
     }
     const [file] = b.files;
     if (!b.dir && file) {

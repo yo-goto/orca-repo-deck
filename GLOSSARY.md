@@ -32,6 +32,13 @@ What the panel remembers of each workspace and brings back when it becomes activ
 **Worktree**:
 A git worktree, never an Orca workspace.
 
+**Repo bookmark**:
+The mark on a repo, set with the star on its repo row. It only picks the repo out in the Repositories pane: nothing is listed in Bookmarks.
+_Avoid_: favorite repo, pinned repo
+
+**Repo folder bookmark**:
+The folder bookmark of a repo's own folder, set with the button at the top of the Explorer tab. It covers every file of the repo, and is listed in Bookmarks without a folder line.
+
 **Folder group**:
 A folder between the root and some repos, shown as one level of the repo tree.
 _Avoid_: group, directory section
@@ -145,7 +152,7 @@ The `S` before the status letter of a file in the Explorer and Bookmarks tabs: i
 _Avoid_: staged badge
 
 **Bookmark filter**:
-The **Only bookmarked** toggle of the Changes tab: it lists the changes of bookmarked files and of files under bookmarked folders.
+An **Only bookmarked** toggle. In the Changes tab it lists the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it lists the repos that have a repo bookmark, not those with other bookmarks.
 _Avoid_: star filter
 
 **Shortened path**:

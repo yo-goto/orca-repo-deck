@@ -96,6 +96,8 @@ export type PanelState = {
   /** Repos with a fetch running (spinner on the row). */
   readonly fetching: ReadonlySet<string>;
   readonly onlyDirty: boolean;
+  readonly reposBookmarked: boolean;
+  readonly repoBookmarks: ReadonlySet<string>;
   readonly repoSearch: RepoSearch;
   readonly hidden: ReadonlySet<string>;
   readonly showHidden: boolean;
@@ -194,6 +196,8 @@ export const initialState: PanelState = {
   notice: '',
   fetching: new Set(),
   onlyDirty: false,
+  reposBookmarked: false,
+  repoBookmarks: new Set(),
   repoSearch: { type: 'closed' },
   hidden: new Set(),
   showHidden: false,
@@ -252,6 +256,7 @@ export const initialState: PanelState = {
 
 export type Pref =
   | 'onlyDirty'
+  | 'reposBookmarked'
   | 'repoView'
   | 'tab'
   | 'tabOrder'
@@ -269,7 +274,9 @@ export type Prefs = Partial<Pick<PanelState, Pref>>;
 type Startup = Pick<
   PanelState,
   | 'onlyDirty'
+  | 'reposBookmarked'
   | 'hidden'
+  | 'repoBookmarks'
   | 'skipSeen'
   | 'repoView'
   | 'fileView'
@@ -341,6 +348,7 @@ export type Msg =
   | { readonly type: 'section'; readonly key: string; readonly closed: boolean }
   | { readonly type: 'restoreScroll'; readonly scroll: number | undefined }
   | { readonly type: 'bookmark'; readonly repo: string; readonly path: string }
+  | { readonly type: 'repoBookmark'; readonly repo: string }
   | { readonly type: 'historyOpen'; readonly file: string; readonly notice: string }
   | { readonly type: 'historyLoaded'; readonly load: number; readonly commits: readonly FileCommit[]; readonly truncated: boolean; readonly notice: string }
   | { readonly type: 'historyFailed'; readonly load: number; readonly notice: string }
@@ -769,6 +777,8 @@ export const update = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, closed: withItem(s.closed, msg.key, msg.closed) };
     case 'restoreScroll':
       return { ...s, restoreScroll: msg.scroll };
+    case 'repoBookmark':
+      return { ...s, repoBookmarks: withItem(s.repoBookmarks, msg.repo, !s.repoBookmarks.has(msg.repo)) };
     case 'bookmark':
       return { ...s, bookmarks: toggleRepoBookmark(s.bookmarks, msg.repo, msg.path) };
     case 'historyOpen': {

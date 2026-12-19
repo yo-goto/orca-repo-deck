@@ -108,14 +108,22 @@ export const folderGroupRepos = (g: FolderGroup): readonly RepoStatus[] => [
   ...g.folderGroups.flatMap(folderGroupRepos),
 ];
 
-type RepoFilter = { readonly hidden: ReadonlySet<string>; readonly showHidden: boolean; readonly onlyDirty: boolean };
+type RepoFilter = {
+  readonly hidden: ReadonlySet<string>;
+  readonly showHidden: boolean;
+  readonly onlyDirty: boolean;
+  readonly reposBookmarked: boolean;
+  readonly repoBookmarks: ReadonlySet<string>;
+};
 
 export const shownRepos = (
   repos: readonly RepoStatus[],
-  { hidden, showHidden, onlyDirty }: RepoFilter,
+  { hidden, showHidden, onlyDirty, reposBookmarked, repoBookmarks }: RepoFilter,
 ): readonly RepoStatus[] => {
   return repos
-    .filter((r) => (showHidden || !hidden.has(r.path)) && (!onlyDirty || dirtyCount(r) > 0))
+    .filter((r) => showHidden || !hidden.has(r.path))
+    .filter((r) => !onlyDirty || dirtyCount(r) > 0)
+    .filter((r) => !reposBookmarked || repoBookmarks.has(r.path))
     .sort(byDirtyThenName);
 };
 

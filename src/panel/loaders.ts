@@ -2,7 +2,7 @@ import { CURRENT_BRANCH } from '../core/graph/layout';
 import { type SearchTab } from '../core/panel/listquery';
 import { PANE_KEYS } from '../core/panel/panes';
 import { loadsFor, type Load } from '../core/panel/selection';
-import { bookmarkedRepos } from '../core/repo/bookmarks';
+import { bookmarkedRepos, searchedPaths } from '../core/repo/bookmarks';
 
 import { coalesce, latest, pool } from './async';
 import { holdScroll, paneScroll, saveView, setPref } from './persist';
@@ -52,7 +52,8 @@ export const searchAllBookmarks = async (): Promise<void> => {
   const searches = Object.entries(S.repoGreps).map(([path, g]) => ({ path, ...g }));
   await pool(searches, CONTENTS_PARALLEL, async ({ path, load, query }) => {
     try {
-      const value = await req('repo.grep', { path, query, paths: S.bookmarks[path] ?? [] });
+      const paths = searchedPaths(S.bookmarks[path]);
+      const value = await req('repo.grep', { path, query, ...(paths ? { paths } : {}) });
       dispatch({ type: 'repoGrepLoaded', path, load, value });
     } catch (e) {
       dispatch({ type: 'repoGrepFailed', path, load, message: t('grepErr', { msg: msg(e) }) });
@@ -230,7 +231,7 @@ export const searchContents = async (tab: SearchTab): Promise<void> => {
   const g = S.grep[tab];
   if (path === undefined || !g || S.lastId === before) return;
   const { load, query } = g;
-  const paths = tab === 'bookmarks' ? S.bookmarks[path] : undefined;
+  const paths = tab === 'bookmarks' ? searchedPaths(S.bookmarks[path]) : undefined;
   try {
     const value = await req('repo.grep', { path, query, ...(paths ? { paths } : {}) });
     dispatch({ type: 'grepLoaded', tab, path, load, value });

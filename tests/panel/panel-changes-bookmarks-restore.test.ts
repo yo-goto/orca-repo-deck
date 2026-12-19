@@ -11,6 +11,6 @@ beforeAll(async () => {
 afterAll(() => panel.close());
 
 test('changes: the bookmark filter is kept for the next time', () => {
-  const toggle = panel.document.querySelector('button[aria-label="Only bookmarked"]');
+  const toggle = panel.document.querySelector('.pane-repo button[aria-label="Only bookmarked"]');
   assert.equal(toggle?.getAttribute('aria-pressed'), 'true');
 });

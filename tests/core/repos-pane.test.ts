@@ -35,6 +35,8 @@ const state = (over: Partial<ReposPaneState> = {}): ReposPaneState => ({
   hidden: new Set(),
   showHidden: false,
   onlyDirty: false,
+  reposBookmarked: false,
+  repoBookmarks: new Set(),
   repoView: 'flat',
   blocked: '',
   root: '/w',
@@ -179,6 +181,7 @@ test('the header buttons: skipped, hidden, changes filter and the view toggle', 
     skipped: { count: 2, open: true },
     hidden: { count: 1, active: false },
     onlyDirty: true,
+    reposBookmarked: false,
     repoView: 'tree',
     searchOpen: false,
   });
@@ -280,4 +283,24 @@ test('repos pane: an open search marks its button, and folders get keys of their
   assert.equal(view('').actions?.searchOpen, true);
   assert.deepEqual(keys(''), ['r:g']);
   assert.deepEqual(keys('a'), ['rs:g']);
+});
+
+test('only bookmarked combines with only with changes', () => {
+  const repos = [repo('starred-clean'), repo('starred-dirty', { unstaged: 1 }), repo('dirty', { unstaged: 1 })];
+  const repoBookmarks = new Set(['/w/starred-clean', '/w/starred-dirty']);
+  const view = (over: Partial<ReposPaneState>) => reposPaneView(state({ repos, repoBookmarks, ...over }), false);
+  const listed = (over: Partial<ReposPaneState>) => {
+    const { body } = view(over);
+    return body.type === 'flat' ? body.repos.map((r) => r.name) : body;
+  };
+  assert.deepEqual(listed({ reposBookmarked: true }), ['starred-dirty', 'starred-clean']);
+  assert.deepEqual(listed({ reposBookmarked: true, onlyDirty: true }), ['starred-dirty']);
+  assert.deepEqual(listed({ reposBookmarked: true, onlyDirty: true, hidden: new Set(['/w/starred-dirty']) }), {
+    type: 'no-bookmarked',
+    changedOnly: true,
+  });
+  assert.deepEqual(listed({ reposBookmarked: true, repoBookmarks: new Set() }), {
+    type: 'no-bookmarked',
+    changedOnly: false,
+  });
 });

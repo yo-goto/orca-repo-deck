@@ -7,7 +7,7 @@ import { allFiles, buildTree, type TreeNode } from '../../core/repo/filetree';
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
 import { h } from '../dom';
 import { addEntryBtn, entryMenu } from '../entry-menu';
-import { bookmarkBtn, explorerRow } from '../explorer-row';
+import { bookmarkBtn, explorerRow, repoFolderBtn } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
 import { type DirLook, remoteView, treeNodes, treeCapped } from '../file-list';
 import { listTools, noMatch, searchScope } from '../list-tools';
@@ -39,7 +39,13 @@ const foundTree =
 
 const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
   if (searchingContents('explorer'))
-    return h('div', { class: 'stack' }, listTools('explorer'), contentView('explorer', repo, foundTree(repo)));
+    return h(
+      'div',
+      { class: 'stack' },
+      listTools('explorer'),
+      repoFolderBtn(repo),
+      contentView('explorer', repo, foundTree(repo)),
+    );
   const files = explorerFiles(tree.paths, changedFiles());
   const statusLetters = folderStatusLetters(files);
   const query = pathQuery('explorer');
@@ -62,6 +68,7 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
     { class: 'stack' },
     listTools('explorer'),
     contentHint('explorer'),
+    repoFolderBtn(repo),
     shown.length || dirs.length || !query.trim()
       ? h(
           'div',
