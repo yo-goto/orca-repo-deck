@@ -17,10 +17,10 @@ import {
 } from '../../core/repo/changes';
 import { onDisk } from '../../core/repo/explorer';
 
-import { previewDiff, openDiff, openFile, noticeError, isBookmarked } from '../actions';
+import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
 import { confirmRow } from '../confirm';
 import { type Child, h, iconBtn, rowBtn, muted } from '../dom';
-import { bookmarkAction, finderAction } from '../entry-menu';
+import { bookmarkAction, finderAction, otherWayAction } from '../entry-menu';
 import { bookmarkBtn } from '../explorer-row';
 import { fileList, fileViewToggle, remoteView } from '../file-list';
 import { listTools, noMatch } from '../list-tools';
@@ -110,7 +110,7 @@ const bulkStageBtn = (repo: RepoStatus, files: readonly ChangedFile[], scope: 'f
 };
 
 const clickChanged = (repo: RepoStatus, f: ChangedFile): void => {
-  if (opensFile(f, S.clickOpens)) void openFile(repo, f);
+  if (opensFile(f, S.clickOpens)) void clickFile(repo, f);
   else showDiff(repo, f);
 };
 
@@ -118,7 +118,7 @@ const fileActions = (repo: RepoStatus, f: ChangedFile): Child[] => [
   isBookmarked(repo, f.path) && bookmarkBtn(repo, f.path, 'act-btn'),
   opensFile(f, S.clickOpens)
     ? rowBtn({ icon: 'diff', title: t('tipShowDiff'), onclick: () => showDiff(repo, f) }, 'act-btn')
-    : rowBtn({ icon: 'file', title: t('tipOpenFile'), onclick: () => void openFile(repo, f) }, 'act-btn'),
+    : rowBtn({ icon: 'file', title: t('tipOpenFile'), onclick: () => void clickFile(repo, f) }, 'act-btn'),
   discardable(f) &&
     rowBtn(
       { icon: 'undo', title: t('tipDiscard'), onclick: () => askDiscard(f), expanded: sameFile(S.discard, f) },
@@ -150,7 +150,8 @@ const fileMenu =
     );
     openRowMenu(e, f.path, {
       'open-file':
-        f.statusLetter === 'D' ? undefined : closing({ label: t('menuOpenFile') }, () => void openFile(repo, f)),
+        f.statusLetter === 'D' ? undefined : closing({ label: t('menuOpenFile') }, () => void clickFile(repo, f)),
+      'open-other': f.statusLetter === 'D' ? undefined : otherWayAction(repo, f.path),
       diff: closing({ label: t('menuDiff'), title: t('tipShowDiff') }, () => showDiff(repo, f)),
       'native-diff': closing(
         { label: t('menuNativeDiff'), title: t('tipNativeDiff') },

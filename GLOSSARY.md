@@ -121,6 +121,10 @@ The view of a markdown diff that shows both versions rendered, block by block, i
 **Block**:
 A top-level part of a markdown document (heading, paragraph, list, table, diagram), the unit the rendered diff pairs, marks and folds.
 
+**Rendered page**:
+An HTML file shown as a web page, in a browser tab of Orca, instead of its source. Chosen by the `htmlClick` setting or from the context menu (Open Rendered / Open Source).
+_Avoid_: HTML preview
+
 **Editor diff view**:
 The "Repo Deck Diff" choice beside Source in Orca's editor: the working-tree diff of the changed file that has the same contents as the open one.
 

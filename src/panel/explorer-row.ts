@@ -3,7 +3,7 @@ import { type RepoStatus } from '../protocol/protocol';
 import { diffTarget, stagedState } from '../core/repo/changes';
 import { agentRef, type ExplorerFile } from '../core/repo/explorer';
 
-import { isBookmarked, openFile, previewDiff, toggleBookmark } from './actions';
+import { isBookmarked, clickFile, previewDiff, toggleBookmark } from './actions';
 import { h, rowBtn } from './dom';
 import { entryMenu } from './entry-menu';
 import { stCls, rowIcon, viewStatusLetter } from './file-icons';
@@ -42,7 +42,7 @@ export const explorerRow = (repo: RepoStatus, f: ExplorerFile, withDir = false):
       class: 'row',
       'data-key': `file:${JSON.stringify([repo.path, f.path])}`,
       draggable: 'true',
-      onclick: () => void openFile(repo, f),
+      onclick: () => void clickFile(repo, f),
       oncontextmenu: entryMenu(repo, f.path),
       ondragstart: (e: DragEvent) => {
         if (!e.dataTransfer) return;

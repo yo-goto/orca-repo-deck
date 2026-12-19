@@ -4,12 +4,14 @@ import { type Key } from '../core/i18n/i18n';
 import { filterFiles } from '../core/panel/listquery';
 import { changesUnder, diffTarget, stageTargets } from '../core/repo/changes';
 import { entryKind, newEntryPath, targetDir, type NameProblem, type NewKind } from '../core/repo/newentry';
+import { isHtml } from '../core/repo/render';
 
 import {
   isBookmarked,
   openDiff,
   openFile,
   previewDiff,
+  renderFile,
   revealFile,
   revealInFinder,
   sendToAgent,
@@ -138,7 +140,16 @@ export const finderAction = (repo: RepoStatus, path: string): MenuAction =>
 export const bookmarkAction = (repo: RepoStatus, path: string): MenuAction =>
   closing({ label: t(isBookmarked(repo, path) ? 'menuUnbookmark' : 'menuBookmark') }, () => toggleBookmark(repo, path));
 
+/** For HTML, the way of opening that a click does not take. */
+export const otherWayAction = (repo: RepoStatus, path: string): MenuAction | undefined => {
+  if (!isHtml(path)) return undefined;
+  return S.rendersHtml
+    ? closing({ label: t('menuOpenSource') }, () => void openFile(repo, { path }))
+    : closing({ label: t('menuOpenRendered') }, () => void renderFile(repo, { path }));
+};
+
 const fileOnlyActions = (repo: RepoStatus, path: string, row: HTMLElement | undefined): RowActions => ({
+  'open-other': otherWayAction(repo, path),
   reveal: closing({ label: t('menuReveal'), title: t('tipReveal') }, () => void revealFile(repo, { path })),
   'send-to-agent':
     row &&

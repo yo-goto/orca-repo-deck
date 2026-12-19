@@ -132,4 +132,5 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'Editor diff view': "Chosen in Orca's editor, which the preview does not draw.",
   'Rendered diff': 'Shown in the Git Diff tab, which these images do not cover.',
   Block: 'A part of a rendered document, not of the panel.',
+  'Rendered page': "Shown in Orca's browser tab, which the preview does not draw.",
 };

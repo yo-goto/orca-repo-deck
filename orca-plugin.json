@@ -124,6 +124,15 @@
         "default": "diff"
       },
       {
+        "key": "htmlClick",
+        "title": "Click on an HTML file",
+        "description": "What opening an .html or .htm file from Explorer, Bookmarks or Changes does. Rendered shows the page in an Orca browser tab, where its scripts run. The context menu of the file offers the other way. A line found by a content search always opens the source. Takes effect when the panel is shown again.",
+        "type": "string",
+        "enum": ["source", "render"],
+        "enumLabels": ["Open the source", "Open the rendered page"],
+        "default": "source"
+      },
+      {
         "key": "diffTabs",
         "title": "Diff tabs",
         "description": "Which tab a Git Diff opens in. One tab per file name keeps each diff you opened, and the tab says which file it shows. One shared tab replaces its contents on each click, like a preview tab, so looking through many files does not pile up tabs. Does not affect Orca's native diff or opening a file. Applies to diffs opened after the change.",

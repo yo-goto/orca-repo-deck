@@ -63,6 +63,11 @@ declare module 'orca' {
       input: { repoPath: string; file: string };
       output: OpenOutcome;
     };
+    /** Opens an HTML file of the repo rendered, in a browser tab of its workspace. */
+    'file.render': {
+      input: { repoPath: string; file: string };
+      output: OpenOutcome;
+    };
     'file.reveal': {
       input: { repoPath: string; file: string };
       output: OpenOutcome;

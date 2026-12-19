@@ -75,16 +75,21 @@ test('parseViewSettings: unknown values fall back to the defaults', () => {
     prEnabled: true,
     changesLayout: 'vscode',
     clickOpens: false,
+    rendersHtml: false,
     fileIcons: false,
     bookmarkPathDisplay: 'start',
   });
-  assert.deepEqual(parseViewSettings({ changesLayout: 'split', changesClick: 'open', fileIcons: 'material' }), {
-    prEnabled: true,
-    changesLayout: 'split',
-    clickOpens: true,
-    fileIcons: true,
-    bookmarkPathDisplay: 'start',
-  });
+  assert.deepEqual(
+    parseViewSettings({ changesLayout: 'split', changesClick: 'open', htmlClick: 'render', fileIcons: 'material' }),
+    {
+      prEnabled: true,
+      changesLayout: 'split',
+      clickOpens: true,
+      rendersHtml: true,
+      fileIcons: true,
+      bookmarkPathDisplay: 'start',
+    },
+  );
 });
 
 test('parsePrefs: reopens the Bookmarks tab', () => {

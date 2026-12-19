@@ -59,6 +59,7 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
       prEnabled: fc.boolean(),
       changesLayout: fc.constantFrom('vscode' as const, 'split' as const),
       clickOpens: fc.boolean(),
+      rendersHtml: fc.boolean(),
       fileIcons: fc.boolean(),
       bookmarkPathDisplay: fc.constantFrom('start' as const, 'middle' as const),
     })
