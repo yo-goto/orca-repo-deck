@@ -42,13 +42,14 @@ The plugin does not manage worktrees. It reads repositories straight from disk.
 ## Features
 
 The panel has a header and up to three panes: **Repositories**, **Details** (the selected repository,
-with the Explorer, Bookmarks, Changes, Branches and Graph tabs) and **Commit** (the commit picked in the
+with the Explorer, Bookmarks, Changes, Branches, Graph and Pull request tabs) and **Commit** (the commit picked in the
 graph).
 
 - **Repositories**: search, filter, hide and bookmark them, with a summary in Orca's status bar.
 - **Changes and commits**: stage, unstage and discard, commit, and undo the last commit.
 - **Diffs**: side by side or in one column, in an editor tab, also beside the source you are editing.
 - **History and branches**: commit graph, file history, and a branch switch that is never forced.
+- **Pull request**: the description, checks, commits and files of the current branch's GitHub pull request.
 - **Files**: explorer and bookmarks, search by path or contents, and sending a file to an agent.
 
 [Features and settings](docs/features.md) describes each of them.
@@ -90,6 +91,9 @@ Reading is all the panel does on its own, apart from temporary diff files (see
 [Security notes](docs/security.md#security-notes)). Your repositories change only through **Switch**, **Fetch**,
 **Stage**, **Unstage**, **Discard**, **Commit**, **Undo Commit**, **New File**, **New Folder** and
 **Delete**.
+
+The **Pull request** tab reads GitHub with your `gh` login. The only thing it writes there is the
+**Viewed** mark of a file, when you click it (see [GitHub access](docs/security.md#github-access)).
 
 - The plugin runs as a `trusted-worker`, with your user's access.
 - Only the repository at the active workspace folder and the **Trusted folders** are scanned (see [How repositories are found](docs/security.md#how-repositories-are-found)).
