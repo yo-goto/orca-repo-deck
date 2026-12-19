@@ -1,7 +1,6 @@
 import type { RepoStatus } from '../../protocol/protocol';
 
 import type { Key } from '../i18n/i18n';
-import type { Bookmarks } from '../repo/bookmarks';
 import { emptyReason, folderGroupRepos, lastSegment, repoTree, shownRepos, type FolderGroup } from '../repo/repotree';
 import { dirtyCount } from '../repo/summary';
 
@@ -23,7 +22,7 @@ export type ReposPaneState = SkippedNotice & {
   readonly showHidden: boolean;
   readonly onlyDirty: boolean;
   readonly reposBookmarked: boolean;
-  readonly bookmarks: Bookmarks;
+  readonly repoBookmarks: ReadonlySet<string>;
   readonly repoView: ListView;
   readonly blocked: string;
   readonly root: string;

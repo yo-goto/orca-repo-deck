@@ -492,8 +492,14 @@ export const SCENARIOS = {
     handlers: base(REPOS),
   },
   'repo-bookmarks': {
-    title: 'A whole repo bookmarked',
+    title: 'The repo folder bookmarked',
     storage: selected('api', 'bookmarks', { bookmarks: { [`${ROOT}/api`]: ['/'] } }),
+    settings: {},
+    handlers: base(REPOS),
+  },
+  'repo-folder-bookmark-button': {
+    title: 'Explorer with the repo folder bookmarked',
+    storage: selected('api', 'explorer', { bookmarks: { [`${ROOT}/api`]: ['/'] } }),
     settings: {},
     handlers: base(REPOS),
   },
@@ -501,7 +507,7 @@ export const SCENARIOS = {
     title: 'Repositories narrowed to the bookmarked repos',
     storage: selected('api', 'changes', {
       reposBookmarked: true,
-      bookmarks: { [`${ROOT}/api`]: ['/'], [`${ROOT}/packages/ui`]: ['/'] },
+      repoBookmarks: [`${ROOT}/api`, `${ROOT}/packages/ui`],
     }),
     settings: {},
     handlers: base(REPOS),

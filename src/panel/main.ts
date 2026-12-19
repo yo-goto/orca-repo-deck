@@ -79,12 +79,13 @@ const shownChanged = async (shown: boolean): Promise<void> => {
 
 // startup: saved preferences, first load, events, auto-refresh
 void (async () => {
-  const { hidden, skipSeen, selected, scroll, reposScroll, closed, ...prefs } = parsePrefs(
+  const { hidden, repoBookmarks, skipSeen, selected, scroll, reposScroll, closed, ...prefs } = parsePrefs(
     await read(
       (k) => orca.storage.get(k),
       [
         'onlyDirty',
         'reposBookmarked',
+        'repoBookmarks',
         'hidden',
         'skipSeen',
         'repoView',
@@ -111,6 +112,7 @@ void (async () => {
       ...prefs,
       ...viewSettings,
       hidden: new Set(hidden),
+      repoBookmarks: new Set(repoBookmarks),
       skipSeen: new Set(skipSeen),
       closed: new Set(closed),
       workspaces,

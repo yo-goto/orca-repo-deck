@@ -97,7 +97,8 @@ test('panel: nested repo rows are drawn under the parent row and hiding the pare
 });
 
 const press = (label: string) => panel.click(panel.document.querySelector(`.pane-repos button[aria-label="${label}"]`));
-const starOf = (name: string): Element | null => row(name)?.querySelector('button[aria-label*="ookmark"]') ?? null;
+const starOf = (name: string): Element | null =>
+  row(name)?.querySelector('button[aria-label*="repo bookmark"], button[aria-label="Bookmark this repo"]') ?? null;
 const names = (): string[] => all('.pane-repos .row.repo .fname').map((e) => e.textContent ?? '');
 
 const openFolderGroups = (): void => {
@@ -120,7 +121,7 @@ const reset = async (): Promise<void> => {
   const filter = (label: string) => panel.document.querySelector(`.pane-repos button[aria-label="${label}"]`);
   for (const label of ['Only bookmarked', 'Only with changes'])
     if (filter(label)?.getAttribute('aria-pressed') === 'true') await panel.click(filter(label));
-  const marked = () => panel.document.querySelector('.pane-repos button[aria-label="Remove the bookmark"]');
+  const marked = () => panel.document.querySelector('.pane-repos button[aria-label="Remove the repo bookmark"]');
   while (marked() !== null) await panel.click(marked());
 };
 

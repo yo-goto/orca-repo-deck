@@ -61,9 +61,7 @@ const states: fc.Arbitrary<ReposPaneState> = repoNames
       showHidden: fc.boolean(),
       onlyDirty: fc.boolean(),
       reposBookmarked: fc.boolean(),
-      bookmarks: fc
-        .subarray(names.map((n) => `/w/${n}`))
-        .map((p) => Object.fromEntries(p.map((path, i) => [path, i % 2 ? ['/'] : ['README.md']]))),
+      repoBookmarks: fc.subarray(names.map((n) => `/w/${n}`)).map((p) => new Set(p)),
       repoView: fc.constantFrom('flat', 'tree'),
       blocked: fc.constantFrom('', 'no-trusted-dirs', 'root-untrusted'),
       root: fc.constantFrom('', '/w', '/home/me/code'),
@@ -193,14 +191,14 @@ test('invariant: repos-pane-search-only-narrows: a search shows a part of the li
   );
 });
 
-test('invariant: repos-pane-bookmarked-only-narrows: the bookmark filter keeps just the repos bookmarked as a whole', () => {
+test('invariant: repos-pane-bookmarked-only-narrows: the bookmark filter keeps just the repos that have a repo bookmark', () => {
   fc.assert(
     fc.property(states, (s) => {
       const paths = (reposBookmarked: boolean): readonly string[] =>
         shownRepos(s.repos, { ...s, reposBookmarked }).map((r) => r.path);
       assert.deepEqual(
         paths(true),
-        paths(false).filter((p) => s.bookmarks[p]?.includes('/') === true),
+        paths(false).filter((p) => s.repoBookmarks.has(p)),
       );
     }),
   );

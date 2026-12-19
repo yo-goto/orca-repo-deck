@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { bookmarkedRepos, bookmarkViews, REPO_BOOKMARK } from '../../src/core/repo/bookmarks';
+import { bookmarkedRepos, bookmarkViews, REPO_FOLDER_BOOKMARK } from '../../src/core/repo/bookmarks';
 
 const path = fc.constantFrom('/a', '/b', '/c', '/d');
 const repos = fc.uniqueArray(path).map((paths) => paths.map((p) => ({ path: p })));
@@ -22,12 +22,12 @@ test('invariant: all-bookmarks-keep-list-order: bookmarkedRepos keeps the order 
   );
 });
 
-test('invariant: repo-bookmark-lists-each-file-once: a repo bookmark lists every file once, whatever else is saved', () => {
+test('invariant: repo-folder-bookmark-lists-each-file-once: a repo folder bookmark lists every file once, whatever else is saved', () => {
   const file = fc.constantFrom('a', 'b/c', 'b/d', '.e', 'f g/h');
   fc.assert(
     fc.property(fc.uniqueArray(file), fc.subarray(['a', 'b/', 'gone']), (paths, others) => {
       const views = bookmarkViews(
-        [...others, REPO_BOOKMARK],
+        [...others, REPO_FOLDER_BOOKMARK],
         { files: paths.map((path) => ({ path, statusLetter: undefined })) },
         false,
       );

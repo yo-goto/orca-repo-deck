@@ -26,7 +26,13 @@ beforeAll(async () => {
 beforeEach(async () => {
   if (onlyChanged()?.getAttribute('aria-pressed') === 'true') await panel.click(onlyChanged());
   if (allView()) await toggleAll();
-  const marked = () => panel.document.querySelector('.pane-repos button[aria-label="Remove the bookmark"]');
+  await panel.pick('api');
+  await openTab('Explorer');
+  if (folderButton()?.getAttribute('aria-pressed') === 'true') await panel.click(folderButton());
+  await panel.pick('web');
+  await openTab('Explorer');
+  if (folderButton()?.getAttribute('aria-pressed') === 'true') await panel.click(folderButton());
+  const marked = () => find('.pane-repos button[aria-label="Remove the repo bookmark"]');
   while (marked() !== null) await panel.click(marked());
   await panel.pick('api');
   panel.calls.length = 0;
@@ -37,7 +43,16 @@ const find = (selector: string): Element | null => panel.document.querySelector(
 const repoRow = (name: string): Element | undefined =>
   [...panel.document.querySelectorAll('.row.repo')].find((r) => r.querySelector('.fname')?.textContent === name);
 const repoStar = (name: string): Element | null =>
-  repoRow(name)?.querySelector('button[aria-label*="ookmark"]') ?? null;
+  repoRow(name)?.querySelector(
+    'button[aria-label="Bookmark this repo"], button[aria-label="Remove the repo bookmark"]',
+  ) ?? null;
+const folderButton = (): Element | null => find('.pane-repo .repo-folder-bm');
+/** Picks the repo and turns its folder bookmark on or off, from the Explorer. */
+const pressFolderButton = async (name: string): Promise<void> => {
+  await panel.pick(name);
+  await openTab('Explorer');
+  await panel.click(folderButton());
+};
 const body = (): Element => find('.pane-repo > .pane-body')!;
 const allView = (): Element | null => find('.all-bookmarks-body');
 const toggleAll = () => panel.click(find('button[aria-label="Bookmarks of all repos"]'));
@@ -50,21 +65,30 @@ const fileNames = (root: Element): string[] =>
 const folders = (root: Element): string[] =>
   [...root.querySelectorAll('details.dir > summary .stitle')].map((e) => e.textContent ?? '');
 
-test('panel: the star on a repo row bookmarks the whole repo and survives a reload', async () => {
-  await panel.click(repoStar('api'));
+test('panel: the button of the Explorer bookmarks the repo folder and survives a reload', async () => {
+  await pressFolderButton('api');
   assert.deepEqual(panel.storage.get('bookmarks'), { [API]: ['/'] });
-  assert.equal(repoStar('api')?.classList.contains('bm-on'), true);
   Object.assign(SCENARIOS.changes.storage, Object.fromEntries(panel.storage));
   const first = panel;
   panel = await mount();
   await first.close();
-  assert.equal(repoStar('api')?.classList.contains('bm-on'), true);
-  await panel.click(repoStar('api'));
+  assert.equal(folderButton()?.getAttribute('aria-pressed'), 'true');
+  await panel.click(folderButton());
   assert.deepEqual(panel.storage.get('bookmarks'), {});
 });
 
-test('panel: a bookmarked repo lists its files without a root folder row', async () => {
+test('panel: a repo bookmark adds nothing to the Bookmarks lists', async () => {
   await panel.click(repoStar('api'));
+  assert.deepEqual(panel.storage.get('repoBookmarks'), [API]);
+  assert.deepEqual(panel.storage.get('bookmarks'), {});
+  await openTab('Bookmarks');
+  assert.deepEqual(fileNames(body()), []);
+  await toggleAll();
+  assert.equal(find('.all-bookmarks-lead .cnt')?.textContent, '0');
+});
+
+test('panel: a bookmarked repo folder lists its files without a root folder row', async () => {
+  await pressFolderButton('api');
   await openTab('Bookmarks');
   assert.deepEqual(folders(body()), ['docs', 'src']);
   assert.deepEqual(fileNames(body()), ['README.md']);
@@ -74,17 +98,17 @@ test('panel: a bookmarked repo lists its files without a root folder row', async
   assert.equal(find('.all-bookmarks-lead .cnt')?.textContent, '1');
 });
 
-test('panel: a file created after the repo was bookmarked is listed', async () => {
-  await panel.click(repoStar('api'));
+test('panel: a file created after the repo folder was bookmarked is listed', async () => {
+  await pressFolderButton('api');
   await openTab('Bookmarks');
   tree = [...tree, 'CHANGELOG.md'];
   await panel.click(find('button[aria-label="Refresh all repos"]'));
   assert.ok(fileNames(body()).includes('CHANGELOG.md'));
 });
 
-test('panel: only with changes narrows a bookmarked repo to its changes', async () => {
-  await panel.click(repoStar('api'));
-  await panel.click(repoStar('web'));
+test('panel: only with changes narrows a bookmarked repo folder to its changes', async () => {
+  await pressFolderButton('web');
+  await pressFolderButton('api');
   await openTab('Bookmarks');
   await panel.click(onlyChanged());
   assert.deepEqual(fileNames(body()), ['session.ts']);
@@ -96,8 +120,8 @@ test('panel: only with changes narrows a bookmarked repo to its changes', async 
   assert.deepEqual(headings, ['api']);
 });
 
-test('panel: a content search of a bookmarked repo searches the whole repo', async () => {
-  await panel.click(repoStar('api'));
+test('panel: a content search of a bookmarked repo folder searches the whole repo', async () => {
+  await pressFolderButton('api');
   await openTab('Bookmarks');
   await panel.click(find('.pane-repo button[aria-label*="ontents"]'));
   await panel.type(find('#q-bookmarks'), 'token');

@@ -3,7 +3,6 @@ import type { RepoStatus } from '../../protocol/protocol';
 import { groupBy } from '../group';
 import type { SemanticStatus } from '../status';
 
-import { isRepoBookmarked, type Bookmarks } from './bookmarks';
 import { dirtyCount } from './summary';
 
 export type FolderGroup = {
@@ -114,17 +113,17 @@ type RepoFilter = {
   readonly showHidden: boolean;
   readonly onlyDirty: boolean;
   readonly reposBookmarked: boolean;
-  readonly bookmarks: Bookmarks;
+  readonly repoBookmarks: ReadonlySet<string>;
 };
 
 export const shownRepos = (
   repos: readonly RepoStatus[],
-  { hidden, showHidden, onlyDirty, reposBookmarked, bookmarks }: RepoFilter,
+  { hidden, showHidden, onlyDirty, reposBookmarked, repoBookmarks }: RepoFilter,
 ): readonly RepoStatus[] => {
   return repos
     .filter((r) => showHidden || !hidden.has(r.path))
     .filter((r) => !onlyDirty || dirtyCount(r) > 0)
-    .filter((r) => !reposBookmarked || isRepoBookmarked(bookmarks[r.path]))
+    .filter((r) => !reposBookmarked || repoBookmarks.has(r.path))
     .sort(byDirtyThenName);
 };
 
