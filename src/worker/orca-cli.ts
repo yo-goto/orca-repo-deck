@@ -1,5 +1,8 @@
-import type { ChangeGroup } from '../protocol/protocol';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import type { ChangeGroup, OpenOutcome } from '../protocol/protocol';
+
+import { openTabs } from '../core/repo/render';
 import { isRecord } from '../core/unknown';
 
 import { findBinary } from './binary';
@@ -26,6 +29,42 @@ export const nativeDiff = async (
     return isRecord(parsed) && isRecord(parsed.result) && parsed.result.opened === true ? 'ok' : undefined;
   } catch {
     return undefined;
+  }
+};
+
+const orcaJson = async (bin: string, args: string[]): Promise<unknown> => {
+  const { stdout } = await run(bin, [...args, '--json'], { timeout: 15_000 });
+  return JSON.parse(stdout);
+};
+
+const showsFile = (url: string, file: string): boolean => url.startsWith('file:') && fileURLToPath(url) === file;
+
+/**
+ * Shows `file` rendered in a browser tab of the workspace: the tab already on it, reloaded (a browser tab
+ * does not follow changes of the file), otherwise a new one.
+ */
+export const renderedTab = async (workspaceId: string, file: string): Promise<OpenOutcome> => {
+  const bin = await orcaBin();
+  if (bin === undefined) return { opened: false, reason: 'no-orca-cli' };
+  const where = ['--worktree', `id:${workspaceId}`];
+  const url = pathToFileURL(file).href;
+  const listed = await orcaJson(bin, ['tab', 'list', ...where]).catch(() => undefined);
+  const tab = openTabs(listed).find((t) => showsFile(t.url, file));
+  if (tab) {
+    try {
+      // Switch first: a tab that was never shown is not loaded and cannot navigate.
+      await orcaJson(bin, ['tab', 'switch', '--page', tab.pageId, '--focus', ...where]);
+      await orcaJson(bin, ['goto', '--page', tab.pageId, '--url', url, ...where]);
+      return { opened: true };
+    } catch {
+      // Closed since the listing, or unreachable: a new tab below.
+    }
+  }
+  try {
+    await orcaJson(bin, ['tab', 'create', '--url', url, '--focus', ...where]);
+    return { opened: true };
+  } catch {
+    return { opened: false, reason: 'render-failed' };
   }
 };
 

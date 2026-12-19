@@ -2,6 +2,7 @@ import { type ChangeGroup, type OpenOutcome, type RepoStatus } from '../protocol
 
 import { type Key } from '../core/i18n/i18n';
 import { agentChoice, openOutcomeNotice } from '../core/panel/present';
+import { opensRendered } from '../core/repo/render';
 
 import { showAgentMenu } from './menu';
 import { call } from './rpc';
@@ -47,6 +48,13 @@ const reportOpen = async (pending: Promise<OpenOutcome | undefined>, repoPath: s
 
 export const openFile = (repo: RepoStatus, f: FileRef): Promise<void> =>
   reportOpen(call('file.open', { repoPath: repo.path, file: f.path }, { label: t('lblOpenFile') }), repo.path);
+
+export const renderFile = (repo: RepoStatus, f: FileRef): Promise<void> =>
+  reportOpen(call('file.render', { repoPath: repo.path, file: f.path }, { label: t('lblOpenFile') }), repo.path);
+
+/** Opens a file the way a click does: HTML may be set to open rendered. */
+export const clickFile = (repo: RepoStatus, f: FileRef): Promise<void> =>
+  opensRendered(f.path, S.rendersHtml) ? renderFile(repo, f) : openFile(repo, f);
 
 export const revealFile = (repo: RepoStatus, f: FileRef): Promise<void> =>
   reportOpen(call('file.reveal', { repoPath: repo.path, file: f.path }, { label: t('lblReveal') }), repo.path);

@@ -6,6 +6,8 @@ const en = {
   // worker -> reasons why opening in a workspace was refused
   reasonNoWorkspace: 'No Orca workspace registered for {path}',
   reasonPreviewUnsafe: '.repo-deck is a symlink or not a folder: preview refused',
+  reasonNoOrcaCli: 'The orca command was not found: cannot open a browser tab',
+  reasonRenderFailed: 'Orca could not open a browser tab for this file',
   sourceWorkspace: 'active workspace: {name}',
   sourceSetting: 'rootDir setting',
   noTrustedDirs: 'Nothing is scanned until you set Trusted folders in the plugin settings.',
@@ -188,6 +190,8 @@ const en = {
   menuHistory: 'File History',
   menuCloseHistory: 'Close File History',
   menuReveal: 'Reveal in Explorer',
+  menuOpenRendered: 'Open Rendered',
+  menuOpenSource: 'Open Source',
   menuRevealInFinder: 'Reveal in Finder',
   finderUnavailable: 'Revealing in Finder is only available on macOS',
   menuStage: 'Stage',

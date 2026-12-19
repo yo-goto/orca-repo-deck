@@ -173,6 +173,7 @@ graph).
 | `rootDir` | Absolute path of a folder searched for git repositories (fallback only, must be inside a trusted folder). |
 | `changesLayout` | Sections of the Changes tab: `vscode` (default, Staged and Changes, with untracked files under Changes as in VS Code) or `split` (Staged, Changes and Untracked). |
 | `changesClick` | What clicking a file in the Changes tab does: `diff` (default) or `open`. Deleted files always show the diff. |
+| `htmlClick` | How an `.html` / `.htm` file opens from Explorer, Bookmarks and Changes: `source` (default) or `render`, a browser tab of Orca where the scripts of the page run. The context menu offers the other way. |
 | `diffTabs` | Which tab a diff opens in: `per-file` (default, `<file name>.gitdiff`) or `single` (one shared `preview.gitdiff` tab, replaced on each click). Orca's native diff and opening a file are not affected. |
 | `diffLayout` | Layout of the Git Diff tab when it opens: `auto` (default, side by side when the tab is at least `diffSplitMinWidth` wide, one column otherwise), `split` or `unified`. The **Split** / **Unified** buttons in the tab header switch the open tab. |
 | `diffSplitMinWidth` | Narrowest tab width in pixels that still shows the split layout with `diffLayout` = `auto` (200-4000, default 800). |
@@ -183,7 +184,7 @@ graph).
 ## Known limitations
 
 - The interface is English only (`src/core/i18n/i18n.ts`).
-- A change of `changesLayout`, `changesClick`, `fileIcons` or `bookmarkPathDisplay` applies when the panel is shown again
+- A change of `changesLayout`, `changesClick`, `htmlClick`, `fileIcons` or `bookmarkPathDisplay` applies when the panel is shown again
   (pick another sidebar tab and come back).
 - The active workspace is found by the id Orca reports. Without it (older Orca), workspaces with the same name and branch are ambiguous when mapping the active workspace to a folder.
 - Diffs larger than 400 KB are truncated.

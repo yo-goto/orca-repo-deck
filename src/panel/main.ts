@@ -35,7 +35,7 @@ const readViewSettings = async (): Promise<ViewSettings> =>
   parseViewSettings(
     await read(
       (k) => orca.settings.get(k),
-      ['pullRequests', 'changesLayout', 'changesClick', 'fileIcons', 'bookmarkPathDisplay'],
+      ['pullRequests', 'changesLayout', 'changesClick', 'htmlClick', 'fileIcons', 'bookmarkPathDisplay'],
     ),
   );
 

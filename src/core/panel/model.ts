@@ -134,6 +134,7 @@ export type PanelState = {
   readonly grep: Readonly<Record<SearchTab, ContentSearch | undefined>>;
   readonly changesLayout: ChangesLayout;
   readonly clickOpens: boolean;
+  readonly rendersHtml: boolean;
   readonly prEnabled: boolean;
   readonly fileIcons: boolean;
   readonly bookmarkPathDisplay: PathDisplay;
@@ -227,6 +228,7 @@ export const initialState: PanelState = {
   grep: { explorer: undefined, bookmarks: undefined },
   changesLayout: 'vscode',
   clickOpens: false,
+  rendersHtml: false,
   prEnabled: true,
   fileIcons: false,
   bookmarkPathDisplay: 'start',
@@ -284,6 +286,7 @@ type Startup = Pick<
   | 'closed'
   | 'changesLayout'
   | 'clickOpens'
+  | 'rendersHtml'
   | 'prEnabled'
   | 'fileIcons'
   | 'bookmarkPathDisplay'

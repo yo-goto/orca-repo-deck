@@ -6,12 +6,13 @@ import type { OpenOutcome, WriteOutcome } from '../../protocol/protocol';
 import { t } from '../../core/i18n/i18n';
 import { agentRef } from '../../core/repo/explorer';
 import { newEntryPath } from '../../core/repo/newentry';
+import { isHtml } from '../../core/repo/render';
 import { errorMessage } from '../../core/unknown';
 
 import { assertRel, commitDiffArgs, diffArgs } from '../args';
 import { cappedDiff } from '../git';
 import { fsIO, io, operationOptions } from '../operations';
-import { nativeDiff } from '../orca-cli';
+import { nativeDiff, renderedTab } from '../orca-cli';
 import { assertInside } from '../paths';
 import { showPreview } from '../preview';
 import { system } from '../system';
@@ -39,6 +40,17 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
       ),
     );
     return { opened: true };
+  });
+
+  registry.handle('file.render', async ({ repoPath, file }): Promise<OpenOutcome> => {
+    await assertRepo(repoPath);
+    assertRel(file);
+    if (!isHtml(file)) throw new Error('not an HTML file');
+    // The page runs its scripts: never one that a link leads to outside the repository.
+    await assertInside(repoPath, file);
+    const m = await showWorkspace(orca, repoPath);
+    if (!m) return { opened: false, reason: 'no-workspace' };
+    return renderedTab(m.ws.id, join(repoPath, file));
   });
 
   registry.handle('file.reveal', async ({ repoPath, file }): Promise<OpenOutcome> => {

@@ -40,6 +40,7 @@ export type ViewSettings = {
   readonly prEnabled: boolean;
   readonly changesLayout: ChangesLayout;
   readonly clickOpens: boolean;
+  readonly rendersHtml: boolean;
   readonly fileIcons: boolean;
   readonly bookmarkPathDisplay: PathDisplay;
 };
@@ -101,6 +102,7 @@ export const parseViewSettings = (raw: Readonly<Record<string, unknown>>): ViewS
     prEnabled: raw.pullRequests !== 'off',
     changesLayout: raw.changesLayout === 'split' ? 'split' : 'vscode',
     clickOpens: raw.changesClick === 'open',
+    rendersHtml: raw.htmlClick === 'render',
     fileIcons: raw.fileIcons === 'material',
     bookmarkPathDisplay: PATH_DISPLAYS.find((d) => d === raw.bookmarkPathDisplay) ?? 'start',
   };

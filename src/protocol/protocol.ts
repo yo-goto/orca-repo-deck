@@ -66,7 +66,7 @@ export type FetchResult = {
 };
 
 /** Why opening in the workspace failed (the panel turns it into text). */
-export type OpenFailure = 'no-workspace' | 'preview-dir-unsafe';
+export type OpenFailure = 'no-workspace' | 'preview-dir-unsafe' | 'no-orca-cli' | 'render-failed';
 
 // oxfmt-ignore
 export type OpenOutcome =
