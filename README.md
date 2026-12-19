@@ -6,6 +6,10 @@ Orca's Source Control shows one repository at a time. Repo Deck shows them all, 
 panel of [Orca](https://github.com/stablyai/orca). It is for a project folder that holds several
 repositories with no common `.git` (for example `project/api`, `project/web`, `project/docs`).
 
+> [!NOTE]
+> **Alpha:** Repo Deck is still changing. Features, settings and the look of the panel may change
+> between releases.
+
 ![Repo Deck listing five repositories with their branches and change counts, above the staged and unstaged files of one of them](assets/screenshot-changes.png)
 
 - **See the whole deck**: changes, ahead/behind, branch and stash of every repository, grouped by
@@ -15,8 +19,11 @@ repositories with no common `.git` (for example `project/api`, `project/web`, `p
 - **Play it safe**: only the workspace and the folders you trust are scanned, repositories whose own
   config can run commands are skipped, and the panel discards or deletes nothing without asking.
 
-> Derived from [gino8080/orca-git-overview](https://github.com/gino8080/orca-git-overview), with
-> hardening (see [Security](#security)).
+> [!NOTE]
+> **Origin:** Repo Deck started as a fork of
+> [orca-git-overview](https://github.com/gino8080/orca-git-overview) by
+> [gino8080](https://github.com/gino8080) and builds on its design and code, with thanks. It has since
+> gained [security hardening](#security) and features of its own, and is now developed separately.
 
 ## When to use it
 
