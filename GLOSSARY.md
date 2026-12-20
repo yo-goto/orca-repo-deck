@@ -128,6 +128,9 @@ The view of a diff that shows both versions rendered instead of their lines: a m
 **Block**:
 A top-level part of a markdown document (heading, paragraph, list, table, diagram), the unit the rendered diff pairs, marks and folds.
 
+**Enlarged view**:
+A diagram or an image of the rendered diff shown over the whole tab, opened by clicking it or pressing Enter on it. It has two sizes and, for a picture both versions have, switches between before and after.
+
 **Rendered page**:
 An HTML file shown as a web page, in a browser tab of Orca, instead of its source. Chosen by the `htmlClick` setting or from the context menu (Open Rendered / Open Source).
 _Avoid_: HTML preview

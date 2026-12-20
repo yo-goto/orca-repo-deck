@@ -4,6 +4,8 @@ import type { DiffPayload } from '../core/diff/diff';
 import { versionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
+import { markZoomable, zoomOnActivate } from './zoom';
+
 export const IMAGE_CSS = `
 .img-diff { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:12px; padding:8px 12px; align-items:start }
 .img-diff.stacked { grid-template-columns:minmax(0, 1fr) }
@@ -43,7 +45,9 @@ export const imageDiff = (p: DiffPayload, stacked: boolean): HTMLElement => {
     const caption = document.createElement('figcaption');
     caption.textContent = t(side === 'before' ? 'diffImageBefore' : 'diffImageAfter');
     figure.append(caption, picture(p, side));
+    markZoomable(figure);
     doc.append(figure);
   }
+  zoomOnActivate(doc);
   return doc;
 };
