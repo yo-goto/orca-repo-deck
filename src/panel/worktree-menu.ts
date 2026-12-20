@@ -49,6 +49,8 @@ export const confirmRemoveWorktree = (repo: ReadableRepo, popup: Popup): void =>
       await refresh();
     } catch (e) {
       err.textContent = msg(e);
+      // The worktree may already be gone: only the answer failed.
+      await refresh();
     } finally {
       submit.disabled = false;
       cancel.disabled = false;

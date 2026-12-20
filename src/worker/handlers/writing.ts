@@ -54,10 +54,8 @@ export const registerWriting = ({ registry }: HandlerContext): void => {
       return { ok: false, error: gitErrorLine(errorMessage(e)) };
     }
     const { branch, others } = plan.value;
-    return {
-      ok: true,
-      branch: deleteBranch && branch !== undefined ? await deleteMergedBranch(branch, others) : undefined,
-    };
+    if (!deleteBranch || branch === undefined) return { ok: true };
+    return { ok: true, branch: await deleteMergedBranch(branch, others) };
   });
 
   registry.handle('repo.fetch', async ({ path }): Promise<WriteOutcome> => {
