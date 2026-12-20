@@ -101,14 +101,16 @@ accepted. It runs when you use the tab, not in the background.
 - A description opened with **Open full text** is written to `.repo-deck/` (see below).
 - Set `pullRequests` back to `off` to hide the tab and stop running `gh`.
 
-### Temporary diff files
+### Temporary preview files
 
-- They are written to `.repo-deck/` in the repository. The latest 20 are kept.
+- They are written to `.repo-deck/` in the repository. They are the diffs
+  (`*.gitdiff`) and the pull request descriptions (`pr-<number>.md`). The latest 5 are kept, counting both
+  kinds together; other files in the folder are left alone.
 - The folder is excluded locally, through `info/exclude` in the common git directory, so it is never versioned.
 - Nothing is written when `.repo-deck` is a symlink.
 
 Git's local exclude is not a `.gitignore`: tools that only read `.gitignore` (`npm pack`, Docker build
-contexts, rsync, zip) will include the `.repo-deck/*.gitdiff` files, which hold the diffs you opened, so
+contexts, rsync, zip) will include these files, which hold the diffs and descriptions you opened, so
 delete the folder before packaging a repository. The folder cannot live inside `.git`: Orca's file watcher
 ignores that folder, so an open diff tab would not refresh.
 

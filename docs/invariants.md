@@ -92,6 +92,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | graph-scope-branch-never-option | core/worker-logic-properties.test.ts |
 | previews-to-prune-latest-within-cap | core/worker-logic-properties.test.ts |
 | preview-name-sharing-and-cleanup | core/worker-logic-properties.test.ts |
+| preview-names-are-prunable | core/worker-logic-properties.test.ts |
 | diff-tabs-parse-per-file-unless-single | core/worker-logic-properties.test.ts |
 | stale-tmp-only-old-preview | core/worker-logic-properties.test.ts |
 | ref-name-never-option-or-early-end | core/worker-logic-properties.test.ts |
