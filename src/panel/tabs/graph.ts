@@ -4,6 +4,7 @@ import { focusScroll } from '../../core/graph/focus';
 import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
 import {
   graphTabView,
+  rowRefs,
   switchTarget,
   type BranchOption,
   type GraphLine as GraphTabLine,
@@ -17,6 +18,7 @@ import { renderGraphSvg } from '../../dom/graph-svg';
 import { type Child, h, btn, muted, checkbox } from '../dom';
 import { fmtDate } from '../format';
 import { loadGraph } from '../loaders';
+import { openPopup } from '../menu';
 import { setPref } from '../persist';
 import { req } from '../rpc';
 import { columnSplitter } from '../splitter';
@@ -120,6 +122,56 @@ const graphRef = (hash: string, ref: GraphCommit['refs'][number]): HTMLElement =
   );
 };
 
+const openMoreRefs = (anchor: HTMLElement, refs: readonly GraphCommit['refs'][number][]): void => {
+  const { close } = openPopup(
+    { anchor },
+    t('moreRefs'),
+    refs.map((ref) => {
+      const target = switchTarget(ref, knownBranches());
+      if (target === undefined) return h('div', { class: 'menu-ref' }, refLabel(ref));
+      return h(
+        'button',
+        {
+          class: 'menu-item',
+          role: 'menuitem',
+          title: t('tipSwitchBranch', { name: ref.name }),
+          onclick: () => {
+            close();
+            dispatch({ type: 'target', branch: target });
+          },
+        },
+        refLabel(ref),
+        h('span', { class: 'desc' }, 'Switch'),
+      );
+    }),
+  );
+};
+
+const graphRefs = (c: GraphCommit): Child[] => {
+  const { shown, hidden } = rowRefs(c.refs);
+  if (shown === undefined) return [];
+  const names = hidden.map((ref) => ref.name).join(', ');
+  return [
+    graphRef(c.hash, shown),
+    hidden.length > 0 &&
+      h(
+        'button',
+        {
+          class: 'ref ref-switch ref-more',
+          title: names,
+          'aria-label': `${t('moreRefs')}: ${names}`,
+          'aria-haspopup': 'menu',
+          'data-key': `refs:${c.hash}`,
+          onclick: (e: Event) => {
+            e.stopPropagation();
+            if (e.currentTarget instanceof HTMLElement) openMoreRefs(e.currentTarget, hidden);
+          },
+        },
+        `+${hidden.length}`,
+      ),
+  ];
+};
+
 /** One line of the graph as its two halves, one in each column. */
 type LinePair = { readonly lane: HTMLElement; readonly text: HTMLElement };
 
@@ -139,8 +191,8 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
   const c = line.commit;
   return linePair(
     [
+      ...graphRefs(c),
       h('span', { class: 'gsub' }, c.subject),
-      ...c.refs.map((ref) => graphRef(c.hash, ref)),
       h('span', { class: 'gmeta' }, c.author),
       h('span', { class: 'gmeta' }, fmtDate(c.at)),
       h('span', { class: 'gmeta mono' }, c.hash.slice(0, 7)),

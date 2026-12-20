@@ -30,7 +30,7 @@ import { keepSelected, sameFile, type ChangesLayout } from '../repo/changes';
 import { ancestorFolds, setFolds, type Fold } from '../repo/folds';
 import { losesSelection } from '../repo/repotree';
 
-import { DEFAULT_SORTS, type ListTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
+import { DEFAULT_SORTS, type QueryTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
 import { PANE_KEYS } from './panes';
 import type { PathDisplay } from './pathfit';
 import { TABS, type ListView, type Tab, type ViewSettings } from './prefs';
@@ -131,7 +131,7 @@ export type PanelState = {
   /** What the Bookmarks pane read of each repo, by path. */
   readonly repoContents: Readonly<Record<string, RepoContents>>;
   readonly sort: Sorts;
-  readonly query: Readonly<Record<ListTab, string>>;
+  readonly query: Readonly<Record<QueryTab, string>>;
   readonly searchMode: Readonly<Record<SearchTab, SearchMode>>;
   readonly grep: Readonly<Record<SearchTab, ContentSearch | undefined>>;
   readonly changesLayout: ChangesLayout;
@@ -230,7 +230,7 @@ export const initialState: PanelState = {
   repoGreps: {},
   repoContents: {},
   sort: DEFAULT_SORTS,
-  query: { changes: '', explorer: '', bookmarks: '' },
+  query: { changes: '', explorer: '', bookmarks: '', branches: '' },
   searchMode: { explorer: 'path', bookmarks: 'path' },
   grep: { explorer: undefined, bookmarks: undefined },
   changesLayout: 'vscode',
@@ -379,7 +379,7 @@ export type Msg =
   | { readonly type: 'discardAsk'; readonly file: FileSelection }
   | { readonly type: 'discardAskDir'; readonly key: string; readonly section: string }
   | { readonly type: 'discardClear' }
-  | { readonly type: 'query'; readonly tab: ListTab; readonly text: string }
+  | { readonly type: 'query'; readonly tab: QueryTab; readonly text: string }
   | { readonly type: 'showInChanges'; readonly repo: string; readonly path: string }
   | { readonly type: 'bookmarksPaneQuery'; readonly text: string }
   | { readonly type: 'bookmarksPaneSearchMode'; readonly mode: SearchMode }
@@ -607,7 +607,7 @@ const withGrep = (s: PanelState, tab: SearchTab, grep: ContentSearch | undefined
   grep: { ...s.grep, [tab]: grep },
 });
 
-const isSearchTab = (tab: ListTab): tab is SearchTab => tab !== 'changes';
+const isSearchTab = (tab: QueryTab): tab is SearchTab => tab === 'explorer' || tab === 'bookmarks';
 
 /** Searches the query in the box, if the tab searches contents: the answers to earlier searches are dropped. */
 const grepStart = (s: PanelState, tab: SearchTab): PanelState => {

@@ -313,6 +313,8 @@ const en = {
   // branches
   current: 'current',
   switchTo: 'Switch to {name}?',
+  filterBranches: 'Filter by name',
+  noBranchMatch: 'No branches match "{q}"',
   localBranches: 'Local',
   remoteBranches: 'Remote',
   remotesHint: 'Remotes are the ones already known locally: use Fetch to update them.',
@@ -333,6 +335,7 @@ const en = {
   tipBranchSel: 'Branch to show',
   tipShowInGraph: 'Show in Graph',
   tipSwitchBranch: 'Switch to {name}',
+  moreRefs: 'More refs',
   allBranches: 'All branches',
   currentBranch: 'Current ({name})',
   remotesLabel: 'Remotes',

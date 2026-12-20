@@ -177,6 +177,21 @@ export const GRAPH: GraphCommit[] = [
   commit('c1', [], 120, 'feat: initial commit'),
 ];
 
+const LONG_REF_GRAPH: GraphCommit[] = GRAPH.map((c) =>
+  c.hash === 'c9'
+    ? {
+        ...c,
+        subject: 'feat: refresh tokens before they expire, and retry once when the server rejects them',
+        refs: [
+          { name: 'feature/JIRA-1234-refresh-tokens-before-they-expire', kind: 'head', current: true },
+          { name: 'origin/feature/JIRA-1234-refresh-tokens-before-they-expire', kind: 'remote' },
+          { name: 'origin/main', kind: 'remote' },
+          { name: 'v2.0.0-rc.1', kind: 'tag' },
+        ],
+      }
+    : c,
+);
+
 export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = {}): Handlers => ({
   'repos.list': () => ({
     root: ROOT,
@@ -406,6 +421,19 @@ export const SCENARIOS = {
     storage: selected('api', 'graph'),
     settings: {},
     handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: GRAPH, head: 'c9', hasMore: true }) },
+  },
+  'graph-long-refs': {
+    title: 'Commit graph with long and several refs',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: LONG_REF_GRAPH, head: 'c9', hasMore: false }) },
+  },
+  'graph-more-refs': {
+    title: 'Commit graph with the menu of the other refs open',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: LONG_REF_GRAPH, head: 'c9', hasMore: false }) },
+    click: '.ref-more',
   },
   'graph-switch': {
     title: 'Commit graph asking before switching to a branch',

@@ -4,7 +4,7 @@ import type { GraphData } from '../graph/state';
 import type { Remote } from '../remote';
 import { isRecord } from '../unknown';
 
-import type { SearchMode, SearchTab, ListTab } from './listquery';
+import type { SearchMode, SearchTab, QueryTab } from './listquery';
 import { TABS, type Tab } from './prefs';
 import type { RepoSearch } from './repos-pane';
 
@@ -50,7 +50,7 @@ export type PaneData = {
 export type WorkspaceSession = {
   /** Shown at once when the workspace becomes active again, until it is read anew. */
   readonly cached?: { readonly scan: Scan; readonly pane: PaneData } | undefined;
-  readonly query: Readonly<Record<ListTab, string>>;
+  readonly query: Readonly<Record<QueryTab, string>>;
   readonly repoSearch: RepoSearch;
   readonly searchMode: Readonly<Record<SearchTab, SearchMode>>;
   readonly searched: Readonly<Record<SearchTab, string | undefined>>;

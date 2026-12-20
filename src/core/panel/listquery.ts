@@ -3,6 +3,8 @@ import { RANK } from '../repo/explorer';
 import { isRecord } from '../unknown';
 
 export type ListTab = 'changes' | 'explorer' | 'bookmarks';
+/** The tabs with a search box of their own. */
+export type QueryTab = ListTab | 'branches';
 /** The tabs whose search box can also search the contents of the files. */
 export type SearchTab = Exclude<ListTab, 'changes'>;
 export type SearchMode = 'path' | 'content';

@@ -133,7 +133,7 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   fc.constant<Msg>({ type: 'scanFailed', failure: 'f' }),
   fc
     .tuple(
-      fc.constantFrom('changes' as const, 'explorer' as const, 'bookmarks' as const),
+      fc.constantFrom('changes' as const, 'explorer' as const, 'bookmarks' as const, 'branches' as const),
       fc.constantFrom('', ' ', 'a', 'ab'),
     )
     .map(([tab, text]): Msg => ({ type: 'query', tab, text })),
