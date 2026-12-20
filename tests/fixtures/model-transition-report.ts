@@ -16,7 +16,7 @@ export const transitionReport = (traces: readonly (readonly string[])[]): string
     '# Panel model transitions',
     '',
     'Seed: 20261221; numRuns: 300; maximum generated steps: 40. Explicit regression examples also execute.',
-    'Reproduce: MODEL_TRANSITION_REPORT=/tmp/model-transitions.md nu repo-deck/scripts/check.nu dev --tests tests/core/model-properties.test.ts',
+    'Reproduce: MODEL_TRANSITION_REPORT=/tmp/model-transitions.md nu tools/dev/check.nu --tests tests/core/model-properties.test.ts',
     '',
     'Projection: files loading state only. Other panel state is omitted. Unobserved does not mean unreachable. Generated operations alone are not coverage. Assertions check the reference request model separately; this report is execution evidence, not a correctness proof.',
     '',
