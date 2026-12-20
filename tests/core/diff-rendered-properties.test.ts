@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { isOneSidedDiff } from '../../src/core/diff/diff';
-import { renderedBlocker, renderedKind } from '../../src/core/diff/rendered';
+import { renderedKind } from '../../src/core/diff/rendered';
 
 const file = fc.constantFrom('a.png', 'a.SVG', 'a.md', 'a.ts', 'png');
 const diff = fc.constantFrom('', '@@ -1 +1 @@\n-a\n+b', 'Binary files a/x and b/x differ');
@@ -21,27 +21,6 @@ test('invariant: rendered-only-without-lines: only a picture without diff lines 
       const lines = text.startsWith('@@');
       const expected = picture ? (lines ? 'switchable' : 'only') : lines && name === 'a.md' ? 'switchable' : 'none';
       assert.equal(renderedKind({ title: '', file: name, diff: text, images }), expected);
-    }),
-  );
-});
-
-const flag = fc.constantFrom(true, false, undefined);
-
-test('invariant: rendered-blocked-without-whole-document: a cut diff or an excerpt blocks everything but pictures', () => {
-  fc.assert(
-    fc.property(file, flag, flag, fc.boolean(), (name, truncated, excerpt, has) => {
-      const images = { data: {}, before: {}, after: has ? { [name]: 'i' } : {} };
-      const payload = {
-        title: '',
-        file: name,
-        diff: '',
-        images,
-        ...(truncated === undefined ? {} : { truncated }),
-        ...(excerpt === undefined ? {} : { excerpt }),
-      };
-      const picture = has && /\.(png|svg)$/i.test(name);
-      const whole = truncated !== true && excerpt !== true;
-      assert.equal(renderedBlocker(payload) === undefined, picture || whole);
     }),
   );
 });

@@ -160,6 +160,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | diff-images-stay-inside | core/diff-images-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
-| rendered-blocked-without-whole-document | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
+| diff-layout-choice-keeps-controls | core/diff-controls-properties.test.ts |
+| diff-cut-document-not-rendered | core/diff-controls-properties.test.ts |
 | on-disk | core/ondisk-properties.test.ts |

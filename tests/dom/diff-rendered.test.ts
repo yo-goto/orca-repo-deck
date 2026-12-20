@@ -383,3 +383,45 @@ test('image diff: opens a larger view of a clicked picture', () => {
   press(zoomed(), 'ArrowLeft');
   assert.equal(zoomedSrc(), OLD);
 });
+
+const pressed = () => [button('Split'), button('Unified')].map((b) => b?.getAttribute('aria-pressed'));
+const stacked = () => root.querySelector('.md-doc, .img-diff')?.classList.contains('stacked');
+const switchesLayout = (): void => {
+  assert.deepEqual([stacked(), pressed()], [false, ['true', 'false']]);
+  button('Unified')?.click();
+  assert.deepEqual([stacked(), pressed()], [true, ['false', 'true']]);
+  button('Split')?.click();
+  assert.deepEqual([stacked(), pressed()], [false, ['true', 'false']]);
+};
+
+test('rendered diff: switches between side by side and stacked', () => {
+  rendered([' # Title', ' ', '-old', '+new']);
+  switchesLayout();
+});
+
+test('image diff: switches the layout of an SVG file', () => {
+  pictured({ file: 'i.svg', diff: diffOf(['-<svg/>', '+<svg />']), before: svgUrl('<rect/>'), after: svgUrl('') });
+  button('Rendered')?.click();
+  switchesLayout();
+});
+
+test('image diff: switches the layout of a binary image', () => {
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  switchesLayout();
+});
+
+test('rendered diff: offers no layout buttons for a one-sided document', () => {
+  for (const line of ['+# New', '-# Gone']) {
+    rendered([line]);
+    assert.deepEqual([button('Split') === undefined, button('Unified') === undefined], [true, true]);
+  }
+});
+
+test('rendered diff: keeps the opened folds when the layout changes', () => {
+  const same = ['p1', 'p2', 'p3', 'p4'].flatMap((p) => [` ${p}`, ' ']);
+  rendered([' # H', ' ', ...same, '-old', '+new']);
+  button('Show all')?.click();
+  button('Unified')?.click();
+  assert.deepEqual([stacked(), texts(sides('after'))], [true, ['H', 'p1', 'p2', 'p3', 'p4', 'new']]);
+  button('Split')?.click();
+});

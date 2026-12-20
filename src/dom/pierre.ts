@@ -1,9 +1,9 @@
+import type { DocView } from '../core/diff/controls';
 import { parseUnified, resolveMode, type DiffMode, type DiffPayload } from '../core/diff/diff';
-import { renderedBlocker, renderedKind } from '../core/diff/rendered';
 
 import { FileDiff, canUseWASM } from '../../vendor/pierre-diffs.js';
 
-import { markMode, renderDiff, type DiffView, type DocView } from './diff';
+import { isStacked, markMode, renderDiff, type DiffView } from './diff';
 
 let drawn: FileDiff | undefined;
 let observer: ResizeObserver | undefined;
@@ -31,13 +31,13 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
   disposeDiff();
   const pick = (): DiffMode => chosen ?? resolveMode(p.layout ?? 'split', root.clientWidth, p.splitMinWidth);
   let mode = pick();
-  const current: DocView = renderedBlocker(p) === undefined ? chosenView : 'text';
   const onView = (next: DocView): void => {
     chosenView = next;
     renderWithPierre(root, p, actions);
   };
-  const view = renderedKind(p) === 'switchable' ? { current, onView } : undefined;
-  let apply = (next: DiffMode): void => renderDiff(root, p, { mode: next, onMode: choose, ...actions, view });
+  const view = { current: chosenView, onView };
+  const draw = (next: DiffMode) => renderDiff(root, p, { mode: next, onMode: choose, ...actions, view });
+  let apply: (next: DiffMode) => void = draw;
   const update = (): void => {
     const next = pick();
     if (next === mode) return;
@@ -50,17 +50,20 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
   };
   observer = new ResizeObserver(update);
   observer.observe(root);
-  apply(mode);
-  if (view?.current === 'rendered') {
+  const controls = draw(mode);
+  if (controls.views !== 'none' && controls.body !== 'table') {
     // Only the layout follows the width, so that the opened folds stay open.
-    apply = (next) => void root.querySelector('.md-doc, .img-diff')?.classList.toggle('stacked', next === 'unified');
+    apply = (next) => {
+      markMode(root, next);
+      root.querySelector('.md-doc, .img-diff')?.classList.toggle('stacked', isStacked(next));
+    };
     apply(mode);
     return;
   }
   if (!canUseWASM()) return;
-  const { rows, binary } = parseUnified(p.diff);
+  const { rows } = parseUnified(p.diff);
   const table = root.querySelector('table');
-  if (binary || !table) return;
+  if (controls.body !== 'table' || !table) return;
   table.remove();
   const contents = (side: 'old' | 'new') =>
     rows

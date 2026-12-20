@@ -94,7 +94,7 @@ graph).
 - The diff shows the two versions side by side (split) or in one column (unified).
 - With `diffLayout` set to `auto`, it is split only when the tab is wide enough, and switches as the tab is resized.
 - The **Split** / **Unified** buttons in the tab header switch the open tab.
-- A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams and tables drawn and the changed blocks marked.
+- A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams and tables drawn and the changed blocks marked. **Split** / **Unified** also switch the rendered view, except for an added or deleted document, which has one side only.
 - Rendered keeps each changed block, one block around it and the heading above it, and folds the rest. **Show all** opens the whole document.
 - Of the HTML in the document, Rendered shows only tables (without attributes other than the spans) and images. It follows no link. A diff cut at 400 KB cannot be rendered. A pull request diff can be rendered when its commits are in the local repository and the diff of the whole file fits in 400 KB, or when the file is added or deleted; otherwise **Rendered** is disabled.
 - Rendered shows the images of the repository (`![]()` and `<img>`; PNG, JPEG, GIF, WebP, SVG), each version as the diff compares it, and marks a block whose image file alone was replaced. An image from `http` or `https` is never loaded. It stays as its alt text, as do images outside the repository, symbolic links, files over 1 MB, images past 4 MB in one diff or the first 50 of a version, and Git LFS content that is only a pointer. A pull request needs its commits in the local repository to show images. **Repo Deck Diff** beside Source shows fewer images: its diff and images together must fit in the 1 MiB that Orca accepts from a plugin, which leaves about 700 KB for images.
@@ -125,6 +125,10 @@ graph).
 - Clicking a file of the commit opens its diff at that commit.
 
 ## Pull request
+
+> [!WARNING]
+> **Experimental:** the Pull request tab is not finished yet. What it shows and how it works may change
+> between releases.
 
 - The tab is shown only with `pullRequests` set to `on`. It is off by default.
 - It shows the GitHub pull request of the branch checked out in the selected repository, through `gh`.
@@ -184,7 +188,7 @@ graph).
 
 | Key | Meaning |
 | --- | --- |
-| `pullRequests` | The Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
+| `pullRequests` | The experimental Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |
