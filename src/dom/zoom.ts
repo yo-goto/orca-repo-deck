@@ -60,6 +60,7 @@ const copyOf = (picture: Element): Element => {
 type Pair = Readonly<Record<Side, Element | undefined>>;
 
 const pairOf = (picture: Element): Pair => {
+  if (picture.closest('.thread-comment')) return { before: undefined, after: picture };
   const row = picture.closest('.md-row, .img-diff');
   const on = (side: Side): readonly Element[] =>
     Array.from(row?.querySelector(`:scope > .${side}`)?.querySelectorAll('.zoomable') ?? []);

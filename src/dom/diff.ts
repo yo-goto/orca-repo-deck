@@ -1,12 +1,16 @@
+import type { ReviewThread } from '../protocol/protocol';
+
 import { diffControls, diffShape, type DiffControls, type DocView } from '../core/diff/controls';
 import { openableRepo, parseUnified, type DiffMode, type DiffPayload, type Row } from '../core/diff/diff';
 // Side-by-side/unified renderer, shared by the .gitdiff editor and the panel.
 import { t } from '../core/i18n/i18n';
+import { lineKey, placeThreads } from '../core/pr-threads';
 import { isHtml } from '../core/repo/render';
 
 import { IMAGE_CSS, imageDiff } from './image-diff';
 import { RENDERED_CSS, renderedDiff } from './rendered-diff';
 import { HTML_DIFF_CSS, renderedHtmlDiff } from './rendered-html';
+import { THREAD_CSS, threadList } from './threads';
 import { ZOOM_CSS } from './zoom';
 
 const FOLD_MIN = 14;
@@ -51,7 +55,8 @@ header.dh .dl button:disabled { opacity:.4; cursor:default }
 ${RENDERED_CSS}
 ${HTML_DIFF_CSS}
 ${IMAGE_CSS}
-${ZOOM_CSS}`;
+${ZOOM_CSS}
+${THREAD_CSS}`;
 
 const cell = (cls: string, text: string): HTMLTableCellElement => {
   const td = document.createElement('td');
@@ -193,8 +198,33 @@ const MODES: Readonly<Record<DiffMode, ModeShape>> = {
 
 export const isStacked = (mode: DiffMode): boolean => MODES[mode].stacked;
 
-const lineTable = (rows: readonly Row[], mode: DiffMode): HTMLTableElement => {
-  const { els, numbered: columns } = MODES[mode];
+/** The row under `r` that holds its threads, each in the half of its side. */
+const threadRows = (r: Row, mode: DiffMode, at: ThreadsAt): HTMLTableRowElement[] =>
+  (['old', 'new'] as const).flatMap((side) => {
+    const line = side === 'old' ? r.oldNo : r.newNo;
+    const threads = line === undefined ? undefined : at.get(lineKey(side, line));
+    if (!threads) return [];
+    const tr = document.createElement('tr');
+    tr.className = 'thread';
+    const cellOf = (span: number, ...children: Node[]) => {
+      const td = document.createElement('td');
+      td.colSpan = span;
+      td.append(...children);
+      return td;
+    };
+    const view = threadList(threads);
+    if (mode === 'unified') tr.append(cellOf(3, view));
+    else tr.append(...(side === 'old' ? [cellOf(2, view), cellOf(2)] : [cellOf(2), cellOf(2, view)]));
+    return [tr];
+  });
+
+type ThreadsAt = ReadonlyMap<string, readonly ReviewThread[]>;
+
+const lineTable = (rows: readonly Row[], mode: DiffMode, at: ThreadsAt): HTMLTableElement => {
+  const { els: lineEls, numbered: columns } = MODES[mode];
+  const els = (r: Row) => [...lineEls(r), ...threadRows(r, mode, at)];
+  // A line with a thread is never folded away.
+  const plain = (r: Row | undefined) => r?.kind === 'ctx' && threadRows(r, mode, at).length === 0;
   const tbody = document.createElement('tbody');
   const table = document.createElement('table');
   const digits = rows.reduce((max, r) => Math.max(max, String(r.oldNo ?? '').length, String(r.newNo ?? '').length), 0);
@@ -208,13 +238,13 @@ const lineTable = (rows: readonly Row[], mode: DiffMode): HTMLTableElement => {
   let i = 0;
   while (i < rows.length) {
     const first = rows.at(i);
-    if (first && first.kind !== 'ctx') {
+    if (first && !plain(first)) {
       tbody.append(...els(first));
       i++;
       continue;
     }
     let j = i;
-    while (rows[j]?.kind === 'ctx') j++;
+    while (plain(rows[j])) j++;
     const run = rows.slice(i, j);
     const atStart = i === 0;
     const atEnd = j === rows.length;
@@ -300,6 +330,14 @@ export const renderDiff = (
     actions.append(dl);
     markMode(root, mode);
   }
+  const placed = placeThreads(p.threads ?? [], rows);
+  const at: ThreadsAt = new Map(placed.lines.map((l) => [lineKey(l.side, l.line), l.threads]));
+  // Threads belong to lines: the rendered views have none.
+  if ((controls.body === 'table' || controls.body === 'message') && placed.top.length > 0) {
+    const top = threadList(placed.top);
+    top.classList.add('thread-top');
+    root.append(top);
+  }
   const bodyEl = (): HTMLElement => {
     switch (controls.body) {
       case 'message': {
@@ -309,7 +347,7 @@ export const renderDiff = (
         return m;
       }
       case 'table':
-        return lineTable(rows, mode);
+        return lineTable(rows, mode, at);
       case 'document':
         return isHtml(p.file) ? renderedHtmlDiff(rows, p) : renderedDiff(rows, p.images);
       case 'pictures':

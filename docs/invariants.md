@@ -133,6 +133,8 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | elapsed-floors-to-its-unit | core/elapsed-properties.test.ts |
 | elapsed-never-younger-with-age | core/elapsed-properties.test.ts |
 | pr-parse-total | core/pr-properties.test.ts |
+| pr-threads-parse-total | core/pr-properties.test.ts |
+| diff-threads-placed-once | core/pr-threads-properties.test.ts |
 | pr-parse-json-total | core/pr-properties.test.ts |
 | pr-parse-valid-always-ok | core/pr-properties.test.ts |
 | pr-checks-failure-dominates | core/pr-properties.test.ts |

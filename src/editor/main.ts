@@ -3,6 +3,7 @@ import type { OpenOutcome } from '../protocol/protocol';
 import { parsePayload, type DiffPayload } from '../core/diff/diff';
 import { t } from '../core/i18n/i18n';
 import { openOutcomeNotice } from '../core/panel/present';
+import { readThreads } from '../core/pr-threads';
 
 // Read-only editor for the `.gitdiff` files the worker generates: side-by-side diff.
 // The file holds JSON { title, file, diff } with `diff` in unified format (full context).
@@ -38,10 +39,14 @@ const openFile = (p: DiffPayload) => async (): Promise<string> => {
 
 const show = (text: string): void => {
   const p = parse(text);
-  renderWithPierre(root, p, {
-    onOpenFile: openFile(p),
-    onShowInExplorer: showInExplorer((input) => orca.plugin.request('explorer.show', input), p),
-  });
+  renderWithPierre(
+    root,
+    { ...p, threads: readThreads(p.threads) },
+    {
+      onOpenFile: openFile(p),
+      onShowInExplorer: showInExplorer((input) => orca.plugin.request('explorer.show', input), p),
+    },
+  );
 };
 
 const style = document.createElement('style');

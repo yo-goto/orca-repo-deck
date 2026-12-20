@@ -1,11 +1,13 @@
 import type { DocView } from '../core/diff/controls';
 import { hasNoSkippedLines, parseUnified, resolveMode, type DiffMode, type DiffPayload } from '../core/diff/diff';
+import { isThreadFolded, lineKey, placeThreads } from '../core/pr-threads';
 
 import { FileDiff, canUseWASM, parsePatchFiles } from '../../vendor/pierre-diffs.js';
 
 import { isStacked, markMode, renderDiff, type DiffView } from './diff';
+import { threadList } from './threads';
 
-let drawn: FileDiff | undefined;
+let drawn: FileDiff<string> | undefined;
 let observer: ResizeObserver | undefined;
 let chosen: DiffMode | undefined;
 // Kept like the chosen mode: it stays for the next document of the tab.
@@ -25,7 +27,7 @@ export const disposeDiff = (): void => {
   observer?.disconnect();
 };
 
-type Source = Parameters<FileDiff['render']>[0];
+type Source = Parameters<FileDiff<string>['render']>[0];
 type Sources = {
   readonly plain: Source;
   readonly colored: Source;
@@ -55,6 +57,16 @@ const sources = (p: DiffPayload): Sources | undefined => {
   const fileDiff = { ...patch, name: p.file };
   return { plain: { fileDiff: { ...fileDiff, lang: 'text' } }, colored: { fileDiff } };
 };
+
+/** Shows the thread asked for: opens it if it is resolved and scrolls to it. */
+const focusThread = (root: HTMLElement, p: DiffPayload): void => {
+  const id = p.focus?.thread;
+  const found = [...root.querySelectorAll<HTMLElement>('[data-thread]')].find((el) => el.dataset['thread'] === id);
+  if (found instanceof HTMLDetailsElement) found.open = true;
+  found?.scrollIntoView({ block: 'center' });
+};
+
+type Annotated = { readonly metadata: string };
 
 type FileActions = Pick<DiffView, 'onOpenFile' | 'onShowInExplorer'>;
 
@@ -91,12 +103,23 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     apply(mode);
     return;
   }
+  // Without Pierre the table stays, so it is scrolled to now; with Pierre, after its last drawing.
+  focusThread(root, p);
   if (!canUseWASM()) return;
   const table = root.querySelector('table');
   if (controls.body !== 'table' || !table) return;
   const source = sources(p);
   if (!source) return;
   table.remove();
+  const { rows } = parseUnified(p.diff);
+  const placed = placeThreads(p.threads ?? [], rows);
+  const lineAnnotations = placed.lines.map((l) => ({
+    side: l.side === 'old' ? ('deletions' as const) : ('additions' as const),
+    lineNumber: l.line,
+    metadata: lineKey(l.side, l.line),
+  }));
+  // The same element on every drawing, so that an opened thread stays open.
+  const views = new Map(placed.lines.map((l) => [lineKey(l.side, l.line), threadList(l.threads)]));
   const host = document.createElement('div');
   root.append(host);
   let colored = false;
@@ -108,22 +131,26 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     overflow: 'wrap',
     lineDiffType: 'word-alt',
     disableFileHeader: true,
+    renderAnnotation: ({ metadata }: Annotated) => views.get(metadata),
+    expandUnchanged: isThreadFolded(placed.lines, rows),
     onPostRender: () => {
       if (colored) return;
       colored = true;
       requestAnimationFrame(() =>
         setTimeout(() => {
-          if (drawn === instance) instance.render(source.colored);
+          if (drawn !== instance) return;
+          instance.render({ ...source.colored, lineAnnotations });
+          focusThread(root, p);
         }),
       );
     },
   } as const;
-  const instance: FileDiff = new FileDiff(options);
+  const instance: FileDiff<string> = new FileDiff<string>(options);
   drawn = instance;
   apply = (next) => {
     markMode(root, next);
     instance.setOptions({ ...options, diffStyle: next });
     instance.rerender();
   };
-  instance.render({ ...source.plain, containerWrapper: host });
+  instance.render({ ...source.plain, lineAnnotations, containerWrapper: host });
 };

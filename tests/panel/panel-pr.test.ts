@@ -2,12 +2,15 @@ import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
 
-import type { PrOutcome } from '../../src/protocol/protocol';
+import type { PrOutcome, ReviewThread } from '../../src/protocol/protocol';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
 
+let threads: readonly ReviewThread[] = [];
+
 const pr = (over: Partial<Extract<PrOutcome, { ok: true }>['pr']> = {}): PrOutcome => ({
   ok: true,
+  threads: { ok: true, threads },
   pr: {
     id: 'PR_7',
     number: 7,
@@ -287,4 +290,49 @@ test('pr: a file changed since it was viewed is unchecked and marked until viewe
   await panel.click(box());
   assert.equal(box()?.getAttribute('aria-checked'), 'true');
   assert.doesNotMatch(row(), /Updated/);
+});
+
+test('pr: lists the review threads and opens the diff at one', async () => {
+  const thread = {
+    path: 'src/auth.ts',
+    place: { type: 'lines', side: 'new', line: 4 },
+    outdated: false,
+    omitted: 0,
+    url: 'https://github.com/o/r/pull/7#discussion_r1',
+  } as const;
+  threads = [
+    { ...thread, id: 'PRRT_1', resolved: false, comments: [{ author: 'alice', body: 'Null?\nSecond line' }] },
+    { ...thread, id: 'PRRT_2', resolved: true, comments: [{ author: 'bob', body: 'Rename' }] },
+    { ...thread, id: 'PRRT_3', resolved: false, outdated: true, comments: [{ author: 'carol', body: 'Old' }] },
+  ];
+  answer = () => pr();
+  await reload();
+  const section = panel.document.querySelector('details.pr-comments');
+  assert.match(section?.querySelector('summary')?.textContent ?? '', /2 unresolved/);
+  const rows = [...panel.document.querySelectorAll<HTMLDetailsElement>('details.pr-thread')];
+  assert.deepEqual(
+    rows.map((row) => row.open),
+    [false, false, false],
+  );
+  assert.match(rows[0]?.querySelector('summary')?.textContent ?? '', /^auth\.ts:4Null\?/);
+  assert.match(rows[1]?.querySelector('summary')?.textContent ?? '', /Resolved/);
+  for (const row of rows) await toggle(row, true);
+  assert.match(rows[0]?.textContent ?? '', /src\/auth\.ts:4[\s\S]*alice[\s\S]*Second line/);
+  const show = (row: Element | undefined) =>
+    [...(row?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Show in diff');
+  // GitHub has no line of the current diff for an outdated thread.
+  assert.equal(show(rows[2]) === undefined, true);
+  panel.calls.length = 0;
+  await panel.click(show(rows[0]) ?? null);
+  assert.deepEqual(panel.requests('pr.diff.open'), [
+    {
+      path: '/Users/dev/work/api',
+      number: 7,
+      base: 'c'.repeat(40),
+      head: 'a'.repeat(40),
+      file: 'src/auth.ts',
+      thread: 'PRRT_1',
+    },
+  ]);
+  threads = [];
 });

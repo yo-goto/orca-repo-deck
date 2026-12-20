@@ -15,6 +15,7 @@ import {
   lineTotals,
   prDescriptionMarkdown,
 } from '../../src/core/pr';
+import { parsePrThreadPages } from '../../src/core/pr-threads';
 
 test('invariant: pr-parse-total: parsing any text returns a result and never throws', () => {
   fc.assert(
@@ -22,6 +23,25 @@ test('invariant: pr-parse-total: parsing any text returns a result and never thr
       const r = parsePullRequest(text);
       assert.ok(r.ok ? r.value.number !== undefined : r.error.type === 'invalid-json' || r.error.type === 'malformed');
     }),
+  );
+});
+
+test('invariant: pr-threads-parse-total: parsing any text returns a result and never throws', () => {
+  const page = fc
+    .jsonValue()
+    .map((node) => ({ data: { repository: { pullRequest: { reviewThreads: { nodes: [node] } } } } }));
+  fc.assert(
+    fc.property(
+      fc.oneof(
+        fc.string(),
+        fc.jsonValue().map(JSON.stringify),
+        page.map((p) => JSON.stringify([p])),
+      ),
+      (text) => {
+        const r = parsePrThreadPages(text);
+        assert.ok(r.ok || r.error === 'invalid-threads');
+      },
+    ),
   );
 });
 

@@ -1,4 +1,4 @@
-import type { PrOutcome, OpenOutcome, WriteOutcome } from '../../protocol/protocol';
+import type { PrOutcome, OpenOutcome, ReviewThread, WriteOutcome } from '../../protocol/protocol';
 
 import { isOneSidedDiff } from '../../core/diff/diff';
 import { prDescriptionName } from '../../core/diff/preview';
@@ -7,6 +7,7 @@ import { isHash, prNameStatusArgs, prPatchArgs } from '../../core/git/args';
 import { capDiff, parseNameStatus } from '../../core/git/parse';
 import type { Hash, RelPath, RepoDir } from '../../core/git/types';
 import { isNodeId, prDescriptionMarkdown, prFileDiff, unpushedCount } from '../../core/pr';
+import { diffThreads } from '../../core/pr-threads';
 
 import { assertHash, assertRel } from '../args';
 import { assertPrNumber, readPullRequest, readPrDescription, readPrDiff, writeFileViewed } from '../gh';
@@ -63,11 +64,17 @@ const remotePrDiff = async (repo: RepoDir, number: number, file: string) => {
 export const registerPr = ({ orca, registry }: HandlerContext): void => {
   // Opt-in: gh runs with the user's login, so anything but an explicit `on` keeps it off.
   const prEnabled = async () => (await orca.settings.get('pullRequests')) === 'on';
+  // Opening a diff reads nothing from GitHub: it shows the threads of the last load of the tab.
+  const threadsRead = new Map<string, readonly ReviewThread[]>();
+  const prKey = (repo: RepoDir, number: number): string => `${repo}\n${number}`;
   registry.handle('repo.pr', async ({ path }): Promise<PrOutcome> => {
     const repo = await registry.assertRepo(path);
     if (!(await prEnabled())) return { ok: false, reason: 'disabled', error: '' };
     const result = await readPullRequest(repo);
     if (!result.ok) return result;
+    const key = prKey(repo, result.pr.number);
+    if (result.threads.ok) threadsRead.set(key, result.threads.threads);
+    else threadsRead.delete(key);
     const count = await git(repo, ['rev-list', '--count', 'HEAD', '--not', assertHash(result.pr.headRefOid)], {
       timeout: 5_000,
     }).catch(() => undefined);
@@ -90,10 +97,11 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     if (!markdown.ok) throw new Error('GitHub returned an unreadable description');
     return openPreviewFile(orca, { path: repo, m: ws, name: prDescriptionName(number), content: markdown.value });
   });
-  registry.handle('pr.diff.open', async ({ path, number, base, head, file }): Promise<OpenOutcome> => {
+  registry.handle('pr.diff.open', async ({ path, number, base, head, file, thread }): Promise<OpenOutcome> => {
     const repo = await registry.assertRepo(path);
     const range = { base: assertHash(base), head: assertHash(head), file: assertRel(file) };
     assertPrNumber(number);
+    if (thread !== undefined && !isNodeId(thread)) throw new Error('invalid review thread id');
     if (!(await prEnabled())) throw new Error('Pull requests are disabled in settings');
     const ws = await findWorkspace(orca, path);
     if (!ws) return { opened: false, reason: 'no-workspace' };
@@ -103,7 +111,16 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     // A cut diff and an excerpt alike leave no document to read images from.
     const truncated = capped.truncated || excerpt;
     const assets = await prAssets(repo, { ...range, diff: capped.diff, truncated, origFile: local?.origFile });
-    const payload = { title: `PR #${number}`, file, ...capped, ...(excerpt ? { excerpt } : {}), ...assets };
+    const threads = diffThreads(threadsRead.get(prKey(repo, number)) ?? [], file);
+    const payload = {
+      title: `PR #${number}`,
+      file,
+      ...capped,
+      ...(excerpt ? { excerpt } : {}),
+      ...(threads.length > 0 ? { threads } : {}),
+      ...(thread === undefined ? {} : { focus: { thread, at: Date.now() } }),
+      ...assets,
+    };
     return showPreview(orca, { path: repo, m: ws, payload });
   });
 };

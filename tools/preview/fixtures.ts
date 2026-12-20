@@ -6,6 +6,7 @@ import type {
   GraphCommit,
   ReadableRepo,
   RepoStatus,
+  ReviewThread,
   SkippedRepo,
 } from '../../src/protocol/protocol';
 type Input<K extends keyof Requests> = Requests[K] extends { input: infer I } ? I : void;
@@ -260,9 +261,40 @@ const bookmarkPaths = (bookmarkPathDisplay: string): Scenario => ({
 
 const BOOKMARKED_CHANGES = { [`${ROOT}/api`]: ['src/auth/session.ts', 'src/routes/'] };
 
+const THREAD = { resolved: false, outdated: false, omitted: 0 };
+const REVIEW_THREADS: readonly ReviewThread[] = [
+  {
+    ...THREAD,
+    id: 'PRRT_1',
+    path: 'src/auth/refresh.ts',
+    place: { type: 'lines', side: 'new', line: 42 },
+    url: 'https://github.com/acme/api/pull/42#discussion_r1',
+    comments: [
+      { author: 'alice', body: 'What happens when the token is null?', time: Date.parse('2026-12-15T08:00:00Z') },
+    ],
+  },
+  {
+    ...THREAD,
+    id: 'PRRT_2',
+    path: 'src/auth/clock.ts',
+    place: { type: 'lines', side: 'new', line: 8 },
+    resolved: true,
+    comments: [{ author: 'carol', body: 'Rename this to now().' }],
+  },
+  {
+    ...THREAD,
+    id: 'PRRT_3',
+    path: 'tests/auth/refresh.test.ts',
+    place: { type: 'none' },
+    outdated: true,
+    comments: [{ author: 'bob', body: 'The type here could be narrower.' }],
+  },
+];
+
 const PULL_REQUEST = {
   ok: true,
   unpushed: 2,
+  threads: { ok: true, threads: REVIEW_THREADS },
   pr: {
     id: 'PR_preview',
     number: 42,
