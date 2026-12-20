@@ -204,3 +204,76 @@ test('rendered diff: never loads a remote image', () => {
   assert.equal(root.querySelector('img') === null, true);
   assert.deepEqual(texts(sides('after')), ['remote', 'proto']);
 });
+
+const svgUrl = (body: string): string =>
+  `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`).toString('base64')}`;
+
+type Pictured = {
+  readonly file: string;
+  readonly diff: string;
+  readonly before?: string | undefined;
+  readonly after?: string | undefined;
+  readonly truncated?: boolean;
+};
+
+const pictured = ({ file, diff, before, after, truncated = false }: Pictured): void => {
+  const images: DiffImages = {
+    data: { ...(before === undefined ? {} : { a: before }), ...(after === undefined ? {} : { b: after }) },
+    before: before === undefined ? {} : { [file]: 'a' },
+    after: after === undefined ? {} : { [file]: 'b' },
+  };
+  renderWithPierre(root, { title: 'unstaged', file, diff, truncated, layout: 'split', images });
+};
+const pictures = () =>
+  [...root.querySelectorAll('.img-side')].map(
+    (side) => side.querySelector('img')?.getAttribute('src') ?? side.querySelector('.msg')?.textContent,
+  );
+const BINARY = 'Binary files a/p.png and b/p.png differ';
+
+test('image diff: shows both versions of an SVG file', () => {
+  const [before, after] = [svgUrl('<rect/>'), svgUrl('<circle/>')];
+  const svg = { file: 'i.svg', diff: diffOf(['-<svg><rect/></svg>', '+<svg><circle/></svg>']), before, after };
+  pictured(svg);
+  button('Text')?.click();
+  assert.equal(root.querySelector('.img-diff') === null, true);
+  button('Rendered')?.click();
+  assert.deepEqual(pictures(), [before, after]);
+  // A cut text diff does not cut the pictures.
+  pictured({ ...svg, truncated: true });
+  assert.deepEqual(pictures(), [before, after]);
+  assert.equal(button('Rendered')?.disabled, false);
+  button('Text')?.click();
+  assert.equal(root.querySelector('.img-diff') === null, true);
+});
+
+test('image diff: shows both versions of a binary image', () => {
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  assert.deepEqual(pictures(), [OLD, PNG]);
+  assert.equal(button('Text') === undefined, true);
+  assert.doesNotMatch(root.textContent ?? '', /Binary file/);
+});
+
+test('image diff: says why a side has no picture', () => {
+  pictured({ file: 'p.png', diff: BINARY, after: PNG });
+  assert.deepEqual(pictures(), ['No image in this version.', PNG]);
+  renderWithPierre(root, {
+    title: 'unstaged',
+    file: 'p.png',
+    diff: BINARY,
+    images: { data: {}, before: { 'p.png': 'a' }, after: {} },
+  });
+  assert.deepEqual(pictures(), ['Image not shown: too large or not readable.', 'No image in this version.']);
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  const failed = document.createEvent('Event');
+  failed.initEvent('error');
+  root.querySelector('.img-side img')?.dispatchEvent(failed);
+  assert.deepEqual(pictures(), ['Image not shown: too large or not readable.', PNG]);
+});
+
+test('image diff: never runs or loads anything from an SVG file', () => {
+  const hostile = svgUrl('<script>globalThis.ran = true</script><image href="https://example.com/x.png"/>');
+  pictured({ file: 'i.svg', diff: BINARY, before: 'https://example.com/i.svg', after: hostile });
+  // Only as an image of its own: no element of the SVG is in the page, and no other URL gets through.
+  assert.deepEqual(pictures(), ['Image not shown: too large or not readable.', hostile]);
+  assert.equal(root.querySelector('.img-diff :is(svg, script, object, iframe, embed)') === null, true);
+});

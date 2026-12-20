@@ -1,8 +1,9 @@
 import { parseUnified, resolveMode, type DiffMode, type DiffPayload } from '../core/diff/diff';
+import { isPictureDiff, renderedKind } from '../core/diff/rendered';
 
 import { FileDiff, canUseWASM } from '../../vendor/pierre-diffs.js';
 
-import { hasRenderedView, markMode, renderDiff, type DiffView, type DocView } from './diff';
+import { markMode, renderDiff, type DiffView, type DocView } from './diff';
 
 let drawn: FileDiff | undefined;
 let observer: ResizeObserver | undefined;
@@ -30,12 +31,12 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
   disposeDiff();
   const pick = (): DiffMode => chosen ?? resolveMode(p.layout ?? 'split', root.clientWidth, p.splitMinWidth);
   let mode = pick();
-  const current: DocView = p.truncated === true ? 'text' : chosenView;
+  const current: DocView = p.truncated === true && !isPictureDiff(p) ? 'text' : chosenView;
   const onView = (next: DocView): void => {
     chosenView = next;
     renderWithPierre(root, p, actions);
   };
-  const view = hasRenderedView(p) ? { current, onView } : undefined;
+  const view = renderedKind(p) === 'switchable' ? { current, onView } : undefined;
   let apply = (next: DiffMode): void => renderDiff(root, p, { mode: next, onMode: choose, ...actions, view });
   const update = (): void => {
     const next = pick();
@@ -52,7 +53,7 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
   apply(mode);
   if (view?.current === 'rendered') {
     // Only the layout follows the width, so that the opened folds stay open.
-    apply = (next) => void root.querySelector('.md-doc')?.classList.toggle('stacked', next === 'unified');
+    apply = (next) => void root.querySelector('.md-doc, .img-diff')?.classList.toggle('stacked', next === 'unified');
     apply(mode);
     return;
   }

@@ -1,4 +1,5 @@
-// Reads the repository images a markdown diff shows, each one in the version the diff shows.
+// Reads the images a diff shows, each one in the version the diff shows: the diffed file itself when it
+// is an image, else the repository images of a markdown document.
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -86,7 +87,7 @@ const sourcesOf = async (text: string): Promise<readonly string[]> => {
   return [...new Set(imageSources(tokens))];
 };
 
-type MarkdownDiff = {
+type ShownDiff = {
   readonly file: string;
   /** Of a rename: what relative paths of the old version start from. */
   readonly origFile?: string | undefined;
@@ -104,19 +105,25 @@ const ANSWER_MARGIN = 64 << 10;
 
 export const urlRoomBeside = (diff: string): number => MAX_ANSWER_BYTES - ANSWER_MARGIN - Buffer.byteLength(diff);
 
-const collect = async (repo: RepoDir, request: MarkdownDiff): Promise<DiffImages> => {
+const collect = async (repo: RepoDir, request: ShownDiff): Promise<DiffImages> => {
   const { file, origFile, diff, versions, maxUrlLength = Infinity } = request;
   const sides = diffSides(parseUnified(diff).rows);
+  const picture = imageType(file) !== undefined;
+  /** An image file is its own only image, under its path. */
+  const targetsOf = async (name: 'before' | 'after', from: string) => {
+    if (picture) return [{ src: file, path: from }];
+    return (await sourcesOf(sides[name] ?? '')).flatMap((src) => {
+      const path = imagePath(from, src);
+      return path === undefined ? [] : [{ src, path }];
+    });
+  };
   const data = new Map<Hash, string>();
   let total = 0;
   let urlLength = 0;
   const side = async (name: 'before' | 'after'): Promise<Record<string, string>> => {
     const from = name === 'before' && origFile !== undefined && origFile !== '' ? origFile : file;
     const found: (readonly [string, Hash])[] = [];
-    const targets = (await sourcesOf(sides[name] ?? '')).flatMap((src) => {
-      const path = imagePath(from, src);
-      return path === undefined ? [] : [{ src, path }];
-    });
+    const targets = await targetsOf(name, from);
     for (const { src, path } of targets.slice(0, MAX_IMAGES)) {
       await orNothing(async () => {
         const image = await find(repo, assertRel(path), versions[name]);
@@ -143,8 +150,10 @@ const collect = async (repo: RepoDir, request: MarkdownDiff): Promise<DiffImages
 };
 
 /** The `images` of a diff payload, or nothing for a diff that has no rendered view or no image. */
-export const diffImages = async (repo: RepoDir, diff: MarkdownDiff): Promise<{ images?: DiffImages }> => {
-  if (!isMarkdownPath(diff.file) || diff.truncated) return {};
+export const diffImages = async (repo: RepoDir, diff: ShownDiff): Promise<{ images?: DiffImages }> => {
+  // An image is read from the repository, so a cut diff does not matter; a markdown document is read from it.
+  const rendered = imageType(diff.file) !== undefined || (isMarkdownPath(diff.file) && !diff.truncated);
+  if (!rendered) return {};
   const images = await orNothing(() => collect(repo, diff));
   return images && Object.keys({ ...images.before, ...images.after }).length > 0 ? { images } : {};
 };
