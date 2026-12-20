@@ -155,6 +155,13 @@ test('riskyConfigKeys: covered keys', () => {
     'protocol.ext.allow',
     'uploadpack.packobjectshook',
     'core.alternaterefscommand',
+    'gpg.ssh.defaultkeycommand',
+    'lfs.extension.x.clean',
+    'lfs.extension.x.smudge',
+    'lfs.customtransfer.x.path',
+    // A subsection name is any text, including a line separator.
+    'lfs.extension.ab\u2028c.clean',
+    'lfs.customtransfer.ab\u2028c.path',
   ];
   const entries = keys.map((key) => ({ scope: 'local', key, value: 'x' }));
   assert.deepEqual(riskyConfigKeys(entries), [...keys].sort());
@@ -194,6 +201,9 @@ test('riskyConfigKeys: keys that only resemble a risky key are allowed', () => {
     'remote.a.uploadpack',
     'protocol.allow',
     'uploadpack.packobjectshook',
+    'gpg.ssh.defaultkeycommand',
+    'lfs.extension.a.clean',
+    'lfs.customtransfer.a.path',
   ].flatMap((key) => [`x${key}`, `${key}x`]);
   const entries = keys.map((key) => ({ scope: 'local', key, value: 'x' }));
   assert.deepEqual(riskyConfigKeys(entries), []);

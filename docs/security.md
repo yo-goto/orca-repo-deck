@@ -118,7 +118,7 @@ Background reads run `git` every 120 seconds even with the panel closed, so the 
 repository before running anything else in it:
 
 - Before any other command, `git config --list --show-scope` (which runs nothing) is read.
-- A repository is skipped, with a warning in the panel, when its own config (`.git/config`, files it includes, `config.worktree`) sets a key that can run a command or move the working tree: `filter.*.{clean,smudge,process}`, a non-boolean `core.fsmonitor`, `core.{sshCommand,gitProxy,askPass,worktree,alternateRefsCommand}`, `credential.*helper`, `gpg.*program`, `diff.external`, `diff.*.{command,textconv}`, `merge.*.driver`, `remote.*.{uploadpack,receivepack}`, `protocol.*allow`, `uploadpack.packObjectsHook`.
+- A repository is skipped, with a warning in the panel, when its own config (`.git/config`, files it includes, `config.worktree`) sets a key that can run a command or move the working tree: `filter.*.{clean,smudge,process}`, a non-boolean `core.fsmonitor`, `core.{sshCommand,gitProxy,askPass,worktree,alternateRefsCommand}`, `credential.*helper`, `gpg.*program`, `gpg.ssh.defaultKeyCommand`, `lfs.extension.*.{clean,smudge}`, `lfs.customtransfer.*.path`, `diff.external`, `diff.*.{command,textconv}`, `merge.*.driver`, `remote.*.{uploadpack,receivepack}`, `protocol.*allow`, `uploadpack.packObjectsHook`.
 - The standard `git lfs install --local` filter values are allowed.
 - `core.hooksPath` is not a reason to skip a repository (husky and similar tools use it).
 - Global and system config are yours and are not checked.
