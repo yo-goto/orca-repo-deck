@@ -135,3 +135,18 @@ test('tabs: dropping at the marker uses its insertion edge and removes drag feed
   assert.equal(panel.document.querySelector('[data-drop-side]'), null);
   assert.equal(panel.document.querySelector('[data-dragging]'), null);
 });
+
+test('tabs: each tooltip is just the tab name', () => {
+  const titles = [...panel.document.querySelectorAll<HTMLButtonElement>('.tab')].map((el) => [
+    el.dataset.tab,
+    el.title,
+  ]);
+  assert.deepEqual(Object.fromEntries(titles), {
+    explorer: 'Explorer',
+    bookmarks: 'Bookmarks',
+    changes: 'Changes',
+    branches: 'Branches',
+    graph: 'Graph',
+    pr: 'Pull request',
+  });
+});

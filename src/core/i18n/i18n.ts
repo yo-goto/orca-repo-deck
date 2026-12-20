@@ -151,7 +151,6 @@ const en = {
   prCheckUnnamed: 'Unnamed check',
   tipOpenPr: 'Open the pull request on GitHub',
   prLinkBlocked: 'The link was not opened: {url}',
-  tipReorderTab: '{tab} — drag or use Alt+Left/Right to reorder',
   tabExplorer: 'Explorer',
   tabBookmarks: 'Bookmarks',
   tipBookmark: 'Bookmark: show it in the Bookmarks tab',
