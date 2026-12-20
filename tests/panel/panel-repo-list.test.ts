@@ -34,6 +34,8 @@ const row = (name: string): HTMLElement | undefined =>
   all('.row.repo').find((r) => r.querySelector('.fname')?.textContent === name);
 const desc = (name: string): string[] =>
   [...(row(name)?.querySelector('.desc')?.children ?? [])].map((e) => e.textContent);
+const folderPath = (name: string): string | undefined =>
+  folderGroup(name).querySelector(':scope > summary .hide-btn')?.getAttribute('title')?.split(' in ')[1];
 const folderGroup = (name: string): HTMLDetailsElement =>
   all('.pane-repos details.dir').find(
     (d) => d.querySelector(':scope > summary .stitle')?.textContent === name,
@@ -60,6 +62,17 @@ test('panel: a folder group shows how many of its repos have changes, and collap
   await panel.click(panel.document.querySelector('button[aria-label="Flat list of repos"]'));
   await panel.click(panel.document.querySelector('button[aria-label="Repos grouped by folder (collapsible)"]'));
   assert.equal(folderGroup('packages').open, false);
+});
+
+test('panel: the hide button of a folder heading does not sit between its counts', () => {
+  const summary = folderGroup('packages').querySelector(':scope > summary')!;
+  const parts = [...summary.children].map((e) => (e.classList.item(0) === 'btn' ? 'hide' : e.classList.item(0)));
+  assert.deepEqual(parts, ['stitle', 'hide', 'pill', 'cnt']);
+});
+
+test('panel: the repo count of a folder heading says what it counts', () => {
+  const countTitle = (name: string) => folderGroup(name).querySelector(':scope > summary .cnt')?.getAttribute('title');
+  assert.equal(countTitle('packages'), `2 repos in ${folderPath('packages')}`);
 });
 
 test('panel: hiding a folder hides its repos, and Fetch leaves hidden repos out', async () => {
@@ -94,6 +107,10 @@ test('panel: nested repo rows are drawn under the parent row and hiding the pare
   assert.equal(row('api') === undefined, true);
   assert.equal((panel.storage.get('hidden') as string[]).includes(`${ROOT}/api/lib`), false);
   assert.equal(folderGroup('api').querySelector('.row.repo .fname')?.textContent, 'lib');
+  assert.equal(
+    folderGroup('api').querySelector(':scope > summary .cnt')?.getAttribute('title'),
+    `1 repo in ${folderPath('api')}`,
+  );
 });
 
 const press = (label: string) => panel.click(panel.document.querySelector(`.pane-repos button[aria-label="${label}"]`));
