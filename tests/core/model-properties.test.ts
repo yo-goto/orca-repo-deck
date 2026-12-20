@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { test } from 'vitest';
 
 import type { ChangedFile, ReadableRepo, RepoStatus } from '../../src/protocol/protocol';
@@ -8,6 +9,8 @@ import { isSearchable } from '../../src/core/git/grep';
 import { initialState, update, type Msg, type PanelState } from '../../src/core/panel/model';
 import { TABS } from '../../src/core/panel/prefs';
 import { LOADING } from '../../src/core/remote';
+
+import { transitionReport } from '../fixtures/model-transition-report';
 
 const PATHS = ['/w/a', '/w/b', '/w/c'];
 const repo = (path: string): ReadableRepo => ({
@@ -522,14 +525,23 @@ const scanOfC = (workspaceId: string | undefined): Msg => ({
 });
 
 test('invariant: model-state-invariants-and-latest-answer-only: update: invariants hold, and only answers to the latest request for the selected repo apply', () => {
+  const traces: string[][] = [];
   fc.assert(
     fc.property(steps, (list) => {
+      const trace: string[] = [];
+      traces.push(trace);
       replay(list, (prev, next, r, msg) => {
+        const operation =
+          msg.type === 'filesLoaded' || msg.type === 'filesFailed'
+            ? `${msg.type}:${msg.path === prev.selected && msg.load === r.files && r.files > r.left ? 'current' : 'stale'}`
+            : msg.type;
+        trace.push(`${prev.files.type} / ${operation} / ${next.files.type}`);
         checkAnswer(prev, next, r, msg);
         checkInvariants(next);
       });
     }),
     {
+      seed: 20261221,
       numRuns: 300,
       examples: [
         [
@@ -552,6 +564,8 @@ test('invariant: model-state-invariants-and-latest-answer-only: update: invarian
       ],
     },
   );
+  if (process.env.MODEL_TRANSITION_REPORT !== undefined && process.env.MODEL_TRANSITION_REPORT !== '')
+    writeFileSync(process.env.MODEL_TRANSITION_REPORT, transitionReport(traces));
 });
 
 test('invariant: model-content-search-follows-box: update: a content search follows the box, and only the latest answer for the selected repo applies', () => {
