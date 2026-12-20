@@ -168,6 +168,9 @@ _Avoid_: star filter
 A bookmark path with folders left out or cut to their first letter so that it fits. The last name stays whole.
 _Avoid_: truncated path, abbreviated path
 
+**Branch filter**:
+The box at the top of the Branches tab. It narrows the local and remote branches to those whose name matches.
+
 **Repo search**:
 The search box that a button in the Repositories pane header opens. It lists the repos whose name or branch matches.
 

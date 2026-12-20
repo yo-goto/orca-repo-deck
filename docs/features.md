@@ -111,6 +111,7 @@ graph).
 ## Branches
 
 - Local branches and remote branches are listed. The remote ones start collapsed.
+- A box above the lists filters both by name, ignoring case. Every word typed must match, and the remote list opens while filtering. **Esc** clears the box.
 - Picking a branch asks before switching to it.
 - The button on a row opens the Graph tab with the history of that branch.
 - Switching is never forced: when git refuses, the panel shows why.

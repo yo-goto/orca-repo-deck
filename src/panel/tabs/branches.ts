@@ -1,5 +1,6 @@
 import { type Branch, type RepoStatus } from '../../protocol/protocol';
 
+import { filterBranches } from '../../core/panel/branch-filter';
 import { elapsedSince, elapsedText } from '../../core/panel/elapsed';
 import { graphFilter } from '../../core/panel/graph-tab';
 import { isShownBranch } from '../../core/panel/present';
@@ -7,6 +8,7 @@ import { isShownBranch } from '../../core/panel/present';
 import { h, muted, rowBtn } from '../dom';
 import { remoteView } from '../file-list';
 import { fmtDate } from '../format';
+import { branchFilterBox, searchScope } from '../list-tools';
 import { loadGraph } from '../loaders';
 import { setPref } from '../persist';
 import { section } from '../section';
@@ -55,24 +57,30 @@ export const viewBranches = (repo: RepoStatus): HTMLElement => {
 };
 
 const branchList = (repo: RepoStatus, branches: readonly Branch[]): HTMLElement => {
-  const local = branches.filter((b) => !b.remote);
-  const remote = branches.filter((b) => b.remote);
+  const query = S.query.branches;
+  const filtering = query.trim() !== '';
+  const shown = filterBranches(branches, query);
+  const local = shown.filter((b) => !b.remote);
+  const remote = shown.filter((b) => b.remote);
   const now = Date.now();
   return h(
     'div',
     { class: 'stack' },
     ...switchPrompt(repo),
+    branchFilterBox(),
+    filtering && shown.length === 0 && muted(t('noBranchMatch', { q: query.trim() })),
     section({
-      key: 'b:local',
+      key: searchScope('branches', 'b:local'),
       title: t('localBranches'),
       content: h('div', { class: 'list' }, ...local.map((b) => branchRow(repo, now, b))),
       count: local.length,
     }),
     section({
-      key: 'b:remote',
+      key: searchScope('branches', 'b:remote'),
       title: t('remoteBranches'),
       content: h('div', { class: 'list' }, ...remote.map((b) => branchRow(repo, now, b))),
-      openByDefault: false,
+      // A match must not stay out of sight in the collapsed list.
+      openByDefault: filtering,
       count: remote.length,
     }),
     muted(t('remotesHint')),
