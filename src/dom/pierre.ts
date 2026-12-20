@@ -53,7 +53,10 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
   apply(mode);
   if (view?.current === 'rendered') {
     // Only the layout follows the width, so that the opened folds stay open.
-    apply = (next) => void root.querySelector('.md-doc, .img-diff')?.classList.toggle('stacked', next === 'unified');
+    apply = (next) => {
+      markMode(root, next);
+      root.querySelector('.md-doc, .img-diff')?.classList.toggle('stacked', next === 'unified');
+    };
     apply(mode);
     return;
   }
