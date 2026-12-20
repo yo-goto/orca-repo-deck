@@ -49,7 +49,7 @@ graph).
 - **Changes and commits**: stage, unstage and discard, commit, and undo the last commit.
 - **Diffs**: side by side or in one column, in an editor tab, also beside the source you are editing. Changed images are shown before and after.
 - **History and branches**: commit graph, file history, and a branch switch that is never forced.
-- **Pull request** (off by default): the description, checks, commits and files of the current branch's GitHub pull request.
+- **Pull request** (experimental, off by default): the description, checks, commits and files of the current branch's GitHub pull request.
 - **Files**: explorer and bookmarks, search by path or contents, and sending a file to an agent.
 
 [Features and settings](docs/features.md) describes each of them.
@@ -58,7 +58,7 @@ graph).
 
 - Orca `>= 1.4.291`
 - `git` >= 2.36 on `PATH` (`git worktree list -z`, `rev-parse --path-format`, `config --show-scope`)
-- Optional, for the **Pull request** tab only: [GitHub CLI](https://cli.github.com) (`gh`), logged in with
+- Optional, for the experimental **Pull request** tab only: [GitHub CLI](https://cli.github.com) (`gh`), logged in with
   `gh auth login`. The tab is hidden until you set **Pull requests** to **On** in the plugin
   [settings](docs/features.md#settings).
 

@@ -126,6 +126,10 @@ graph).
 
 ## Pull request
 
+> [!WARNING]
+> **Experimental:** the Pull request tab is not finished yet. What it shows and how it works may change
+> between releases.
+
 - The tab is shown only with `pullRequests` set to `on`. It is off by default.
 - It shows the GitHub pull request of the branch checked out in the selected repository, through `gh`.
 - It is read when the tab is opened, and when you refresh.
@@ -184,7 +188,7 @@ graph).
 
 | Key | Meaning |
 | --- | --- |
-| `pullRequests` | The Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
+| `pullRequests` | The experimental Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |

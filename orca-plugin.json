@@ -58,7 +58,7 @@
       {
         "key": "pullRequests",
         "title": "Pull requests",
-        "description": "Read GitHub pull requests with your gh login in trusted repositories, when opening the tab or refreshing manually. Off by default: the Pull request tab is hidden until turned on. A change applies when the panel is shown again.",
+        "description": "Experimental. Read GitHub pull requests with your gh login in trusted repositories, when opening the tab or refreshing manually. Off by default: the Pull request tab is hidden until turned on. A change applies when the panel is shown again.",
         "type": "string",
         "enum": ["on", "off"],
         "enumLabels": ["On", "Off"],
