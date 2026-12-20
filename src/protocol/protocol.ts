@@ -234,3 +234,6 @@ export type DiffImages = {
   readonly before: Readonly<Record<string, string>>;
   readonly after: Readonly<Record<string, string>>;
 };
+
+/** The repository stylesheets an HTML diff links, in the shape of `DiffImages`; `data` holds their text. */
+export type DiffStyles = DiffImages;

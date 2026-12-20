@@ -160,4 +160,9 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | diff-images-stay-inside | core/diff-images-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
+| html-marks-exactly-differences | core/diff-html-properties.test.ts |
+| html-unmarked-elements-correspond | core/diff-html-properties.test.ts |
+| html-marks-stay-on-elements | core/diff-html-properties.test.ts |
+| html-insertion-is-alone | core/diff-html-properties.test.ts |
+| html-keeps-the-most-siblings | core/diff-html-properties.test.ts |
 | on-disk | core/ondisk-properties.test.ts |

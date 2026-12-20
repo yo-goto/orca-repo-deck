@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { imagePath, imageSources, isImageContent, versionImage } from '../../src/core/diff/images';
+import {
+  imagePath,
+  imageSources,
+  isImageContent,
+  versionImage,
+  stylesheetPath,
+  stylesheetSources,
+  versionStyle,
+} from '../../src/core/diff/images';
 
 test('diff images: resolves a src against the folder of the document or the repository root', () => {
   const at = (src: string) => imagePath('docs/sub/a.md', src);
@@ -92,4 +100,34 @@ test('diff images: reads the edge forms of a src', () => {
   const html = '<img alt="src=no.png" src="&lt;a&gt;&quot;&#39;&amp;.png">';
   const token = { type: 'html_block', content: html, children: null, attrGet: () => null };
   assert.deepEqual(imageSources([token]), [`<a>"'&.png`]);
+});
+
+test('stylesheets: reads the href of every stylesheet link, however it is written', () => {
+  const html = [
+    '<link rel="stylesheet" href="a.css">',
+    "<LINK HREF='b&amp;c.css' REL='preload  STYLESHEET'>",
+    '<link rel=stylesheet href=d.css>',
+    '<link rel = "stylesheet" href = "e.css" />',
+    '<link rel="icon" href="icon.css">',
+    '<link rel="stylesheets" href="no.css">',
+    '<link rel="stylesheet">',
+    '<link data-rel="stylesheet" href="data.css">',
+    '<link rel="stylesheet" data-href="data.css">',
+  ].join('\n');
+  assert.deepEqual(stylesheetSources(html), ['a.css', 'b&c.css', 'd.css', 'e.css']);
+});
+
+test('stylesheets: resolves only CSS files of the repository', () => {
+  assert.equal(stylesheetPath('docs/a.html', '../css/s.CSS?v=1'), 'css/s.CSS');
+  for (const href of ['../../s.css', 'https://x.test/s.css', 's.scss', 'css', 's.css.png', '.git/s.css'])
+    assert.equal(stylesheetPath('docs/a.html', href), undefined);
+});
+
+test('stylesheets: reads the text of a version from an untrusted payload', () => {
+  const styles = { data: { i: 'p {}' }, before: {}, after: { 's.css': 'i', 'gone.css': 'j' } };
+  assert.equal(versionStyle(styles, 'after', 's.css'), 'p {}');
+  assert.equal(versionStyle(styles, 'before', 's.css'), undefined);
+  assert.equal(versionStyle(styles, 'after', 'gone.css'), undefined);
+  assert.equal(versionStyle(styles, 'after', 'toString'), undefined);
+  assert.equal(versionStyle(undefined, 'after', 's.css'), undefined);
 });

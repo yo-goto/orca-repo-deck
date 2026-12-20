@@ -62,7 +62,7 @@ const added = <B extends Block>(blocks: readonly B[]): readonly BlockRow<B>[] =>
   blocks.map((after) => ({ type: 'added', after }));
 
 /** The blocks between two unchanged ones: paired in order with a block of the same kind, when there is one. */
-const pairGap = <B extends Block>({ before, after }: Versions<B>): readonly BlockRow<B>[] => {
+export const pairGap = <B extends Block>({ before, after }: Versions<B>): readonly BlockRow<B>[] => {
   const done = before.reduce<Pairing<B>>(
     ({ used, rows }, b) => {
       const at = after.findIndex((a, i) => i >= used && a.kind === b.kind);
