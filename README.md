@@ -89,23 +89,23 @@ moves a commit pin, so upgrade by installing a newer one the same way.
 ## Security
 
 Reading is all the panel does on its own, apart from temporary diff files (see
-[Security notes](docs/security.md#security-notes)). Your repositories change only through **Switch**, **Fetch**,
+[Security notes](docs/security-model.md#security-notes)). Your repositories change only through **Switch**, **Fetch**,
 **Stage**, **Unstage**, **Discard**, **Commit**, **Undo Commit**, **New File**, **New Folder** and
 **Delete**.
 
 The **Pull request** tab is off by default. Once turned on, it reads GitHub with your `gh` login. The only thing it writes there is the
-**Viewed** mark of a file, when you click it (see [GitHub access](docs/security.md#github-access)).
+**Viewed** mark of a file, when you click it (see [GitHub access](docs/security-model.md#github-access)).
 
 - The plugin runs as a `trusted-worker`, with your user's access.
-- Only the repository at the active workspace folder and the **Trusted folders** are scanned (see [How repositories are found](docs/security.md#how-repositories-are-found)).
+- Only the repository at the active workspace folder and the **Trusted folders** are scanned (see [How repositories are found](docs/security-model.md#how-repositories-are-found)).
 - A repository whose own config can run commands is skipped.
 - Background reads run without the repository's hooks. The explicit Git actions run them, so do not open folders whose `.git` you received from someone you do not trust.
 
 Orca asks you to approve the plugin's permissions when you install. Repo Deck does not rename
 workspaces, hide projects, or open or close terminals (see
-[what each permission is used for](docs/security.md#permissions)).
+[what each permission is used for](docs/security-model.md#permissions)).
 
-[Security](docs/security.md) has the details, including how to [revoke trust](docs/security.md#revoke-trust).
+[Security](docs/security-model.md) has the details, including how to [revoke trust](docs/security-model.md#revoke-trust).
 
 ## Known limitations
 
