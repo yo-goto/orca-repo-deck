@@ -8,11 +8,21 @@ export type Section = {
   readonly content: Node | (() => Node);
   readonly openByDefault?: boolean;
   readonly count?: number | undefined;
+  /** Tooltip saying what `count` counts. */
+  readonly countTitle?: string | undefined;
   readonly extra?: Child[] | undefined;
 };
 
 /** Collapsible section; `S.closed` remembers the user's choices from one render to the next. */
-export const section = ({ key, title, content, openByDefault = true, count, extra = [] }: Section): HTMLElement => {
+export const section = ({
+  key,
+  title,
+  content,
+  openByDefault = true,
+  count,
+  countTitle,
+  extra = [],
+}: Section): HTMLElement => {
   const toggled = S.closed.has(key);
   const d = h(
     'details',
@@ -22,7 +32,7 @@ export const section = ({ key, title, content, openByDefault = true, count, extr
       {},
       h('span', { class: 'stitle' }, title),
       ...extra,
-      count !== undefined && h('span', { class: 'cnt' }, String(count)),
+      count !== undefined && h('span', { class: 'cnt', title: countTitle }, String(count)),
     ),
   );
   const fill = (): void => {

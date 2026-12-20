@@ -1,6 +1,6 @@
 import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
-import { afterAll, beforeAll, beforeEach, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, test, vi } from 'vitest';
 
 import { SCENARIOS } from '../../tools/preview/fixtures';
 
@@ -68,6 +68,8 @@ const folders = (root: Element): string[] =>
 test('panel: the button of the Explorer bookmarks the repo folder and survives a reload', async () => {
   await pressFolderButton('api');
   assert.deepEqual(panel.storage.get('bookmarks'), { [API]: ['/'] });
+  // The panel saves the selected repo after a delay: reloading earlier would restore the one selected before.
+  await vi.waitFor(() => assert.equal((panel.storage.get('view') as { selected?: string }).selected, API));
   Object.assign(SCENARIOS.changes.storage, Object.fromEntries(panel.storage));
   const first = panel;
   panel = await mount();
