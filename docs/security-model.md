@@ -103,6 +103,14 @@ the checks on repositories described here do not look at what the page does.
 - Only a file of a repository that the last scan accepted can be opened this way. A symlink that leads
   outside the repository is refused.
 
+### Rendered diff of HTML files
+
+The **Rendered** view of an HTML diff is not **Open Rendered**: **no script of the file runs**. Each version
+is drawn in a frame with an empty `sandbox` attribute, under a policy (`default-src 'none'`) that only
+allows the styles and `data:` images written into the page. Scripts, event handlers, embedded frames,
+`<meta>`, `<base>` and link addresses are removed as well. Repository stylesheets and images are read by
+the worker, which never reads outside the repository or through a symbolic link.
+
 ### GitHub access
 
 The **Pull request** tab is off by default, and the plugin does not run `gh` until you set `pullRequests`

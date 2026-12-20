@@ -3,7 +3,7 @@ import { diffSides } from './blocks';
 import { parseUnified, type DiffMode, type DiffPayload } from './diff';
 import { isPictureDiff, renderedKind } from './rendered';
 
-export type DiffFile = 'text' | 'markdown' | 'picture-with-lines' | 'picture-only' | 'no-lines';
+export type DiffFile = 'text' | 'document' | 'picture-with-lines' | 'picture-only' | 'no-lines';
 /** Whether the diff has lines of both versions of the file. */
 export type DiffSides = 'both' | 'one';
 export type DocView = 'text' | 'rendered';
@@ -34,7 +34,7 @@ const fileOf = (p: DiffPayload): DiffFile => {
     case 'only':
       return 'picture-only';
     case 'switchable':
-      return isPictureDiff(p) ? 'picture-with-lines' : 'markdown';
+      return isPictureDiff(p) ? 'picture-with-lines' : 'document';
     case 'none': {
       const { rows, binary } = parseUnified(p.diff);
       return binary || rows.length === 0 ? 'no-lines' : 'text';
@@ -54,7 +54,7 @@ export const diffShape = (p: DiffPayload): DiffShape => {
 // A document on one side only looks the same in both layouts. Pictures keep a frame for each side.
 const DOCUMENT_HAS_LAYOUT: Readonly<Record<DiffSides, boolean>> = { both: true, one: false };
 
-const markdownControls = ({ view, sides, mode, incomplete }: DiffState): DiffControls => {
+const documentControls = ({ view, sides, mode, incomplete }: DiffState): DiffControls => {
   // The document cannot be built from a part of the file.
   if (incomplete) return { body: 'table', views: 'rendered-disabled', layout: mode };
   switch (view) {
@@ -79,8 +79,8 @@ export const diffControls = (state: DiffState): DiffControls => {
   switch (state.file) {
     case 'text':
       return { body: 'table', views: 'none', layout: state.mode };
-    case 'markdown':
-      return markdownControls(state);
+    case 'document':
+      return documentControls(state);
     case 'picture-with-lines':
       return pictureControls(state);
     case 'picture-only':

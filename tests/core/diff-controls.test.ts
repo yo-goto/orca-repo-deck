@@ -13,7 +13,7 @@ import type { DiffMode } from '../../src/core/diff/diff';
 
 const FILES: Readonly<Record<DiffFile, true>> = {
   text: true,
-  markdown: true,
+  document: true,
   'picture-with-lines': true,
   'picture-only': true,
   'no-lines': true,
@@ -43,14 +43,14 @@ const EXPECTED: readonly Expected[] = [
   ['text',               'one',  'text',     'cut',   'table',    'none',              'follows'],
   ['text',               'one',  'rendered', 'whole', 'table',    'none',              'follows'],
   ['text',               'one',  'rendered', 'cut',   'table',    'none',              'follows'],
-  ['markdown',           'both', 'text',     'whole', 'table',    'open',              'follows'],
-  ['markdown',           'both', 'text',     'cut',   'table',    'rendered-disabled', 'follows'],
-  ['markdown',           'both', 'rendered', 'whole', 'document', 'open',              'follows'],
-  ['markdown',           'both', 'rendered', 'cut',   'table',    'rendered-disabled', 'follows'],
-  ['markdown',           'one',  'text',     'whole', 'table',    'open',              'follows'],
-  ['markdown',           'one',  'text',     'cut',   'table',    'rendered-disabled', 'follows'],
-  ['markdown',           'one',  'rendered', 'whole', 'document', 'open',              'fixed'],
-  ['markdown',           'one',  'rendered', 'cut',   'table',    'rendered-disabled', 'follows'],
+  ['document',           'both', 'text',     'whole', 'table',    'open',              'follows'],
+  ['document',           'both', 'text',     'cut',   'table',    'rendered-disabled', 'follows'],
+  ['document',           'both', 'rendered', 'whole', 'document', 'open',              'follows'],
+  ['document',           'both', 'rendered', 'cut',   'table',    'rendered-disabled', 'follows'],
+  ['document',           'one',  'text',     'whole', 'table',    'open',              'follows'],
+  ['document',           'one',  'text',     'cut',   'table',    'rendered-disabled', 'follows'],
+  ['document',           'one',  'rendered', 'whole', 'document', 'open',              'fixed'],
+  ['document',           'one',  'rendered', 'cut',   'table',    'rendered-disabled', 'follows'],
   ['picture-with-lines', 'both', 'text',     'whole', 'table',    'open',              'follows'],
   ['picture-with-lines', 'both', 'text',     'cut',   'table',    'open',              'follows'],
   ['picture-with-lines', 'both', 'rendered', 'whole', 'pictures', 'open',              'follows'],
@@ -107,9 +107,10 @@ test('diff controls: reads the kind and the sides from the payload', () => {
       ...(pictured ? { images: { data: {}, before: {}, after: { [file]: 'i' } } } : {}),
     });
   assert.deepEqual(shape('a.ts', LINES), { file: 'text', sides: 'both', incomplete: false });
-  assert.deepEqual(shape('a.md', LINES), { file: 'markdown', sides: 'both', incomplete: false });
-  assert.deepEqual(shape('a.md', '@@ -0,0 +1 @@\n+b'), { file: 'markdown', sides: 'one', incomplete: false });
-  assert.deepEqual(shape('a.md', '@@ -1 +0,0 @@\n-a'), { file: 'markdown', sides: 'one', incomplete: false });
+  assert.deepEqual(shape('a.md', LINES), { file: 'document', sides: 'both', incomplete: false });
+  assert.deepEqual(shape('a.html', LINES), { file: 'document', sides: 'both', incomplete: false });
+  assert.deepEqual(shape('a.md', '@@ -0,0 +1 @@\n+b'), { file: 'document', sides: 'one', incomplete: false });
+  assert.deepEqual(shape('a.md', '@@ -1 +0,0 @@\n-a'), { file: 'document', sides: 'one', incomplete: false });
   assert.deepEqual(shape('i.svg', LINES, true), { file: 'picture-with-lines', sides: 'both', incomplete: false });
   assert.deepEqual(shape('p.png', BINARY, true), { file: 'picture-only', sides: 'one', incomplete: false });
   assert.deepEqual(shape('p.png', BINARY), { file: 'no-lines', sides: 'one', incomplete: false });

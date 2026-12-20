@@ -261,6 +261,29 @@ test('pr.diff.open: an added markdown file from gh is whole', async () => {
   assert.equal(payload.excerpt, undefined);
 });
 
+test('pr.diff.open: an HTML file is diffed whole, and from gh it is an excerpt', async () => {
+  const diff = 'diff --git a/a.html b/a.html\n--- a/a.html\n+++ b/a.html\n@@ -9 +9 @@\n-old\n+new\n';
+  fakeGh({ stdout: diff, code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const lines = Array.from({ length: 40 }, (_, i) => `<p>${i}</p>\n`);
+  write(dir, 'a.html', lines.join(''));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-m', 'start');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  write(dir, 'a.html', ['<p>changed</p>\n', ...lines.slice(1)].join(''));
+  git(dir, 'commit', '-am', 'head');
+  const w = await mount(dir);
+  const open = async (range: { readonly base: string; readonly head: string }) => {
+    await w.request('pr.diff.open', { path: dir, number: 7, ...range, file: 'a.html' });
+    return payloadOf(dir, 'a.html');
+  };
+
+  const whole = await open({ base, head: git(dir, 'rev-parse', 'HEAD') });
+  assert.equal(diffSides(parseUnified(whole.diff).rows).after?.split('\n').length, 40);
+  assert.equal(whole.excerpt, undefined);
+  assert.equal((await open(ABSENT)).excerpt, true);
+});
+
 test('pr.diff.open: rejects untrusted repos, unsafe paths, invalid numbers and disabled support before gh', async () => {
   const gh = fakeGh({ stdout: '', code: 0 });
   const dir = repo(join(folder(), 'r'));

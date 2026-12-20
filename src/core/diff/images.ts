@@ -1,6 +1,6 @@
 // The images of a markdown document that the rendered diff can show: files of the repository only.
 
-import type { DiffImages } from '../../protocol/protocol';
+import type { DiffImages, DiffStyles } from '../../protocol/protocol';
 
 import { isRecord } from '../unknown';
 
@@ -38,9 +38,9 @@ const decoded = (text: string): string => {
 
 /**
  * The repository path of the image `src` points to from the document `file`; `/` starts at the repository
- * root. `undefined` for a URL, a path leaving the repository or going into `.git`, and other file types.
+ * root. `undefined` for a URL, a path leaving the repository or going into `.git`.
  */
-export const imagePath = (file: string, src: string): string | undefined => {
+const linkedPath = (file: string, src: string): string | undefined => {
   if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) return;
   const target = decoded(src.replace(/[?#].*$/s, ''));
   if (target.includes('\\') || target.includes('\0')) return;
@@ -50,9 +50,23 @@ export const imagePath = (file: string, src: string): string | undefined => {
     if (part === '..') return done.length === 0 ? undefined : done.slice(0, -1);
     return part.toLowerCase() === '.git' ? undefined : [...done, part];
   }, []);
-  const path = parts?.join('/');
+  return parts?.join('/');
+};
+
+export const imagePath = (file: string, src: string): string | undefined => {
+  const path = linkedPath(file, src);
   return path !== undefined && imageType(path) !== undefined ? path : undefined;
 };
+
+export const stylesheetPath = (file: string, href: string): string | undefined => {
+  const path = linkedPath(file, href);
+  return path !== undefined && /\.css$/i.test(path) ? path : undefined;
+};
+
+/** Per stylesheet of an HTML file, and of all of one diff. */
+export const MAX_STYLE_BYTES = 256 << 10;
+export const MAX_STYLES_BYTES = 1 << 20;
+export const MAX_STYLES = 20;
 
 const startsWith = (bytes: readonly number[], text: string, at = 0): boolean =>
   Array.from(text).every((c, i) => bytes[at + i] === c.charCodeAt(0));
@@ -92,11 +106,31 @@ const unescaped = (text: string): string =>
 const IMG_TAG = /<img\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
 const SRC = /(?:^|\s)src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
 
-const htmlSources = (html: string): readonly string[] =>
+export const htmlSources = (html: string): readonly string[] =>
   Array.from(html.matchAll(IMG_TAG)).flatMap((tag) => {
     const src = SRC.exec(tag[1] ?? '');
     const value = src?.[1] ?? src?.[2] ?? src?.[3];
     return value === undefined ? [] : [unescaped(value)];
+  });
+
+const LINK_TAG = /<link\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+const ATTRIBUTES = {
+  href: /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i,
+  rel: /(?:^|\s)rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i,
+} as const;
+
+const attribute = (tag: string, name: keyof typeof ATTRIBUTES): string | undefined => {
+  const found = ATTRIBUTES[name].exec(tag);
+  return found?.[1] ?? found?.[2] ?? found?.[3];
+};
+
+/** The `href` of every `<link rel="stylesheet">`, in document order. */
+export const stylesheetSources = (html: string): readonly string[] =>
+  Array.from(html.matchAll(LINK_TAG)).flatMap((tag) => {
+    const attributes = tag[1] ?? '';
+    const rel = attribute(attributes, 'rel')?.toLowerCase().split(/\s+/) ?? [];
+    const href = attribute(attributes, 'href');
+    return rel.includes('stylesheet') && href !== undefined ? [unescaped(href)] : [];
   });
 
 /** The `src` of every image, markdown or HTML, in document order. */
@@ -121,6 +155,17 @@ const own = (record: unknown, key: string): string | undefined => {
 };
 
 const DATA_URL = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]*$/;
+
+/** The text of the stylesheet a version links as `href`, from a payload as untrusted as for `versionImage`. */
+export const versionStyle = (
+  styles: DiffStyles | undefined,
+  side: 'before' | 'after',
+  href: string,
+): string | undefined => {
+  if (!isRecord(styles)) return;
+  const id = own(styles[side], href);
+  return id === undefined ? undefined : own(styles.data, id);
+};
 
 /** Reads a payload that may come from a file of the repository: only `data:` images get through. */
 export const versionImage = (

@@ -7,7 +7,7 @@ import { emptyDirs } from '../../core/repo/filetree';
 
 import { assertHash, assertRefName, assertRel, commitDiffArgs, diffArgs, grepArgs } from '../args';
 import { cappedDiff, git, gitGrep } from '../git';
-import { diffImages, urlRoomBeside } from '../images';
+import { diffAssets, urlRoomBeside } from '../images';
 import { assertInside } from '../paths';
 
 import type { HandlerContext } from './context';
@@ -54,13 +54,13 @@ export const registerReading = ({ registry }: HandlerContext): void => {
     const repo = await assertRepo(path);
     if (changeGroup === 'untracked') await assertInside(repo, file);
     const capped = await cappedDiff(repo, diffArgs(file, changeGroup));
-    const images = await diffImages(repo, {
+    const assets = await diffAssets(repo, {
       file,
       ...capped,
       versions: diffVersions(changeGroup),
       maxUrlLength: urlRoomBeside(capped.diff),
     });
-    return { ...capped, ...images };
+    return { ...capped, ...assets };
   });
 
   registry.handle('repo.branches', async ({ path }) => {

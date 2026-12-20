@@ -2,9 +2,11 @@ import { diffControls, diffShape, type DiffControls, type DocView } from '../cor
 import { openableRepo, parseUnified, type DiffMode, type DiffPayload, type Row } from '../core/diff/diff';
 // Side-by-side/unified renderer, shared by the .gitdiff editor and the panel.
 import { t } from '../core/i18n/i18n';
+import { isHtml } from '../core/repo/render';
 
 import { IMAGE_CSS, imageDiff } from './image-diff';
 import { RENDERED_CSS, renderedDiff } from './rendered-diff';
+import { HTML_DIFF_CSS, renderedHtmlDiff } from './rendered-html';
 import { ZOOM_CSS } from './zoom';
 
 const FOLD_MIN = 14;
@@ -47,6 +49,7 @@ tr.fold:hover td { opacity:1 }
 .msg.warn { opacity:1; padding:8px 16px; background:var(--diff-warn-bg) }
 header.dh .dl button:disabled { opacity:.4; cursor:default }
 ${RENDERED_CSS}
+${HTML_DIFF_CSS}
 ${IMAGE_CSS}
 ${ZOOM_CSS}`;
 
@@ -308,7 +311,7 @@ export const renderDiff = (
       case 'table':
         return lineTable(rows, mode);
       case 'document':
-        return renderedDiff(rows, p.images);
+        return isHtml(p.file) ? renderedHtmlDiff(rows, p) : renderedDiff(rows, p.images);
       case 'pictures':
         return imageDiff(p, MODES[mode].stacked);
     }

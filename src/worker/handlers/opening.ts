@@ -12,7 +12,7 @@ import { errorMessage } from '../../core/unknown';
 
 import { assertHash, assertRel, commitDiffArgs, diffArgs } from '../args';
 import { cappedDiff } from '../git';
-import { diffImages } from '../images';
+import { diffAssets } from '../images';
 import { fsIO, io, operationOptions } from '../operations';
 import { nativeDiff, renderedTab } from '../orca-cli';
 import { assertInside } from '../paths';
@@ -126,18 +126,18 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
       if (hash !== undefined && hash !== '') {
         const capped = await cappedDiff(repo, commitDiffArgs(hash, file, origFile));
         const versions = commitVersions(assertHash(hash));
-        const images = await diffImages(repo, { file, origFile, ...capped, versions });
+        const assets = await diffAssets(repo, { file, origFile, ...capped, versions });
         return showPreview(orca, {
           path: repo,
           m: ws,
-          payload: { title: hash.slice(0, 10), file, ...capped, ...images },
+          payload: { title: hash.slice(0, 10), file, ...capped, ...assets },
         });
       }
       if (engine === 'native' && (await nativeDiff(path, file, changeGroup)) === 'ok') return { opened: true };
       if (changeGroup === 'untracked') await assertInside(path, file);
       const capped = await cappedDiff(repo, diffArgs(file, changeGroup));
-      const images = await diffImages(repo, { file, ...capped, versions: diffVersions(changeGroup) });
-      return showPreview(orca, { path: repo, m: ws, payload: { title: changeGroup, file, ...capped, ...images } });
+      const assets = await diffAssets(repo, { file, ...capped, versions: diffVersions(changeGroup) });
+      return showPreview(orca, { path: repo, m: ws, payload: { title: changeGroup, file, ...capped, ...assets } });
     },
   );
 

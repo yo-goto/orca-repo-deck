@@ -136,6 +136,43 @@ test('diff images: keeps the id but not the data of an image over the size limit
   assert.deepEqual(shown(broken, 'after'), { 'text.png': undefined });
 });
 
+test('diff images: an HTML diff gets the stylesheets and images of each version', async () => {
+  const { root, ws, w } = await setup();
+  const html = (text: string) =>
+    `<link rel="stylesheet" href="css/s.css"><link href="../out.css" rel=stylesheet><link rel="stylesheet" href="link.css">\n` +
+    `<link rel="stylesheet" href="https://x.test/r.css"><link rel="icon" href="css/s.css?icon"><img src="p.png">\n${text}\n`;
+  put(root, 'out.css', 'secret {}');
+  symlinkSync(join(root, 'out.css'), join(ws, 'link.css'));
+  put(ws, 'a.html', html('<p>a</p>'));
+  put(ws, 'css/s.css', 'p { margin: 1px }');
+  put(ws, 'p.png', png('head'));
+  commit(ws);
+  put(ws, 'a.html', html('<p>b</p>'));
+  put(ws, 'css/s.css', 'p { margin: 2px }');
+
+  const answer = await diffOf(w, ws, 'unstaged', 'a.html');
+  const sheets = (side: 'before' | 'after') => shown(answer.styles, side);
+  assert.deepEqual(sheets('before'), { 'css/s.css': 'p { margin: 1px }' });
+  assert.deepEqual(sheets('after'), { 'css/s.css': 'p { margin: 2px }' });
+  assert.equal(Object.values(answer.styles?.data ?? {}).includes('secret {}'), false);
+  assert.deepEqual(shown(answer.images, 'after'), { 'p.png': url(png('head')) });
+});
+
+test('diff images: leaves out a stylesheet over the size limit and keeps file.diff within its answer', async () => {
+  const { ws, w } = await setup();
+  const names = ['big', 'a', 'b', 'c', 'd', 'e', 'f'];
+  put(ws, 'a.html', names.map((n) => `<link rel="stylesheet" href="${n}.css">\n`).join(''));
+  put(ws, 'big.css', 'x'.repeat((256 << 10) + 1));
+  for (const n of names.slice(1)) put(ws, `${n}.css`, n.repeat(200 << 10));
+
+  const answer = await diffOf(w, ws, 'untracked', 'a.html');
+  const linked = Object.keys(answer.styles?.after ?? {});
+  assert.equal(linked.includes('big.css'), false);
+  assert.equal(linked.includes('a.css'), true);
+  assert.equal(linked.length < 6, true);
+  assert.equal(Buffer.byteLength(JSON.stringify(answer)) < 1 << 20, true);
+});
+
 test('diff images: nothing for a diff without a rendered view', async () => {
   const { ws, w } = await setup();
   put(ws, 'p.png', png('p'));
