@@ -1,5 +1,7 @@
 import type { PrOutcome, OpenOutcome, WriteOutcome } from '../../protocol/protocol';
 
+import { isMarkdownPath } from '../../core/diff/blocks';
+import { isOneSidedDiff } from '../../core/diff/diff';
 import { prDescriptionName } from '../../core/diff/preview';
 import { isHash, prNameStatusArgs, prPatchArgs } from '../../core/git/args';
 import { capDiff, parseNameStatus } from '../../core/git/parse';
@@ -24,8 +26,13 @@ const localPrDiff = async (repo: RepoDir, { base, head, file }: PrFileRange) => 
     const entry = parseNameStatus(list).find((f) => f.path === file);
     if (entry === undefined) return;
     const paths = entry.origPath === undefined ? [file] : [assertRel(entry.origPath), file];
-    const capped = await cappedDiff(repo, prPatchArgs({ base, head, paths }));
-    return { capped, origFile: entry.origPath };
+    const patch = (wholeFile: boolean) => cappedDiff(repo, prPatchArgs({ base, head, paths, wholeFile }));
+    // The rendered view needs every line. Past the cap, the hunks alone keep the later changes.
+    if (isMarkdownPath(file)) {
+      const capped = await patch(true);
+      if (!capped.truncated) return { capped, origFile: entry.origPath, wholeFile: true };
+    }
+    return { capped: await patch(false), origFile: entry.origPath, wholeFile: false };
   } catch {
     return;
   }
@@ -92,8 +99,11 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     if (!ws) return { opened: false, reason: 'no-workspace' };
     const local = await localPrDiff(repo, range);
     const capped = local?.capped ?? (await remotePrDiff(repo, number, file));
-    const images = await prImages(repo, { ...range, ...capped, origFile: local?.origFile });
-    const payload = { title: `PR #${number}`, file, ...capped, ...images };
+    const excerpt = isMarkdownPath(file) && local?.wholeFile !== true && !isOneSidedDiff(capped.diff);
+    // A cut diff and an excerpt alike leave no document to read images from.
+    const truncated = capped.truncated || excerpt;
+    const images = await prImages(repo, { ...range, diff: capped.diff, truncated, origFile: local?.origFile });
+    const payload = { title: `PR #${number}`, file, ...capped, ...(excerpt ? { excerpt } : {}), ...images };
     return showPreview(orca, { path: repo, m: ws, payload });
   });
 };

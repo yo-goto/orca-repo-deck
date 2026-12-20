@@ -153,7 +153,13 @@ const fileButton = (p: DiffPayload, { cls, label, run }: FileButton, notice: HTM
 
 const VIEW_LABELS = { text: 'diffViewText', rendered: 'diffViewRendered' } as const satisfies Record<DocView, string>;
 
-const viewButtons = (controls: DiffControls, onView: (view: DocView) => void): HTMLElement => {
+type ViewButtons = {
+  readonly onView: (view: DocView) => void;
+  /** Why Rendered is disabled, where no warning above the lines says it. */
+  readonly reason: string | undefined;
+};
+
+const viewButtons = (controls: DiffControls, { onView, reason }: ViewButtons): HTMLElement => {
   const current: DocView = controls.body === 'table' ? 'text' : 'rendered';
   const buttons = document.createElement('div');
   buttons.className = 'dl';
@@ -161,6 +167,7 @@ const viewButtons = (controls: DiffControls, onView: (view: DocView) => void): H
     const btn = document.createElement('button');
     btn.textContent = t(VIEW_LABELS[view]);
     btn.disabled = view === 'rendered' && controls.views === 'rendered-disabled';
+    if (btn.disabled && reason !== undefined) btn.title = reason;
     btn.setAttribute('aria-pressed', String(view === current));
     btn.addEventListener('click', () => onView(view));
     buttons.append(btn);
@@ -263,7 +270,7 @@ export const renderDiff = (
   head.append(actions);
   root.append(head);
   const truncated = p.truncated === true;
-  const controls = diffControls({ ...diffShape(p), view: view?.current ?? 'text', mode, truncated });
+  const controls = diffControls({ ...diffShape(p), view: view?.current ?? 'text', mode });
   if (truncated) {
     const w = document.createElement('div');
     w.className = 'msg warn';
@@ -273,7 +280,10 @@ export const renderDiff = (
         : t('diffTruncated');
     root.append(w);
   }
-  if (view && controls.views !== 'none') actions.append(viewButtons(controls, view.onView));
+  if (view && controls.views !== 'none') {
+    const reason = truncated ? undefined : t('diffRenderedExcerpt');
+    actions.append(viewButtons(controls, { onView: view.onView, reason }));
+  }
   if (onMode && controls.layout !== 'fixed') {
     const dl = document.createElement('div');
     dl.className = 'dl modes';

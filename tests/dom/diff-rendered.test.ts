@@ -125,6 +125,14 @@ test('rendered diff: explains why a truncated diff cannot be rendered', () => {
   assert.match(root.textContent ?? '', /whole file/);
 });
 
+test('rendered diff: explains why a diff with only the changed lines cannot be rendered', () => {
+  rendered([' a', '-b', '+c']);
+  renderWithPierre(root, { title: 'PR #7', file: 'doc.md', diff: diffOf([' a', '-b', '+c']), excerpt: true });
+  assert.equal(button('Rendered')?.disabled, true);
+  assert.equal(root.querySelector('.md-doc') === null, true);
+  assert.match(button('Rendered')?.title ?? '', /whole file/);
+});
+
 test('rendered diff: shows frontmatter as code', () => {
   rendered(['+---', '+a: 1', '+---', '+', '+body']);
   assert.match(sides('after')[0]?.querySelector('pre')?.textContent ?? '', /a: 1/);

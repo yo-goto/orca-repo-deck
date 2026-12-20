@@ -20,7 +20,7 @@ const payload = fc.record({
 });
 const choice = fc.record({
   view: fc.constantFrom('text' as const, 'rendered' as const),
-  truncated: fc.boolean(),
+  incomplete: fc.boolean(),
 });
 
 test('invariant: diff-layout-choice-keeps-controls: Split or Unified changes only the arrangement', () => {
@@ -37,10 +37,10 @@ test('invariant: diff-layout-choice-keeps-controls: Split or Unified changes onl
   );
 });
 
-test('invariant: diff-cut-document-not-rendered: a cut markdown diff stays in text', () => {
+test('invariant: diff-cut-document-not-rendered: a cut diff or an excerpt is never rendered as a document', () => {
   fc.assert(
     fc.property(payload, fc.constantFrom('split' as const, 'unified' as const), (p, mode) => {
-      const { body } = diffControls({ ...diffShape(p), view: 'rendered', mode, truncated: true });
+      const { body } = diffControls({ ...diffShape(p), view: 'rendered', mode, incomplete: true });
       assert.notEqual(body, 'document');
     }),
   );

@@ -89,7 +89,7 @@ test('diff controls: every combination of kind, view and layout', () => {
   for (const [file, sides, view, cut, body, views, layout] of EXPECTED)
     for (const mode of keys(MODES))
       assert.deepEqual(
-        diffControls({ file, sides, view, mode, truncated: cut === 'cut' }),
+        diffControls({ file, sides, view, mode, incomplete: cut === 'cut' }),
         { body, views, layout: layout === 'follows' ? mode : 'fixed' },
         [file, sides, view, cut, mode].join(' '),
       );
@@ -106,12 +106,14 @@ test('diff controls: reads the kind and the sides from the payload', () => {
       diff,
       ...(pictured ? { images: { data: {}, before: {}, after: { [file]: 'i' } } } : {}),
     });
-  assert.deepEqual(shape('a.ts', LINES), { file: 'text', sides: 'both' });
-  assert.deepEqual(shape('a.md', LINES), { file: 'markdown', sides: 'both' });
-  assert.deepEqual(shape('a.md', '@@ -0,0 +1 @@\n+b'), { file: 'markdown', sides: 'one' });
-  assert.deepEqual(shape('a.md', '@@ -1 +0,0 @@\n-a'), { file: 'markdown', sides: 'one' });
-  assert.deepEqual(shape('i.svg', LINES, true), { file: 'picture-with-lines', sides: 'both' });
-  assert.deepEqual(shape('p.png', BINARY, true), { file: 'picture-only', sides: 'one' });
-  assert.deepEqual(shape('p.png', BINARY), { file: 'no-lines', sides: 'one' });
-  assert.deepEqual(shape('a.md', ''), { file: 'no-lines', sides: 'one' });
+  assert.deepEqual(shape('a.ts', LINES), { file: 'text', sides: 'both', incomplete: false });
+  assert.deepEqual(shape('a.md', LINES), { file: 'markdown', sides: 'both', incomplete: false });
+  assert.deepEqual(shape('a.md', '@@ -0,0 +1 @@\n+b'), { file: 'markdown', sides: 'one', incomplete: false });
+  assert.deepEqual(shape('a.md', '@@ -1 +0,0 @@\n-a'), { file: 'markdown', sides: 'one', incomplete: false });
+  assert.deepEqual(shape('i.svg', LINES, true), { file: 'picture-with-lines', sides: 'both', incomplete: false });
+  assert.deepEqual(shape('p.png', BINARY, true), { file: 'picture-only', sides: 'one', incomplete: false });
+  assert.deepEqual(shape('p.png', BINARY), { file: 'no-lines', sides: 'one', incomplete: false });
+  assert.deepEqual(shape('a.md', ''), { file: 'no-lines', sides: 'one', incomplete: false });
+  for (const cut of [{ truncated: true }, { excerpt: true }])
+    assert.equal(diffShape({ title: '', file: 'a.md', diff: LINES, ...cut }).incomplete, true);
 });

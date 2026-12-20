@@ -3,6 +3,9 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, utimesSync
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
+import { diffSides } from '../../src/core/diff/blocks';
+import { parseUnified } from '../../src/core/diff/diff';
+
 const mount = (ws: string, settings: Record<string, string> = {}) =>
   mountUnset(ws, { pullRequests: 'on', ...settings });
 import { folder, mount as mountUnset, repo, git, write } from './worker-harness';
@@ -200,6 +203,62 @@ test('pr.diff.open: asks gh when the local commits do not change the file', asyn
   const w = await mount(dir);
   await w.request('pr.diff.open', { path: dir, number: 7, base, head, file: 'base-only.txt' });
   assert.equal(payloadOf(dir, 'base-only.txt').diff, diff);
+});
+
+/** A head that changes two places of a markdown file, far from each other. */
+const documentRepo = (filler = 'text') => {
+  const dir = repo(join(folder(), 'r'));
+  const before = Array.from({ length: 40 }, (_, i) => `${filler} ${i}\n`);
+  write(dir, 'doc.md', before.join(''));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-m', 'start');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  const after = before.map((line, i) => (i === 2 || i === 35 ? `changed ${i}\n` : line));
+  write(dir, 'doc.md', after.join(''));
+  git(dir, 'commit', '-am', 'head');
+  return { dir, base, head: git(dir, 'rev-parse', 'HEAD'), before: before.join(''), after: after.join('') };
+};
+
+const openDocument = async (dir: string, range: { readonly base: string; readonly head: string }) => {
+  const w = await mount(dir);
+  await w.request('pr.diff.open', { path: dir, number: 7, ...range, file: 'doc.md' });
+  return payloadOf(dir, 'doc.md');
+};
+
+test('pr.diff.open: a markdown file can be rendered whole', async () => {
+  fakeGh({ stdout: '', code: 0 });
+  const { dir, base, head, before, after } = documentRepo();
+  const payload = await openDocument(dir, { base, head });
+  const sides = diffSides(parseUnified(payload.diff).rows);
+  assert.equal(`${sides.before}\n`, before);
+  assert.equal(`${sides.after}\n`, after);
+  assert.equal(payload.excerpt, undefined);
+});
+
+test('pr.diff.open: a markdown file too large to diff whole keeps every change and says it is an excerpt', async () => {
+  fakeGh({ stdout: '', code: 0 });
+  const { dir, base, head } = documentRepo('x'.repeat(20_000));
+  const payload = await openDocument(dir, { base, head });
+  assert.equal(payload.truncated, false);
+  assert.equal(payload.excerpt, true);
+  assert.match(payload.diff, /^\+changed 2$/m);
+  assert.match(payload.diff, /^\+changed 35$/m);
+});
+
+test('pr.diff.open: says that the diff of a markdown file from gh is an excerpt', async () => {
+  const diff = 'diff --git a/doc.md b/doc.md\n--- a/doc.md\n+++ b/doc.md\n@@ -9 +9 @@\n-old\n+new\n';
+  fakeGh({ stdout: diff, code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const payload = await openDocument(dir, ABSENT);
+  assert.equal(payload.excerpt, true);
+});
+
+test('pr.diff.open: an added markdown file from gh is whole', async () => {
+  const diff = 'diff --git a/doc.md b/doc.md\nnew file mode 100644\n--- /dev/null\n+++ b/doc.md\n@@ -0,0 +1 @@\n+new\n';
+  fakeGh({ stdout: diff, code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const payload = await openDocument(dir, ABSENT);
+  assert.equal(payload.excerpt, undefined);
 });
 
 test('pr.diff.open: rejects untrusted repos, unsafe paths, invalid numbers and disabled support before gh', async () => {

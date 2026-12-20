@@ -11,13 +11,14 @@ export type DocView = 'text' | 'rendered';
 export type DiffShape = {
   readonly file: DiffFile;
   readonly sides: DiffSides;
+  /** The diff lacks a part of the file: cut at the limit, or only the lines around the changes. */
+  readonly incomplete: boolean;
 };
 
 export type DiffState = DiffShape & {
   /** The chosen view; a diff that cannot show it shows its own. */
   readonly view: DocView;
   readonly mode: DiffMode;
-  readonly truncated: boolean;
 };
 
 export type DiffControls = {
@@ -43,15 +44,19 @@ const fileOf = (p: DiffPayload): DiffFile => {
 
 export const diffShape = (p: DiffPayload): DiffShape => {
   const { before, after } = diffSides(parseUnified(p.diff).rows);
-  return { file: fileOf(p), sides: before !== undefined && after !== undefined ? 'both' : 'one' };
+  return {
+    file: fileOf(p),
+    sides: before !== undefined && after !== undefined ? 'both' : 'one',
+    incomplete: p.truncated === true || p.excerpt === true,
+  };
 };
 
 // A document on one side only looks the same in both layouts. Pictures keep a frame for each side.
 const DOCUMENT_HAS_LAYOUT: Readonly<Record<DiffSides, boolean>> = { both: true, one: false };
 
-const markdownControls = ({ view, sides, mode, truncated }: DiffState): DiffControls => {
-  // A cut diff lacks a part of the file, so the document cannot be rendered.
-  if (truncated) return { body: 'table', views: 'rendered-disabled', layout: mode };
+const markdownControls = ({ view, sides, mode, incomplete }: DiffState): DiffControls => {
+  // The document cannot be built from a part of the file.
+  if (incomplete) return { body: 'table', views: 'rendered-disabled', layout: mode };
   switch (view) {
     case 'text':
       return { body: 'table', views: 'open', layout: mode };
@@ -60,7 +65,7 @@ const markdownControls = ({ view, sides, mode, truncated }: DiffState): DiffCont
   }
 };
 
-// A cut text diff does not cut the pictures.
+// An incomplete text diff does not cut the pictures.
 const pictureControls = ({ view, mode }: DiffState): DiffControls => {
   switch (view) {
     case 'text':
