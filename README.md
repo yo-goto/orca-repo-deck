@@ -2,9 +2,9 @@
 
 Every repo in your workspace, on one deck.
 
-Orca's Source Control shows one repository at a time. Repo Deck shows them all, in one right-sidebar
-panel of [Orca](https://github.com/stablyai/orca). It is for a project folder that holds several
-repositories with no common `.git` (for example `project/api`, `project/web`, `project/docs`).
+Repo Deck is a right-sidebar panel of [Orca](https://github.com/stablyai/orca) that shows every
+repository of a project folder at a glance. It is for a folder that holds several repositories with no
+common `.git` (for example `project/api`, `project/web`, `project/docs`).
 
 > [!NOTE]
 > **Alpha:** Repo Deck is still changing. Features, settings and the look of the panel may change
@@ -27,8 +27,8 @@ repositories with no common `.git` (for example `project/api`, `project/web`, `p
 
 ## When to use it
 
-Repo Deck complements Orca's native Source Control view and does not replace it: review one repository
-in depth there, and use this panel to see all the repositories of a folder and move between them.
+Repo Deck complements Orca's native Source Control view and does not replace it. Use this panel
+to see all the repositories of a folder and move between them.
 
 | Your setup | Use |
 | --- | --- |
