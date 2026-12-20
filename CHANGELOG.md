@@ -9,6 +9,7 @@
 - Open diffs from Explorer and Bookmarks, reveal paths in Finder, and preview HTML files.
 - Render Markdown, HTML, and image diffs with expanded previews.
 - Browse pull request review threads in the panel and diffs.
+- Compare pull requests with local changes, including uncommitted files.
 - Bookmark repositories and browse bookmarks across repositories.
 - Resize graph columns and navigate commit references from their menus.
 
