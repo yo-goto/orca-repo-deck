@@ -97,6 +97,11 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   fc.constant<Msg>({ type: 'treeLoading' }),
   fc.constant<Msg>({ type: 'branchesLoading' }),
   fc.constant<Msg>({ type: 'prLoading' }),
+  fc.constant<Msg>({ type: 'prLocalStart' }),
+  fc.constant<Msg>({ type: 'prGithub' }),
+  fc
+    .record({ path, load: fc.nat(20) })
+    .map((v): Msg => ({ type: 'prLocalEnd', ...v, value: { type: 'ready', value: [] } })),
   fc
     .record({ id: fc.constantFrom('PR_a', 'PR_b'), file: fc.constantFrom('a', 'b'), viewed: fc.boolean() })
     .map((v): Msg => ({ type: 'prViewing', ...v })),
@@ -259,6 +264,7 @@ const requested = (r: Requests, msg: Msg, started: boolean): Requests => {
   if (msg.type === 'treeLoading') return { ...r, last: id, tree: id };
   if (msg.type === 'graphLoading') return { ...r, last: id, graph: id };
   if (msg.type === 'branchesLoading') return { ...r, last: id, branches: id };
+  if (msg.type === 'prLocalStart') return { ...r, last: id };
   if (msg.type === 'prLoading') return { ...r, last: id, pr: id };
   if (msg.type === 'historyOpen') return { ...r, last: id, history: id };
   return r;
@@ -815,5 +821,35 @@ test('invariant: model-reveal-leaves-file-in-sight: update: after a reveal from 
       checkInvariants(next);
     }),
     { numRuns: 300 },
+  );
+});
+
+test('invariant: pr-local-late-answers: only the active local request can replace its file list', () => {
+  fc.assert(
+    fc.property(fc.string(), fc.boolean(), fc.nat(10000), fc.boolean(), (path, load, offset, github) => {
+      const initial = { ...initialState, selected: path };
+      const pending = update(initial, { type: 'prLocalStart' });
+      assert.equal(pending.prLocalLoad, initial.lastId + 1);
+      assert.equal(pending.lastId, pending.prLocalLoad);
+      assert.deepEqual(pending.prLocal, LOADING);
+      const refreshing = update(pending, { type: 'prLoading' });
+      assert.equal(refreshing.prLocal, undefined);
+      assert.equal(refreshing.prLoad, pending.lastId + 1);
+      assert.equal(refreshing.lastId, refreshing.prLoad);
+      assert.equal(update(pending, { type: 'select', path: path + '/next' }).prLocal, undefined);
+      const current = github ? update(pending, { type: 'prGithub' }) : pending;
+      const request = load ? pending.prLocalLoad : pending.prLocalLoad + offset + 1;
+      const value = { type: 'ready' as const, value: [] };
+      const next = update(current, { type: 'prLocalEnd', path, load: request, value });
+      if (github || request !== pending.prLocalLoad) assert.equal(next, current);
+      else assert.deepEqual(next.prLocal, value);
+      const wrongRepo = update(current, {
+        type: 'prLocalEnd',
+        path: path + '/other',
+        load: pending.prLocalLoad,
+        value,
+      });
+      assert.equal(wrongRepo, current);
+    }),
   );
 });

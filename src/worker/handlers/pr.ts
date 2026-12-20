@@ -13,6 +13,7 @@ import { assertHash, assertRel } from '../args';
 import { assertPrNumber, readPullRequest, readPrDescription, readPrDiff, writeFileViewed } from '../gh';
 import { cappedDiff, git } from '../git';
 import { diffAssets } from '../images';
+import { localBase, localFiles, localFile, localPatch } from '../pr-local';
 import { openPreviewFile, showPreview } from '../preview';
 import { findWorkspace } from '../workspace';
 
@@ -80,6 +81,38 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     }).catch(() => undefined);
     const unpushed = unpushedCount(count);
     return unpushed === undefined ? result : { ...result, unpushed };
+  });
+  registry.handle('pr.local.files', async ({ path, base }) => {
+    const repo = await registry.assertRepo(path);
+    if (!(await prEnabled())) throw new Error('Pull requests are disabled in settings');
+    return { files: await localFiles(repo, await localBase(repo, base)) };
+  });
+  registry.handle('pr.local.diff.open', async ({ path, base, number, file }): Promise<OpenOutcome> => {
+    const repo = await registry.assertRepo(path);
+    assertPrNumber(number);
+    const checkedFile = assertRel(file);
+    if (!(await prEnabled())) throw new Error('Pull requests are disabled in settings');
+    const ws = await findWorkspace(orca, path);
+    if (!ws) return { opened: false, reason: 'no-workspace' };
+    const from = await localBase(repo, base);
+    const entry = await localFile(repo, from, checkedFile);
+    const capped = await localPatch(repo, {
+      base: from,
+      file: checkedFile,
+      origPath: entry.origPath,
+      untracked: entry.untracked,
+    });
+    const assets = await diffAssets(repo, {
+      file,
+      origFile: entry.origPath,
+      ...capped,
+      versions: { before: { type: 'tree', rev: from }, after: { type: 'worktree' } },
+    });
+    return showPreview(orca, {
+      path: repo,
+      m: ws,
+      payload: { title: `PR #${number} · Local (including uncommitted)`, file, ...capped, ...assets },
+    });
   });
   registry.handle('pr.file.viewed', async ({ path, url, id, file, viewed }): Promise<WriteOutcome> => {
     const repo = await registry.assertRepo(path);

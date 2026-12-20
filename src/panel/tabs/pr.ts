@@ -222,7 +222,20 @@ const changedMark = (pr: PullRequest, file: PrFile): HTMLElement | false =>
   !isViewed(pr, file) &&
   h('span', { class: `pr-summary ${statusClass('st', 'warn')}`, title: t('tipFileChanged') }, t('prFileChanged'));
 
-const filesSection = (pr: PullRequest): HTMLElement =>
+const loadLocal = async (pr: PullRequest): Promise<void> => {
+  const path = S.selected;
+  if (path === undefined) return;
+  dispatch({ type: 'prLocalStart' });
+  const load = S.prLocalLoad;
+  try {
+    const { files } = await req('pr.local.files', { path, base: pr.baseRefOid });
+    dispatch({ type: 'prLocalEnd', path, load, value: { type: 'ready', value: files } });
+  } catch (e) {
+    dispatch({ type: 'prLocalEnd', path, load, value: { type: 'failed', message: msg(e) } });
+  }
+};
+
+const filesSection = (pr: PullRequest, local = false): HTMLElement =>
   classed(
     'pr-files',
     section({
@@ -231,11 +244,12 @@ const filesSection = (pr: PullRequest): HTMLElement =>
       extra: [
         lineCounts(lineTotals(pr.files)),
         headerViewToggle(),
-        h(
-          'span',
-          { class: 'cnt' },
-          t('prViewedCount', { n: pr.files.filter((file) => isViewed(pr, file)).length, total: pr.files.length }),
-        ),
+        !local &&
+          h(
+            'span',
+            { class: 'cnt' },
+            t('prViewedCount', { n: pr.files.filter((file) => isViewed(pr, file)).length, total: pr.files.length }),
+          ),
       ],
       content: () =>
         pr.files.length === 0
@@ -243,8 +257,9 @@ const filesSection = (pr: PullRequest): HTMLElement =>
           : fileList(pr.files, {
               scope: 'pr',
               isSelected: () => false,
-              onSelect: (file) => void openPrDiff(pr, file.path),
-              actions: (file) => [changedMark(pr, file), lineCounts(file), viewedBox(pr, file)],
+              onSelect: (file) => void (local ? openLocalDiff(pr, file.path) : openPrDiff(pr, file.path)),
+              actions: (file) =>
+                local ? [lineCounts(file)] : [changedMark(pr, file), lineCounts(file), viewedBox(pr, file)],
             }),
     }),
   );
@@ -364,6 +379,17 @@ const openDescription = async (pr: PullRequest): Promise<void> => {
   if (result && !result.opened) dispatch({ type: 'notice', notice: openOutcomeNotice(result, path, t) });
 };
 
+const openLocalDiff = async (pr: PullRequest, file: string): Promise<void> => {
+  const path = S.selected;
+  if (path === undefined) return;
+  const result = await call(
+    'pr.local.diff.open',
+    { path, base: pr.baseRefOid, number: pr.number, file },
+    { label: t('lblDiff'), timeoutMs: 40_000 },
+  );
+  if (result && !result.opened) dispatch({ type: 'notice', notice: openOutcomeNotice(result, path, t) });
+};
+
 const openPrDiff = async (pr: PullRequest, file: string, thread?: string): Promise<void> => {
   const path = S.selected;
   if (path === undefined) return;
@@ -388,16 +414,28 @@ const outcomeView = (outcome: PrOutcome): HTMLElement => {
   return h(
     'div',
     {},
-    unpushed === undefined
-      ? muted(t('prHeadUnknown'))
-      : unpushed > 0
-        ? h('div', { class: 'notice warn' }, t('prUnpushed', { n: unpushed }))
-        : undefined,
+    S.prLocal !== undefined
+      ? undefined
+      : unpushed === undefined
+        ? muted(t('prHeadUnknown'))
+        : unpushed > 0
+          ? h('div', { class: 'notice warn' }, t('prUnpushed', { n: unpushed }))
+          : undefined,
     descriptionSection(pr),
     checksSection(pr.checks),
     commitsSection(pr.commits, unpushed),
     commentsSection(pr, threads),
-    filesSection(pr),
+    h(
+      'div',
+      { class: 'hstack pr-diff-source', role: 'group', 'aria-label': t('prSectionFiles') },
+      h(
+        'button',
+        { 'aria-pressed': String(S.prLocal === undefined), onclick: () => dispatch({ type: 'prGithub' }) },
+        t('prGithub'),
+      ),
+      h('button', { 'aria-pressed': String(S.prLocal !== undefined), onclick: () => void loadLocal(pr) }, t('prLocal')),
+    ),
+    S.prLocal === undefined ? filesSection(pr) : remoteView(S.prLocal, (files) => filesSection({ ...pr, files }, true)),
   );
 };
 

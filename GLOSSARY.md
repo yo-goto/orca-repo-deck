@@ -195,3 +195,6 @@ The `+N` on a row of the Graph tab when its commit has more than one ref. A row 
 **Section count**:
 The number of rows in a section or pane, at the end of its title.
 _Avoid_: badge
+
+**Local PR diff**:
+The changes from the merge-base of the PR base commit and local HEAD through the working tree, including unpushed commits and uncommitted changes. GitHub Viewed marks and review threads apply only to the GitHub PR diff.

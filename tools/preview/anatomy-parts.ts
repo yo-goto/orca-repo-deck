@@ -28,6 +28,13 @@ export const PANEL_WIDTH = 380;
 
 export const FIGURES: readonly Figure[] = [
   {
+    name: 'pr-local',
+    title: 'Local PR diff',
+    scenario: 'prLocal',
+    height: 900,
+    parts: [{ term: 'Local PR diff', selector: '[aria-label="Files"]', side: 'left' }],
+  },
+  {
     name: 'regions',
     title: 'Regions',
     whole: true,

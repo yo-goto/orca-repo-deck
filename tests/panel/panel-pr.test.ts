@@ -32,12 +32,18 @@ const pr = (over: Partial<Extract<PrOutcome, { ok: true }>['pr']> = {}): PrOutco
 });
 
 let answer: () => PrOutcome = () => pr();
+let localFailure = false;
 let viewedAnswer: () => unknown = () => ({ ok: true });
 let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'pr', {
     'repo.pr': () => answer(),
     'pr.diff.open': () => ({ opened: true }),
+    'pr.local.files': () => {
+      if (localFailure) throw new Error('local base unavailable');
+      return { files: [{ path: 'local.txt', statusLetter: 'A', additions: 2, deletions: 0, viewed: 'unviewed' }] };
+    },
+    'pr.local.diff.open': () => ({ opened: true }),
     'pr.file.viewed': () => viewedAnswer(),
   });
 });
@@ -335,4 +341,42 @@ test('pr: lists the review threads and opens the diff at one', async () => {
     },
   ]);
   threads = [];
+});
+
+test('pr: switches local files and Viewed back to the GitHub PR', async () => {
+  answer = () => pr();
+  await reload();
+  const local = () =>
+    [...panel.document.querySelectorAll('button')].find((b) => b.textContent === 'Local (including uncommitted)') ??
+    null;
+  await panel.click(local());
+  assert.deepEqual(panel.requests('pr.local.files').at(-1), { path: '/Users/dev/work/api', base: 'c'.repeat(40) });
+  assert.match(tabBody(), /local.txt/);
+  assert.equal(panel.document.querySelector('.pr-viewed') === null, true);
+  await panel.click(panel.document.querySelector('.pr-files .row'));
+  assert.deepEqual(panel.requests('pr.local.diff.open').at(-1), {
+    path: '/Users/dev/work/api',
+    base: 'c'.repeat(40),
+    number: 7,
+    file: 'local.txt',
+  });
+  await panel.click([...panel.document.querySelectorAll('button')].find((b) => b.textContent === 'GitHub PR') ?? null);
+  assert.match(tabBody(), /auth.ts/);
+  assert.equal(panel.document.querySelector('.pr-viewed') !== null, true);
+});
+
+test('pr: local read failures stay visible without falling back to GitHub files', async () => {
+  answer = () => pr();
+  await reload();
+  localFailure = true;
+  try {
+    await panel.click(
+      [...panel.document.querySelectorAll('button')].find((b) => b.textContent === 'Local (including uncommitted)') ??
+        null,
+    );
+    assert.match(tabBody(), /local base unavailable/);
+    assert.equal(panel.document.querySelector('.pr-files') === null, true);
+  } finally {
+    localFailure = false;
+  }
 });

@@ -12,6 +12,7 @@ import type {
   GrepResult,
   OpenOutcome,
   PrOutcome,
+  PrFile,
   RemoveWorktreeOutcome,
   RepoStatus,
   RevokeOutcome,
@@ -205,6 +206,14 @@ declare module 'orca' {
     'pr.diff.open': {
       /** `thread`: the review thread to scroll to. */
       input: { path: string; number: number; base: string; head: string; file: string; thread?: string };
+      output: OpenOutcome;
+    };
+    'pr.local.files': {
+      input: { path: string; base: string };
+      output: { files: readonly PrFile[] };
+    };
+    'pr.local.diff.open': {
+      input: { path: string; base: string; number: number; file: string };
       output: OpenOutcome;
     };
     /** Writes to GitHub: marks one PR file as viewed or not, only on an explicit user action. */
