@@ -81,7 +81,7 @@ the worker itself, which runs with your user's access.
 ## Security notes
 
 The plugin runs as a `trusted-worker`: its worker has your user's access and executes `git` (and, for
-the **Pull request** tab, `gh`, for the native diff, the `orca` CLI, for **Delete**, `/usr/bin/trash`, and for **Reveal in Finder**, `/usr/bin/open -R`).
+the **Pull request** tab, `gh`, for the native diff, the `orca` CLI, for **Delete**, `/usr/bin/trash`, and for **Reveal in Finder**, `/usr/bin/open -R`). Opening an HTML file rendered also uses the `orca` CLI.
 
 ### Requests from the panel
 
@@ -89,6 +89,19 @@ the **Pull request** tab, `gh`, for the native diff, the `orca` CLI, for **Delet
 - File paths must be relative, without `..`.
 - Commit hashes must be hexadecimal.
 - Untracked files cannot be read through symlinks that leave the repository.
+
+### Rendered HTML files
+
+**Open Rendered** opens an `.html` or `.htm` file in a browser tab of Orca, and **the scripts in the file run**.
+The page is loaded from `file:` as an ordinary browser page. Neither Repo Deck nor Orca sandboxes it, and
+the checks on repositories described here do not look at what the page does.
+
+**Do not open HTML you do not trust with Open Rendered.** Open its source instead.
+
+- `htmlClick` is `source` by default. If you set it to `render`, a click on an HTML file in Explorer,
+  Bookmarks or Changes (the open button) runs its scripts.
+- Only a file of a repository that the last scan accepted can be opened this way. A symlink that leads
+  outside the repository is refused.
 
 ### GitHub access
 
