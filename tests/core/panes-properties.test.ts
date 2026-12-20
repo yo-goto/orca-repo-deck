@@ -12,6 +12,7 @@ const inputs: fc.Arbitrary<PaneInput> = fc.record({
   hasRepo: fc.boolean(),
   hasCommit: fc.boolean(),
   reposR: share,
+  bookmarksR: share,
   paneR: share,
 });
 
@@ -20,8 +21,8 @@ const isOpen = (size: PaneSize | undefined): boolean => size !== undefined && si
 test('invariant: panes-open-fill-height: open panes never leave the height unused: one of them fills it', () => {
   fc.assert(
     fc.property(inputs, (input) => {
-      const { repos, repo, commit } = paneLayout(input);
-      const open = [repos, repo, commit].filter(isOpen);
+      const { repos, bookmarks, repo, commit } = paneLayout(input);
+      const open = [repos, bookmarks, repo, commit].filter(isOpen);
       assert.equal(
         open.length > 0,
         open.some((size) => size?.type === 'fill'),
@@ -46,6 +47,7 @@ test('invariant: panes-collapsed-iff-closed: a pane is collapsed exactly when it
       const layout = paneLayout(input);
       for (const [id, key] of [
         ['repos', PANE_KEYS.repos],
+        ['bookmarks', PANE_KEYS.bookmarks],
         ['repo', PANE_KEYS.repo],
         ['commit', PANE_KEYS.commit],
       ] as const) {
@@ -59,8 +61,9 @@ test('invariant: panes-collapsed-iff-closed: a pane is collapsed exactly when it
 test('invariant: panes-splitter-between-open-only: a splitter sits only between two open panes', () => {
   fc.assert(
     fc.property(inputs, (input) => {
-      const { repos, repo, commit, reposSplitter, commitSplitter } = paneLayout(input);
-      assert.equal(reposSplitter, isOpen(repos) && isOpen(repo));
+      const { repos, bookmarks, repo, commit, reposSplitter, bookmarksSplitter, commitSplitter } = paneLayout(input);
+      assert.equal(reposSplitter, isOpen(repos) && (isOpen(bookmarks) || isOpen(repo)));
+      assert.equal(bookmarksSplitter, isOpen(bookmarks) && isOpen(repo));
       assert.equal(commitSplitter, isOpen(repo) && isOpen(commit));
     }),
   );

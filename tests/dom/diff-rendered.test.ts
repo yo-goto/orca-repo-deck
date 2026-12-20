@@ -1,0 +1,427 @@
+import { Window } from 'happy-dom';
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import type { DiffImages } from '../../src/protocol/protocol';
+
+const win = new Window();
+const g = globalThis as Record<string, unknown>;
+for (const k of Object.getOwnPropertyNames(win)) {
+  if (k in g) continue;
+  try {
+    g[k] = (win as unknown as Record<string, unknown>)[k];
+  } catch {
+    // read-only on globalThis
+  }
+}
+g.window = win;
+g.document = win.document;
+g.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+const { renderWithPierre } = await import('../../src/dom/pierre');
+
+/** A full-context diff, one entry per line, each starting with ' ', '-' or '+'. */
+const diffOf = (lines: readonly string[]): string => ['@@ -1 +1 @@', ...lines].join('\n');
+
+type Shown = {
+  readonly file?: string;
+  readonly truncated?: boolean;
+};
+
+const root = document.createElement('div');
+document.body.append(root);
+
+const show = (lines: readonly string[], { file = 'doc.md', truncated = false }: Shown = {}): void =>
+  renderWithPierre(root, { title: 'unstaged', file, diff: diffOf(lines), truncated, layout: 'split' });
+
+const button = (name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === name);
+const rendered = (lines: readonly string[], options: Shown = {}): void => {
+  show(lines, options);
+  // The choice stays for the next document of the tab.
+  button('Rendered')?.click();
+};
+const sides = (side: 'before' | 'after') => [...root.querySelectorAll(`.md-block.${side}`)];
+const texts = (els: readonly Element[]) => els.map((e) => e.textContent?.trim());
+
+test('rendered diff: offers the toggle for markdown only and starts in text', () => {
+  show([' a', '-b', '+c'], { file: 'a.ts' });
+  assert.equal(button('Rendered') === undefined, true);
+  show([' a', '-b', '+c']);
+  assert.equal(button('Text')?.getAttribute('aria-pressed'), 'true');
+  assert.equal(button('Rendered')?.getAttribute('aria-pressed'), 'false');
+  assert.equal(root.querySelector('.md-doc') === null, true);
+});
+
+test('rendered diff: pairs and marks changed blocks', () => {
+  rendered([' # Title', ' ', '-old text', '+new text', ' ', '+- item']);
+  const rows = [...root.querySelectorAll('.md-row')].map((r) => [
+    r.getAttribute('data-change'),
+    r.querySelector('.before')?.textContent?.trim(),
+    r.querySelector('.after')?.textContent?.trim(),
+  ]);
+  assert.deepEqual(rows, [
+    ['same', 'Title', 'Title'],
+    ['changed', 'old text', 'new text'],
+    ['added', '', 'item'],
+  ]);
+  assert.equal(sides('after')[0]?.querySelector('h1') === null, false);
+});
+
+test('rendered diff: folds unchanged blocks and expands them all', () => {
+  const same = ['p1', 'p2', 'p3', 'p4'].flatMap((p) => [` ${p}`, ' ']);
+  rendered([' # H', ' ', ...same, '-old', '+new']);
+  assert.deepEqual(texts(sides('after')), ['H', 'p4', 'new']);
+  assert.match(root.textContent ?? '', /3 unchanged blocks/);
+  button('Show all')?.click();
+  assert.deepEqual(texts(sides('after')), ['H', 'p1', 'p2', 'p3', 'p4', 'new']);
+});
+
+test('rendered diff: shows one side for added and deleted files', () => {
+  rendered(['+# New']);
+  assert.deepEqual([sides('before').length, sides('after').length], [0, 1]);
+  rendered(['-# Gone']);
+  assert.deepEqual([sides('before').length, sides('after').length], [1, 0]);
+});
+
+test('rendered diff: never inserts raw HTML from the document', () => {
+  rendered([
+    '+<script>globalThis.pwned = 1</script>',
+    '+',
+    '+text <img src="x" onerror="alert(1)"> <b>bold</b>',
+    '+',
+    '+[link](javascript:alert(1)) [site](https://example.com)',
+    '+',
+    '+```mermaid',
+    '+flowchart LR',
+    '+  A["<script>x</script>"] --> B',
+    '+  click A "https://example.com"',
+    '+```',
+  ]);
+  const doc = root.querySelector('.md-doc');
+  assert.equal(doc?.querySelector('script, img, b, a[href], [onerror], foreignObject') === null, true);
+  assert.equal(doc?.querySelector('svg') === null, false);
+});
+
+test('rendered diff: shows alt text instead of loading images', () => {
+  rendered(['+![the chart](https://example.com/c.png)']);
+  assert.equal(root.querySelector('img') === null, true);
+  assert.deepEqual(texts(sides('after')), ['the chart']);
+});
+
+test('rendered diff: falls back to the source when a diagram fails', () => {
+  rendered(['+```mermaid', '+flowchart LR', '+  -->', '+```']);
+  assert.equal(root.querySelector('svg') === null, true);
+  assert.match(sides('after')[0]?.querySelector('pre')?.textContent ?? '', /-->/);
+});
+
+test('rendered diff: explains why a truncated diff cannot be rendered', () => {
+  show([' a', '-b', '+c'], { truncated: true });
+  assert.equal(button('Rendered')?.disabled, true);
+  assert.equal(root.querySelector('.md-doc') === null, true);
+  assert.match(root.textContent ?? '', /whole file/);
+});
+
+test('rendered diff: explains why a diff with only the changed lines cannot be rendered', () => {
+  rendered([' a', '-b', '+c']);
+  renderWithPierre(root, { title: 'PR #7', file: 'doc.md', diff: diffOf([' a', '-b', '+c']), excerpt: true });
+  assert.equal(button('Rendered')?.disabled, true);
+  assert.equal(root.querySelector('.md-doc') === null, true);
+  assert.match(button('Rendered')?.title ?? '', /whole file/);
+});
+
+test('rendered diff: shows frontmatter as code', () => {
+  rendered(['+---', '+a: 1', '+---', '+', '+body']);
+  assert.match(sides('after')[0]?.querySelector('pre')?.textContent ?? '', /a: 1/);
+});
+
+test('rendered diff: draws a diagram nested in a list', () => {
+  rendered(['+- item', '+', '+  ```mermaid', '+  flowchart LR', '+    A --> B', '+  ```']);
+  assert.equal(root.querySelector('li svg') === null, false);
+});
+
+test('rendered diff: draws an HTML table without its scripts or attributes', () => {
+  rendered([
+    '+<div onclick="alert(1)">',
+    '+<table style="color:red" onmouseover="alert(1)">',
+    '+  <tr><th colspan="2">head</th></tr>',
+    '+  <tr><td><a href="javascript:alert(1)">one</a><br>two<script>bad()</script></td><td><img src="x" alt="logo"></td></tr>',
+    '+</table>',
+    '+</div>',
+  ]);
+  const table = root.querySelector('.md-block table');
+  assert.equal(table?.querySelector('th')?.getAttribute('colspan'), '2');
+  assert.equal(table?.querySelector('br') === null, false);
+  assert.equal(root.querySelector('.md-doc :is(script, img, a, [style], [onclick], [onmouseover])') === null, true);
+  assert.deepEqual(texts([...(table?.querySelectorAll('td') ?? [])]), ['onetwo', 'logo']);
+  assert.doesNotMatch(table?.textContent ?? '', /bad/);
+});
+
+test('rendered diff: shows the alt text of an HTML image', () => {
+  rendered(['+<img src="https://example.com/a.png" alt="alone">', '+', '+in <img src="b.png" alt="line"> text']);
+  assert.equal(root.querySelector('img') === null, true);
+  assert.deepEqual(texts(sides('after')), ['alone', 'in line text']);
+});
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+const OLD = 'data:image/png;base64,iVBORw0KGgoB';
+
+const withImages = (lines: readonly string[], images: DiffImages): void => {
+  renderWithPierre(root, { title: 'unstaged', file: 'doc.md', diff: diffOf(lines), layout: 'split', images });
+  button('Rendered')?.click();
+};
+const srcs = (side: 'before' | 'after') => sides(side).map((b) => b.querySelector('img')?.getAttribute('src') ?? '');
+
+test('rendered diff: shows the images of the repository in each version', () => {
+  withImages([' ![md](a.png)', ' ', ' <img src="a.png" alt="html" width="40" onerror="alert(1)">', '-x', '+y'], {
+    data: { old: OLD, new: PNG },
+    before: { 'a.png': 'old' },
+    after: { 'a.png': 'new' },
+  });
+  assert.deepEqual(srcs('before').slice(0, 2), [OLD, OLD]);
+  assert.deepEqual(srcs('after').slice(0, 2), [PNG, PNG]);
+  const html = sides('after')[1]?.querySelector('img');
+  assert.equal(html?.getAttribute('width'), '40');
+  assert.equal(html?.hasAttribute('onerror'), false);
+});
+
+test('rendered diff: marks a block whose image alone was replaced', () => {
+  const same = ['p1', 'p2', 'p3'].flatMap((p) => [` ${p}`, ' ']);
+  const lines = [' ![a](a.png)', ' ', ...same, ' ![b](b.png)', ' ', ...same, '-old', '+new'];
+  withImages(lines, {
+    data: { one: OLD, two: PNG },
+    before: { 'a.png': 'one', 'b.png': 'one' },
+    after: { 'a.png': 'two', 'b.png': 'one' },
+  });
+  const rows = [...root.querySelectorAll('.md-row')];
+  assert.equal(rows[0]?.getAttribute('data-change'), 'changed');
+  assert.equal(rows[0]?.querySelector('.after img')?.getAttribute('src'), PNG);
+  // The untouched one stays folded.
+  assert.equal(root.querySelector('img[alt="b"]') === null, true);
+});
+
+test('rendered diff: never loads a remote image', () => {
+  withImages(['+![remote](https://example.com/c.png)', '+', '+<img src="//example.com/d.png" alt="proto">'], {
+    data: { x: 'https://example.com/c.png' },
+    before: {},
+    after: { 'https://example.com/c.png': 'x' },
+  });
+  assert.equal(root.querySelector('img') === null, true);
+  assert.deepEqual(texts(sides('after')), ['remote', 'proto']);
+});
+
+const svgUrl = (body: string): string =>
+  `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`).toString('base64')}`;
+
+type Pictured = {
+  readonly file: string;
+  readonly diff: string;
+  readonly before?: string | undefined;
+  readonly after?: string | undefined;
+  readonly truncated?: boolean;
+};
+
+const pictured = ({ file, diff, before, after, truncated = false }: Pictured): void => {
+  const images: DiffImages = {
+    data: { ...(before === undefined ? {} : { a: before }), ...(after === undefined ? {} : { b: after }) },
+    before: before === undefined ? {} : { [file]: 'a' },
+    after: after === undefined ? {} : { [file]: 'b' },
+  };
+  renderWithPierre(root, { title: 'unstaged', file, diff, truncated, layout: 'split', images });
+};
+const pictures = () =>
+  [...root.querySelectorAll('.img-side')].map(
+    (side) => side.querySelector('img')?.getAttribute('src') ?? side.querySelector('.msg')?.textContent,
+  );
+const BINARY = 'Binary files a/p.png and b/p.png differ';
+
+test('image diff: shows both versions of an SVG file', () => {
+  const [before, after] = [svgUrl('<rect/>'), svgUrl('<circle/>')];
+  const svg = { file: 'i.svg', diff: diffOf(['-<svg><rect/></svg>', '+<svg><circle/></svg>']), before, after };
+  pictured(svg);
+  button('Text')?.click();
+  assert.equal(root.querySelector('.img-diff') === null, true);
+  button('Rendered')?.click();
+  assert.deepEqual(pictures(), [before, after]);
+  // A cut text diff does not cut the pictures.
+  pictured({ ...svg, truncated: true });
+  assert.deepEqual(pictures(), [before, after]);
+  assert.equal(button('Rendered')?.disabled, false);
+  button('Text')?.click();
+  assert.equal(root.querySelector('.img-diff') === null, true);
+});
+
+test('image diff: shows both versions of a binary image', () => {
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  assert.deepEqual(pictures(), [OLD, PNG]);
+  assert.equal(button('Text') === undefined, true);
+  assert.doesNotMatch(root.textContent ?? '', /Binary file/);
+});
+
+test('image diff: says why a side has no picture', () => {
+  pictured({ file: 'p.png', diff: BINARY, after: PNG });
+  assert.deepEqual(pictures(), ['No image in this version.', PNG]);
+  renderWithPierre(root, {
+    title: 'unstaged',
+    file: 'p.png',
+    diff: BINARY,
+    images: { data: {}, before: { 'p.png': 'a' }, after: {} },
+  });
+  assert.deepEqual(pictures(), ['Image not shown: too large or not readable.', 'No image in this version.']);
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  const failed = document.createEvent('Event');
+  failed.initEvent('error');
+  root.querySelector('.img-side img')?.dispatchEvent(failed);
+  assert.deepEqual(pictures(), ['Image not shown: too large or not readable.', PNG]);
+});
+
+test('image diff: never runs or loads anything from an SVG file', () => {
+  const hostile = svgUrl('<script>globalThis.ran = true</script><image href="https://example.com/x.png"/>');
+  pictured({ file: 'i.svg', diff: BINARY, before: 'https://example.com/i.svg', after: hostile });
+  // Only as an image of its own: no element of the SVG is in the page, and no other URL gets through.
+  assert.deepEqual(pictures(), ['Image not shown: too large or not readable.', hostile]);
+  assert.equal(root.querySelector('.img-diff :is(svg, script, object, iframe, embed)') === null, true);
+});
+
+const zoom = () => root.querySelector('dialog.zoom');
+const zoomed = () => zoom()?.querySelector('.zoom-media');
+const zoomedSrc = () => zoomed()?.querySelector('img')?.getAttribute('src');
+const click = (el: Element | null | undefined): void => {
+  el?.dispatchEvent(new win.MouseEvent('click', { bubbles: true }) as unknown as Event);
+};
+const press = (el: Element | null | undefined, key: string): void => {
+  el?.dispatchEvent(new win.KeyboardEvent('keydown', { key, bubbles: true }) as unknown as Event);
+};
+const fence = (body: string) => [' ```mermaid', ' flowchart LR', body, ' ```'];
+
+test('rendered diff: opens a larger view of a clicked diagram', () => {
+  rendered([' ```mermaid', ' flowchart LR', '-  A-->Old', '+  A-->New', ' ```']);
+  assert.equal(zoom() === null, true);
+  click(sides('after')[0]?.querySelector('svg text'));
+  assert.equal((zoom() as HTMLDialogElement | null)?.open, true);
+  assert.match(zoomed()?.querySelector('svg')?.textContent ?? '', /New/);
+  assert.equal(zoomed()?.getAttribute('aria-pressed'), 'false');
+  click(zoomed());
+  assert.equal(zoomed()?.getAttribute('aria-pressed'), 'true');
+  click(zoomed());
+  assert.equal(zoomed()?.getAttribute('aria-pressed'), 'false');
+});
+
+test('rendered diff: opens a diagram from the keyboard', () => {
+  for (const key of ['Enter', ' ']) {
+    rendered(fence('+  A-->B'));
+    const diagram = sides('after')[0]?.querySelector('svg');
+    assert.equal(diagram?.getAttribute('tabindex'), '0');
+    assert.equal(diagram?.getAttribute('role'), 'button');
+    press(diagram, key);
+    assert.equal(zoom() === null, false);
+  }
+});
+
+test('rendered diff: closes the larger view and keeps the scroll position', () => {
+  rendered(fence('+  A-->B'));
+  const diagram = sides('after')[0]?.querySelector('svg');
+  const closes = [
+    () => click(zoom()?.querySelector('.zoom-close')),
+    () => press(zoomed(), 'Escape'),
+    () => click(zoom()?.querySelector('.zoom-stage')),
+    // The margin around the stage.
+    () => click(zoom()),
+  ];
+  for (const close of closes) {
+    click(diagram);
+    document.documentElement.scrollTop = 120;
+    close();
+    assert.equal(zoom() === null, true);
+    assert.equal(document.documentElement.scrollTop, 120);
+    assert.equal(document.activeElement === diagram, true);
+  }
+});
+
+test('rendered diff: switches the larger view between before and after', () => {
+  withImages(['-![one](a.png) ![two](b.png)', '+![one](a.png) ![two](b.png) new'], {
+    data: { a: OLD, b: PNG, c: `${PNG}c`, d: `${PNG}d` },
+    before: { 'a.png': 'a', 'b.png': 'b' },
+    after: { 'a.png': 'c', 'b.png': 'd' },
+  });
+  click(sides('after')[0]?.querySelectorAll('img')[1]);
+  assert.equal(zoomedSrc(), `${PNG}d`);
+  press(zoomed(), 'ArrowLeft');
+  assert.equal(zoomedSrc(), PNG);
+  press(zoomed(), 'ArrowRight');
+  assert.equal(zoomedSrc(), `${PNG}d`);
+  click(button('Before'));
+  assert.equal(zoomedSrc(), PNG);
+  assert.equal(button('Before')?.getAttribute('aria-pressed'), 'true');
+});
+
+test('rendered diff: offers no switch for a diagram on one side only', () => {
+  rendered([' text', ' ', '+```mermaid', '+flowchart LR', '+  A-->B', '+```']);
+  click(sides('after')[1]?.querySelector('svg'));
+  assert.equal(zoom() === null, false);
+  assert.equal(button('Before') === undefined, true);
+});
+
+test('rendered diff: opens a larger view of a clicked image', () => {
+  withImages([' ![md](a.png)', '-x', '+y'], {
+    data: { new: PNG },
+    before: { 'a.png': 'new' },
+    after: { 'a.png': 'new' },
+  });
+  // The paragraph folds nothing, so both sides are drawn.
+  click(sides('after')[0]?.querySelector('img'));
+  assert.equal(zoomedSrc(), PNG);
+});
+
+test('image diff: opens a larger view of a clicked picture', () => {
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  click(root.querySelector('.img-side.after img'));
+  assert.equal(zoomedSrc(), PNG);
+  press(zoomed(), 'ArrowLeft');
+  assert.equal(zoomedSrc(), OLD);
+});
+
+const pressed = () => [button('Split'), button('Unified')].map((b) => b?.getAttribute('aria-pressed'));
+const stacked = () => root.querySelector('.md-doc, .img-diff')?.classList.contains('stacked');
+const switchesLayout = (): void => {
+  assert.deepEqual([stacked(), pressed()], [false, ['true', 'false']]);
+  button('Unified')?.click();
+  assert.deepEqual([stacked(), pressed()], [true, ['false', 'true']]);
+  button('Split')?.click();
+  assert.deepEqual([stacked(), pressed()], [false, ['true', 'false']]);
+};
+
+test('rendered diff: switches between side by side and stacked', () => {
+  rendered([' # Title', ' ', '-old', '+new']);
+  switchesLayout();
+});
+
+test('image diff: switches the layout of an SVG file', () => {
+  pictured({ file: 'i.svg', diff: diffOf(['-<svg/>', '+<svg />']), before: svgUrl('<rect/>'), after: svgUrl('') });
+  button('Rendered')?.click();
+  switchesLayout();
+});
+
+test('image diff: switches the layout of a binary image', () => {
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  switchesLayout();
+});
+
+test('rendered diff: offers no layout buttons for a one-sided document', () => {
+  for (const line of ['+# New', '-# Gone']) {
+    rendered([line]);
+    assert.deepEqual([button('Split') === undefined, button('Unified') === undefined], [true, true]);
+  }
+});
+
+test('rendered diff: keeps the opened folds when the layout changes', () => {
+  const same = ['p1', 'p2', 'p3', 'p4'].flatMap((p) => [` ${p}`, ' ']);
+  rendered([' # H', ' ', ...same, '-old', '+new']);
+  button('Show all')?.click();
+  button('Unified')?.click();
+  assert.deepEqual([stacked(), texts(sides('after'))], [true, ['H', 'p1', 'p2', 'p3', 'p4', 'new']]);
+  button('Split')?.click();
+});

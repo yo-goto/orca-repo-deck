@@ -3,11 +3,14 @@ import { type FileEntry } from '../protocol/protocol';
 import { rowDir } from '../core/panel/present';
 import { type Remote } from '../core/remote';
 import { allFiles, buildTree, childDirs, type TreeNode } from '../core/repo/filetree';
+import { folderFolds, folderKey, type Fold } from '../core/repo/folds';
 
 import { type Child, h, muted, viewToggle } from './dom';
 import { stCls, rowIcon, dirTitle, viewStatusLetter } from './file-icons';
+import { foldActions } from './folds';
 import { assertNever } from './never';
 import { setPref } from './persist';
+import { type RowActions } from './row-menu';
 import { folderDisclosure } from './section';
 import { t, S, type FileTree } from './state';
 
@@ -17,7 +20,8 @@ export type DirLook = {
   count?: number;
   extra?: Child[];
   head?: Node | undefined;
-  menu?: (e: MouseEvent) => void;
+  /** Builds the context menu handler; `folds` are the fold items of the folder. */
+  menu?: (folds: () => RowActions) => (e: MouseEvent) => void;
 };
 
 const plainDir = <T>(n: TreeNode<T>, name: string): DirLook => ({
@@ -32,27 +36,45 @@ export type TreeRender<T> = {
   readonly look?: (n: TreeNode<T>, name: string, path: string) => DirLook;
 };
 
+/** What each of a set of sibling folders contains, the folder itself included. */
+export type PeerFolds = () => readonly (readonly Fold[])[];
+
+type TreeAt = {
+  readonly prefix?: string;
+  /** Given where the sibling folders are not all folders of `node`. */
+  readonly peers?: PeerFolds;
+};
+
 /** Collapsible folders, one level each, then the files. */
 export const treeNodes = <T extends { path: string }>(
   node: TreeNode<T>,
   render: TreeRender<T>,
-  prefix = '',
+  { prefix = '', peers }: TreeAt = {},
 ): Node[] => {
   const { scope, row, look = plainDir } = render;
   const out: Node[] = [];
-  for (const cur of childDirs(node)) {
+  const dirs = childDirs(node);
+  for (const cur of dirs) {
     const { name } = cur;
     const path = `${prefix}${name}/`;
     const { open, title, count, extra, head, menu } = look(cur, name, path);
     const d = folderDisclosure({
-      key: `t:${scope}:${path}`,
+      key: folderKey(scope, path),
       title,
-      content: () => h('div', { class: 'tree' }, head, ...treeNodes(cur, render, path)),
+      content: () => h('div', { class: 'tree' }, head, ...treeNodes(cur, render, { prefix: path })),
       openByDefault: open,
       count,
       extra,
     });
-    if (menu) d.addEventListener('contextmenu', menu);
+    if (menu) {
+      const foldsOf = (dir: TreeNode<T>): readonly Fold[] =>
+        folderFolds(dir, { scope, openByDefault: open, path: `${prefix}${dir.name}/` });
+      const siblings: PeerFolds = peers ?? (() => dirs.map(foldsOf));
+      d.addEventListener(
+        'contextmenu',
+        menu(() => foldActions(foldsOf(cur), siblings())),
+      );
+    }
     out.push(d);
   }
   out.push(...node.files.flatMap((f) => row(f, true)));
@@ -64,15 +86,20 @@ type RowState = {
   readonly selected: boolean;
   readonly onclick: () => void;
   readonly actions?: Child[] | undefined;
+  readonly menu?: ((e: MouseEvent) => void) | undefined;
 };
 
 /** A file row: icon colored by state, name, folder (flat list only), state letter on the right. */
-const fileRow = (f: FileEntry, tree: boolean, { key, selected, onclick, actions = [] }: RowState): HTMLElement => {
+const fileRow = (
+  f: FileEntry,
+  tree: boolean,
+  { key, selected, onclick, actions = [], menu }: RowState,
+): HTMLElement => {
   const i = f.path.lastIndexOf('/');
   const desc = rowDir(f.path, tree, f.origPath);
   return h(
     'div',
-    { class: 'row' + (selected ? ' cur' : ''), 'data-key': key, onclick },
+    { class: 'row' + (selected ? ' cur' : ''), 'data-key': key, onclick, ...(menu && { oncontextmenu: menu }) },
     h(
       'div',
       { class: 'title frow' },
@@ -91,19 +118,22 @@ export type FileListView<T> = {
   readonly onSelect: (f: T) => void;
   readonly actions?: (f: T) => Child[];
   readonly below?: (f: T) => Node | undefined;
+  readonly menu?: (f: T) => (e: MouseEvent) => void;
+  readonly dirMenu?: (files: readonly T[], path: string, folds: () => RowActions) => (e: MouseEvent) => void;
   readonly dirActions?: (files: readonly T[], path: string) => Child[];
   readonly dirBelow?: (files: readonly T[], path: string) => Node | undefined;
 };
 
 /** File list, flat or as a tree, according to `S.fileView`. */
 export const fileList = <T extends FileEntry>(files: readonly T[], view: FileListView<T>): HTMLElement => {
-  const { scope, isSelected, onSelect, actions, below, dirActions, dirBelow } = view;
+  const { scope, isSelected, onSelect, actions, below, menu, dirActions, dirBelow, dirMenu } = view;
   const row = (f: T, tree: boolean): Node[] => {
     const r = fileRow(f, tree, {
       key: `file:${JSON.stringify([scope, f.path])}`,
       selected: isSelected(f),
       onclick: () => onSelect(f),
       actions: actions?.(f),
+      menu: menu?.(f),
     });
     const b = below?.(f);
     return b ? [r, b] : [r];
@@ -118,6 +148,7 @@ export const fileList = <T extends FileEntry>(files: readonly T[], view: FileLis
       count: all.length,
       ...(extra ? { extra } : {}),
       ...(head ? { head } : {}),
+      ...(dirMenu ? { menu: (folds) => dirMenu(all, path, folds) } : {}),
     };
   };
   return h(
@@ -134,7 +165,7 @@ const setFileView = (v: 'flat' | 'tree'): void => {
 };
 
 export const fileViewToggle = (): HTMLElement => {
-  return h('span', { class: 'hstack' }, ...viewToggle(S.fileView, [t('tipFlat'), t('tipTree')], setFileView));
+  return viewToggle(S.fileView, [t('tipFlat'), t('tipTree')], setFileView);
 };
 
 export const remoteView = <T, R extends Node | Node[]>(r: Remote<T>, ready: (value: T) => R): R | HTMLElement => {

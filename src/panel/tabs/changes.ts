@@ -1,7 +1,7 @@
 import { type ChangedFile, type ReadableRepo, type RepoStatus } from '../../protocol/protocol';
 
 import { filterBookmarked, filterFiles } from '../../core/panel/listquery';
-import { bulkTip, openOutcomeNotice } from '../../core/panel/present';
+import { bulkTip } from '../../core/panel/present';
 import {
   changeSections,
   discardable,
@@ -15,19 +15,23 @@ import {
   sameFile,
   stageable,
 } from '../../core/repo/changes';
+import { onDisk } from '../../core/repo/explorer';
+import { folderKey } from '../../core/repo/folds';
 
-import { previewDiff, openFile, noticeError } from '../actions';
+import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
 import { confirmRow } from '../confirm';
 import { type Child, h, iconBtn, rowBtn, muted } from '../dom';
+import { bookmarkAction, finderAction, otherWayAction } from '../entry-menu';
 import { bookmarkBtn } from '../explorer-row';
 import { fileList, fileViewToggle, remoteView } from '../file-list';
 import { listTools, noMatch } from '../list-tools';
 import { refreshRepo } from '../loaders';
 import { setPref } from '../persist';
+import { closing, openRowMenu, type MenuAction, type RowActions } from '../row-menu';
 import { call } from '../rpc';
 import { section } from '../section';
 import { stageFiles } from '../stage';
-import { t, S, dispatch } from '../state';
+import { t, S, dispatch, repoChanges } from '../state';
 
 import { viewCommitBox } from './commit-box';
 import { toggleHistory, viewHistory } from './history';
@@ -37,22 +41,6 @@ const isSelFile = (f: ChangedFile): boolean => sameFile(S.selFile, f);
 const showDiff = (repo: RepoStatus, f: ChangedFile): void => {
   dispatch({ type: 'showDiff', file: { path: f.path, changeGroup: f.changeGroup } });
   void previewDiff(repo, { file: f.path, changeGroup: f.changeGroup });
-};
-
-const openDiff = async (repo: RepoStatus, f: ChangedFile, engine: 'native' | 'plugin'): Promise<void> => {
-  const r = await call(
-    'file.diff.open',
-    {
-      path: repo.path,
-      file: f.path,
-      changeGroup: f.changeGroup,
-      engine,
-    },
-    { label: t('lblDiff') },
-  );
-  if (r) {
-    dispatch({ type: 'notice', notice: openOutcomeNotice(r, repo.path, t) });
-  }
 };
 
 const askDiscard = (f: ChangedFile): void => {
@@ -123,34 +111,89 @@ const bulkStageBtn = (repo: RepoStatus, files: readonly ChangedFile[], scope: 'f
 };
 
 const clickChanged = (repo: RepoStatus, f: ChangedFile): void => {
-  if (opensFile(f, S.clickOpens)) void openFile(repo, f);
+  if (opensFile(f, S.clickOpens)) void clickFile(repo, f);
   else showDiff(repo, f);
 };
 
-const fileActions = (repo: RepoStatus, f: ChangedFile): Child[] => {
-  const histOpen = historyShown(S.hist, S.selFile, f);
-  return [
-    bookmarkBtn(repo, f.path, 'act-btn'),
-    rowBtn({ icon: 'split', title: t('tipNativeDiff'), onclick: () => void openDiff(repo, f, 'native') }, 'act-btn'),
-    opensFile(f, S.clickOpens)
-      ? rowBtn({ icon: 'diff', title: t('tipShowDiff'), onclick: () => showDiff(repo, f) }, 'act-btn')
-      : rowBtn({ icon: 'file', title: t('tipOpenFile'), onclick: () => void openFile(repo, f) }, 'act-btn'),
-    hasHistory(f) &&
-      rowBtn(
-        { icon: 'history', title: t('tipHistory'), onclick: () => toggleHistory(repo, f), expanded: histOpen },
-        'act-btn',
-      ),
-    discardable(f) &&
-      rowBtn(
-        { icon: 'undo', title: t('tipDiscard'), onclick: () => askDiscard(f), expanded: sameFile(S.discard, f) },
-        'act-btn',
-      ),
-    f.changeGroup !== 'conflict' &&
-      (f.changeGroup === 'staged'
-        ? rowBtn({ icon: 'minus', title: t('tipUnstage'), onclick: () => void stageFiles(repo, [f]) }, 'act-btn')
-        : rowBtn({ icon: 'plus', title: t('tipStage'), onclick: () => void stageFiles(repo, [f]) }, 'act-btn')),
-  ];
+const fileActions = (repo: RepoStatus, f: ChangedFile): Child[] => [
+  isBookmarked(repo, f.path) && bookmarkBtn(repo, f.path, 'act-btn'),
+  opensFile(f, S.clickOpens)
+    ? rowBtn({ icon: 'diff', title: t('tipShowDiff'), onclick: () => showDiff(repo, f) }, 'act-btn')
+    : rowBtn({ icon: 'file', title: t('tipOpenFile'), onclick: () => void clickFile(repo, f) }, 'act-btn'),
+  discardable(f) &&
+    rowBtn(
+      { icon: 'undo', title: t('tipDiscard'), onclick: () => askDiscard(f), expanded: sameFile(S.discard, f) },
+      'act-btn',
+    ),
+  f.changeGroup !== 'conflict' &&
+    (f.changeGroup === 'staged'
+      ? rowBtn({ icon: 'minus', title: t('tipUnstage'), onclick: () => void stageFiles(repo, [f]) }, 'act-btn')
+      : rowBtn({ icon: 'plus', title: t('tipStage'), onclick: () => void stageFiles(repo, [f]) }, 'act-btn')),
+];
+
+const historyAction = (repo: RepoStatus, f: ChangedFile): MenuAction | undefined => {
+  if (!hasHistory(f)) return undefined;
+  const label = historyShown(S.hist, S.selFile, f) ? 'menuCloseHistory' : 'menuHistory';
+  return closing({ label: t(label), title: t('tipHistory') }, () => toggleHistory(repo, f));
 };
+
+/** Nothing for what the changes deleted: Finder has nothing to select. */
+const onDiskFinderAction = (repo: RepoStatus, path: string): MenuAction | undefined =>
+  S.tree.type !== 'ready' || onDisk(path, S.tree.value, repoChanges(repo.path)) ? finderAction(repo, path) : undefined;
+
+const fileMenu =
+  (repo: RepoStatus, f: ChangedFile) =>
+  (e: MouseEvent): void => {
+    const target = { file: f.path, changeGroup: f.changeGroup };
+    const stage = closing(
+      { label: t(f.changeGroup === 'staged' ? 'menuUnstage' : 'menuStage') },
+      () => void stageFiles(repo, [f]),
+    );
+    openRowMenu(e, f.path, {
+      'open-file':
+        f.statusLetter === 'D' ? undefined : closing({ label: t('menuOpenFile') }, () => void clickFile(repo, f)),
+      'open-other': f.statusLetter === 'D' ? undefined : otherWayAction(repo, f.path),
+      diff: closing({ label: t('menuDiff'), title: t('tipShowDiff') }, () => showDiff(repo, f)),
+      'native-diff': closing(
+        { label: t('menuNativeDiff'), title: t('tipNativeDiff') },
+        () => void openDiff(repo, target, 'native'),
+      ),
+      history: historyAction(repo, f),
+      'reveal-in-finder': onDiskFinderAction(repo, f.path),
+      ...(f.changeGroup === 'conflict' ? {} : { [f.changeGroup === 'staged' ? 'unstage' : 'stage']: stage }),
+      bookmark: bookmarkAction(repo, f.path),
+      // The row button toggles the confirmation; the menu only asks.
+      discard: discardable(f)
+        ? closing({ label: t('menuDiscard'), danger: true }, () => {
+            if (!sameFile(S.discard, f)) askDiscard(f);
+          })
+        : undefined,
+    });
+  };
+
+type FolderScope = DiscardScope & { readonly dir: string; readonly folds: () => RowActions };
+
+const folderMenu =
+  (repo: RepoStatus, { key, open, files, dir, folds }: FolderScope) =>
+  (e: MouseEvent): void => {
+    const list = stageable(files);
+    const unstage = list[0]?.changeGroup === 'staged';
+    const stage = closing(
+      { label: t(unstage ? 'menuUnstageFolder' : 'menuStageFolder') },
+      () => void stageFiles(repo, list),
+    );
+    openRowMenu(e, dir, {
+      ...(list.length === 0 ? {} : { [unstage ? 'unstage' : 'stage']: stage }),
+      'reveal-in-finder': onDiskFinderAction(repo, dir),
+      bookmark: bookmarkAction(repo, dir),
+      ...folds(),
+      discard: files.some(discardable)
+        ? closing({ label: t('menuDiscardFolder'), danger: true }, () => {
+            if (S.discardDir !== key) askDiscardDir(key, open);
+          })
+        : undefined,
+    });
+  };
 
 const shownChanges = (repo: RepoStatus, files: readonly ChangedFile[]): readonly ChangedFile[] => {
   const list = S.changesBookmarked ? filterBookmarked(files, S.bookmarks[repo.path] ?? []) : files;
@@ -207,13 +250,16 @@ const changesList = (repo: RepoStatus, files: readonly ChangedFile[], total: num
         isSelected: isSelFile,
         onSelect: (f) => clickChanged(repo, f),
         actions: (f) => fileActions(repo, f),
+        menu: (f) => fileMenu(repo, f),
+        dirMenu: (files, dir, folds) =>
+          folderMenu(repo, { key: dirKey(dir), open: folderKey(scope, dir), files, dir, folds }),
         below: (f) => viewDiscard(repo, f) ?? viewHistory(repo, f),
         dirActions: (files, dir) => [
-          bulkDiscardBtn({ key: dirKey(dir), open: `t:${scope}:${dir}`, files, dir }),
+          bulkDiscardBtn({ key: dirKey(dir), open: folderKey(scope, dir), files, dir }),
           bulkStageBtn(repo, files, 'folder'),
           bookmarkBtn(repo, dir, 'sum-btn'),
         ],
-        dirBelow: (files, dir) => viewDiscardDir(repo, { key: dirKey(dir), open: `t:${scope}:${dir}`, files, dir }),
+        dirBelow: (files, dir) => viewDiscardDir(repo, { key: dirKey(dir), open: folderKey(scope, dir), files, dir }),
       }),
     );
     nodes.push(

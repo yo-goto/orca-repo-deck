@@ -7,6 +7,8 @@ import type { SemanticStatus } from '../status';
 const OPEN_FAILURE_KEY: Readonly<Record<OpenFailure, Key>> = {
   'no-workspace': 'reasonNoWorkspace',
   'preview-dir-unsafe': 'reasonPreviewUnsafe',
+  'no-orca-cli': 'reasonNoOrcaCli',
+  'render-failed': 'reasonRenderFailed',
 };
 
 export const openOutcomeNotice = (outcome: OpenOutcome, path: string, t: Translate): string =>

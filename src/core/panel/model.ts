@@ -27,21 +27,29 @@ import {
 import { failed, loaded, LOADING, reloading, type Remote } from '../remote';
 import { toggleRepoBookmark, type Bookmarks } from '../repo/bookmarks';
 import { keepSelected, sameFile, type ChangesLayout } from '../repo/changes';
+import { ancestorFolds, setFolds, type Fold } from '../repo/folds';
 import { losesSelection } from '../repo/repotree';
 
-import { DEFAULT_SORTS, type ListTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
+import { DEFAULT_SORTS, type QueryTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
+import { PANE_KEYS } from './panes';
 import type { PathDisplay } from './pathfit';
-import { TABS, type ListView, type Tab } from './prefs';
+import { TABS, type ListView, type Tab, type ViewSettings } from './prefs';
+import type { RepoSearch } from './repos-pane';
 import { afterScan } from './selection';
 import { skipKey } from './skipped';
+import {
+  putWorkspace,
+  type FileTree,
+  type PaneScroll,
+  type Scan,
+  type WorkspaceSession,
+  type Workspaces,
+  type WorkspaceState,
+} from './workspace-state';
+
+export { type FileTree, type Scan } from './workspace-state';
 
 export const GRAPH_PAGE = 300;
-
-export type FileTree = {
-  readonly paths: readonly string[];
-  readonly dirs: readonly string[];
-  readonly total: number;
-};
 
 export type FileSelection = {
   readonly path: string;
@@ -71,21 +79,13 @@ export type GraphView = GraphData & {
   readonly load: number;
 };
 
-export type Scan = {
-  readonly root: string;
-  readonly source: string;
-  readonly workspacePath: string;
-  readonly blocked: string;
-  readonly repos: readonly RepoStatus[];
-  readonly skipped: readonly SkippedRepo[];
-  readonly tookMs: number;
-};
-
 export type PanelState = {
   readonly repos: readonly RepoStatus[];
   readonly root: string;
   readonly source: string;
   readonly workspacePath: string;
+  readonly workspaceId: string | undefined;
+  readonly workspaces: Workspaces;
   readonly blocked: string;
   readonly skipped: readonly SkippedRepo[];
   /** Keys (`skipKey`) of the skipped repos whose notice was dismissed. */
@@ -98,6 +98,9 @@ export type PanelState = {
   /** Repos with a fetch running (spinner on the row). */
   readonly fetching: ReadonlySet<string>;
   readonly onlyDirty: boolean;
+  readonly reposBookmarked: boolean;
+  readonly repoBookmarks: ReadonlySet<string>;
+  readonly repoSearch: RepoSearch;
   readonly hidden: ReadonlySet<string>;
   readonly showHidden: boolean;
   readonly repoView: ListView;
@@ -110,6 +113,8 @@ export type PanelState = {
   readonly discardDir: string | undefined;
   readonly branches: Remote<readonly Branch[]>;
   readonly pr: Remote<PrOutcome>;
+  readonly prLocal: Remote<readonly PrFile[]> | undefined;
+  readonly prLocalLoad: number;
   /** Viewed marks sent to GitHub and not answered yet, by `viewedKey`. */
   readonly prViewing: ReadonlyMap<string, boolean>;
   readonly target: Branch | undefined;
@@ -121,20 +126,19 @@ export type PanelState = {
   readonly bookmarks: Bookmarks;
   readonly bookmarksChanged: boolean;
   readonly changesBookmarked: boolean;
-  /** The all bookmarks view replaces the panes. */
-  readonly allBookmarks: boolean;
-  readonly allBookmarksQuery: string;
-  readonly allBookmarksSearchMode: SearchMode;
-  /** The content search of the all bookmarks view, by repo; empty while there is none. */
+  readonly bookmarksPaneQuery: string;
+  readonly bookmarksPaneSearchMode: SearchMode;
+  /** The content search of the Bookmarks pane, by repo; empty while there is none. */
   readonly repoGreps: Readonly<Record<string, ContentSearch>>;
-  /** What the all bookmarks view read of each repo, by path. */
+  /** What the Bookmarks pane read of each repo, by path. */
   readonly repoContents: Readonly<Record<string, RepoContents>>;
   readonly sort: Sorts;
-  readonly query: Readonly<Record<ListTab, string>>;
+  readonly query: Readonly<Record<QueryTab, string>>;
   readonly searchMode: Readonly<Record<SearchTab, SearchMode>>;
   readonly grep: Readonly<Record<SearchTab, ContentSearch | undefined>>;
   readonly changesLayout: ChangesLayout;
   readonly clickOpens: boolean;
+  readonly rendersHtml: boolean;
   readonly prEnabled: boolean;
   readonly fileIcons: boolean;
   readonly bookmarkPathDisplay: PathDisplay;
@@ -146,8 +150,13 @@ export type PanelState = {
   readonly hist: History | undefined;
   /** See `PaneInput` in `panes.ts`. */
   readonly reposR: number;
+  readonly bookmarksR: number;
   readonly paneR: number;
+  readonly graphLanesW: number | undefined;
   readonly restoreScroll: number | undefined;
+  readonly restoreReposScroll: number | undefined;
+  /** The file of the selected repo pointed out in Explorer; `scroll` until its row has been brought into view. */
+  readonly reveal: { readonly file: string; readonly scroll: boolean } | undefined;
   /** `<details>` sections the user toggled away from their default. */
   readonly closed: ReadonlySet<string>;
   /** Numbers of the latest file, tree and branch loads, and the last number handed out. */
@@ -182,6 +191,8 @@ export const initialState: PanelState = {
   root: '',
   source: '',
   workspacePath: '',
+  workspaceId: undefined,
+  workspaces: new Map(),
   blocked: '',
   skipped: [],
   skipSeen: new Set(),
@@ -191,6 +202,9 @@ export const initialState: PanelState = {
   notice: '',
   fetching: new Set(),
   onlyDirty: false,
+  reposBookmarked: false,
+  repoBookmarks: new Set(),
+  repoSearch: { type: 'closed' },
   hidden: new Set(),
   showHidden: false,
   repoView: 'tree',
@@ -203,6 +217,8 @@ export const initialState: PanelState = {
   discardDir: undefined,
   branches: LOADING,
   pr: LOADING,
+  prLocal: undefined,
+  prLocalLoad: 0,
   prViewing: new Map(),
   target: undefined,
   switchNotice: undefined,
@@ -213,18 +229,18 @@ export const initialState: PanelState = {
   bookmarks: {},
   bookmarksChanged: false,
   changesBookmarked: false,
-  allBookmarks: false,
-  allBookmarksQuery: '',
-  allBookmarksSearchMode: 'path',
+  bookmarksPaneQuery: '',
+  bookmarksPaneSearchMode: 'path',
   repoGreps: {},
   repoContents: {},
   sort: DEFAULT_SORTS,
-  query: { changes: '', explorer: '', bookmarks: '' },
+  query: { changes: '', explorer: '', bookmarks: '', branches: '' },
   searchMode: { explorer: 'path', bookmarks: 'path' },
   grep: { explorer: undefined, bookmarks: undefined },
   changesLayout: 'vscode',
   clickOpens: false,
-  prEnabled: true,
+  rendersHtml: false,
+  prEnabled: false,
   fileIcons: false,
   bookmarkPathDisplay: 'start',
   commitMsg: new Map(),
@@ -234,8 +250,12 @@ export const initialState: PanelState = {
   undoAsk: undefined,
   hist: undefined,
   reposR: 0.4,
+  bookmarksR: 0.3,
   paneR: 0.55,
+  graphLanesW: undefined,
   restoreScroll: undefined,
+  restoreReposScroll: undefined,
+  reveal: undefined,
   closed: new Set(),
   filesLoad: 0,
   treeLoad: 0,
@@ -246,16 +266,18 @@ export const initialState: PanelState = {
 
 export type Pref =
   | 'onlyDirty'
+  | 'reposBookmarked'
   | 'repoView'
   | 'tab'
   | 'tabOrder'
   | 'bookmarksChanged'
   | 'changesBookmarked'
-  | 'allBookmarks'
   | 'graphRemotes'
   | 'fileView'
   | 'reposR'
+  | 'bookmarksR'
   | 'paneR'
+  | 'graphLanesW'
   | 'sort';
 
 export type Prefs = Partial<Pick<PanelState, Pref>>;
@@ -263,7 +285,9 @@ export type Prefs = Partial<Pick<PanelState, Pref>>;
 type Startup = Pick<
   PanelState,
   | 'onlyDirty'
+  | 'reposBookmarked'
   | 'hidden'
+  | 'repoBookmarks'
   | 'skipSeen'
   | 'repoView'
   | 'fileView'
@@ -273,33 +297,45 @@ type Startup = Pick<
   | 'bookmarks'
   | 'bookmarksChanged'
   | 'changesBookmarked'
-  | 'allBookmarks'
   | 'sort'
   | 'reposR'
+  | 'bookmarksR'
   | 'paneR'
+  | 'graphLanesW'
   | 'closed'
   | 'changesLayout'
   | 'clickOpens'
+  | 'rendersHtml'
   | 'prEnabled'
   | 'fileIcons'
   | 'bookmarkPathDisplay'
->;
+> &
+  Partial<Pick<PanelState, 'workspaces' | 'selected' | 'restoreScroll' | 'restoreReposScroll'>>;
 
 // oxfmt-ignore
 export type Msg =
   | { readonly type: 'start'; readonly values: Startup }
   | { readonly type: 'pref'; readonly values: Prefs }
-  | { readonly type: 'scanned'; readonly scan: Scan }
+  | { readonly type: 'viewSettings'; readonly values: ViewSettings }
+  | { readonly type: 'scanned'; readonly scan: Scan; readonly left?: PaneScroll }
+  | { readonly type: 'switched'; readonly workspaceId: string; readonly left: PaneScroll }
+  | { readonly type: 'workspaceSaved'; readonly scroll: PaneScroll }
+  | { readonly type: 'reposScrollRestored' }
   | { readonly type: 'trustRevoked'; readonly paths: readonly string[] }
   | { readonly type: 'scanFailed'; readonly failure: string }
   | { readonly type: 'repoRead'; readonly repo: RepoStatus }
   | { readonly type: 'select'; readonly path: string | undefined }
+  | { readonly type: 'reveal'; readonly repo: string; readonly file: string }
+  | { readonly type: 'revealScrolled' }
   | { readonly type: 'filesLoading' }
   | { readonly type: 'filesLoaded'; readonly path: string; readonly load: number; readonly value: { readonly files: readonly ChangedFile[]; readonly total: number } }
   | { readonly type: 'filesFailed'; readonly path: string; readonly load: number; readonly failure: string; readonly message: string }
   | { readonly type: 'treeLoading' }
   | { readonly type: 'treeLoaded'; readonly path: string; readonly load: number; readonly value: FileTree }
   | { readonly type: 'treeFailed'; readonly path: string; readonly load: number; readonly failure: string; readonly message: string }
+  | { readonly type: 'prLocalStart' }
+  | { readonly type: 'prLocalEnd'; readonly path: string; readonly load: number; readonly value: Remote<readonly PrFile[]> }
+  | { readonly type: 'prGithub' }
   | { readonly type: 'prLoading' }
   | { readonly type: 'prViewing'; readonly id: string; readonly file: string; readonly viewed: boolean }
   | { readonly type: 'prViewed'; readonly id: string; readonly file: string; readonly ok: boolean }
@@ -323,11 +359,14 @@ export type Msg =
   | { readonly type: 'fetchDone'; readonly notice: string }
   | { readonly type: 'showHidden'; readonly on: boolean }
   | { readonly type: 'hide'; readonly paths: readonly string[]; readonly hide: boolean }
+  | { readonly type: 'repoSearch'; readonly search: RepoSearch }
   | { readonly type: 'skippedOpen' }
   | { readonly type: 'skippedClose' }
   | { readonly type: 'section'; readonly key: string; readonly closed: boolean }
+  | { readonly type: 'folds'; readonly folds: readonly Fold[]; readonly open: boolean }
   | { readonly type: 'restoreScroll'; readonly scroll: number | undefined }
   | { readonly type: 'bookmark'; readonly repo: string; readonly path: string }
+  | { readonly type: 'repoBookmark'; readonly repo: string }
   | { readonly type: 'historyOpen'; readonly file: string; readonly notice: string }
   | { readonly type: 'historyLoaded'; readonly load: number; readonly commits: readonly FileCommit[]; readonly truncated: boolean; readonly notice: string }
   | { readonly type: 'historyFailed'; readonly load: number; readonly notice: string }
@@ -347,10 +386,10 @@ export type Msg =
   | { readonly type: 'discardAsk'; readonly file: FileSelection }
   | { readonly type: 'discardAskDir'; readonly key: string; readonly section: string }
   | { readonly type: 'discardClear' }
-  | { readonly type: 'query'; readonly tab: ListTab; readonly text: string }
+  | { readonly type: 'query'; readonly tab: QueryTab; readonly text: string }
   | { readonly type: 'showInChanges'; readonly repo: string; readonly path: string }
-  | { readonly type: 'allBookmarksQuery'; readonly text: string }
-  | { readonly type: 'allBookmarksSearchMode'; readonly mode: SearchMode }
+  | { readonly type: 'bookmarksPaneQuery'; readonly text: string }
+  | { readonly type: 'bookmarksPaneSearchMode'; readonly mode: SearchMode }
   | { readonly type: 'repoGrepStart'; readonly paths: readonly string[] }
   | { readonly type: 'repoGrepLoaded'; readonly path: string; readonly load: number; readonly value: GrepResult }
   | { readonly type: 'repoGrepFailed'; readonly path: string; readonly load: number; readonly message: string }
@@ -380,13 +419,182 @@ const resetRepoPane = (s: PanelState, path: string | undefined): PanelState => (
   undoAsk: undefined,
   branches: LOADING,
   pr: LOADING,
+  prLocal: undefined,
+  prLocalLoad: 0,
   target: undefined,
   switchNotice: undefined,
   graph: undefined,
   tree: LOADING,
   hist: undefined,
   grep: { explorer: undefined, bookmarks: undefined },
+  reveal: undefined,
 });
+
+/** Shows Explorer with nothing in the way of the file: its folders open, no filter, the Details pane unfolded. */
+const revealFile = (s: PanelState, repo: string, file: string): PanelState => {
+  const base = s.selected === repo ? s : resetRepoPane(s, repo);
+  const opened = setFolds(base.closed, ancestorFolds(`${repo}:explorer`, file), true);
+  return {
+    ...base,
+    tab: 'explorer',
+    showHidden: base.showHidden || base.hidden.has(repo),
+    closed: withItem(opened, PANE_KEYS.repo, false),
+    query: { ...base.query, explorer: '' },
+    searchMode: { ...base.searchMode, explorer: 'path' },
+    grep: { ...base.grep, explorer: undefined },
+    restoreScroll: undefined,
+    reveal: { file, scroll: true },
+  };
+};
+
+const workspaceState = (s: PanelState, { scroll, reposScroll }: PaneScroll): WorkspaceState => ({
+  view: {
+    selected: s.selected,
+    tab: s.tab,
+    // A scroll still waiting for its content is the position, not the one on screen.
+    scroll: s.restoreScroll ?? scroll,
+    reposScroll: s.restoreReposScroll ?? reposScroll,
+    closed: [...s.closed],
+  },
+  session: {
+    query: s.query,
+    repoSearch: s.repoSearch,
+    searchMode: s.searchMode,
+    searched: { explorer: s.grep.explorer?.query, bookmarks: s.grep.bookmarks?.query },
+    bookmarksPaneQuery: s.bookmarksPaneQuery,
+    bookmarksPaneSearchMode: s.bookmarksPaneSearchMode,
+    searchedRepos: Object.fromEntries(Object.entries(s.repoGreps).map(([path, g]) => [path, g.query])),
+    selFile: s.selFile,
+    graph: s.graph,
+    cached: {
+      scan: {
+        root: s.root,
+        source: s.source,
+        workspacePath: s.workspacePath,
+        workspaceId: s.workspaceId,
+        blocked: s.blocked,
+        repos: s.repos,
+        skipped: s.skipped,
+        tookMs: s.tookMs,
+      },
+      pane: { files: s.files, tree: s.tree, branches: s.branches, pr: s.pr },
+    },
+  },
+});
+
+const EMPTY_SESSION: WorkspaceSession = {
+  query: initialState.query,
+  repoSearch: initialState.repoSearch,
+  searchMode: initialState.searchMode,
+  searched: { explorer: undefined, bookmarks: undefined },
+  bookmarksPaneQuery: '',
+  bookmarksPaneSearchMode: 'path',
+  searchedRepos: {},
+  selFile: undefined,
+  graph: undefined,
+};
+
+/** A commit still being read would wait for an answer that is dropped: it is closed. */
+const resumedGraph = (g: GraphData | undefined, id: number): GraphView | undefined =>
+  g && {
+    ...g,
+    commit: g.commit?.detail.type === 'ready' ? g.commit : undefined,
+    notice: '',
+    session: id,
+    load: id,
+  };
+
+/** Another workspace can list the same repo: the answers to what was asked before the switch must not fill its pane. */
+const dropLoads = (s: PanelState, id: number): PanelState => ({
+  ...s,
+  lastId: id,
+  filesLoad: id,
+  treeLoad: id,
+  branchesLoad: id,
+  prLoad: id,
+});
+
+/** The searches are restored as waiting: the panel runs them again. */
+const resumedSearch = (query: string, load: number): ContentSearch => ({ query, load, result: LOADING });
+
+const restoreWorkspace = (s: PanelState, { view, session = EMPTY_SESSION }: WorkspaceState): PanelState => {
+  const id = s.lastId + 1;
+  const { selected } = view;
+  const gone = selected === undefined || !s.repos.some((r) => r.path === selected);
+  const unlisted = gone || (s.hidden.has(selected) && !s.showHidden);
+  const search = (query: string | undefined): ContentSearch | undefined =>
+    unlisted || query === undefined ? undefined : resumedSearch(query, id);
+  return {
+    ...dropLoads(resetRepoPane(s, unlisted ? undefined : selected), id),
+    tab: view.tab,
+    closed: new Set(view.closed),
+    restoreScroll: unlisted ? undefined : view.scroll,
+    restoreReposScroll: view.reposScroll,
+    query: session.query,
+    repoSearch: session.repoSearch,
+    searchMode: session.searchMode,
+    grep: { explorer: search(session.searched.explorer), bookmarks: search(session.searched.bookmarks) },
+    bookmarksPaneQuery: session.bookmarksPaneQuery,
+    bookmarksPaneSearchMode: session.bookmarksPaneSearchMode,
+    repoGreps: Object.fromEntries(
+      Object.entries(session.searchedRepos).map(([path, query]) => [path, resumedSearch(query, id)]),
+    ),
+    selFile: unlisted ? undefined : session.selFile,
+    graph: unlisted ? undefined : resumedGraph(session.graph, id),
+    ...(unlisted ? {} : session.cached?.pane),
+  };
+};
+
+/** Brings back a workspace as it was read last, before it is scanned again. */
+const switched = (s: PanelState, workspaceId: string, left: PaneScroll): PanelState => {
+  const saved = s.workspaces.get(workspaceId);
+  const scan = saved?.session?.cached?.scan;
+  if (workspaceId === s.workspaceId || !saved || !scan) return s;
+  const workspaces =
+    s.workspaceId === undefined ? s.workspaces : putWorkspace(s.workspaces, s.workspaceId, workspaceState(s, left));
+  return restoreWorkspace({ ...s, ...scan, workspaceId, workspaces, notice: '', failure: undefined }, saved);
+};
+
+/** A repo whose trust is revoked must not come back from what was read before. */
+const forgetRead = (all: Workspaces): Workspaces =>
+  new Map(
+    [...all].map(([id, { view, session }]) => [
+      id,
+      { view, ...(session ? { session: { ...session, cached: undefined } } : {}) },
+    ]),
+  );
+
+/** A workspace seen for the first time starts from what is on screen, with nothing searched. */
+const freshWorkspace = (s: PanelState): PanelState => ({
+  ...dropLoads(resetRepoPane(s, s.selected), s.lastId + 1),
+  query: initialState.query,
+  repoSearch: initialState.repoSearch,
+  searchMode: initialState.searchMode,
+  bookmarksPaneQuery: '',
+  bookmarksPaneSearchMode: 'path',
+  repoGreps: {},
+});
+
+const scanned = (s: PanelState, scan: Scan, left: PaneScroll): PanelState => {
+  const next = afterScan(s, scan);
+  const read: PanelState = {
+    ...s,
+    ...scan,
+    workspaceId: scan.workspaceId,
+    notice: next.notice,
+    failure: undefined,
+  };
+  // The stored selection of a new panel can be a repo hidden since.
+  const dropped = next.selectionGone || (s.root === '' && losesSelection(s.selected, s.hidden, s.showHidden));
+  const kept = dropped ? { ...resetRepoPane(read, undefined), restoreScroll: undefined } : read;
+  if (scan.workspaceId === s.workspaceId) return kept;
+  const workspaces =
+    s.workspaceId === undefined ? s.workspaces : putWorkspace(s.workspaces, s.workspaceId, workspaceState(s, left));
+  const saved = scan.workspaceId === undefined ? undefined : workspaces.get(scan.workspaceId);
+  if (saved) return restoreWorkspace({ ...read, workspaces }, saved);
+  // The first scan of a panel has nothing of another workspace to drop.
+  return { ...(s.workspaceId === undefined ? kept : freshWorkspace(kept)), workspaces };
+};
 
 type LoadFailure = { readonly failure: string; readonly message: string };
 
@@ -408,7 +616,7 @@ const withGrep = (s: PanelState, tab: SearchTab, grep: ContentSearch | undefined
   grep: { ...s.grep, [tab]: grep },
 });
 
-const isSearchTab = (tab: ListTab): tab is SearchTab => tab !== 'changes';
+const isSearchTab = (tab: QueryTab): tab is SearchTab => tab === 'explorer' || tab === 'bookmarks';
 
 /** Searches the query in the box, if the tab searches contents: the answers to earlier searches are dropped. */
 const grepStart = (s: PanelState, tab: SearchTab): PanelState => {
@@ -456,10 +664,10 @@ const withContents = (s: PanelState, path: string, contents: RepoContents): Pane
   repoContents: { ...s.repoContents, [path]: contents },
 });
 
-/** Searches the query of the all bookmarks view in each of `paths`, if it searches contents. */
+/** Searches the query of the Bookmarks pane in each of `paths`, if it searches contents. */
 const repoGrepStart = (s: PanelState, paths: readonly string[]): PanelState => {
-  const query = s.allBookmarksQuery.trim();
-  if (s.allBookmarksSearchMode !== 'content' || !isSearchable(query)) return s;
+  const query = s.bookmarksPaneQuery.trim();
+  if (s.bookmarksPaneSearchMode !== 'content' || !isSearchable(query)) return s;
   const entries = paths.map((path, i): readonly [string, ContentSearch] => {
     const prev = s.repoGreps[path];
     const result = prev?.query === query ? reloading(prev.result) : LOADING;
@@ -480,22 +688,30 @@ const repoGrepAnswer = (
   return g?.load === load ? { ...s, repoGreps: { ...s.repoGreps, [path]: change(g) } } : s;
 };
 
-export const update = (s: PanelState, msg: Msg): PanelState => {
+const reduce = (s: PanelState, msg: Msg): PanelState => {
   switch (msg.type) {
     case 'start':
       return { ...s, ...msg.values };
     case 'pref':
       return { ...s, ...msg.values };
-    case 'scanned': {
-      const next = afterScan(s, msg.scan);
-      const scanned = { ...s, ...msg.scan, notice: next.notice, failure: undefined };
-      return next.selectionGone ? resetRepoPane(scanned, undefined) : scanned;
-    }
+    case 'viewSettings':
+      return { ...s, ...msg.values };
+    case 'scanned':
+      return scanned(s, msg.scan, msg.left ?? { scroll: 0, reposScroll: 0 });
+    case 'switched':
+      return switched(s, msg.workspaceId, msg.left);
+    case 'workspaceSaved':
+      return s.workspaceId === undefined
+        ? s
+        : { ...s, workspaces: putWorkspace(s.workspaces, s.workspaceId, workspaceState(s, msg.scroll)) };
+    case 'reposScrollRestored':
+      return { ...s, restoreReposScroll: undefined };
     case 'trustRevoked': {
       const repos = s.repos.filter((r) => !msg.paths.includes(r.path));
       const next = {
         ...s,
         repos,
+        workspaces: forgetRead(s.workspaces),
         fetching: new Set([...s.fetching].filter((p) => !msg.paths.includes(p))),
         repoContents: Object.fromEntries(Object.entries(s.repoContents).filter(([p]) => !msg.paths.includes(p))),
         repoGreps: Object.fromEntries(Object.entries(s.repoGreps).filter(([p]) => !msg.paths.includes(p))),
@@ -508,6 +724,10 @@ export const update = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, repos: s.repos.map((r) => (r.path === msg.repo.path ? msg.repo : r)) };
     case 'select':
       return resetRepoPane(s, msg.path);
+    case 'reveal':
+      return revealFile(s, msg.repo, msg.file);
+    case 'revealScrolled':
+      return s.reveal ? { ...s, reveal: { ...s.reveal, scroll: false } } : s;
     case 'filesLoading':
       return { ...s, files: reloading(s.files), filesLoad: s.lastId + 1, lastId: s.lastId + 1 };
     case 'filesLoaded':
@@ -532,12 +752,20 @@ export const update = (s: PanelState, msg: Msg): PanelState => {
       const [failure, tree] = failedLoad(s, s.tree, msg);
       return { ...s, failure, tree };
     }
+    case 'prLocalStart':
+      return { ...s, prLocal: LOADING, prLocalLoad: s.lastId + 1, lastId: s.lastId + 1 };
+    case 'prLocalEnd':
+      return s.selected === msg.path && s.prLocal !== undefined && s.prLocalLoad === msg.load
+        ? { ...s, prLocal: msg.value }
+        : s;
+    case 'prGithub':
+      return { ...s, prLocal: undefined };
     case 'prViewing':
       return { ...s, prViewing: new Map([...s.prViewing, [viewedKey(msg.id, msg.file), msg.viewed]]) };
     case 'prViewed':
       return answerViewed(s, msg);
     case 'prLoading':
-      return { ...s, pr: reloading(s.pr), prLoad: s.lastId + 1, lastId: s.lastId + 1 };
+      return { ...s, prLocal: undefined, pr: reloading(s.pr), prLoad: s.lastId + 1, lastId: s.lastId + 1 };
     case 'prLoaded':
       return s.selected === msg.path && s.prLoad === msg.load ? { ...s, pr: loaded(msg.outcome) } : s;
     case 'prFailed': {
@@ -589,14 +817,20 @@ export const update = (s: PanelState, msg: Msg): PanelState => {
       const next = { ...s, hidden };
       return losesSelection(s.selected, hidden, s.showHidden) ? resetRepoPane(next, undefined) : next;
     }
+    case 'repoSearch':
+      return { ...s, repoSearch: msg.search, closed: new Set([...s.closed].filter((key) => !key.startsWith('rs:'))) };
     case 'skippedOpen':
       return { ...s, skippedOpen: true };
     case 'skippedClose':
       return { ...s, skippedOpen: false, skipSeen: new Set([...s.skipSeen, ...s.skipped.map(skipKey)]) };
     case 'section':
       return { ...s, closed: withItem(s.closed, msg.key, msg.closed) };
+    case 'folds':
+      return { ...s, closed: setFolds(s.closed, msg.folds, msg.open) };
     case 'restoreScroll':
       return { ...s, restoreScroll: msg.scroll };
+    case 'repoBookmark':
+      return { ...s, repoBookmarks: withItem(s.repoBookmarks, msg.repo, !s.repoBookmarks.has(msg.repo)) };
     case 'bookmark':
       return { ...s, bookmarks: toggleRepoBookmark(s.bookmarks, msg.repo, msg.path) };
     case 'historyOpen': {
@@ -665,10 +899,10 @@ export const update = (s: PanelState, msg: Msg): PanelState => {
         query: { ...s.query, changes: msg.path },
         closed: new Set([...s.closed].filter((key) => !isChangesFold(key, msg.repo))),
       };
-    case 'allBookmarksQuery':
-      return { ...s, allBookmarksQuery: msg.text, repoGreps: msg.text.trim() === '' ? {} : s.repoGreps };
-    case 'allBookmarksSearchMode':
-      return { ...s, allBookmarksSearchMode: msg.mode, repoGreps: {} };
+    case 'bookmarksPaneQuery':
+      return { ...s, bookmarksPaneQuery: msg.text, repoGreps: msg.text.trim() === '' ? {} : s.repoGreps };
+    case 'bookmarksPaneSearchMode':
+      return { ...s, bookmarksPaneSearchMode: msg.mode, repoGreps: {} };
     case 'repoGrepStart':
       return repoGrepStart(s, msg.paths);
     case 'repoGrepLoaded':
@@ -701,9 +935,9 @@ export const update = (s: PanelState, msg: Msg): PanelState => {
 export const changedFiles = (s: PanelState): readonly ChangedFile[] =>
   s.files.type === 'ready' ? s.files.value.files : [];
 
-/** The changes of `repo` behind the rows on screen: each row of the all bookmarks view has its own repo. */
+/** The changes of `repo` behind its rows: the Bookmarks pane lists repos other than the selected one. */
 export const repoChanges = (s: PanelState, repo: string): readonly ChangedFile[] => {
-  if (!s.allBookmarks) return s.selected === repo ? changedFiles(s) : [];
+  if (s.selected === repo && s.files.type === 'ready') return s.files.value.files;
   const read = s.repoContents[repo]?.contents;
   return read?.type === 'ready' ? read.value.files : [];
 };
@@ -714,3 +948,9 @@ export const knownBranches = (s: PanelState): readonly Branch[] =>
 export const activeRepos = (s: PanelState): readonly RepoStatus[] => s.repos.filter((r) => !s.hidden.has(r.path));
 
 export const selectedRepo = (s: PanelState): RepoStatus | undefined => s.repos.find((r) => r.path === s.selected);
+
+// The saved tab and the setting arrive separately: a hidden tab is never the shown one, whichever came last.
+export const update = (s: PanelState, msg: Msg): PanelState => {
+  const next = reduce(s, msg);
+  return next.tab === 'pr' && !next.prEnabled ? { ...next, tab: 'changes' } : next;
+};

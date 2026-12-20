@@ -2,9 +2,11 @@ import { type RepoStatus } from '../protocol/protocol';
 
 import { type OpenCommit } from '../core/graph/state';
 import { type PaneSize } from '../core/panel/panes';
-import { moveTab, tabDropSide, type Tab } from '../core/panel/prefs';
+import { moveTab, tabDropSide, visibleTabs, type Tab } from '../core/panel/prefs';
 import { loadsFor } from '../core/panel/selection';
 import { isReadable } from '../core/repo/summary';
+
+import { hideTip } from '../dom/tooltip';
 
 import { openRepo } from './actions';
 import { h, svgIcon, iconBtn, type ICONS } from './dom';
@@ -19,7 +21,6 @@ import { viewCommitDetail } from './tabs/commit-detail';
 import { viewExplorer } from './tabs/explorer';
 import { viewGraph } from './tabs/graph';
 import { prLead, viewPr } from './tabs/pr';
-import { hideTip } from './tooltip';
 
 const unreadable = (error: string): HTMLElement =>
   h('div', { class: 'desc err-text' }, t('errorPrefix', { msg: error.split('\n')[0] ?? '' }));
@@ -80,16 +81,17 @@ const viewTabs = (repo: RepoStatus): HTMLElement => {
     graph: [t('tabGraph'), 'gitGraph'],
     pr: [t('tabPr'), 'pullRequest'],
   };
+  const shown = visibleTabs(S.tabOrder, S.prEnabled);
   return h(
     'div',
     { class: 'tabs' },
-    ...S.tabOrder.map((id) => {
+    ...shown.map((id) => {
       const [label, icon] = tabs[id];
       return h(
         'button',
         {
           class: 'tab' + (S.tab === id ? ' on' : ''),
-          title: t('tipReorderTab', { tab: label }),
+          title: label,
           'data-tab': id,
           'data-key': `tab:${id}`,
           draggable: 'true',
@@ -127,7 +129,7 @@ const viewTabs = (repo: RepoStatus): HTMLElement => {
           onkeydown: (ev: KeyboardEvent) => {
             if (!ev.altKey || ev.ctrlKey || ev.metaKey || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
             ev.preventDefault();
-            const target = S.tabOrder[S.tabOrder.indexOf(id) + (ev.key === 'ArrowLeft' ? -1 : 1)];
+            const target = shown[shown.indexOf(id) + (ev.key === 'ArrowLeft' ? -1 : 1)];
             if (target !== undefined) reorderTab(id, target);
           },
           'aria-label': label,

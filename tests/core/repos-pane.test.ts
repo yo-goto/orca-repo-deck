@@ -35,6 +35,8 @@ const state = (over: Partial<ReposPaneState> = {}): ReposPaneState => ({
   hidden: new Set(),
   showHidden: false,
   onlyDirty: false,
+  reposBookmarked: false,
+  repoBookmarks: new Set(),
   repoView: 'flat',
   blocked: '',
   root: '/w',
@@ -42,11 +44,12 @@ const state = (over: Partial<ReposPaneState> = {}): ReposPaneState => ({
   skipped: [],
   skipSeen: new Set(),
   skippedOpen: false,
+  repoSearch: { type: 'closed' },
   ...over,
 });
 
 const names = (g: FolderGroupView): string[] => [
-  ...g.repos.map((r) => r.name),
+  ...g.repos.flatMap((n) => [n.repo.name, ...names(n.nested)]),
   ...g.folders.flatMap((f) => names(f.folderGroup)),
 ];
 
@@ -73,7 +76,7 @@ test('the tree puts the repos under their folders, with counts, changes and the 
   assert.equal(view.body.type, 'tree');
   if (view.body.type !== 'tree') return;
   assert.deepEqual(
-    view.body.folderGroup.repos.map((r) => r.name),
+    view.body.folderGroup.repos.map((n) => n.repo.name),
     ['top'],
   );
   const [sub, ...rest] = view.body.folderGroup.folders;
@@ -178,7 +181,9 @@ test('the header buttons: skipped, hidden, changes filter and the view toggle', 
     skipped: { count: 2, open: true },
     hidden: { count: 1, active: false },
     onlyDirty: true,
+    reposBookmarked: false,
     repoView: 'tree',
+    searchOpen: false,
   });
 });
 
@@ -202,4 +207,100 @@ test('the hidden button counts the hidden repos, and is active while they are sh
     ?.hidden;
   assert.deepEqual(hidden, { count: 1, active: true });
   assert.equal(reposPaneView(state({ repos }), false).actions?.hidden, undefined);
+});
+
+const treeOf = (over: Partial<ReposPaneState>): FolderGroupView => {
+  const { body } = reposPaneView(state({ repoView: 'tree', ...over }), false);
+  assert.ok(body.type === 'tree');
+  return body.folderGroup;
+};
+
+test('reposPaneView: a nested repo falls back to a folder group when its parent is not shown', () => {
+  const repos = [repo('kid'), repo('kid/deep', { unstaged: 1 })];
+  for (const over of [{ hidden: new Set(['/w/kid']) }, { onlyDirty: true }]) {
+    const tree = treeOf({ repos, ...over });
+    assert.deepEqual(tree.repos, []);
+    assert.deepEqual(
+      tree.folders.map((f) => [f.title, names(f.folderGroup)]),
+      [['kid', ['kid/deep']]],
+    );
+  }
+});
+
+test('reposPaneView: a folder group counts and hides nested repos too', () => {
+  const repos = [repo('sub/kid'), repo('sub/kid/deep', { unstaged: 1 })];
+  const [sub] = treeOf({ repos }).folders;
+  assert.equal(sub?.count, 2);
+  assert.equal(sub?.dirty, 1);
+  assert.deepEqual(sub?.hide.paths, ['/w/sub/kid', '/w/sub/kid/deep']);
+});
+
+const open = (query: string) => ({ type: 'open', query }) as const;
+const found = (over: Partial<ReposPaneState>): string[] => {
+  const { body } = reposPaneView(state(over), false);
+  return body.type === 'flat' ? body.repos.map((r) => r.name).sort() : [];
+};
+
+test('repos pane: the search matches any part of the relative path', () => {
+  const repos = [repo('repo-deck/repos/sticky-tools'), repo('flint')];
+  for (const query of ['repos', 'STICKY', 'deck sticky'])
+    assert.deepEqual(found({ repos, repoSearch: open(query) }), ['repo-deck/repos/sticky-tools'], query);
+  assert.deepEqual(found({ repos, repoSearch: open('/w') }), []);
+});
+
+test('repos pane: the search matches the branch name', () => {
+  const repos = [
+    repo('a', { branch: 'feat/login' }),
+    repo('b', { branch: 'feat/login', detached: true }),
+    { name: 'c', path: '/w/c', error: 'e' },
+  ];
+  assert.deepEqual(found({ repos, repoSearch: open('login') }), ['a']);
+  assert.deepEqual(found({ repos, repoSearch: open('c') }), ['c']);
+});
+
+test('repos pane: the search combines with the other filters', () => {
+  const repos = [repo('x1', { unstaged: 1 }), repo('x2'), repo('x3', { unstaged: 1 }), repo('y', { unstaged: 1 })];
+  const over = { repos, repoSearch: open('x'), onlyDirty: true, hidden: new Set(['/w/x3']) };
+  assert.deepEqual(found(over), ['x1']);
+  assert.deepEqual(found({ ...over, showHidden: true }), ['x1', 'x3']);
+  assert.equal(reposPaneView(state(over), false).count, 1);
+});
+
+test('repos pane: a search without matches says so', () => {
+  const view = reposPaneView(state({ repos: [repo('a')], repoSearch: open(' zz ') }), false);
+  assert.deepEqual(view.body, { type: 'no-match', query: 'zz' });
+  assert.equal(view.count, 0);
+  assert.equal(reposPaneView(state({ repoSearch: open('zz') }), false).body.type, 'empty');
+});
+
+test('repos pane: an open search marks its button, and folders get keys of their own while it has a query', () => {
+  const repos = [repo('g/a')];
+  const view = (query: string) => reposPaneView(state({ repos, repoView: 'tree', repoSearch: open(query) }), false);
+  const keys = (query: string): string[] => {
+    const { body } = view(query);
+    return body.type === 'tree' ? body.folderGroup.folders.map((f) => f.key) : [];
+  };
+  assert.equal(view('').actions?.searchOpen, true);
+  assert.deepEqual(keys(''), ['r:g']);
+  assert.deepEqual(keys('a'), ['rs:g']);
+});
+
+test('only bookmarked combines with only with changes', () => {
+  const repos = [repo('starred-clean'), repo('starred-dirty', { unstaged: 1 }), repo('dirty', { unstaged: 1 })];
+  const repoBookmarks = new Set(['/w/starred-clean', '/w/starred-dirty']);
+  const view = (over: Partial<ReposPaneState>) => reposPaneView(state({ repos, repoBookmarks, ...over }), false);
+  const listed = (over: Partial<ReposPaneState>) => {
+    const { body } = view(over);
+    return body.type === 'flat' ? body.repos.map((r) => r.name) : body;
+  };
+  assert.deepEqual(listed({ reposBookmarked: true }), ['starred-dirty', 'starred-clean']);
+  assert.deepEqual(listed({ reposBookmarked: true, onlyDirty: true }), ['starred-dirty']);
+  assert.deepEqual(listed({ reposBookmarked: true, onlyDirty: true, hidden: new Set(['/w/starred-dirty']) }), {
+    type: 'no-bookmarked',
+    changedOnly: true,
+  });
+  assert.deepEqual(listed({ reposBookmarked: true, repoBookmarks: new Set() }), {
+    type: 'no-bookmarked',
+    changedOnly: false,
+  });
 });

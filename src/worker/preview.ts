@@ -5,7 +5,7 @@ import type { OrcaWorkerApi } from 'orca/worker';
 import type { OpenOutcome } from '../protocol/protocol';
 
 import { parseLayout, parseSplitMinWidth, type DiffPayload } from '../core/diff/diff';
-import { isStaleTmp, parseDiffTabs, previewName, previewsToPrune } from '../core/diff/preview';
+import { isPreviewName, isStaleTmp, parseDiffTabs, previewName, previewsToPrune } from '../core/diff/preview';
 import type { RepoDir } from '../core/git/types';
 
 import { git } from './git';
@@ -23,11 +23,11 @@ const excludeFromGit = async (gitDir: string, pattern: string): Promise<void> =>
   await fsIO(() => appendFile(file, `${current && !current.endsWith('\n') ? '\n' : ''}${pattern}\n`));
 };
 
-/** Removes the `.gitdiff` files beyond the latest ones. */
+/** Removes the previews beyond the latest ones. */
 const pruneOldPreviews = async (dir: string): Promise<void> => {
   const found: { path: string; mtime: number }[] = [];
   for (const f of await fsIO(() => readdir(dir))) {
-    if (!f.endsWith('.gitdiff')) continue;
+    if (!isPreviewName(f)) continue;
     const st = await fsIO(() => lstat(join(dir, f))).catch(() => undefined);
     if (st?.isFile() === true) found.push({ path: join(dir, f), mtime: st.mtimeMs });
   }

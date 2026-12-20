@@ -1,4 +1,4 @@
-import { clampLimit, graphScope, MAX_FILES } from '../../core/git/args';
+import { clampLimit, diffVersions, graphScope, MAX_FILES } from '../../core/git/args';
 import { parseGrep, searchTerms } from '../../core/git/grep';
 import { parseBranches, parseCommitShow, parseFileLog, parseFiles, parseGraphLog } from '../../core/git/parse';
 import type { GitArg } from '../../core/git/types';
@@ -7,6 +7,7 @@ import { emptyDirs } from '../../core/repo/filetree';
 
 import { assertHash, assertRefName, assertRel, commitDiffArgs, diffArgs, grepArgs } from '../args';
 import { cappedDiff, git, gitGrep } from '../git';
+import { diffAssets, urlRoomBeside } from '../images';
 import { assertInside } from '../paths';
 
 import type { HandlerContext } from './context';
@@ -52,7 +53,14 @@ export const registerReading = ({ registry }: HandlerContext): void => {
   registry.handle('file.diff', async ({ path, file, changeGroup }) => {
     const repo = await assertRepo(path);
     if (changeGroup === 'untracked') await assertInside(repo, file);
-    return cappedDiff(repo, diffArgs(file, changeGroup));
+    const capped = await cappedDiff(repo, diffArgs(file, changeGroup));
+    const assets = await diffAssets(repo, {
+      file,
+      ...capped,
+      versions: diffVersions(changeGroup),
+      maxUrlLength: urlRoomBeside(capped.diff),
+    });
+    return { ...capped, ...assets };
   });
 
   registry.handle('repo.branches', async ({ path }) => {

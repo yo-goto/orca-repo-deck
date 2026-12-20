@@ -1,15 +1,23 @@
-import { join } from 'node:path';
+import { lstat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
-import type { OpenOutcome } from '../../protocol/protocol';
+import type { OpenOutcome, WriteOutcome } from '../../protocol/protocol';
 
+import { commitVersions, diffVersions } from '../../core/git/args';
+import { t } from '../../core/i18n/i18n';
 import { agentRef } from '../../core/repo/explorer';
+import { newEntryPath } from '../../core/repo/newentry';
+import { isHtml } from '../../core/repo/render';
+import { errorMessage } from '../../core/unknown';
 
-import { assertRel, commitDiffArgs, diffArgs } from '../args';
+import { assertHash, assertRel, commitDiffArgs, diffArgs } from '../args';
 import { cappedDiff } from '../git';
-import { io, operationOptions } from '../operations';
-import { nativeDiff } from '../orca-cli';
+import { diffAssets } from '../images';
+import { fsIO, io, operationOptions } from '../operations';
+import { nativeDiff, renderedTab } from '../orca-cli';
 import { assertInside } from '../paths';
 import { showPreview } from '../preview';
+import { system } from '../system';
 import { findWorkspace, inWorkspace, pickActive, showWorkspace } from '../workspace';
 
 import { agentTargets } from './agents';
@@ -36,6 +44,32 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
     return { opened: true };
   });
 
+  registry.handle('file.render', async ({ repoPath, file }): Promise<OpenOutcome> => {
+    await assertRepo(repoPath);
+    assertRel(file);
+    if (!isHtml(file)) throw new Error('not an HTML file');
+    // The page runs its scripts: never one that a link leads to outside the repository.
+    await assertInside(repoPath, file);
+    const m = await showWorkspace(orca, repoPath);
+    if (!m) return { opened: false, reason: 'no-workspace' };
+    return renderedTab(m.ws.id, join(repoPath, file));
+  });
+
+  let asked: { repoPath: string; file: string } | undefined;
+  registry.handle('explorer.show', async ({ repoPath, file }) => {
+    await assertRepo(repoPath);
+    assertRel(file);
+    asked = { repoPath, file };
+    orca.panels.post('explorer.requested', {});
+    return {};
+  });
+
+  registry.handle('explorer.take', () => {
+    const target = asked;
+    asked = undefined;
+    return target ? { target } : {};
+  });
+
   registry.handle('file.reveal', async ({ repoPath, file }): Promise<OpenOutcome> => {
     await assertRepo(repoPath);
     assertRel(file);
@@ -57,6 +91,26 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
     return { opened: true };
   });
 
+  registry.handle('file.revealInFinder', async ({ path, file }): Promise<WriteOutcome> => {
+    const repo = await assertRepo(path);
+    let full: string = repo;
+    if (file !== '') {
+      const target = newEntryPath('', assertRel(file));
+      if (!target.ok) throw new Error('invalid path');
+      full = join(repo, target.value);
+      if (!(await fsIO(() => lstat(full)).catch(() => undefined)))
+        return { ok: false, error: t('trashMissing', { path: target.value }) };
+      // The parent, not the target: a symlink is selected itself, never what it points to.
+      await assertInside(repo, dirname(target.value));
+    }
+    try {
+      await system.reveal(full);
+    } catch (e) {
+      return { ok: false, error: errorMessage(e) };
+    }
+    return { ok: true };
+  });
+
   registry.handle('repo.open', async ({ path }): Promise<OpenOutcome> => {
     await assertRepo(path);
     return (await showWorkspace(orca, path)) ? { opened: true } : { opened: false, reason: 'no-workspace' };
@@ -70,13 +124,20 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
       const ws = await findWorkspace(orca, path);
       if (!ws) return { opened: false, reason: 'no-workspace' };
       if (hash !== undefined && hash !== '') {
-        const { diff, truncated } = await cappedDiff(repo, commitDiffArgs(hash, file, origFile));
-        return showPreview(orca, { path: repo, m: ws, payload: { title: hash.slice(0, 10), file, diff, truncated } });
+        const capped = await cappedDiff(repo, commitDiffArgs(hash, file, origFile));
+        const versions = commitVersions(assertHash(hash));
+        const assets = await diffAssets(repo, { file, origFile, ...capped, versions });
+        return showPreview(orca, {
+          path: repo,
+          m: ws,
+          payload: { title: hash.slice(0, 10), file, ...capped, ...assets },
+        });
       }
       if (engine === 'native' && (await nativeDiff(path, file, changeGroup)) === 'ok') return { opened: true };
       if (changeGroup === 'untracked') await assertInside(path, file);
-      const { diff, truncated } = await cappedDiff(repo, diffArgs(file, changeGroup));
-      return showPreview(orca, { path: repo, m: ws, payload: { title: changeGroup, file, diff, truncated } });
+      const capped = await cappedDiff(repo, diffArgs(file, changeGroup));
+      const assets = await diffAssets(repo, { file, ...capped, versions: diffVersions(changeGroup) });
+      return showPreview(orca, { path: repo, m: ws, payload: { title: changeGroup, file, ...capped, ...assets } });
     },
   );
 

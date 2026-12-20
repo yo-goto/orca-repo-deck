@@ -62,10 +62,26 @@ Other revocations and the config safety checks still apply. Trusting a parent fo
 an explicit revocation. Rules for paths that no longer exist can be removed from **Revoked trust**
 in the plugin settings.
 
+## Permissions
+
+Orca asks you to approve these when you install. Each one covers more than Repo Deck does with it.
+
+| Permission | What Repo Deck uses it for |
+| --- | --- |
+| `storage:own` | Keeping your bookmarks, hidden repositories and view of the panel |
+| `settings:own` | Its settings, including the folders you trust or untrust |
+| `workspace:read` | Finding the workspaces and the folder to scan |
+| `workspace:write` | Opening a workspace, opening files and diffs in it, and showing Orca's Explorer |
+| `agent:read` | Listing the agent terminals for **Send to agent** |
+| `terminal:send` | **Send to agent**: it types the file's path into the terminal you pick, without pressing Enter |
+
+It does not rename workspaces, hide projects, or open or close terminals. The permissions do not limit
+the worker itself, which runs with your user's access.
+
 ## Security notes
 
 The plugin runs as a `trusted-worker`: its worker has your user's access and executes `git` (and, for
-the native diff, the `orca` CLI, and for **Delete**, `/usr/bin/trash`).
+the **Pull request** tab, `gh`, for the native diff, the `orca` CLI, for **Delete**, `/usr/bin/trash`, and for **Reveal in Finder**, `/usr/bin/open -R`). Opening an HTML file rendered also uses the `orca` CLI.
 
 ### Requests from the panel
 
@@ -74,14 +90,48 @@ the native diff, the `orca` CLI, and for **Delete**, `/usr/bin/trash`).
 - Commit hashes must be hexadecimal.
 - Untracked files cannot be read through symlinks that leave the repository.
 
-### Temporary diff files
+### Rendered HTML files
 
-- They are written to `.repo-deck/` in the repository. The latest 20 are kept.
+**Open Rendered** opens an `.html` or `.htm` file in a browser tab of Orca, and **the scripts in the file run**.
+The page is loaded from `file:` as an ordinary browser page. Neither Repo Deck nor Orca sandboxes it, and
+the checks on repositories described here do not look at what the page does.
+
+**Do not open HTML you do not trust with Open Rendered.** Open its source instead.
+
+- `htmlClick` is `source` by default. If you set it to `render`, a click on an HTML file in Explorer,
+  Bookmarks or Changes (the open button) runs its scripts.
+- Only a file of a repository that the last scan accepted can be opened this way. A symlink that leads
+  outside the repository is refused.
+
+### Rendered diff of HTML files
+
+The **Rendered** view of an HTML diff is not **Open Rendered**: **no script of the file runs**. Each version
+is drawn in a frame with an empty `sandbox` attribute, under a policy (`default-src 'none'`) that only
+allows the styles and `data:` images written into the page. Scripts, event handlers, embedded frames,
+`<meta>`, `<base>` and link addresses are removed as well. Repository stylesheets and images are read by
+the worker, which never reads outside the repository or through a symbolic link.
+
+### GitHub access
+
+The **Pull request** tab is off by default, and the plugin does not run `gh` until you set `pullRequests`
+to `on`. It then runs the GitHub CLI (`gh`) with your login, in repositories that the last scan
+accepted. It runs when you use the tab, not in the background.
+
+- It reads the pull request of the checked-out branch: title, description, state, checks, commits, files and review threads. Comments are drawn without loading anything from them.
+- It writes one thing: the **Viewed** mark of a file, when you click its box. GitHub keeps the mark per user.
+- A description opened with **Open full text** is written to `.repo-deck/` (see below).
+- Set `pullRequests` back to `off` to hide the tab and stop running `gh`.
+
+### Temporary preview files
+
+- They are written to `.repo-deck/` in the repository. They are the diffs
+  (`*.gitdiff`) and the pull request descriptions (`pr-<number>.md`). The latest 5 are kept, counting both
+  kinds together; other files in the folder are left alone.
 - The folder is excluded locally, through `info/exclude` in the common git directory, so it is never versioned.
 - Nothing is written when `.repo-deck` is a symlink.
 
 Git's local exclude is not a `.gitignore`: tools that only read `.gitignore` (`npm pack`, Docker build
-contexts, rsync, zip) will include the `.repo-deck/*.gitdiff` files, which hold the diffs you opened, so
+contexts, rsync, zip) will include these files, which hold the diffs and descriptions you opened, so
 delete the folder before packaging a repository. The folder cannot live inside `.git`: Orca's file watcher
 ignores that folder, so an open diff tab would not refresh.
 
@@ -91,7 +141,7 @@ Background reads run `git` every 120 seconds even with the panel closed, so the 
 repository before running anything else in it:
 
 - Before any other command, `git config --list --show-scope` (which runs nothing) is read.
-- A repository is skipped, with a warning in the panel, when its own config (`.git/config`, files it includes, `config.worktree`) sets a key that can run a command or move the working tree: `filter.*.{clean,smudge,process}`, a non-boolean `core.fsmonitor`, `core.{sshCommand,gitProxy,askPass,worktree,alternateRefsCommand}`, `credential.*helper`, `gpg.*program`, `diff.external`, `diff.*.{command,textconv}`, `merge.*.driver`, `remote.*.{uploadpack,receivepack}`, `protocol.*allow`, `uploadpack.packObjectsHook`.
+- A repository is skipped, with a warning in the panel, when its own config (`.git/config`, files it includes, `config.worktree`) sets a key that can run a command or move the working tree: `filter.*.{clean,smudge,process}`, a non-boolean `core.fsmonitor`, `core.{sshCommand,gitProxy,askPass,worktree,alternateRefsCommand}`, `credential.*helper`, `gpg.*program`, `gpg.ssh.defaultKeyCommand`, `lfs.extension.*.{clean,smudge}`, `lfs.customtransfer.*.path`, `diff.external`, `diff.*.{command,textconv}`, `merge.*.driver`, `remote.*.{uploadpack,receivepack}`, `protocol.*allow`, `uploadpack.packObjectsHook`.
 - The standard `git lfs install --local` filter values are allowed.
 - `core.hooksPath` is not a reason to skip a repository (husky and similar tools use it).
 - Global and system config are yours and are not checked.
@@ -114,6 +164,10 @@ do not trust.
 - Discard works on the files of one row, folder or section. An unstaged change runs `git restore --worktree` (the staged part of the file is kept). An untracked file runs `git clean -f`, which never deletes ignored or tracked files.
 - A folder or a section restores its unstaged files first, and stops there if that fails.
 - Discard cannot be undone.
+- Fetch, Switch and Discard can enter submodules, so their configs are first checked against the same deny
+  list (`core.worktree` may point inside the repository, as git writes it). If one can run commands, the
+  action is not run and the panel names the file and the keys. Switch and Discard enter submodules only with
+  `submodule.recurse`, and are checked only then.
 - Commit runs `git commit` with your message, so `pre-commit`, `commit-msg` and the other commit hooks run, and signing follows your global configuration.
 - Undo Commit runs `git reset --soft HEAD~1`, which rewrites history but leaves your files as they are. It never pushes.
 

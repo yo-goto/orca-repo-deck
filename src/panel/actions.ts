@@ -2,10 +2,12 @@ import { type ChangeGroup, type OpenOutcome, type RepoStatus } from '../protocol
 
 import { type Key } from '../core/i18n/i18n';
 import { agentChoice, openOutcomeNotice } from '../core/panel/present';
+import { opensRendered } from '../core/repo/render';
 
+import { readNewlyBookmarked } from './loaders';
 import { showAgentMenu } from './menu';
 import { call } from './rpc';
-import { t, dispatch } from './state';
+import { t, dispatch, S } from './state';
 
 type DiffTarget = {
   readonly file: string;
@@ -31,6 +33,13 @@ export const previewDiff = async (repo: RepoStatus, input: DiffTarget): Promise<
   }
 };
 
+export const openDiff = async (repo: RepoStatus, input: DiffTarget, engine: 'native' | 'plugin'): Promise<void> => {
+  const r = await call('file.diff.open', { path: repo.path, engine, ...input }, { label: t('lblDiff') });
+  if (r) {
+    dispatch({ type: 'notice', notice: openOutcomeNotice(r, repo.path, t) });
+  }
+};
+
 const reportOpen = async (pending: Promise<OpenOutcome | undefined>, repoPath: string): Promise<void> => {
   const r = await pending;
   if (r) {
@@ -41,8 +50,21 @@ const reportOpen = async (pending: Promise<OpenOutcome | undefined>, repoPath: s
 export const openFile = (repo: RepoStatus, f: FileRef): Promise<void> =>
   reportOpen(call('file.open', { repoPath: repo.path, file: f.path }, { label: t('lblOpenFile') }), repo.path);
 
+export const renderFile = (repo: RepoStatus, f: FileRef): Promise<void> =>
+  reportOpen(call('file.render', { repoPath: repo.path, file: f.path }, { label: t('lblOpenFile') }), repo.path);
+
+/** Opens a file the way a click does: HTML may be set to open rendered. */
+export const clickFile = (repo: RepoStatus, f: FileRef): Promise<void> =>
+  opensRendered(f.path, S.rendersHtml) ? renderFile(repo, f) : openFile(repo, f);
+
 export const revealFile = (repo: RepoStatus, f: FileRef): Promise<void> =>
   reportOpen(call('file.reveal', { repoPath: repo.path, file: f.path }, { label: t('lblReveal') }), repo.path);
+
+export const revealInFinder = async (repo: RepoStatus, path: string): Promise<void> => {
+  const file = path.replace(/\/$/, '');
+  const r = await call('file.revealInFinder', { path: repo.path, file }, { label: t('lblRevealInFinder') });
+  if (r && !r.ok) noticeError('lblRevealInFinder', r.error);
+};
 
 export const openRepo = (repo: RepoStatus): Promise<void> =>
   reportOpen(call('repo.open', { path: repo.path }, { label: t('lblOpenWorkspace') }), repo.path);
@@ -69,4 +91,16 @@ const sendPath = async (repo: RepoStatus, f: FileRef, terminalId: string): Promi
   if (r) {
     dispatch({ type: 'notice', notice: r.accepted ? '' : t('agentRejected') });
   }
+};
+
+export const isBookmarked = (repo: RepoStatus, path: string): boolean =>
+  S.bookmarks[repo.path]?.includes(path) ?? false;
+
+export const toggleBookmark = (repo: RepoStatus, path: string): void => {
+  dispatch({ type: 'bookmark', repo: repo.path, path });
+  readNewlyBookmarked(repo.path);
+  void orca.storage.set(
+    'bookmarks',
+    Object.fromEntries(Object.entries(S.bookmarks).map(([repo, list]) => [repo, [...list]])),
+  );
 };

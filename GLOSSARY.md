@@ -1,11 +1,14 @@
 # Repo Deck
 
-The words used for what the panel shows and for the parts it is made of. New names in code and documents follow this list. `tests/repo/glossary.test.ts` fails when an identifier or a class name uses an alias listed under `_Avoid_`. `DESIGN.md` covers how the parts look and behave. [`docs/anatomy.md`](docs/anatomy.md) shows the parts on the panel.
+The words used for what the panel shows and for the parts it is made of. New names in code and documents follow this list. `tests/repo/glossary.test.ts` fails when an identifier, a class name or a text on screen (the English dictionary and the manifest) uses an alias listed under `_Avoid_`. `DESIGN.md` covers how the parts look and behave. [`docs/anatomy.md`](docs/anatomy.md) shows the parts on the panel.
 
 ## Domain
 
 **Pull request**:
 The GitHub request associated with the selected local branch, fetched through `gh`.
+
+**Review thread**:
+A comment on a line or a file of a pull request with its replies. It is resolved or not, and outdated once GitHub cannot map it to the current diff.
 
 **Check**:
 One CI result on the head of a pull request: a GitHub check run or commit status.
@@ -26,12 +29,25 @@ _Avoid_: project, package
 A folder opened in Orca. It is not a git worktree.
 _Avoid_: project
 
+**Workspace state**:
+What the panel remembers of each workspace and brings back when it becomes active again: the selected repo, the tab, the scroll and the closed sections, and while the panel lives also the searches, the selected file and the graph.
+
 **Worktree**:
 A git worktree, never an Orca workspace.
+
+**Repo bookmark**:
+The mark on a repo itself. It only picks the repo out in the Repositories pane: nothing is listed in Bookmarks.
+_Avoid_: favorite repo, pinned repo
+
+**Repo folder bookmark**:
+The folder bookmark of a repo's own folder. It covers every file of the repo, and is listed in Bookmarks without a folder line.
 
 **Folder group**:
 A folder between the root and some repos, shown as one level of the repo tree.
 _Avoid_: group, directory section
+
+**Nested repo**:
+A repo whose folder is inside the folder of another repo, its parent repo. The repo tree shows it under the parent repo's row. The root repo is not treated as a parent.
 
 **Change**:
 One file of a repo that differs from the last commit.
@@ -69,9 +85,9 @@ An explicit rule that prevents the plugin from using a repo, its nested repos, o
 The whole view of the plugin in Orca's right sidebar.
 _Avoid_: sidebar, screen
 
-**All bookmarks**:
-The view that stands in for the panes and lists the bookmarks of every repo, under one folder disclosure per repo. The star in the header switches it.
-_Avoid_: global bookmarks
+**Bookmarks pane**:
+The pane between the Repositories pane and the Repo pane. It lists the bookmarks of every repo, under one folder disclosure per repo, and its header counts them and their changed files.
+_Avoid_: global bookmarks, all bookmarks
 
 **Header**:
 The fixed top of the panel: root name, repo total, summary chips, panel-wide actions and notices.
@@ -84,7 +100,7 @@ _Avoid_: section, area, detail
 The title row of a pane. It stays visible while the pane's content scrolls, and collapses the pane.
 
 **Splitter**:
-The draggable boundary between two panes.
+The draggable boundary between two panes, or between the lanes column and the subject column.
 _Avoid_: sash, divider
 
 **Tab**:
@@ -98,6 +114,12 @@ _Avoid_: group, pane
 One line of a list, such as a repo, a file or a commit.
 _Avoid_: item, entry
 
+**Lanes column**:
+The left part of the Graph tab, with the lanes and their nodes. It scrolls sideways on its own.
+
+**Subject column**:
+The right part of the Graph tab, with the subject and ref labels of each commit. It scrolls sideways apart from the lanes column, and the two scroll up and down together.
+
 **Menu item**:
 One action in a menu that opens from a button or a right click. It is not a row.
 
@@ -108,6 +130,22 @@ _Avoid_: directory section, folder section
 **Notice**:
 A message block that reports a result or a problem.
 _Avoid_: note, banner, alert
+
+**Rendered diff**:
+The view of a diff that shows both versions rendered instead of their lines: a markdown file block by block, an HTML file as two pages with the changed elements outlined, an image file as two pictures.
+
+**Block**:
+A top-level part of a markdown document (heading, paragraph, list, table, diagram), the unit the rendered diff pairs, marks and folds.
+
+**Enlarged view**:
+A diagram or an image of the rendered diff shown large, over the whole tab.
+
+**Rendered page**:
+An HTML file shown as a web page, in a browser tab of Orca, instead of its source.
+_Avoid_: HTML preview
+
+**Editor diff view**:
+The "Repo Deck Diff" choice beside Source in Orca's editor: the working-tree diff of the changed file that has the same contents as the open one.
 
 ## Markers
 
@@ -126,12 +164,18 @@ The `S` before the status letter of a file in the Explorer and Bookmarks tabs: i
 _Avoid_: staged badge
 
 **Bookmark filter**:
-The **Only bookmarked** toggle of the Changes tab: it lists the changes of bookmarked files and of files under bookmarked folders.
+A toggle that narrows a list to what is bookmarked. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
 _Avoid_: star filter
 
 **Shortened path**:
 A bookmark path with folders left out or cut to their first letter so that it fits. The last name stays whole.
 _Avoid_: truncated path, abbreviated path
+
+**Branch filter**:
+The box at the top of the Branches tab. It narrows the local and remote branches to those whose name matches.
+
+**Repo search**:
+The search box of the Repositories pane. It lists the repos whose name or branch matches.
 
 **Summary chip**:
 A bordered count of unreadable or conflicted repos in the header. The repo total is plain text.
@@ -145,6 +189,12 @@ _Avoid_: badge, chip
 The name of a branch or tag shown on a commit.
 _Avoid_: ref chip, badge
 
+**More refs button**:
+The `+N` on a row of the Graph tab when its commit has more than one ref. A row shows one ref label, and this opens a menu with the others.
+
 **Section count**:
 The number of rows in a section or pane, at the end of its title.
 _Avoid_: badge
+
+**Local PR diff**:
+The changes from the merge-base of the PR base commit and local HEAD through the working tree, including unpushed commits and uncommitted changes. GitHub Viewed marks and review threads apply only to the GitHub PR diff.

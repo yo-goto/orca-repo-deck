@@ -15,17 +15,22 @@ export type GrepPattern = Brand<'grep-pattern'>;
 
 type GitWord =
   | 'add'
+  | 'blob'
   | 'branch'
+  | 'cat-file'
   | 'clean'
   | 'commit'
   | 'config'
   | 'diff'
   | 'fetch'
   | 'grep'
+  | 'hash-object'
   | 'for-each-ref'
   | 'list'
   | 'log'
   | 'ls-files'
+  | 'ls-tree'
+  | 'merge-base'
   | 'remote'
   | 'remove'
   | 'reset'
@@ -46,4 +51,12 @@ type GitWord =
   | 'core.quotepath=false';
 
 /** One argument of git: a fixed word, an option written in the code, or a checked value. */
-export type GitArg = GitWord | `-${string}` | `refs/remotes/${string}` | RelPath | Hash | RefName | GrepPattern;
+export type GitArg =
+  | GitWord
+  | `-${string}`
+  | `refs/remotes/${string}`
+  | RelPath
+  | Hash
+  | `${Hash}^`
+  | RefName
+  | GrepPattern;

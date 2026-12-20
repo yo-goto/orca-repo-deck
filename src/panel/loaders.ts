@@ -2,12 +2,13 @@ import { CURRENT_BRANCH } from '../core/graph/layout';
 import { type SearchTab } from '../core/panel/listquery';
 import { PANE_KEYS } from '../core/panel/panes';
 import { loadsFor, type Load } from '../core/panel/selection';
-import { bookmarkedRepos } from '../core/repo/bookmarks';
+import { bookmarkedRepos, searchedPaths } from '../core/repo/bookmarks';
+import { explorerFiles, isListed } from '../core/repo/explorer';
 
-import { coalesce, pool } from './async';
-import { holdScroll, paneScroll, saveView, setPref } from './persist';
+import { coalesce, latest, pool } from './async';
+import { paneScroll, saveView, setPref } from './persist';
 import { req, invalidateRequests } from './rpc';
-import { t, GRAPH_PAGE, S, dispatch, msg } from './state';
+import { t, GRAPH_PAGE, S, dispatch, msg, changedFiles } from './state';
 
 export const trustChanged = (paths: readonly string[]): void => {
   invalidateRequests();
@@ -16,7 +17,7 @@ export const trustChanged = (paths: readonly string[]): void => {
   void refresh();
 };
 
-/** Repos read at a time for the all bookmarks view (two requests each). */
+/** Repos read at a time for the Bookmarks pane (two requests each). */
 const CONTENTS_PARALLEL = 3;
 
 // ---- actions
@@ -33,18 +34,16 @@ const loadContents = async (paths: readonly string[]): Promise<void> => {
   });
 };
 
-const loadAllBookmarks = (): Promise<void> =>
+const loadBookmarked = (): Promise<void> =>
   loadContents(bookmarkedRepos(S.repos, S.hidden, S.bookmarks).map((r) => r.path));
 
-export const toggleAllBookmarks = (): void => {
-  const on = !S.allBookmarks;
-  if (on) holdScroll(paneScroll());
-  setPref('allBookmarks', on);
-  if (on) void loadAllBookmarks();
+/** A repo bookmarked for the first time has not been read for the Bookmarks pane. */
+export const readNewlyBookmarked = (path: string): void => {
+  if (S.bookmarks[path] && !S.repoContents[path]) void loadContents([path]);
 };
 
-/** Runs the content search typed in the all bookmarks view, in every repo it lists. */
-export const searchAllBookmarks = async (): Promise<void> => {
+/** Runs the content search typed in the Bookmarks pane, in every repo it lists. */
+export const searchBookmarksPane = async (): Promise<void> => {
   const before = S.lastId;
   const paths = bookmarkedRepos(S.repos, S.hidden, S.bookmarks).map((r) => r.path);
   dispatch({ type: 'repoGrepStart', paths });
@@ -52,7 +51,8 @@ export const searchAllBookmarks = async (): Promise<void> => {
   const searches = Object.entries(S.repoGreps).map(([path, g]) => ({ path, ...g }));
   await pool(searches, CONTENTS_PARALLEL, async ({ path, load, query }) => {
     try {
-      const value = await req('repo.grep', { path, query, paths: S.bookmarks[path] ?? [] });
+      const paths = searchedPaths(S.bookmarks[path]);
+      const value = await req('repo.grep', { path, query, ...(paths ? { paths } : {}) });
       dispatch({ type: 'repoGrepLoaded', path, load, value });
     } catch (e) {
       dispatch({ type: 'repoGrepFailed', path, load, message: t('grepErr', { msg: msg(e) }) });
@@ -60,11 +60,11 @@ export const searchAllBookmarks = async (): Promise<void> => {
   });
 };
 
-/** Leaves the all bookmarks view for the Repo pane of `path`. */
-export const openFromAllBookmarks = (path: string): void => {
-  setPref('allBookmarks', false);
+/** Shows the repo of a row of the Bookmarks pane in the Repo pane. */
+export const openFromBookmarksPane = (path: string): void => {
   dispatch({ type: 'section', key: PANE_KEYS.repo, closed: false });
-  void select(path);
+  if (S.selected === path) runLoads(path, loadsFor('tab', S.tab, !!S.graph));
+  else void select(path);
 };
 
 export const refresh = coalesce(() => refreshOnce());
@@ -74,13 +74,62 @@ export const refreshManually = async (): Promise<void> => {
   if (S.selected !== undefined && S.tab === 'pr') await loadPr(S.selected);
 };
 
+/** Whether what is on screen was read before the workspace was left, and is still to be read again. */
+let showingCached = false;
+/** Counts the switches to a cached workspace: a scan asked before one of them is of the workspace left. */
+let switches = 0;
+const activeRequest = latest();
+
+const showCached = (workspaceId: string): void => {
+  const before = S.workspaceId;
+  dispatch({ type: 'switched', workspaceId, left: paneScroll() });
+  if (S.workspaceId === before) return;
+  switches++;
+  showingCached = true;
+  saveView();
+};
+
+/**
+ * Shows a workspace seen before without waiting for the scan, which takes seconds with many repos. Orca leaves the id
+ * in the event of a folder workspace; without a remembered one, the worker is asked.
+ */
+export const showActiveWorkspace = async (hint: string | undefined): Promise<void> => {
+  const current = activeRequest();
+  if (hint !== undefined && S.workspaces.has(hint)) {
+    showCached(hint);
+    return;
+  }
+  let workspaceId: string | undefined;
+  try {
+    ({ workspaceId } = await req('workspace.active'));
+  } catch {
+    return; // the scan that follows shows it, and reports what fails
+  }
+  if (current() && workspaceId !== undefined) showCached(workspaceId);
+};
+
 const refreshOnce = async (): Promise<void> => {
+  const asked = switches;
   try {
     const scan = await req('repos.list');
-    dispatch({ type: 'scanned', scan });
-    if (S.selected !== undefined) reloadSelected(S.selected);
+    if (asked !== switches && scan.workspaceId !== S.workspaceId) {
+      void refresh(); // queued after this round: it reads the workspace now shown
+      return;
+    }
+    const before = { root: S.root, selected: S.selected, workspaceId: S.workspaceId };
+    dispatch({ type: 'scanned', scan, left: paneScroll() });
+    const switched = S.workspaceId !== before.workspaceId;
+    const opening = switched || showingCached || before.root === '';
+    showingCached = false;
+    // A pane that is new on screen is read as a selection reads it, a shown one as a rescan does.
+    if (S.selected !== undefined && opening) openSelected(S.selected);
+    else if (S.selected !== undefined) reloadSelected(S.selected);
+    if (switched) {
+      saveView();
+      if (Object.keys(S.repoGreps).length > 0) void searchBookmarksPane();
+    }
     // Awaited: a refresh that starts before the reads end would drop their answers every time.
-    if (S.allBookmarks) await loadAllBookmarks();
+    await loadBookmarked();
   } catch (e) {
     dispatch({ type: 'scanFailed', failure: msg(e) });
   }
@@ -88,7 +137,7 @@ const refreshOnce = async (): Promise<void> => {
 
 export const refreshRepo = async (path: string): Promise<void> => {
   if (S.selected === path) reloadSelected(path);
-  if (S.allBookmarks && S.bookmarks[path]) void loadContents([path]);
+  if (S.bookmarks[path]) void loadContents([path]);
   try {
     dispatch({ type: 'repoRead', repo: await req('repo.status', { path }) });
   } catch {
@@ -100,6 +149,14 @@ export const refreshRepo = async (path: string): Promise<void> => {
 export const refreshRepoManually = async (path: string): Promise<void> => {
   await refreshRepo(path);
   if (S.selected === path && S.tab === 'pr') await loadPr(path);
+};
+
+const openSelected = (path: string): void => {
+  void loadBranches(path);
+  const loads = loadsFor('select', S.tab, false);
+  // A graph kept from the workspace is read again even if another tab is shown: opening its tab does not read it.
+  runLoads(path, S.graph && !loads.includes('graph') ? [...loads, 'graph'] : loads, S.graph?.limit);
+  for (const tab of ['explorer', 'bookmarks'] as const) if (S.grep[tab]) void searchContents(tab);
 };
 
 const reloadSelected = (path: string): void => {
@@ -173,7 +230,7 @@ export const searchContents = async (tab: SearchTab): Promise<void> => {
   const g = S.grep[tab];
   if (path === undefined || !g || S.lastId === before) return;
   const { load, query } = g;
-  const paths = tab === 'bookmarks' ? S.bookmarks[path] : undefined;
+  const paths = tab === 'bookmarks' ? searchedPaths(S.bookmarks[path]) : undefined;
   try {
     const value = await req('repo.grep', { path, query, ...(paths ? { paths } : {}) });
     dispatch({ type: 'grepLoaded', tab, path, load, value });
@@ -188,6 +245,40 @@ export const select = async (path: string): Promise<void> => {
   saveView();
   runLoads(path, loadsFor('select', S.tab, false));
   await branches;
+};
+
+/** Selects the repo and shows the file, or the folder (ending with `/`), in the Explorer tab. */
+export const showInExplorer = async (repoPath: string, path: string): Promise<void> => {
+  const changed = S.selected !== repoPath;
+  setPref('tab', 'explorer');
+  dispatch({ type: 'reveal', repo: repoPath, file: path });
+  saveView();
+  if (changed) void loadBranches(repoPath);
+  await Promise.all([loadFiles(repoPath), loadTree(repoPath)]);
+  if (S.selected !== repoPath || S.tree.type !== 'ready') return;
+  const files = explorerFiles(S.tree.value.paths, changedFiles());
+  if (!isListed(path, files, S.tree.value.dirs))
+    dispatch({ type: 'notice', notice: t('revealNoFile', { file: path }) });
+};
+
+/** Points out in Explorer the file asked for from a diff tab, if one is waiting. */
+export const takeReveal = async (): Promise<void> => {
+  let target: { repoPath: string; file: string } | undefined;
+  try {
+    ({ target } = await req('explorer.take'));
+  } catch (e) {
+    dispatch({ type: 'notice', notice: msg(e) });
+    return;
+  }
+  if (!target) return;
+  const { repoPath, file } = target;
+  const listed = (): boolean => S.repos.some((r) => r.path === repoPath);
+  if (!listed()) await refresh();
+  if (!listed()) {
+    dispatch({ type: 'notice', notice: t('revealNoRepo', { path: repoPath }) });
+    return;
+  }
+  await showInExplorer(repoPath, file);
 };
 
 /** Loads (or reloads) the graph; `limit` commits from the top. Keeps the selection if the commit is still there. */

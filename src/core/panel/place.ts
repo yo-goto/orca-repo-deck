@@ -1,4 +1,4 @@
-import { PANE_MAX, PANE_MIN } from './prefs';
+import { LANES_MIN, PANE_MAX, PANE_MIN } from './prefs';
 
 type Rect = { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
 type Size = { readonly width: number; readonly height: number };
@@ -17,6 +17,33 @@ type PaneDrag = { readonly start: number; readonly moved: number; readonly total
 export const dragPane = ({ start, moved, total, minPx }: PaneDrag): number | undefined => {
   return total <= 2 * minPx ? undefined : clamp(start + moved, minPx, total - minPx) / total;
 };
+
+/** Room the subject column keeps when the lanes column is widened. */
+const SUBJECTS_MIN = 80;
+
+export const columnStep = (key: string): number | undefined => {
+  if (key === 'ArrowLeft') return -16;
+  return key === 'ArrowRight' ? 16 : undefined;
+};
+
+/** Up to this width the graph is shown whole; a wider one starts at it. */
+const LANES_AUTO = 120;
+
+type LanesColumn = { readonly width: number; readonly resizable: boolean };
+
+/** A saved width applies only to a graph that can be resized: without a splitter it could not be changed back. */
+export const lanesColumn = (graph: number, saved: number | undefined): LanesColumn =>
+  graph <= LANES_AUTO
+    ? { width: graph, resizable: false }
+    : { width: Math.min(saved ?? LANES_AUTO, graph), resizable: true };
+
+type ColumnDrag = { readonly start: number; readonly moved: number; readonly total: number; readonly graph: number };
+
+/** The new width of the lanes column, or `undefined` when there is no room to share. */
+export const dragColumn = ({ start, moved, total, graph }: ColumnDrag): number | undefined =>
+  total <= LANES_MIN + SUBJECTS_MIN
+    ? undefined
+    : clamp(start + moved, LANES_MIN, Math.min(total - SUBJECTS_MIN, graph));
 
 export const menuPosition = (anchor: Rect, menu: Size, view: Size): Point => {
   const above = anchor.bottom + menu.height + 4 > view.height;

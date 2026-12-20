@@ -34,12 +34,12 @@
       "caption": "Read a diff side by side or in one column, in its own tab"
     }
   ],
-  "version": "0.10.0",
+  "version": "0.11.0",
   "license": "MIT",
-  "description": "See and work on every git repository in your Orca workspace from one panel: status, diffs, history, stage and commit.",
+  "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
   "engines": {
-    "orca": ">=1.4.248"
+    "orca": ">=1.4.291"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,
@@ -50,18 +50,19 @@
         "id": "overview",
         "title": "Repo Deck",
         "icon": "layers",
-        "entry": "src/panel/main.ts"
+        "entry": "src/panel/main.ts",
+        "whenHidden": "keep"
       }
     ],
     "settings": [
       {
         "key": "pullRequests",
         "title": "Pull requests",
-        "description": "Read GitHub pull requests with your gh login in trusted repositories, when opening the tab or refreshing manually. Reload the panel after changing this setting.",
+        "description": "Experimental. Read GitHub pull requests with your gh login in trusted repositories, when opening the tab or refreshing manually. Off by default: the Pull request tab is hidden until turned on. A change applies when the panel is shown again.",
         "type": "string",
         "enum": ["on", "off"],
         "enumLabels": ["On", "Off"],
-        "default": "on"
+        "default": "off"
       },
       {
         "key": "trustedDirs",
@@ -116,11 +117,20 @@
       {
         "key": "changesClick",
         "title": "Click on a changed file",
-        "description": "What clicking a file in the Changes tab does. Deleted files always show the diff. The row buttons offer the other action. Takes effect when the panel reloads.",
+        "description": "What clicking a file in the Changes tab does. Deleted files always show the diff. The row buttons offer the other action. Takes effect when the panel is shown again.",
         "type": "string",
         "enum": ["diff", "open"],
         "enumLabels": ["Show the diff in the panel", "Open the file"],
         "default": "diff"
+      },
+      {
+        "key": "htmlClick",
+        "title": "Click on an HTML file",
+        "description": "What opening an .html or .htm file from Explorer, Bookmarks or Changes does. Rendered shows the page in an Orca browser tab, where its scripts run. The context menu of the file offers the other way. A line found by a content search always opens the source. Takes effect when the panel is shown again.",
+        "type": "string",
+        "enum": ["source", "render"],
+        "enumLabels": ["Open the source", "Open the rendered page"],
+        "default": "source"
       },
       {
         "key": "diffTabs",
@@ -152,7 +162,7 @@
       {
         "key": "fileIcons",
         "title": "File icons",
-        "description": "Icons of the file lists (Changes, Explorer and commit files). Material Icon Theme shows the file and folder icons of Orca's Material Icons theme, with its light variant on light themes. They are bundled with this plugin, so they do not follow the icon theme chosen in Orca. Takes effect when the panel reloads.",
+        "description": "Icons of the file lists (Changes, Explorer and commit files). Material Icon Theme shows the file and folder icons of Orca's Material Icons theme, with its light variant on light themes. They are bundled with this plugin, so they do not follow the icon theme chosen in Orca. Takes effect when the panel is shown again.",
         "type": "string",
         "enum": ["off", "material"],
         "enumLabels": ["Generic", "Material Icon Theme"],
@@ -161,7 +171,7 @@
       {
         "key": "bookmarkPathDisplay",
         "title": "Long bookmark paths",
-        "description": "How the Bookmarks tab and the bookmarks of all repos shorten a path that does not fit. The full path is in the tooltip. Takes effect when the panel reloads.",
+        "description": "How the Bookmarks tab and the bookmarks of all repos shorten a path that does not fit. The full path is in the tooltip. Takes effect when the panel is shown again.",
         "type": "string",
         "enum": ["start", "middle", "initials"],
         "enumLabels": ["Cut the front (…/components/table)", "Cut the middle (packages/…/table)", "First letters (p/w/s/table)"],
@@ -184,6 +194,16 @@
         "extensions": [".gitdiff"],
         "entry": "src/editor/main.ts",
         "icon": "assets/tab-icon.png",
+        "frame": "isolated"
+      },
+      {
+        "id": "filediff",
+        "title": "Repo Deck Diff",
+        "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json", ".md", ".mdx", ".yaml", ".yml", ".toml", ".css", ".scss", ".html", ".rs", ".go", ".py", ".rb", ".sh", ".nu", ".java", ".kt", ".swift", ".c", ".h", ".cpp", ".lua", ".vue", ".svelte"],
+        "filenames": ["Makefile", "Dockerfile", ".gitignore", "justfile"],
+        "entry": "src/editor/file-diff.ts",
+        "icon": "assets/tab-icon.png",
+        "priority": "option",
         "frame": "isolated"
       }
     ],

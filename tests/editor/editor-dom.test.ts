@@ -89,3 +89,28 @@ test('editor: says why the file could not be opened', async () => {
   await settle();
   assert.equal(status(), 'boom');
 });
+
+test('diff view: the reveal button asks to show the file in Explorer', async () => {
+  outcome = {};
+  requests.length = 0;
+  replace(payload('src/a.ts', 'one'));
+  document.body.querySelector<HTMLButtonElement>('button.explorer')?.click();
+  await settle();
+  assert.deepEqual(requests, [{ name: 'explorer.show', input: { repoPath: '/repo', file: 'src/a.ts' } }]);
+  assert.match(status() ?? '', /Sent to Repo Deck/);
+});
+
+test('diff view: the header buttons are icons that name themselves on hover', async () => {
+  replace(payload('src/a.ts', 'one'));
+  const buttons = [...document.body.querySelectorAll<HTMLButtonElement>('header button.open, header button.explorer')];
+  assert.deepEqual(
+    buttons.map((b) => [b.textContent, b.getAttribute('aria-label'), b.querySelector('svg') !== null]),
+    [
+      ['', 'Open file', true],
+      ['', 'Show in Repo Deck', true],
+    ],
+  );
+  buttons[1]?.dispatchEvent(new win.MouseEvent('mouseover', { bubbles: true }) as unknown as Event);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(document.body.querySelector('.tip')?.textContent, 'Show in Repo Deck');
+});

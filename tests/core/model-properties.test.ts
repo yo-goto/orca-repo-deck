@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { test } from 'vitest';
 
 import type { ChangedFile, ReadableRepo, RepoStatus } from '../../src/protocol/protocol';
@@ -8,6 +9,8 @@ import { isSearchable } from '../../src/core/git/grep';
 import { initialState, update, type Msg, type PanelState } from '../../src/core/panel/model';
 import { TABS } from '../../src/core/panel/prefs';
 import { LOADING } from '../../src/core/remote';
+
+import { transitionReport } from '../fixtures/model-transition-report';
 
 const PATHS = ['/w/a', '/w/b', '/w/c'];
 const repo = (path: string): ReadableRepo => ({
@@ -54,16 +57,51 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     .shuffledSubarray([...TABS], { minLength: TABS.length })
     .map((tabOrder): Msg => ({ type: 'pref', values: { tabOrder } })),
   fc.subarray(PATHS).map((paths): Msg => ({ type: 'trustRevoked', paths })),
+  fc
+    .record({
+      prEnabled: fc.boolean(),
+      changesLayout: fc.constantFrom('vscode' as const, 'split' as const),
+      clickOpens: fc.boolean(),
+      rendersHtml: fc.boolean(),
+      fileIcons: fc.boolean(),
+      bookmarkPathDisplay: fc.constantFrom('start' as const, 'middle' as const),
+    })
+    .map((values): Msg => ({ type: 'viewSettings', values })),
   readRepo.map((r): Msg => ({ type: 'repoRead', repo: r })),
-  fc.subarray(PATHS, { minLength: 1 }).map((paths): Msg => ({
-    type: 'scanned',
-    scan: { root: '/w', source: '', workspacePath: '/w', blocked: '', repos: paths.map(repo), skipped: [], tookMs: 1 },
-  })),
+  fc
+    .tuple(fc.subarray(PATHS, { minLength: 1 }), fc.constantFrom(undefined, 'a', 'b'))
+    .map(([paths, workspaceId]): Msg => ({
+      type: 'scanned',
+      scan: {
+        root: '/w',
+        source: '',
+        workspacePath: '/w',
+        workspaceId,
+        blocked: '',
+        repos: paths.map(repo),
+        skipped: [],
+        tookMs: 1,
+      },
+    })),
+  fc.constant<Msg>({ type: 'workspaceSaved', scroll: { scroll: 3, reposScroll: 4 } }),
+  fc.constant<Msg>({ type: 'reposScrollRestored' }),
+  fc
+    .constantFrom('a', 'b')
+    .map((workspaceId): Msg => ({ type: 'switched', workspaceId, left: { scroll: 1, reposScroll: 2 } })),
   fc.option(path, { nil: undefined }).map((p): Msg => ({ type: 'select', path: p })),
+  fc
+    .record({ repo: path, file: fc.constantFrom('a', 'd/a', 'd/e/b', 'd/e/') })
+    .map((v): Msg => ({ type: 'reveal', ...v })),
+  fc.constant<Msg>({ type: 'revealScrolled' }),
   fc.constant<Msg>({ type: 'filesLoading' }),
   fc.constant<Msg>({ type: 'treeLoading' }),
   fc.constant<Msg>({ type: 'branchesLoading' }),
   fc.constant<Msg>({ type: 'prLoading' }),
+  fc.constant<Msg>({ type: 'prLocalStart' }),
+  fc.constant<Msg>({ type: 'prGithub' }),
+  fc
+    .record({ path, load: fc.nat(20) })
+    .map((v): Msg => ({ type: 'prLocalEnd', ...v, value: { type: 'ready', value: [] } })),
   fc
     .record({ id: fc.constantFrom('PR_a', 'PR_b'), file: fc.constantFrom('a', 'b'), viewed: fc.boolean() })
     .map((v): Msg => ({ type: 'prViewing', ...v })),
@@ -83,24 +121,27 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   fc.constantFrom('a', 'b').map((key): Msg => ({ type: 'discardAskDir', key, section: 'changes' })),
   fc.constant<Msg>({ type: 'discardClear' }),
   path.map((repo): Msg => ({ type: 'showInChanges', repo, path: 'a' })),
-  fc.boolean().map((on): Msg => ({ type: 'pref', values: { allBookmarks: on } })),
   fc.boolean().map((on): Msg => ({ type: 'pref', values: { changesBookmarked: on } })),
-  fc.constantFrom('', 'a').map((text): Msg => ({ type: 'allBookmarksQuery', text })),
+  fc.constantFrom('/a', '/b').map((repo): Msg => ({ type: 'repoBookmark', repo })),
+  fc.boolean().map((on): Msg => ({ type: 'pref', values: { reposBookmarked: on } })),
+  fc.constantFrom('', 'a').map((text): Msg => ({ type: 'bookmarksPaneQuery', text })),
   fc.subarray(PATHS).map((paths): Msg => ({ type: 'contentsLoading', paths })),
-  fc.constantFrom('path' as const, 'content' as const).map((mode): Msg => ({ type: 'allBookmarksSearchMode', mode })),
+  fc.constantFrom('path' as const, 'content' as const).map((mode): Msg => ({ type: 'bookmarksPaneSearchMode', mode })),
   fc.subarray(PATHS).map((paths): Msg => ({ type: 'repoGrepStart', paths })),
   path.map((repo): Msg => ({ type: 'undoAsk', repo })),
   fc.boolean().map((on): Msg => ({ type: 'undoing', on })),
   fc.tuple(path, fc.constantFrom('', 'old')).map(([repo, message]): Msg => ({ type: 'undone', repo, message })),
   fc.boolean().map((on): Msg => ({ type: 'committing', on })),
   fc.constant<Msg>({ type: 'skippedOpen' }),
+  fc.constantFrom('', 'a').map((query): Msg => ({ type: 'repoSearch', search: { type: 'open', query } })),
+  fc.constant<Msg>({ type: 'repoSearch', search: { type: 'closed' } }),
   fc.constant<Msg>({ type: 'skippedClose' }),
   fc.constantFrom('h1', 'h2').map((hash): Msg => ({ type: 'commitOpen', hash })),
   fc.constant<Msg>({ type: 'commitClose' }),
   fc.constant<Msg>({ type: 'scanFailed', failure: 'f' }),
   fc
     .tuple(
-      fc.constantFrom('changes' as const, 'explorer' as const, 'bookmarks' as const),
+      fc.constantFrom('changes' as const, 'explorer' as const, 'bookmarks' as const, 'branches' as const),
       fc.constantFrom('', ' ', 'a', 'ab'),
     )
     .map(([tab, text]): Msg => ({ type: 'query', tab, text })),
@@ -199,6 +240,8 @@ type Requests = {
   readonly branches: number;
   readonly pr: number;
   readonly history: number;
+  /** Loads numbered up to here were asked for a workspace left since. */
+  readonly left: number;
   readonly contents: Readonly<Record<string, number>>;
   readonly grep: { readonly explorer: number; readonly bookmarks: number };
 };
@@ -221,6 +264,7 @@ const requested = (r: Requests, msg: Msg, started: boolean): Requests => {
   if (msg.type === 'treeLoading') return { ...r, last: id, tree: id };
   if (msg.type === 'graphLoading') return { ...r, last: id, graph: id };
   if (msg.type === 'branchesLoading') return { ...r, last: id, branches: id };
+  if (msg.type === 'prLocalStart') return { ...r, last: id };
   if (msg.type === 'prLoading') return { ...r, last: id, pr: id };
   if (msg.type === 'historyOpen') return { ...r, last: id, history: id };
   return r;
@@ -364,13 +408,15 @@ const checkInvariants = (s: PanelState) => {
 
 // An answer is applied only when it is for the selected repo and the latest request of its kind
 const checkAnswer = (prev: PanelState, next: PanelState, r: Requests, msg: Msg) => {
+  const current = (load: number, latest: number) => load === latest && latest > r.left;
   if (msg.type === 'filesLoaded') {
-    if (msg.path === prev.selected && msg.load === r.files)
+    if (msg.path === prev.selected && current(msg.load, r.files))
       assert.deepEqual(next.files, { type: 'ready', value: msg.value });
     else assert.equal(next, prev);
   }
-  if (msg.type === 'filesFailed' && (msg.path !== prev.selected || msg.load !== r.files)) assert.equal(next, prev);
-  if (msg.type === 'treeLoaded' && (msg.path !== prev.selected || msg.load !== r.tree)) assert.equal(next, prev);
+  if (msg.type === 'filesFailed' && (msg.path !== prev.selected || !current(msg.load, r.files)))
+    assert.equal(next, prev);
+  if (msg.type === 'treeLoaded' && (msg.path !== prev.selected || !current(msg.load, r.tree))) assert.equal(next, prev);
   if (msg.type === 'contentsLoaded' || msg.type === 'contentsFailed') {
     if (msg.load !== r.contents[msg.path]) assert.equal(next, prev);
     else assert.notEqual(next.repoContents[msg.path]?.contents.type, 'loading');
@@ -379,35 +425,35 @@ const checkAnswer = (prev: PanelState, next: PanelState, r: Requests, msg: Msg) 
     if (msg.load !== prev.repoGreps[msg.path]?.load) assert.equal(next, prev);
   }
   if (msg.type === 'repoGrepStart') {
-    const q = prev.allBookmarksQuery.trim();
-    const starts = prev.allBookmarksSearchMode === 'content' && isSearchable(q);
+    const q = prev.bookmarksPaneQuery.trim();
+    const starts = prev.bookmarksPaneSearchMode === 'content' && isSearchable(q);
     if (starts) assert.deepEqual(Object.keys(next.repoGreps), [...msg.paths]);
     else assert.equal(next, prev);
   }
   if (msg.type === 'branchesLoaded') {
-    if (msg.path === prev.selected && msg.load === r.branches)
+    if (msg.path === prev.selected && current(msg.load, r.branches))
       assert.deepEqual(next.branches, { type: 'ready', value: msg.branches });
     else assert.equal(next, prev);
   }
-  if (msg.type === 'branchesFailed' && (msg.path !== prev.selected || msg.load !== r.branches))
+  if (msg.type === 'branchesFailed' && (msg.path !== prev.selected || !current(msg.load, r.branches)))
     assert.equal(next, prev);
   if (msg.type === 'prLoaded') {
-    if (msg.path === prev.selected && msg.load === r.pr)
+    if (msg.path === prev.selected && current(msg.load, r.pr))
       assert.deepEqual(next.pr, { type: 'ready', value: msg.outcome });
     else assert.equal(next, prev);
   }
-  if (msg.type === 'prFailed' && (msg.path !== prev.selected || msg.load !== r.pr)) assert.equal(next, prev);
+  if (msg.type === 'prFailed' && (msg.path !== prev.selected || !current(msg.load, r.pr))) assert.equal(next, prev);
   if (msg.type === 'historyLoaded' || msg.type === 'historyFailed') {
-    if (prev.hist === undefined || msg.load !== r.history) assert.equal(next, prev);
+    if (prev.hist === undefined || !current(msg.load, r.history)) assert.equal(next, prev);
     else assert.equal(next.hist?.notice, msg.notice);
   }
   if (msg.type === 'graphLoaded' || msg.type === 'graphFailed') {
-    if (prev.graph === undefined || msg.load !== r.graph) assert.equal(next, prev);
+    if (prev.graph === undefined || !current(msg.load, r.graph)) assert.equal(next, prev);
     else assert.equal(next.graph?.loading, false);
   }
   if (msg.type === 'commitLoaded' && prev.graph?.session !== msg.session) assert.equal(next, prev);
   if (msg.type === 'grepLoaded' || msg.type === 'grepFailed') {
-    if (msg.path !== prev.selected || msg.load !== r.grep[msg.tab] || prev.grep[msg.tab] === undefined)
+    if (msg.path !== prev.selected || !current(msg.load, r.grep[msg.tab]) || prev.grep[msg.tab] === undefined)
       assert.equal(next, prev);
     else if (msg.type === 'grepLoaded')
       assert.deepEqual(next.grep[msg.tab]?.result, { type: 'ready', value: msg.value });
@@ -445,10 +491,17 @@ const START: Run = {
     branches: 0,
     pr: 0,
     history: 0,
+    left: -1,
     contents: {},
     grep: { explorer: 0, bookmarks: 0 },
   },
 };
+
+// Leaving a known workspace, or bringing a remembered one back, drops what was asked before
+const leaves = (prev: PanelState, next: PanelState, msg: Msg) =>
+  (msg.type === 'scanned' || msg.type === 'switched') &&
+  next.workspaceId !== prev.workspaceId &&
+  (prev.workspaceId !== undefined || (next.workspaceId !== undefined && prev.workspaces.has(next.workspaceId)));
 
 const replay = (steps: readonly Step[], check: Check = () => {}, from: Run = START): Run =>
   steps.reduce(({ s, r }, st) => {
@@ -457,22 +510,55 @@ const replay = (steps: readonly Step[], check: Check = () => {}, from: Run = STA
     const next = update(s, msg);
     check(s, next, r, msg);
     const started = (msg.type === 'grepStart' || msg.type === 'repoGrepStart') && next !== s;
-    return { s: next, r: requested(r, msg, started) };
+    const after = requested(r, msg, started);
+    return { s: next, r: leaves(s, next, msg) ? { ...after, last: after.last + 1, left: after.last + 1 } : after };
   }, from);
 
 const steps = fc.array(step, { maxLength: 40, size: 'large' });
 
+const scanOfC = (workspaceId: string | undefined): Msg => ({
+  type: 'scanned',
+  scan: {
+    root: '/w',
+    source: '',
+    workspacePath: '/w',
+    workspaceId,
+    blocked: '',
+    repos: [repo('/w/c')],
+    skipped: [],
+    tookMs: 1,
+  },
+});
+
 test('invariant: model-state-invariants-and-latest-answer-only: update: invariants hold, and only answers to the latest request for the selected repo apply', () => {
+  const traces: string[][] = [];
   fc.assert(
     fc.property(steps, (list) => {
+      const trace: string[] = [];
+      traces.push(trace);
       replay(list, (prev, next, r, msg) => {
+        const operation =
+          msg.type === 'filesLoaded' || msg.type === 'filesFailed'
+            ? `${msg.type}:${msg.path === prev.selected && msg.load === r.files && r.files > r.left ? 'current' : 'stale'}`
+            : msg.type;
+        trace.push(`${prev.files.type} / ${operation} / ${next.files.type}`);
         checkAnswer(prev, next, r, msg);
         checkInvariants(next);
       });
     }),
     {
+      seed: 20261221,
       numRuns: 300,
       examples: [
+        [
+          [
+            { kind: 'msg', msg: { type: 'select', path: '/w/c' } },
+            { kind: 'msg', msg: scanOfC('a') },
+            { kind: 'msg', msg: { type: 'filesLoading' } },
+            { kind: 'msg', msg: scanOfC(undefined) },
+            { kind: 'filesLoaded', path: '/w/c', which: 'latest', value: { files: [], total: 0 } },
+          ],
+        ],
         [
           [
             { kind: 'msg', msg: { type: 'showHidden', on: true } },
@@ -484,6 +570,8 @@ test('invariant: model-state-invariants-and-latest-answer-only: update: invarian
       ],
     },
   );
+  if (process.env.MODEL_TRANSITION_REPORT !== undefined && process.env.MODEL_TRANSITION_REPORT !== '')
+    writeFileSync(process.env.MODEL_TRANSITION_REPORT, transitionReport(traces));
 });
 
 test('invariant: model-content-search-follows-box: update: a content search follows the box, and only the latest answer for the selected repo applies', () => {
@@ -518,11 +606,11 @@ test('invariant: model-single-repo-reread-equals-rescan: update: reading one rep
       const { s } = replay(list);
       // The panel selects only listed repos; a selection without a scan is not a state it reaches
       fc.pre(s.selected === undefined || s.repos.some((x) => x.path === s.selected));
-      const { root, source, workspacePath, blocked, skipped, tookMs } = s;
+      const { root, source, workspacePath, workspaceId, blocked, skipped, tookMs } = s;
       const repos = s.repos.map((x) => (x.path === read.path ? read : x));
       const rescanned = update(s, {
         type: 'scanned',
-        scan: { root, source, workspacePath, blocked, repos, skipped, tookMs },
+        scan: { root, source, workspacePath, workspaceId, blocked, repos, skipped, tookMs },
       });
       assert.deepEqual({ ...update(s, { type: 'repoRead', repo: read }), failure: undefined }, rescanned);
     }),
@@ -618,11 +706,150 @@ test('invariant: model-responses-commute: update: responses about different data
       ({ s, r }, [a, b]) => {
         const x = toMsg(s, r, aim(s, a));
         const y = toMsg(s, r, aim(s, b));
-        // The banner holds one message, so the response that arrives last decides it
-        const apply = (first: Msg, second: Msg) => ({ ...update(update(s, first), second), failure: undefined });
+        // The banner holds one message, so the response that arrives last decides it.
+        // What is remembered of a workspace being left holds the responses that arrived before the switch.
+        const apply = (first: Msg, second: Msg) => ({
+          ...update(update(s, first), second),
+          failure: undefined,
+          workspaces: undefined,
+        });
         assert.deepEqual(apply(x, y), apply(y, x));
       },
     ),
     { numRuns: 1000 },
+  );
+});
+
+// What a user can do between two switches of workspace
+const inPanel = fc.array(
+  fc.oneof(
+    path.map((p): Msg => ({ type: 'select', path: p })),
+    fc.constantFrom(...TABS).map((tab): Msg => ({ type: 'pref', values: { tab } })),
+    fc
+      .record({ key: fc.constantFrom('repos', 'repo', 'commit'), closed: fc.boolean() })
+      .map((v): Msg => ({ type: 'section', ...v })),
+    fc.string().map((text): Msg => ({ type: 'query', tab: 'explorer', text })),
+    fc
+      .record({
+        folds: fc.array(fc.record({ key: fc.constantFrom('t:x:a/', 't:x:b/'), openByDefault: fc.boolean() })),
+        open: fc.boolean(),
+      })
+      .map((v): Msg => ({ type: 'folds', ...v })),
+  ),
+  { maxLength: 8 },
+);
+
+const inWorkspace = (workspaceId: string): Msg => ({
+  type: 'scanned',
+  scan: {
+    root: '/w',
+    source: '',
+    workspacePath: '/w',
+    workspaceId,
+    blocked: '',
+    repos: PATHS.map(repo),
+    skipped: [],
+    tookMs: 1,
+  },
+});
+
+const remembered = ({ selected, tab, closed, query }: PanelState) => ({ selected, tab, closed, query });
+
+test('invariant: model-workspace-round-trip: update: going back to a workspace shows what was left there', () => {
+  fc.assert(
+    fc.property(inPanel, inPanel, (inA, inB) => {
+      const a = [inWorkspace('a'), ...inA].reduce(update, initialState);
+      const back = [inWorkspace('b'), ...inB, inWorkspace('a')].reduce(update, a);
+      assert.deepEqual(remembered(back), remembered(a));
+    }),
+  );
+});
+
+test('invariant: model-workspace-cached-switch: update: a workspace shown before its scan ends where the scan alone ends', () => {
+  fc.assert(
+    fc.property(inPanel, inPanel, (inA, inB) => {
+      const b = [inWorkspace('a'), ...inA, inWorkspace('b'), ...inB].reduce(update, initialState);
+      const scanned = update(b, inWorkspace('a'));
+      const shown = update(b, { type: 'switched', workspaceId: 'a', left: { scroll: 0, reposScroll: 0 } });
+      assert.equal(shown.workspaceId, 'a');
+      assert.deepEqual(remembered(shown), remembered(scanned));
+      assert.deepEqual(remembered(update(shown, inWorkspace('a'))), remembered(scanned));
+    }),
+  );
+});
+
+test('invariant: pr-tab-hidden-never-shown: the shown tab is never the PR tab while PR support is off', () => {
+  fc.assert(
+    fc.property(fc.array(plainMsg, { maxLength: 30 }), (msgs) => {
+      let state = initialState;
+      for (const msg of msgs) {
+        state = update(state, msg);
+        assert.ok(state.prEnabled || state.tab !== 'pr');
+      }
+    }),
+  );
+});
+
+test('invariant: model-reveal-leaves-file-in-sight: update: after a reveal from any state, nothing keeps the file out of Explorer', () => {
+  const names = fc.array(fc.constantFrom('a', 'b', 'c'), { minLength: 1, maxLength: 4 });
+  fc.assert(
+    fc.property(steps, path, names, fc.boolean(), (list, repoPath, parts, shownBefore) => {
+      const before = replay(list).s;
+      // Half the runs start from the repo already shown, with its files read
+      const s = shownBefore
+        ? ([{ type: 'select', path: repoPath }, { type: 'filesLoading' }] satisfies readonly Msg[]).reduce(
+            update,
+            before,
+          )
+        : before;
+      const read = shownBefore
+        ? update(s, { type: 'filesLoaded', path: repoPath, load: s.filesLoad, value: { files: [], total: 0 } })
+        : s;
+      const file = parts.join('/');
+      const next = update(read, { type: 'reveal', repo: repoPath, file });
+      assert.deepEqual([next.selected, next.tab], [repoPath, 'explorer']);
+      assert.deepEqual([next.query.explorer, next.searchMode.explorer, next.grep.explorer], ['', 'path', undefined]);
+      for (let i = 1; i < parts.length; i++)
+        assert.ok(next.closed.has(`t:${repoPath}:explorer:${parts.slice(0, i).join('/')}/`), 'a folder stays closed');
+      assert.ok(!next.closed.has('pane:repo'), 'the Details pane stays folded');
+      assert.ok(next.showHidden || !next.hidden.has(repoPath), 'the repo stays hidden');
+      assert.deepEqual(next.reveal, { file, scroll: true });
+      assert.equal(next.showHidden, read.showHidden || read.hidden.has(repoPath), 'hidden repos shown without need');
+      // What was read of the repo already shown is kept
+      if (read.selected === repoPath) assert.deepEqual([next.files, next.tree], [read.files, read.tree]);
+      assert.deepEqual(update(next, { type: 'revealScrolled' }).reveal, { file, scroll: false });
+      checkInvariants(next);
+    }),
+    { numRuns: 300 },
+  );
+});
+
+test('invariant: pr-local-late-answers: only the active local request can replace its file list', () => {
+  fc.assert(
+    fc.property(fc.string(), fc.boolean(), fc.nat(10000), fc.boolean(), (path, load, offset, github) => {
+      const initial = { ...initialState, selected: path };
+      const pending = update(initial, { type: 'prLocalStart' });
+      assert.equal(pending.prLocalLoad, initial.lastId + 1);
+      assert.equal(pending.lastId, pending.prLocalLoad);
+      assert.deepEqual(pending.prLocal, LOADING);
+      const refreshing = update(pending, { type: 'prLoading' });
+      assert.equal(refreshing.prLocal, undefined);
+      assert.equal(refreshing.prLoad, pending.lastId + 1);
+      assert.equal(refreshing.lastId, refreshing.prLoad);
+      assert.equal(update(pending, { type: 'select', path: path + '/next' }).prLocal, undefined);
+      const current = github ? update(pending, { type: 'prGithub' }) : pending;
+      const request = load ? pending.prLocalLoad : pending.prLocalLoad + offset + 1;
+      const value = { type: 'ready' as const, value: [] };
+      const next = update(current, { type: 'prLocalEnd', path, load: request, value });
+      if (github || request !== pending.prLocalLoad) assert.equal(next, current);
+      else assert.deepEqual(next.prLocal, value);
+      const wrongRepo = update(current, {
+        type: 'prLocalEnd',
+        path: path + '/other',
+        load: pending.prLocalLoad,
+        value,
+      });
+      assert.equal(wrongRepo, current);
+    }),
   );
 });

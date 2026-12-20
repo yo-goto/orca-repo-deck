@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import { folder, mount, repo, git, write } from './worker-harness';
+import { diffSides } from '../../src/core/diff/blocks';
+import { parseUnified } from '../../src/core/diff/diff';
+
+const mount = (ws: string, settings: Record<string, string> = {}) =>
+  mountUnset(ws, { pullRequests: 'on', ...settings });
+import { folder, mount as mountUnset, repo, git, write } from './worker-harness';
 
 const PATH = process.env.PATH;
 afterEach(() => {
@@ -98,6 +103,17 @@ test('repo.pr: does not run gh in an untrusted repo', async () => {
   assert.equal(existsSync(gh.marker), false);
 });
 
+test('repo.pr: never starts gh unless pull requests are turned on', async () => {
+  const gh = fakeGh({ stdout: JSON.stringify(PR), code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const w = await mountUnset(dir);
+  const outcome = await w.request('repo.pr', { path: dir });
+  assert.ok(!outcome.ok && outcome.reason === 'disabled');
+  await assert.rejects(w.request('pr.file.viewed', viewedInput(dir, true)));
+  await assert.rejects(w.request('pr.description.open', { path: dir, number: 7 }));
+  assert.equal(existsSync(gh.marker), false);
+});
+
 test('repo.pr: disabled PR support never starts gh', async () => {
   const gh = fakeGh({ stdout: JSON.stringify(PR), code: 0 });
   const dir = repo(join(folder(), 'r'));
@@ -187,6 +203,85 @@ test('pr.diff.open: asks gh when the local commits do not change the file', asyn
   const w = await mount(dir);
   await w.request('pr.diff.open', { path: dir, number: 7, base, head, file: 'base-only.txt' });
   assert.equal(payloadOf(dir, 'base-only.txt').diff, diff);
+});
+
+/** A head that changes two places of a markdown file, far from each other. */
+const documentRepo = (filler = 'text') => {
+  const dir = repo(join(folder(), 'r'));
+  const before = Array.from({ length: 40 }, (_, i) => `${filler} ${i}\n`);
+  write(dir, 'doc.md', before.join(''));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-m', 'start');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  const after = before.map((line, i) => (i === 2 || i === 35 ? `changed ${i}\n` : line));
+  write(dir, 'doc.md', after.join(''));
+  git(dir, 'commit', '-am', 'head');
+  return { dir, base, head: git(dir, 'rev-parse', 'HEAD'), before: before.join(''), after: after.join('') };
+};
+
+const openDocument = async (dir: string, range: { readonly base: string; readonly head: string }) => {
+  const w = await mount(dir);
+  await w.request('pr.diff.open', { path: dir, number: 7, ...range, file: 'doc.md' });
+  return payloadOf(dir, 'doc.md');
+};
+
+test('pr.diff.open: a markdown file can be rendered whole', async () => {
+  fakeGh({ stdout: '', code: 0 });
+  const { dir, base, head, before, after } = documentRepo();
+  const payload = await openDocument(dir, { base, head });
+  const sides = diffSides(parseUnified(payload.diff).rows);
+  assert.equal(`${sides.before}\n`, before);
+  assert.equal(`${sides.after}\n`, after);
+  assert.equal(payload.excerpt, undefined);
+});
+
+test('pr.diff.open: a markdown file too large to diff whole keeps every change and says it is an excerpt', async () => {
+  fakeGh({ stdout: '', code: 0 });
+  const { dir, base, head } = documentRepo('x'.repeat(20_000));
+  const payload = await openDocument(dir, { base, head });
+  assert.equal(payload.truncated, false);
+  assert.equal(payload.excerpt, true);
+  assert.match(payload.diff, /^\+changed 2$/m);
+  assert.match(payload.diff, /^\+changed 35$/m);
+});
+
+test('pr.diff.open: says that the diff of a markdown file from gh is an excerpt', async () => {
+  const diff = 'diff --git a/doc.md b/doc.md\n--- a/doc.md\n+++ b/doc.md\n@@ -9 +9 @@\n-old\n+new\n';
+  fakeGh({ stdout: diff, code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const payload = await openDocument(dir, ABSENT);
+  assert.equal(payload.excerpt, true);
+});
+
+test('pr.diff.open: an added markdown file from gh is whole', async () => {
+  const diff = 'diff --git a/doc.md b/doc.md\nnew file mode 100644\n--- /dev/null\n+++ b/doc.md\n@@ -0,0 +1 @@\n+new\n';
+  fakeGh({ stdout: diff, code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const payload = await openDocument(dir, ABSENT);
+  assert.equal(payload.excerpt, undefined);
+});
+
+test('pr.diff.open: an HTML file is diffed whole, and from gh it is an excerpt', async () => {
+  const diff = 'diff --git a/a.html b/a.html\n--- a/a.html\n+++ b/a.html\n@@ -9 +9 @@\n-old\n+new\n';
+  fakeGh({ stdout: diff, code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const lines = Array.from({ length: 40 }, (_, i) => `<p>${i}</p>\n`);
+  write(dir, 'a.html', lines.join(''));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-m', 'start');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  write(dir, 'a.html', ['<p>changed</p>\n', ...lines.slice(1)].join(''));
+  git(dir, 'commit', '-am', 'head');
+  const w = await mount(dir);
+  const open = async (range: { readonly base: string; readonly head: string }) => {
+    await w.request('pr.diff.open', { path: dir, number: 7, ...range, file: 'a.html' });
+    return payloadOf(dir, 'a.html');
+  };
+
+  const whole = await open({ base, head: git(dir, 'rev-parse', 'HEAD') });
+  assert.equal(diffSides(parseUnified(whole.diff).rows).after?.split('\n').length, 40);
+  assert.equal(whole.excerpt, undefined);
+  assert.equal((await open(ABSENT)).excerpt, true);
 });
 
 test('pr.diff.open: rejects untrusted repos, unsafe paths, invalid numbers and disabled support before gh', async () => {
@@ -295,4 +390,183 @@ test('pr.description.open: never runs gh for untrusted repos, invalid numbers or
   const untrusted = await mount(dir, { trustedDirs: '', autoTrustWorkspace: 'off' });
   await assert.rejects(untrusted.request('pr.description.open', { path: dir, number: 7 }));
   assert.equal(existsSync(gh.marker), false);
+});
+
+/** Puts a file in the preview folder, last modified `minutesAgo`. */
+const oldPreview = (dir: string, name: string, minutesAgo: number) => {
+  const folderPath = join(dir, '.repo-deck');
+  mkdirSync(folderPath, { recursive: true });
+  writeFileSync(join(folderPath, name), 'old');
+  const at = new Date(Date.now() - minutesAgo * 60_000);
+  utimesSync(join(folderPath, name), at, at);
+};
+
+const openDescription = async (dir: string) => {
+  fakeGh({ stdout: JSON.stringify({ title: 'T', body: 'Why' }), code: 0 });
+  const w = await mount(dir);
+  assert.deepEqual(await w.request('pr.description.open', { path: dir, number: 7 }), { opened: true });
+};
+
+test('pr.description.open: prunes old description previews together with diff previews', async () => {
+  const dir = repo(join(folder(), 'r'));
+  const names = ['pr-1.md', 'a.gitdiff', 'pr-2.md', 'b.gitdiff', 'pr-3.md', 'c.gitdiff'];
+  for (const [i, name] of names.entries()) oldPreview(dir, name, 60 - i);
+  await openDescription(dir);
+  assert.deepEqual(readdirSync(join(dir, '.repo-deck')).sort(), [
+    'b.gitdiff',
+    'c.gitdiff',
+    'pr-2.md',
+    'pr-3.md',
+    'pr-7.md',
+  ]);
+});
+
+test('preview pruning keeps markdown files it did not write', async () => {
+  const dir = repo(join(folder(), 'r'));
+  const foreign = ['notes.md', 'pr-.md', 'pr-7a.md', 'my-pr-1.md', 'pr-1.md.bak'];
+  for (const name of foreign) oldPreview(dir, name, 120);
+  for (let i = 0; i < 6; i++) oldPreview(dir, `${i}.gitdiff`, 60 - i);
+  await openDescription(dir);
+  const left = readdirSync(join(dir, '.repo-deck'));
+  for (const name of foreign) assert.ok(left.includes(name), name);
+  assert.equal(left.includes('0.gitdiff'), false);
+});
+
+const threadNode = (path: string, line: number) => ({
+  id: `PRRT_${path.length}_${line}`,
+  path,
+  line,
+  startLine: null,
+  diffSide: 'RIGHT',
+  startDiffSide: null,
+  subjectType: 'LINE',
+  isResolved: false,
+  isOutdated: false,
+  comments: { totalCount: 1, nodes: [{ author: { login: 'alice' }, body: 'Why?', createdAt: null, url: null }] },
+});
+
+const threadPage = (...nodes: readonly unknown[]) => ({
+  data: { repository: { pullRequest: { reviewThreads: { nodes } } } },
+});
+
+/** A `gh` that answers the pull request, its one file and its review threads; `threads` is the shell of that answer. */
+const ghWithThreads = (threads: string): FakeGh => {
+  const gh = fakeGh({ code: 0 });
+  writeFileSync(
+    join(process.env.PATH!.split(':')[0]!, 'gh'),
+    [
+      '#!/bin/sh',
+      `echo "$*" >> '${gh.marker}'`,
+      'case "$*" in',
+      `*reviewThreads*) ${threads};;`,
+      `api*) printf '%s' '${JSON.stringify([page('a.txt')])}';;`,
+      `"pr diff"*) printf 'diff --git a/a.txt b/a.txt\\n--- a/a.txt\\n+++ b/a.txt\\n@@ -1 +1 @@\\n-old\\n+new\\n';;`,
+      `*) printf '%s' '${JSON.stringify(PR)}';;`,
+      'esac',
+    ].join('\n'),
+  );
+  return gh;
+};
+
+const answerThreads = (...pages: readonly unknown[]): string => `printf '%s' '${JSON.stringify(pages)}'`;
+
+test('repo.pr: reads every page of review threads', async () => {
+  const gh = ghWithThreads(answerThreads(threadPage(threadNode('a.txt', 1)), threadPage(threadNode('b.txt', 2))));
+  const dir = repo(join(folder(), 'r'));
+  const w = await mount(dir);
+  const outcome = await w.request('repo.pr', { path: dir });
+  assert.ok(outcome.ok && outcome.threads.ok);
+  assert.deepEqual(
+    outcome.threads.threads.map((thread) => thread.path),
+    ['a.txt', 'b.txt'],
+  );
+  assert.match(readFileSync(gh.marker, 'utf8'), /--paginate --slurp -f query=[^)]*\$endCursor: ?String/);
+});
+
+test('repo.pr: keeps the pull request when the review threads cannot be read', async () => {
+  ghWithThreads("echo 'rate limited' >&2; exit 1");
+  const dir = repo(join(folder(), 'r'));
+  const w = await mount(dir);
+  const outcome = await w.request('repo.pr', { path: dir });
+  assert.ok(outcome.ok && outcome.pr.number === 7);
+  assert.deepEqual(outcome.threads, { ok: false, error: 'rate limited' });
+});
+
+test('pr.diff.open: puts the threads of the file in the diff without calling gh', async () => {
+  const gh = ghWithThreads(answerThreads(threadPage(threadNode('a.txt', 1), threadNode('other.txt', 1))));
+  const dir = repo(join(folder(), 'r'));
+  const w = await mount(dir);
+  await w.request('repo.pr', { path: dir });
+  writeFileSync(gh.marker, '');
+  await w.request('pr.diff.open', { path: dir, number: 7, ...ABSENT, file: 'a.txt', thread: 'PRRT_5_1' });
+  const payload = payloadOf(dir, 'a.txt');
+  assert.deepEqual(
+    payload.threads.map((thread: { path: string }) => thread.path),
+    ['a.txt'],
+  );
+  assert.equal(payload.focus.thread, 'PRRT_5_1');
+  // Only the diff itself is asked for: the commits are not in this repo.
+  assert.doesNotMatch(readFileSync(gh.marker, 'utf8'), /graphql/);
+});
+
+test('pr.local.files: includes commits, index, working tree and untracked files without ignored files or base-only changes', async () => {
+  const { dir, base } = branchedRepo();
+  write(dir, 'committed.txt', 'unpushed\n');
+  git(dir, 'add', 'committed.txt');
+  git(dir, 'commit', '-m', 'local commit');
+  write(dir, 'staged.txt', 'staged\n');
+  write(dir, '.gitignore', 'ignored.txt\n');
+  git(dir, 'add', 'staged.txt', '.gitignore');
+  write(dir, 'staged.txt', 'staged\nunstaged\n');
+  write(dir, 'untracked.txt', 'new\n');
+  write(dir, 'ignored.txt', 'secret\n');
+  const index = git(dir, 'ls-files', '--stage');
+  const w = await mount(dir);
+  const { files } = await w.request('pr.local.files', { path: dir, base });
+  assert.equal(
+    files.some((f) => f.path === 'base-only.txt' || f.path === 'ignored.txt'),
+    false,
+  );
+  assert.deepEqual(
+    files.find((f) => f.path === 'staged.txt'),
+    { path: 'staged.txt', statusLetter: 'A', additions: 2, deletions: 0, viewed: 'unviewed' },
+  );
+  assert.equal(files.find((f) => f.path === 'untracked.txt')?.additions, 1);
+  assert.equal(files.find((f) => f.path === 'committed.txt')?.additions, 1);
+  await w.request('pr.local.diff.open', { path: dir, base, number: 7, file: 'untracked.txt' });
+  assert.match(payloadOf(dir, 'untracked.txt').diff, /\+new/);
+  await w.request('pr.local.diff.open', { path: dir, base, number: 7, file: 'new name.txt' });
+  assert.match(payloadOf(dir, 'new name.txt').diff, /\+uncommitted/);
+  assert.equal(payloadOf(dir, 'new name.txt').threads, undefined);
+  assert.equal(git(dir, 'ls-files', '--stage'), index);
+});
+
+test('pr.local.files: excludes merged base changes and reports renames and deletions', async () => {
+  const dir = repo(join(folder(), 'r'));
+  write(dir, 'old.txt', 'keep\n');
+  write(dir, 'delete.txt', 'remove\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-m', 'base');
+  git(dir, 'switch', '-c', 'feature');
+  git(dir, 'switch', 'main');
+  write(dir, 'base-only.txt', 'base\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-m', 'base advances');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  git(dir, 'switch', 'feature');
+  git(dir, 'merge', 'main');
+  git(dir, 'mv', 'old.txt', 'renamed.txt');
+  git(dir, 'rm', 'delete.txt');
+  const w = await mount(dir);
+  const { files } = await w.request('pr.local.files', { path: dir, base });
+  assert.deepEqual(
+    files.map((f) => [f.path, f.statusLetter, f.additions, f.deletions]),
+    [
+      ['delete.txt', 'D', 0, 1],
+      ['renamed.txt', 'R', 0, 0],
+    ],
+  );
+  await w.request('pr.local.diff.open', { path: dir, base, number: 7, file: 'renamed.txt' });
+  assert.match(payloadOf(dir, 'renamed.txt').diff, /rename from old.txt/);
+  await assert.rejects(w.request('pr.local.files', { path: dir, base: ABSENT.base }));
 });

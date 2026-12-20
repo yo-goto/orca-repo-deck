@@ -28,11 +28,18 @@ export const PANEL_WIDTH = 380;
 
 export const FIGURES: readonly Figure[] = [
   {
+    name: 'pr-local',
+    title: 'Local PR diff',
+    scenario: 'prLocal',
+    height: 900,
+    parts: [{ term: 'Local PR diff', selector: '[aria-label="Files"]', side: 'left' }],
+  },
+  {
     name: 'regions',
     title: 'Regions',
     whole: true,
     scenario: 'changes',
-    height: 760,
+    height: 1000,
     parts: [
       { term: 'Panel', selector: 'body', side: 'left' },
       { term: 'Header', selector: '.header', side: 'right' },
@@ -60,7 +67,7 @@ export const FIGURES: readonly Figure[] = [
     name: 'file-markers',
     title: 'Markers on files',
     scenario: 'changes',
-    height: 760,
+    height: 1000,
     parts: [
       { term: 'Section count', selector: '.pane-repo details:not(.dir) > summary .cnt', side: 'right' },
       { term: 'Status letter', selector: '.pane-repo .status-letter', side: 'right' },
@@ -79,21 +86,33 @@ export const FIGURES: readonly Figure[] = [
     scenario: 'graph',
     click: ['.grow:not(.unc)'],
     height: 760,
-    parts: [{ term: 'Ref label', selector: '.ref', side: 'right' }],
+    parts: [
+      { term: 'Lanes column', selector: '.glanes', side: 'left' },
+      { term: 'Subject column', selector: '.gsubjects', side: 'right' },
+      { term: 'Ref label', selector: '.ref', side: 'right' },
+      { term: 'More refs button', selector: '.ref-more', side: 'right' },
+    ],
   },
   {
     name: 'bookmarks',
     title: 'Staged mark',
     scenario: 'bookmarks',
-    height: 620,
+    height: 920,
     parts: [{ term: 'Staged mark', selector: '.staged-mark', side: 'right' }],
   },
   {
     name: 'bookmark-filter',
     title: 'Bookmark filter',
     scenario: 'changes-bookmark-filter',
-    height: 700,
+    height: 1000,
     parts: [{ term: 'Bookmark filter', selector: '.pane-repo button[aria-label="Only bookmarked"]', side: 'right' }],
+  },
+  {
+    name: 'branch-filter',
+    title: 'Branch filter',
+    scenario: 'branches',
+    height: 700,
+    parts: [{ term: 'Branch filter', selector: '.pane-repo input[aria-label="Filter by name"]', side: 'right' }],
   },
   {
     name: 'shortened-path',
@@ -103,11 +122,11 @@ export const FIGURES: readonly Figure[] = [
     parts: [{ term: 'Shortened path', selector: '.pane-repo summary > .stitle span:not([class])', side: 'left' }],
   },
   {
-    name: 'all-bookmarks',
-    title: 'All bookmarks',
-    scenario: 'all-bookmarks',
+    name: 'bookmarks-pane',
+    title: 'Bookmarks pane',
+    scenario: 'bookmarks-pane',
     height: 620,
-    parts: [{ term: 'All bookmarks', selector: '.all-bookmarks', side: 'left' }],
+    parts: [{ term: 'Bookmarks pane', selector: '.pane-bookmarks', side: 'left' }],
   },
   {
     name: 'menu',
@@ -127,4 +146,11 @@ export const FIGURES: readonly Figure[] = [
 ];
 
 /** Terms under Screen and Markers in GLOSSARY.md that no image shows, each with the reason. */
-export const EXCLUDED: Readonly<Record<string, string>> = {};
+export const EXCLUDED: Readonly<Record<string, string>> = {
+  'Repo search': 'shown only after its header button is pressed',
+  'Editor diff view': "Chosen in Orca's editor, which the preview does not draw.",
+  'Rendered diff': 'Shown in the Git Diff tab, which these images do not cover.',
+  Block: 'A part of a rendered document, not of the panel.',
+  'Rendered page': "Shown in Orca's browser tab, which the preview does not draw.",
+  'Enlarged view': 'Opened over a rendered diff in the Git Diff tab, which these images do not cover.',
+};

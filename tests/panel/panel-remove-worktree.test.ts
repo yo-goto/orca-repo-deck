@@ -8,11 +8,13 @@ import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
 
-// api and packages/ui (detached) are linked worktrees; web is a main worktree
-const LINKED = new Set(['api', 'packages/ui']);
+// api, packages/ui (detached) and infra are linked worktrees; web is a main worktree
+const LINKED = new Set(['api', 'packages/ui', 'infra']);
 let panel: MountedPanel;
 let removed = new Set<string>();
-let answer: RemoveWorktreeOutcome = { ok: true, branch: undefined };
+let answer: RemoveWorktreeOutcome = { ok: true };
+// The worktree goes away, but the answer never reaches the panel.
+let answerLost = false;
 
 beforeAll(async () => {
   panel = await mountPanel(Window, 'changes', {
@@ -27,6 +29,7 @@ beforeAll(async () => {
     },
     'worktree.remove': (input) => {
       if (answer.ok) removed = new Set([...removed, (input as { path: string }).path]);
+      if (answerLost) throw new Error('timed out');
       return answer;
     },
   });
@@ -43,7 +46,7 @@ const openActions = async (name: string): Promise<void> => {
 };
 const dialog = (): Element | null => doc().querySelector('[role="dialog"]');
 const ask = async (name: string): Promise<void> => {
-  answer = { ok: true, branch: undefined };
+  answer = { ok: true };
   panel.calls.length = 0;
   await openActions(name);
   await panel.click(button('Remove worktree…'));
@@ -106,4 +109,13 @@ test('panel: removing without the branch closes the dialog and reads the repos a
   assert.equal(dialog() === null, true);
   assert.equal(panel.requests('repos.list').length, 1);
   assert.equal(repoRow('ui') === undefined, true);
+});
+
+test('panel: the repos are read again when the answer of a removal fails', async () => {
+  await ask('infra');
+  answerLost = true;
+  await panel.click(button('Remove'));
+  assert.match(dialog()?.querySelector('[role="alert"]')?.textContent ?? '', /timed out/);
+  assert.equal(panel.requests('repos.list').length, 1);
+  assert.equal(repoRow('infra') === undefined, true);
 });

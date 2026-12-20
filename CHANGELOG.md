@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.11.0] - 2026-12-21
+
+### Added
+
+- Preserve panel state per workspace and show nested repositories under their parents.
+- Search repositories by path or branch and filter branches by name.
+- Open diffs from Explorer and Bookmarks, reveal paths in Finder, and preview HTML files.
+- Render Markdown, HTML, and image diffs with expanded previews.
+- Browse pull request review threads in the panel and diffs.
+- Compare pull requests with local changes, including uncommitted files.
+- Bookmark repositories and browse bookmarks across repositories.
+- Resize graph columns and navigate commit references from their menus.
+
+### Changed
+
+- **BREAKING**: The Pull request tab is now opt-in.
+- Move secondary row actions into context menus and keep file search above lists.
+
+### Fixed
+
+- Check SSH signing, git-lfs, and submodule configurations before repository operations.
+- Improve worktree removal, narrow diff layouts, line numbers, and bookmark actions.
+- Limit rendered diff previews to five files and remove stale previews.
+
+### Performance
+
+- Restore previously visited workspaces without waiting for another scan.
+
 ## [0.10.0] - 2026-12-17
 
 ### Added
