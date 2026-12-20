@@ -8,6 +8,8 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 |---|---|
 | submodule-exempts-only-own-worktree | core/safety-properties.test.ts |
 | all-bookmarks-keep-list-order | core/all-bookmarks-properties.test.ts |
+| bookmarked-change-count-bounded | core/all-bookmarks-properties.test.ts |
+| listed-files-and-their-folders | core/explorer-properties.test.ts |
 | repo-folder-bookmark-lists-each-file-once | core/all-bookmarks-properties.test.ts |
 | model-state-invariants-and-latest-answer-only | core/model-properties.test.ts |
 | model-content-search-follows-box | core/model-properties.test.ts |
@@ -167,6 +169,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
 | diff-layout-choice-keeps-controls | core/diff-controls-properties.test.ts |
 | diff-cut-document-not-rendered | core/diff-controls-properties.test.ts |
+| diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
 | html-marks-exactly-differences | core/diff-html-properties.test.ts |
 | html-unmarked-elements-correspond | core/diff-html-properties.test.ts |
 | html-marks-stay-on-elements | core/diff-html-properties.test.ts |

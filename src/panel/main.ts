@@ -7,7 +7,7 @@ import { tip } from '../dom/tooltip';
 import { latest } from './async';
 import { h } from './dom';
 import { refresh, showActiveWorkspace, takeReveal, trustChanged } from './loaders';
-import { app, holdScroll, saveView } from './persist';
+import { app, saveView } from './persist';
 import { probe, applyColorScheme, draw } from './render';
 import { watchShown } from './shown';
 import { S, dispatch, render, setRenderer } from './state';
@@ -95,11 +95,11 @@ void (async () => {
         'bookmarks',
         'bookmarksChanged',
         'changesBookmarked',
-        'allBookmarks',
         'sort',
         'graphRemotes',
         'fileView',
         'reposR',
+        'bookmarksR',
         'paneR',
         'graphLanesW',
         'view',
@@ -123,7 +123,6 @@ void (async () => {
       restoreReposScroll: reposScroll,
     },
   });
-  holdScroll({ scroll: scroll ?? 0, reposScroll: reposScroll ?? 0 });
   await refresh();
   // Capture: the panes scroll, and scroll events do not bubble.
   app.addEventListener('scroll', saveView, true);

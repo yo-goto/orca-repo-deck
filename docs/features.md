@@ -172,11 +172,13 @@ graph).
 - A bookmark whose path no longer exists is struck through, and can be removed with its star.
 - A path that does not fit is shortened (see `bookmarkPathDisplay`). Hovering shows the full path.
 
-## All bookmarks
+## Bookmarks pane
 
-- The star in the header replaces the panes with the bookmarks of every repository that has one. Hidden and skipped repositories are left out.
+- The Bookmarks pane, under Repositories, lists the bookmarks of every repository that has one. Hidden and skipped repositories are left out.
+- Its header counts the bookmarks and the changed files they cover, also while the pane is collapsed.
 - Each repository is one collapsible line. Its rows work as in the Bookmarks tab.
-- The button on a repository line opens its Changes tab.
+- The button on a repository line opens its Changes tab in the Details pane.
+- **Show in Details**, in the menu of a file or folder of a bookmark list (the pane and the Bookmarks tab), selects its repository and shows it in the Explorer tab.
 - The search box has its own text, and searches the paths or the contents under each repository's bookmarks.
 - The sort order (within each repository) and **Only with changes** are shared with the Bookmarks tab.
 

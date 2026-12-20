@@ -44,7 +44,18 @@ const stagedMark = (repo: string, path: string): HTMLElement | false => {
   return h('span', { class: `staged-mark ${state === 'all' ? 'st-ok' : 'partly'}`, title }, 'S');
 };
 
-export const explorerRow = (repo: RepoStatus, f: ExplorerFile, withDir = false): HTMLElement => {
+type RowPlace = {
+  /** Shows the folder under the name. */
+  readonly withDir?: boolean;
+  /** A row of a list of bookmarks. */
+  readonly bookmarked?: boolean;
+};
+
+export const explorerRow = (
+  repo: RepoStatus,
+  f: ExplorerFile,
+  { withDir = false, bookmarked = false }: RowPlace = {},
+): HTMLElement => {
   const cls = f.statusLetter !== undefined ? stCls(f.statusLetter) : '';
   const i = f.path.lastIndexOf('/');
   return h(
@@ -54,7 +65,7 @@ export const explorerRow = (repo: RepoStatus, f: ExplorerFile, withDir = false):
       'data-key': `file:${JSON.stringify([repo.path, f.path])}`,
       draggable: 'true',
       onclick: () => void clickFile(repo, f),
-      oncontextmenu: entryMenu(repo, f.path),
+      oncontextmenu: entryMenu(repo, f.path, bookmarked ? { bookmarkList: true } : {}),
       ondragstart: (e: DragEvent) => {
         if (!e.dataTransfer) return;
         e.dataTransfer.setData('text/plain', agentRef(S.workspacePath, `${repo.path}/${f.path}`));

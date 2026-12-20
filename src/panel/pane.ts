@@ -9,6 +9,8 @@ export type Pane = {
   readonly size: PaneSize;
   readonly title: string | HTMLElement;
   readonly count?: number;
+  /** Stays next to the count, also while the pane is collapsed. */
+  readonly aside?: Child;
   /** Buttons at the end of the pane header. */
   readonly actions?: readonly Child[];
   /** Stays above the scrolling content. */
@@ -29,11 +31,11 @@ const sizeStyle = (size: PaneSize): string => {
   }
 };
 
-export const viewPane = ({ id, size, title, count, actions = [], lead, body, scrollKey }: Pane): HTMLElement => {
+export const viewPane = ({ id, size, title, count, aside, actions = [], lead, body, scrollKey }: Pane): HTMLElement => {
   const open = size.type !== 'collapsed';
   const el = h(
     'div',
-    { class: `pane pane-${id}` + (open ? '' : ' collapsed'), style: sizeStyle(size) },
+    { class: `pane pane-${id}` + (open ? '' : ' collapsed'), style: sizeStyle(size), 'data-pane': id },
     h(
       'div',
       { class: 'pane-head' },
@@ -49,6 +51,7 @@ export const viewPane = ({ id, size, title, count, actions = [], lead, body, scr
         },
         h('span', { class: 'pane-title' }, title),
         count !== undefined && h('span', { class: 'cnt' }, String(count)),
+        aside,
       ),
       ...actions,
     ),

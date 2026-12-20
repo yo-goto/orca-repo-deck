@@ -10,6 +10,7 @@ test('menu blocks follow open, git, other, create, destroy', () => {
     'bookmark',
     'send-to-agent',
     'show-in-changes',
+    'show-in-details',
     'unstage',
     'stage',
     'reveal',
@@ -19,7 +20,7 @@ test('menu blocks follow open, git, other, create, destroy', () => {
   ] as const;
   assert.deepEqual(menuBlocks(offered), [
     ['diff', 'native-diff', 'reveal'],
-    ['stage', 'unstage', 'show-in-changes'],
+    ['stage', 'unstage', 'show-in-changes', 'show-in-details'],
     ['send-to-agent', 'bookmark'],
     ['new-file', 'new-folder'],
     ['delete'],

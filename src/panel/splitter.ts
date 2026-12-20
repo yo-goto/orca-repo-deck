@@ -8,7 +8,7 @@ const MIN_PANE = 80;
 
 type Splitter = {
   /** The share it moves: that of the pane above it. */
-  readonly pref: 'reposR' | 'paneR';
+  readonly pref: 'reposR' | 'bookmarksR' | 'paneR';
   readonly upper: HTMLElement;
   /** Height the share is taken of. */
   readonly total: () => number;

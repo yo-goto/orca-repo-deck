@@ -108,11 +108,11 @@ export const FIGURES: readonly Figure[] = [
     parts: [{ term: 'Shortened path', selector: '.pane-repo summary > .stitle span:not([class])', side: 'left' }],
   },
   {
-    name: 'all-bookmarks',
-    title: 'All bookmarks',
-    scenario: 'all-bookmarks',
+    name: 'bookmarks-pane',
+    title: 'Bookmarks pane',
+    scenario: 'bookmarks-pane',
     height: 620,
-    parts: [{ term: 'All bookmarks', selector: '.all-bookmarks', side: 'left' }],
+    parts: [{ term: 'Bookmarks pane', selector: '.pane-bookmarks', side: 'left' }],
   },
   {
     name: 'menu',

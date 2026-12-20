@@ -4,6 +4,7 @@ import { type Key } from '../core/i18n/i18n';
 import { agentChoice, openOutcomeNotice } from '../core/panel/present';
 import { opensRendered } from '../core/repo/render';
 
+import { readNewlyBookmarked } from './loaders';
 import { showAgentMenu } from './menu';
 import { call } from './rpc';
 import { t, dispatch, S } from './state';
@@ -97,6 +98,7 @@ export const isBookmarked = (repo: RepoStatus, path: string): boolean =>
 
 export const toggleBookmark = (repo: RepoStatus, path: string): void => {
   dispatch({ type: 'bookmark', repo: repo.path, path });
+  readNewlyBookmarked(repo.path);
   void orca.storage.set(
     'bookmarks',
     Object.fromEntries(Object.entries(S.bookmarks).map(([repo, list]) => [repo, [...list]])),

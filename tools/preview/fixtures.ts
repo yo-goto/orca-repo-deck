@@ -531,10 +531,9 @@ export const SCENARIOS = {
   'bookmark-paths': bookmarkPaths('start'),
   'bookmark-paths-middle': bookmarkPaths('middle'),
   'bookmark-paths-initials': bookmarkPaths('initials'),
-  'all-bookmarks': {
-    title: 'Bookmarks of all repos',
+  'bookmarks-pane': {
+    title: 'Bookmarks pane',
     storage: selected('api', 'changes', {
-      allBookmarks: true,
       bookmarks: {
         [`${ROOT}/api`]: ['src/auth/', 'README.md'],
         [`${ROOT}/web`]: ['package.json'],
@@ -572,10 +571,9 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
-  'content-search-all-bookmarks': {
-    title: 'Bookmarks of all repos searching the contents',
+  'content-search-bookmarks-pane': {
+    title: 'Bookmarks pane searching the contents',
     storage: selected('api', 'changes', {
-      allBookmarks: true,
       bookmarks: {
         [`${ROOT}/api`]: ['src/auth/', 'README.md'],
         [`${ROOT}/web`]: ['package.json'],

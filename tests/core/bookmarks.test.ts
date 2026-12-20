@@ -3,6 +3,7 @@ import { test } from 'vitest';
 
 import { filterBookmarked } from '../../src/core/panel/listquery';
 import {
+  bookmarkedChangeCount,
   bookmarkedRepos,
   bookmarkViews,
   searchedPaths,
@@ -108,4 +109,9 @@ test('a content search under a repo folder bookmark is not limited to paths', ()
 
 test('bookmarkViews: a folder holding only empty folders is not missing', () => {
   assert.equal(bookmarkViews(['src/'], { files: [], dirs: ['src/old/'] }, false)[0]?.missing, false);
+});
+
+test('the changed count of bookmarks takes a file once, and only what they cover', () => {
+  const changes = [{ path: 'docs/a.md' }, { path: 'docs/a.md' }, { path: 'README.md' }, { path: 'src/x.ts' }];
+  assert.equal(bookmarkedChangeCount(['docs/', 'README.md'], changes), 2);
 });

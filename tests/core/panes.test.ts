@@ -8,16 +8,19 @@ const input = (over: Partial<PaneInput> = {}): PaneInput => ({
   hasRepo: false,
   hasCommit: false,
   reposR: 0.4,
+  bookmarksR: 0.3,
   paneR: 0.6,
   ...over,
 });
 
-test('without a selected repo the repositories pane takes the whole height', () => {
+test('without a selected repo the bookmarks pane takes the height the repositories leave', () => {
   assert.deepEqual(paneLayout(input()), {
-    repos: { type: 'fill', weight: 1 },
+    repos: { type: 'fit', maxShare: 0.4 },
+    bookmarks: { type: 'fill', weight: 1 },
     repo: undefined,
     commit: undefined,
-    reposSplitter: false,
+    reposSplitter: true,
+    bookmarksSplitter: false,
     commitSplitter: false,
   });
 });
@@ -25,9 +28,11 @@ test('without a selected repo the repositories pane takes the whole height', () 
 test('with a selected repo the repositories pane only fits its rows, up to its share', () => {
   assert.deepEqual(paneLayout(input({ hasRepo: true })), {
     repos: { type: 'fit', maxShare: 0.4 },
+    bookmarks: { type: 'fit', maxShare: 0.3 },
     repo: { type: 'fill', weight: 1 },
     commit: undefined,
     reposSplitter: true,
+    bookmarksSplitter: true,
     commitSplitter: false,
   });
 });
@@ -48,10 +53,28 @@ test('a collapsed pane leaves its height to the others and loses its splitter', 
   const layout = paneLayout(input({ hasRepo: true, hasCommit: true, closed }));
   assert.deepEqual(layout.repo, { type: 'collapsed' });
   assert.deepEqual(layout.commit, { type: 'fill', weight: 1 });
-  assert.deepEqual([layout.reposSplitter, layout.commitSplitter], [false, false]);
+  // The repositories and the open bookmarks pane still have a boundary between them.
+  assert.deepEqual([layout.reposSplitter, layout.bookmarksSplitter, layout.commitSplitter], [true, false, false]);
 });
 
 test('the repositories pane takes the whole height when the others are collapsed', () => {
-  const closed = new Set([PANE_KEYS.repo]);
+  const closed = new Set([PANE_KEYS.repo, PANE_KEYS.bookmarks]);
   assert.deepEqual(paneLayout(input({ hasRepo: true, closed })).repos, { type: 'fill', weight: 1 });
+});
+
+test('a collapsed bookmarks pane leaves the splitter of the repositories with the repo pane', () => {
+  const closed = new Set([PANE_KEYS.bookmarks]);
+  const layout = paneLayout(input({ hasRepo: true, closed }));
+  assert.deepEqual(layout.bookmarks, { type: 'collapsed' });
+  assert.deepEqual([layout.reposSplitter, layout.bookmarksSplitter], [true, false]);
+});
+
+// The keys are stored with the view: renaming one opens the panes users collapsed.
+test('the collapsed panes are stored under these keys', () => {
+  assert.deepEqual(PANE_KEYS, {
+    repos: 'pane:repos',
+    bookmarks: 'pane:bookmarks',
+    repo: 'pane:repo',
+    commit: 'pane:commit',
+  });
 });

@@ -26,7 +26,7 @@ export const section = ({
   const toggled = S.closed.has(key);
   const d = h(
     'details',
-    { open: openByDefault !== toggled },
+    { open: openByDefault !== toggled, 'data-fold': key },
     h(
       'summary',
       {},

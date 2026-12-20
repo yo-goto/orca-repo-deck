@@ -11,8 +11,10 @@ beforeAll(async () => {
 afterAll(() => panel.close());
 
 const tab = (label: string): Element | null => panel.document.querySelector(`button.tab[aria-label="${label}"]`);
-const search = (): HTMLInputElement | null => panel.document.querySelector('input[aria-label="Filter by path"]');
-const sortMenu = (): HTMLSelectElement | null => panel.document.querySelector('select[aria-label="Sort by"]');
+const search = (): HTMLInputElement | null =>
+  panel.document.querySelector('.pane-repo input[aria-label="Filter by path"]');
+const sortMenu = (): HTMLSelectElement | null =>
+  panel.document.querySelector('.pane-repo select[aria-label="Sort by"]');
 const body = (): Element | null | undefined => panel.document.querySelector('.pane-repo > .pane-body');
 const folders = (): string[] =>
   [...(body()?.querySelectorAll('details.dir > summary .stitle') ?? [])].map((e) => e.textContent ?? '');
