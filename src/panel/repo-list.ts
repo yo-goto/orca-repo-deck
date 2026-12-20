@@ -105,9 +105,11 @@ const folderGroupNodes = (g: FolderGroupView): Node[] => [
       title: f.title,
       content: h('div', { class: 'tree' }, ...folderGroupNodes(f.folderGroup)),
       count: f.count,
+      countTitle: t('tipFolderRepoCount', { n: f.count, folder: f.hide.folder }),
+      // The hide button keeps its room while transparent, so it goes before both numbers, not between them.
       extra: [
-        f.dirty > 0 && pill(String(f.dirty), 'warn', t('sumDirty', { n: f.dirty })),
         hideBtn(f.hide.paths, f.hide.hidden, t(f.hide.tip, { n: f.hide.n, folder: f.hide.folder })),
+        f.dirty > 0 && pill(String(f.dirty), 'warn', t('sumDirty', { n: f.dirty })),
       ],
     }),
   ),
