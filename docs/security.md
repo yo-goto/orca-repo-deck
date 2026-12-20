@@ -62,6 +62,22 @@ Other revocations and the config safety checks still apply. Trusting a parent fo
 an explicit revocation. Rules for paths that no longer exist can be removed from **Revoked trust**
 in the plugin settings.
 
+## Permissions
+
+Orca asks you to approve these when you install. Each one covers more than Repo Deck does with it.
+
+| Permission | What Repo Deck uses it for |
+| --- | --- |
+| `storage:own` | Keeping your bookmarks, hidden repositories and view of the panel |
+| `settings:own` | Its settings, including the folders you trust or untrust |
+| `workspace:read` | Finding the workspaces and the folder to scan |
+| `workspace:write` | Opening a workspace, opening files and diffs in it, and showing Orca's Explorer |
+| `agent:read` | Listing the agent terminals for **Send to agent** |
+| `terminal:send` | **Send to agent**: it types the file's path into the terminal you pick, without pressing Enter |
+
+It does not rename workspaces, hide projects, or open or close terminals. The permissions do not limit
+the worker itself, which runs with your user's access.
+
 ## Security notes
 
 The plugin runs as a `trusted-worker`: its worker has your user's access and executes `git` (and, for

@@ -2,9 +2,9 @@
 
 Every repo in your workspace, on one deck.
 
-Orca's Source Control shows one repository at a time. Repo Deck shows them all, in one right-sidebar
-panel of [Orca](https://github.com/stablyai/orca). It is for a project folder that holds several
-repositories with no common `.git` (for example `project/api`, `project/web`, `project/docs`).
+Repo Deck is a right-sidebar panel of [Orca](https://github.com/stablyai/orca) that shows every
+repository of a project folder at a glance. It is for a folder that holds several repositories with no
+common `.git` (for example `project/api`, `project/web`, `project/docs`).
 
 > [!NOTE]
 > **Alpha:** Repo Deck is still changing. Features, settings and the look of the panel may change
@@ -27,8 +27,8 @@ repositories with no common `.git` (for example `project/api`, `project/web`, `p
 
 ## When to use it
 
-Repo Deck complements Orca's native Source Control view and does not replace it: review one repository
-in depth there, and use this panel to see all the repositories of a folder and move between them.
+Repo Deck complements Orca's native Source Control view and does not replace it. Use this panel
+to see all the repositories of a folder and move between them.
 
 | Your setup | Use |
 | --- | --- |
@@ -100,6 +100,10 @@ The **Pull request** tab reads GitHub with your `gh` login. The only thing it wr
 - A repository whose own config can run commands is skipped.
 - Background reads run without the repository's hooks. The explicit Git actions run them, so do not open folders whose `.git` you received from someone you do not trust.
 
+Orca asks you to approve the plugin's permissions when you install. Repo Deck does not rename
+workspaces, hide projects, or open or close terminals (see
+[what each permission is used for](docs/security.md#permissions)).
+
 [Security](docs/security.md) has the details, including how to [revoke trust](docs/security.md#revoke-trust).
 
 ## Known limitations
@@ -128,6 +132,10 @@ Repo Deck is licensed under the [MIT License](LICENSE). Bundled components keep 
 
 - [Pierre Diffs](https://github.com/pierrecomputer/pierre) and Highlights, which render the diffs, are
   under Apache-2.0. [Their third-party licenses](vendor/pierre-licenses/THIRD_PARTY.txt) have the full texts.
+- [markdown-it](https://github.com/markdown-it/markdown-it) and [Pele](https://github.com/obsidianmd/pele),
+  which render markdown diffs and their diagrams, are under MIT; one of their dependencies is under
+  BSD-2-Clause.
+  [Their third-party licenses](vendor/markdown-licenses/THIRD_PARTY.txt) have the full texts.
 - The optional file icons are copied from
   [Material Icon Theme for Orca](https://github.com/stablyai/orca-plugins/tree/main/plugins/material-icons) 1.2.0,
   which takes them from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme).
