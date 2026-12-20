@@ -5,6 +5,9 @@ import { isMarkdownPath } from './blocks';
 import { parseUnified, type DiffPayload } from './diff';
 import { imageType, versionImage } from './images';
 
+/** A file whose rendered view is built from the whole text of both versions. */
+export const isDocumentPath = (file: string): boolean => isMarkdownPath(file) || isHtml(file);
+
 /** The diffed file is an image, and the payload holds at least one of its versions. */
 export const isPictureDiff = ({ file, images }: DiffPayload): boolean =>
   imageType(file) !== undefined &&
@@ -17,5 +20,5 @@ export const renderedKind = (p: DiffPayload): RenderedKind => {
   const { rows, binary } = parseUnified(p.diff);
   const lines = !binary && rows.length > 0;
   if (isPictureDiff(p)) return lines ? 'switchable' : 'only';
-  return lines && (isMarkdownPath(p.file) || isHtml(p.file)) ? 'switchable' : 'none';
+  return lines && isDocumentPath(p.file) ? 'switchable' : 'none';
 };

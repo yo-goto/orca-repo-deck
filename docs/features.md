@@ -96,11 +96,11 @@ graph).
 - The **Split** / **Unified** buttons in the tab header switch the open tab.
 - A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams and tables drawn and the changed blocks marked. **Split** / **Unified** also switch the rendered view, except for an added or deleted document, which has one side only.
 - Rendered keeps each changed block, one block around it and the heading above it, and folds the rest. **Show all** opens the whole document.
-- Of the HTML in the document, Rendered shows only tables (without attributes other than the spans) and images. It follows no link. A diff cut at 400 KB cannot be rendered.
+- Of the HTML in the document, Rendered shows only tables (without attributes other than the spans) and images. It follows no link. A diff cut at 400 KB cannot be rendered. A pull request diff can be rendered when its commits are in the local repository and the diff of the whole file fits in 400 KB, or when the file is added or deleted; otherwise **Rendered** is disabled.
 - Rendered shows the images of the repository (`![]()` and `<img>`; PNG, JPEG, GIF, WebP, SVG), each version as the diff compares it, and marks a block whose image file alone was replaced. An image from `http` or `https` is never loaded. It stays as its alt text, as do images outside the repository, symbolic links, files over 1 MB, images past 4 MB in one diff or the first 50 of a version, and Git LFS content that is only a pointer. A pull request needs its commits in the local repository to show images. **Repo Deck Diff** beside Source shows fewer images: its diff and images together must fit in the 1 MiB that Orca accepts from a plugin, which leaves about 700 KB for images.
 - An HTML file (`.html`, `.htm`) has **Text** / **Rendered** buttons too. Rendered shows both versions as pages, each in its own scrolling frame, and outlines the elements that differ (red before, green after). Nothing is folded. An added or deleted file shows one page without outlines.
 - The pages get their `<style>`, `style` attributes, the repository stylesheets of `<link rel="stylesheet">` (256 KB a file, 1 MB and 20 files a version) and the repository images of `<img>` (limits as above), each version as the diff compares it. A line above the pages says when the styles differ. To see a changed stylesheet the HTML file needs changed lines of its own.
-- The pages run no script, follow no link and load nothing from `http` or `https`. `@import` and `url()` in a stylesheet file are not followed, `<base>` is ignored, and styles that select links by their address (`a:link`) do not apply.
+- The pages run no script, follow no link and load nothing from `http` or `https`. `@import` and `url()` in a stylesheet file are not followed, `<base>` is ignored, and styles that select links by their address (`a:link`) do not apply. A diff cut at 400 KB and a pull request follow the same rules as for markdown.
 - In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history
@@ -128,6 +128,10 @@ graph).
 - Clicking a file of the commit opens its diff at that commit.
 
 ## Pull request
+
+> [!WARNING]
+> **Experimental:** the Pull request tab is not finished yet. What it shows and how it works may change
+> between releases.
 
 - The tab is shown only with `pullRequests` set to `on`. It is off by default.
 - It shows the GitHub pull request of the branch checked out in the selected repository, through `gh`.
@@ -187,7 +191,7 @@ graph).
 
 | Key | Meaning |
 | --- | --- |
-| `pullRequests` | The Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
+| `pullRequests` | The experimental Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |

@@ -9,6 +9,8 @@ export type DiffPayload = {
   readonly missing?: boolean;
   /** The worker cut the diff at the limit (400 KB): the user must be told. */
   readonly truncated?: boolean;
+  /** The diff has only the lines around the changes, so the documents cannot be built from it. */
+  readonly excerpt?: boolean;
   /** Of a markdown or HTML file, for the rendered diff. */
   readonly images?: DiffImages;
   /** Of an HTML file, for the rendered diff. */
@@ -161,6 +163,9 @@ export const isDeletedDiff = (diff: string): boolean => {
   const { rows, binary } = parseUnified(diff);
   return !binary && rows.length > 0 && rows.every((r) => r.newNo === undefined);
 };
+
+/** An added or deleted file: any diff of it has every line. */
+export const isOneSidedDiff = (diff: string): boolean => /^(new|deleted) file mode /m.test(diff);
 
 /** The repository to open from, only when the file of the diff is still there to open. */
 export const openableRepo = (p: DiffPayload): string | undefined =>

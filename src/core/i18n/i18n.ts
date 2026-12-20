@@ -349,6 +349,7 @@ const en = {
   diffRenderedSame: 'No differences in the rendered document.',
   diffRenderedTruncated: 'The rendered view needs the whole file, so it is not available for a truncated diff.',
   diffStylesChanged: 'The styles of the page differ.',
+  diffRenderedExcerpt: 'The rendered view needs the whole file, but this diff has only the lines around the changes.',
   diffImageBefore: 'Before',
   diffImageAfter: 'After',
   diffImageNone: 'No image in this version.',
