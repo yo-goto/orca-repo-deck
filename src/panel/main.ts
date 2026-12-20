@@ -2,15 +2,16 @@
 import { parsePrefs, parseViewSettings, type ViewSettings } from '../core/panel/prefs';
 import { parseWorkspaces } from '../core/panel/workspace-state';
 
+import { tip } from '../dom/tooltip';
+
 import { latest } from './async';
 import { h } from './dom';
-import { refresh, showActiveWorkspace, trustChanged } from './loaders';
+import { refresh, showActiveWorkspace, takeReveal, trustChanged } from './loaders';
 import { app, holdScroll, saveView } from './persist';
 import { probe, applyColorScheme, draw } from './render';
 import { watchShown } from './shown';
 import { S, dispatch, render, setRenderer } from './state';
 import { STYLE } from './style';
-import { tip } from './tooltip';
 
 document.body.append(app, probe, tip);
 setRenderer(draw);
@@ -134,4 +135,6 @@ void (async () => {
   });
   restartAutoRefresh(await orca.settings.get('refreshSeconds'));
   watchShown((shown) => void shownChanged(shown));
+  orca.plugin.on('explorer.requested', () => void takeReveal());
+  await takeReveal();
 })();

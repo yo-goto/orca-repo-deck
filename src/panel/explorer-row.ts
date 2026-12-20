@@ -50,7 +50,7 @@ export const explorerRow = (repo: RepoStatus, f: ExplorerFile, withDir = false):
   return h(
     'div',
     {
-      class: 'row',
+      class: S.tab === 'explorer' && S.selected === repo.path && S.reveal?.file === f.path ? 'row cur' : 'row',
       'data-key': `file:${JSON.stringify([repo.path, f.path])}`,
       draggable: 'true',
       onclick: () => void clickFile(repo, f),

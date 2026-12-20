@@ -53,6 +53,21 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
     return renderedTab(m.ws.id, join(repoPath, file));
   });
 
+  let asked: { repoPath: string; file: string } | undefined;
+  registry.handle('explorer.show', async ({ repoPath, file }) => {
+    await assertRepo(repoPath);
+    assertRel(file);
+    asked = { repoPath, file };
+    orca.panels.post('explorer.requested', {});
+    return {};
+  });
+
+  registry.handle('explorer.take', () => {
+    const target = asked;
+    asked = undefined;
+    return target ? { target } : {};
+  });
+
   registry.handle('file.reveal', async ({ repoPath, file }): Promise<OpenOutcome> => {
     await assertRepo(repoPath);
     assertRel(file);

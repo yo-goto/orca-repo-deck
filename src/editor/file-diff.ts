@@ -8,6 +8,9 @@ import { t } from '../core/i18n/i18n';
 // The "Repo Deck Diff" view beside Source: the working-tree diff of the file open in the editor.
 import { DIFF_CSS } from '../dom/diff';
 import { disposeDiff, renderWithPierre } from '../dom/pierre';
+import { tip, TIP_CSS } from '../dom/tooltip';
+
+import { showInExplorer } from './show-in-explorer';
 
 declare const orca: {
   plugin: {
@@ -27,10 +30,10 @@ declare const orca: {
 type Found = PluginRequests['file.diff.find']['output'];
 
 const style = document.createElement('style');
-style.textContent = DIFF_CSS;
+style.textContent = DIFF_CSS + TIP_CSS;
 document.head.append(style);
 const root = document.createElement('div');
-document.body.append(root);
+document.body.append(root, tip);
 
 // A newer document or pick makes the answers still on their way stale.
 let latest = 0;
@@ -57,7 +60,10 @@ const showDiff = async (found: Found, c: DiffCandidate): Promise<void> => {
     const answer = await orca.plugin.request('file.diff', { path: repoPath, file, changeGroup });
     if (ticket !== latest) return;
     const { layout, splitMinWidth } = found;
-    renderWithPierre(root, { ...answer, title: `${repoName} · ${changeGroup}`, file, layout, splitMinWidth });
+    const p = { ...answer, title: `${repoName} · ${changeGroup}`, file, repoPath, layout, splitMinWidth };
+    renderWithPierre(root, p, {
+      onShowInExplorer: showInExplorer((input) => orca.plugin.request('explorer.show', input), p),
+    });
   } catch (e) {
     fail(ticket)(e);
   }

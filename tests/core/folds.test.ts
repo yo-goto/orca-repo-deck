@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { buildTree } from '../../src/core/repo/filetree';
-import { folderFolds, otherFolds, setFolds, type Fold } from '../../src/core/repo/folds';
+import { ancestorFolds, folderFolds, folderKey, otherFolds, setFolds, type Fold } from '../../src/core/repo/folds';
 
 const closedByDefault = (key: string): Fold => ({ key, openByDefault: false });
 const openByDefault = (key: string): Fold => ({ key, openByDefault: true });
@@ -26,4 +26,12 @@ test('opening and closing folds follows how each one starts', () => {
   const closed = new Set(['b', 'kept']);
   assert.deepEqual([...setFolds(closed, folds, true)].sort(), ['a', 'kept']);
   assert.deepEqual([...setFolds(closed, folds, false)].sort(), ['b', 'kept']);
+});
+
+test('ancestorFolds: every folder above the file, none for a file at the top', () => {
+  assert.deepEqual(
+    ancestorFolds('s', 'a/b/c.ts').map((f) => f.key),
+    [folderKey('s', 'a/'), folderKey('s', 'a/b/')],
+  );
+  assert.deepEqual(ancestorFolds('s', 'c.ts'), []);
 });

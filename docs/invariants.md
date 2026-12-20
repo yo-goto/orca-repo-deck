@@ -11,6 +11,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | model-state-invariants-and-latest-answer-only | core/model-properties.test.ts |
 | model-content-search-follows-box | core/model-properties.test.ts |
 | model-single-repo-reread-equals-rescan | core/model-properties.test.ts |
+| model-reveal-leaves-file-in-sight | core/model-properties.test.ts |
 | model-responses-commute | core/model-properties.test.ts |
 | model-workspace-round-trip | core/model-properties.test.ts |
 | model-workspace-cached-switch | core/model-properties.test.ts |

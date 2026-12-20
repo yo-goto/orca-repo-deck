@@ -2,15 +2,17 @@ import { paneLayout, type PaneLayout } from '../core/panel/panes';
 import { themeOf, themeOfClasses } from '../core/panel/place';
 import { isReadable } from '../core/repo/summary';
 
+import { hideTip } from '../dom/tooltip';
+
 import { viewAllBookmarks } from './all-bookmarks';
 import { type Child, h } from './dom';
 import { viewHeader } from './header';
 import { app, paneBody } from './persist';
 import { viewReposPane } from './repo-list';
 import { viewCommitPane, viewRepoPane } from './repo-pane';
+import { isShown } from './shown';
 import { splitter } from './splitter';
 import { t, S, dispatchQuietly, activeRepos, selectedRepo } from './state';
-import { hideTip } from './tooltip';
 
 export const probe = h('div', { style: 'display:none' });
 
@@ -130,6 +132,18 @@ export const draw = (): void => {
     const body = paneBody('repo');
     if (body) body.scrollTop = S.restoreScroll;
     if (S.files.type !== 'loading') dispatchQuietly({ type: 'restoreScroll', scroll: undefined });
+  }
+  // A hidden panel has no layout to scroll: the draw after it is shown does.
+  if (S.reveal?.scroll === true && isShown()) {
+    const key = `file:${JSON.stringify([S.selected, S.reveal.file])}`;
+    const row = [...(paneBody('repo')?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(
+      (el) => el.dataset.key === key,
+    );
+    if (row) {
+      row.scrollIntoView({ block: 'center' });
+      // The states that arrive with the files can still move the row.
+      if (S.files.type !== 'loading') dispatchQuietly({ type: 'revealScrolled' });
+    }
   }
   const repos = paneBody('repos');
   if (S.restoreReposScroll !== undefined && repos) {

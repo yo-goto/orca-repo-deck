@@ -23,6 +23,8 @@ import type { Revocation, TrustScope } from './trust';
 declare module 'orca' {
   interface PluginPanelEvents {
     'trust.changed': { paths: readonly string[] };
+    /** A file waits to be taken with `explorer.take`. */
+    'explorer.requested': Record<string, never>;
   }
   interface PluginRequests {
     'repos.list': {
@@ -67,6 +69,14 @@ declare module 'orca' {
     'file.render': {
       input: { repoPath: string; file: string };
       output: OpenOutcome;
+    };
+    /** Asks the panel to point a file out in Explorer. Kept until a panel takes it: one may not be open yet. */
+    'explorer.show': {
+      input: { repoPath: string; file: string };
+      output: Record<string, never>;
+    };
+    'explorer.take': {
+      output: { target?: { repoPath: string; file: string } };
     };
     'file.reveal': {
       input: { repoPath: string; file: string };

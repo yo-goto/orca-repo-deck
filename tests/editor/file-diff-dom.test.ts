@@ -90,3 +90,12 @@ test('file diff view: shows why the lookup failed', async () => {
   await settle();
   assert.match(text(), /boom/);
 });
+
+test('file diff view: the reveal button asks to show the matched file in Explorer', async () => {
+  found = [candidate('one')];
+  replace('reveal');
+  await settle();
+  document.body.querySelector<HTMLButtonElement>('button.explorer')?.click();
+  await settle();
+  assert.deepEqual(requests.at(-1), { name: 'explorer.show', input: { repoPath: '/one', file: 'src/a.ts' } });
+});

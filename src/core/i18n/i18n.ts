@@ -350,6 +350,10 @@ const en = {
   diffHtmlOmitted: 'HTML (not shown)',
   diffOpenFile: 'Open file',
   diffOpenFileGone: 'The file is not in the working tree.',
+  diffShowInExplorer: 'Show in Repo Deck',
+  diffShownInExplorer: 'Sent to Repo Deck. Open its panel if it is hidden.',
+  revealNoRepo: 'Repo Deck does not list {path}',
+  revealNoFile: '{file} is not in the Explorer list',
   fileDiffFinding: 'Looking for the changed file...',
   fileDiffNotFound:
     'No changed file of this workspace has these contents. The file may have no changes or have unsaved edits.',

@@ -1,9 +1,8 @@
 import { tipPosition } from '../core/panel/place';
 
-import { h } from './dom';
-
 // Own tooltip: the native `title` does not appear in Orca's panel. Delegates on any [title].
-export const tip = h('div', { class: 'tip' });
+export const tip = document.createElement('div');
+tip.className = 'tip';
 
 let tipTimer: number | undefined;
 
@@ -33,3 +32,7 @@ document.addEventListener('mouseover', (e) => {
 });
 document.addEventListener('mouseout', hideTip);
 document.addEventListener('pointerdown', hideTip);
+
+/** For the frames that do not have the panel's style. */
+export const TIP_CSS = `
+.tip { display:none; position:fixed; z-index:1000; max-width:260px; padding:4px 8px; border:1px solid var(--diff-line-strong); border-radius:4px; font-size:11px; line-height:1.35; color:var(--orca-foreground); background:var(--orca-background); pointer-events:none }`;

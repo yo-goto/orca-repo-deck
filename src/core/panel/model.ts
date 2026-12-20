@@ -27,10 +27,11 @@ import {
 import { failed, loaded, LOADING, reloading, type Remote } from '../remote';
 import { toggleRepoBookmark, type Bookmarks } from '../repo/bookmarks';
 import { keepSelected, sameFile, type ChangesLayout } from '../repo/changes';
-import { setFolds, type Fold } from '../repo/folds';
+import { ancestorFolds, setFolds, type Fold } from '../repo/folds';
 import { losesSelection } from '../repo/repotree';
 
 import { DEFAULT_SORTS, type ListTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
+import { PANE_KEYS } from './panes';
 import type { PathDisplay } from './pathfit';
 import { TABS, type ListView, type Tab, type ViewSettings } from './prefs';
 import type { RepoSearch } from './repos-pane';
@@ -152,6 +153,8 @@ export type PanelState = {
   readonly paneR: number;
   readonly restoreScroll: number | undefined;
   readonly restoreReposScroll: number | undefined;
+  /** The file of the selected repo pointed out in Explorer; `scroll` until its row has been brought into view. */
+  readonly reveal: { readonly file: string; readonly scroll: boolean } | undefined;
   /** `<details>` sections the user toggled away from their default. */
   readonly closed: ReadonlySet<string>;
   /** Numbers of the latest file, tree and branch loads, and the last number handed out. */
@@ -247,6 +250,7 @@ export const initialState: PanelState = {
   paneR: 0.55,
   restoreScroll: undefined,
   restoreReposScroll: undefined,
+  reveal: undefined,
   closed: new Set(),
   filesLoad: 0,
   treeLoad: 0,
@@ -314,6 +318,8 @@ export type Msg =
   | { readonly type: 'scanFailed'; readonly failure: string }
   | { readonly type: 'repoRead'; readonly repo: RepoStatus }
   | { readonly type: 'select'; readonly path: string | undefined }
+  | { readonly type: 'reveal'; readonly repo: string; readonly file: string }
+  | { readonly type: 'revealScrolled' }
   | { readonly type: 'filesLoading' }
   | { readonly type: 'filesLoaded'; readonly path: string; readonly load: number; readonly value: { readonly files: readonly ChangedFile[]; readonly total: number } }
   | { readonly type: 'filesFailed'; readonly path: string; readonly load: number; readonly failure: string; readonly message: string }
@@ -409,7 +415,26 @@ const resetRepoPane = (s: PanelState, path: string | undefined): PanelState => (
   tree: LOADING,
   hist: undefined,
   grep: { explorer: undefined, bookmarks: undefined },
+  reveal: undefined,
 });
+
+/** Shows Explorer with nothing in the way of the file: its folders open, no filter, the Details pane unfolded. */
+const revealFile = (s: PanelState, repo: string, file: string): PanelState => {
+  const base = s.selected === repo ? s : resetRepoPane(s, repo);
+  const opened = setFolds(base.closed, ancestorFolds(`${repo}:explorer`, file), true);
+  return {
+    ...base,
+    tab: 'explorer',
+    allBookmarks: false,
+    showHidden: base.showHidden || base.hidden.has(repo),
+    closed: withItem(opened, PANE_KEYS.repo, false),
+    query: { ...base.query, explorer: '' },
+    searchMode: { ...base.searchMode, explorer: 'path' },
+    grep: { ...base.grep, explorer: undefined },
+    restoreScroll: undefined,
+    reveal: { file, scroll: true },
+  };
+};
 
 const workspaceState = (s: PanelState, { scroll, reposScroll }: PaneScroll): WorkspaceState => ({
   view: {
@@ -688,6 +713,10 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, repos: s.repos.map((r) => (r.path === msg.repo.path ? msg.repo : r)) };
     case 'select':
       return resetRepoPane(s, msg.path);
+    case 'reveal':
+      return revealFile(s, msg.repo, msg.file);
+    case 'revealScrolled':
+      return s.reveal ? { ...s, reveal: { ...s.reveal, scroll: false } } : s;
     case 'filesLoading':
       return { ...s, files: reloading(s.files), filesLoad: s.lastId + 1, lastId: s.lastId + 1 };
     case 'filesLoaded':
