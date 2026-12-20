@@ -98,7 +98,7 @@ export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }:
   // Content search shows only the files with hits, so a folder button would reach further than what is listed.
   const folderStageBtns = (path: string): HTMLElement[] =>
     hits ? [] : pathStageBtns(repo, path, { cls: 'sum-btn', query });
-  const folderActions = hits ? {} : { stageQuery: query };
+  const folderActions = { bookmarkList: true, ...(hits ? {} : { stageQuery: query }) };
   const openFolders = S.bookmarksChanged || !!query.trim() || hits !== undefined;
   const look = (_: TreeNode<ExplorerFile>, name: string, path: string): DirLook => ({
     open: openFolders,
@@ -110,7 +110,7 @@ export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }:
   const views = hits ? bookmarksWithHits(all, new Set(hits.paths), sort) : refineBookmarks(all, query, sort);
   const row = (f: ExplorerFile, withDir = false): Node[] => {
     const lines = hits?.below(f);
-    const r = explorerRow(repo, f, withDir);
+    const r = explorerRow(repo, f, { withDir, bookmarked: true });
     return lines ? [r, lines] : [r];
   };
   const peers = views.map(shownPath).filter((path) => path !== '');

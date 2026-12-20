@@ -31,9 +31,9 @@ export type StoredPrefs = {
   readonly bookmarks: Bookmarks;
   readonly bookmarksChanged: boolean;
   readonly changesBookmarked: boolean;
-  readonly allBookmarks: boolean;
   readonly sort: Sorts;
   readonly reposR: number;
+  readonly bookmarksR: number;
   readonly paneR: number;
   /** `undefined` until the user drags it: the column then takes its width from the graph. */
   readonly graphLanesW: number | undefined;
@@ -102,9 +102,9 @@ export const parsePrefs = (raw: Readonly<Record<string, unknown>>): StoredPrefs 
     bookmarks: parseBookmarks(raw.bookmarks),
     bookmarksChanged: raw.bookmarksChanged === true,
     changesBookmarked: raw.changesBookmarked === true,
-    allBookmarks: raw.allBookmarks === true,
     sort: parseSorts(raw.sort),
     reposR: share(raw.reposR, 0.4),
+    bookmarksR: share(raw.bookmarksR, 0.3),
     paneR: share(raw.paneR, 0.55),
     graphLanesW: lanesWidth(raw.graphLanesW),
     selected: typeof view.selected === 'string' && view.selected ? view.selected : undefined,

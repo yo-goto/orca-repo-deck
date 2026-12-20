@@ -28,6 +28,12 @@ export const covers = (bookmark: string, path: string): boolean => {
 export const listedBookmarks = (list: readonly string[]): readonly string[] =>
   isRepoFolderBookmarked(list) ? [REPO_FOLDER_BOOKMARK] : list;
 
+type Change = { readonly path: string };
+
+/** The changed files the bookmarks of a repo cover: a file both staged and unstaged counts once. */
+export const bookmarkedChangeCount = (list: readonly string[], changes: readonly Change[]): number =>
+  new Set(changes.filter((c) => list.some((b) => covers(b, c.path))).map((c) => c.path)).size;
+
 /** What a content search under the bookmarks is limited to: nothing when the whole repo is bookmarked. */
 export const searchedPaths = (list: readonly string[] | undefined): readonly string[] | undefined =>
   isRepoFolderBookmarked(list) ? undefined : list;
@@ -46,7 +52,7 @@ export const parseBookmarks = (v: unknown): Bookmarks => {
   );
 };
 
-/** The repos the all bookmarks view lists, in the order of `repos`: not hidden, with a bookmark. */
+/** The repos the Bookmarks pane lists, in the order of `repos`: not hidden, with a bookmark. */
 export const bookmarkedRepos = <T extends { readonly path: string }>(
   repos: readonly T[],
   hidden: ReadonlySet<string>,

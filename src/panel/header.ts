@@ -7,7 +7,7 @@ import { fetchReport, summarize } from '../core/repo/summary';
 
 import { pool } from './async';
 import { type Child, h, iconBtn, statusClass } from './dom';
-import { refresh, refreshManually, toggleAllBookmarks } from './loaders';
+import { refresh, refreshManually } from './loaders';
 import { SKIP_KEYS, dismissSkipped, trustBtn } from './repo-list';
 import { req } from './rpc';
 import { t, S, dispatch, msg, activeRepos, rootName } from './state';
@@ -73,7 +73,6 @@ export const viewHeader = (): Child[] => {
       h(
         'span',
         { class: 'header-actions' },
-        iconBtn({ icon: 'star', title: t('tipAllBookmarks'), onclick: toggleAllBookmarks, active: S.allBookmarks }),
         iconBtn({ icon: 'refresh', title: t('tipRefresh'), onclick: () => void refreshManually() }),
         iconBtn({
           icon: 'download',

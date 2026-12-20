@@ -81,3 +81,9 @@ export const agentRef = (workspacePath: string, path: string): string => {
   if (rel) return PLAIN.test(rel) ? `@${rel}` : `@"${rel}"`;
   return PLAIN.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
 };
+
+/** Whether Explorer has a row for the path: a file, or a folder ending with `/`, which can be empty. */
+export const isListed = (path: string, files: readonly ExplorerFile[], dirs: readonly string[]): boolean =>
+  path.endsWith('/')
+    ? files.some((f) => f.path.startsWith(path)) || dirs.some((d) => d.startsWith(path))
+    : files.some((f) => f.path === path);

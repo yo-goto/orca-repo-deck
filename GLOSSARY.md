@@ -82,9 +82,9 @@ An explicit rule that prevents the plugin from using a repo, its nested repos, o
 The whole view of the plugin in Orca's right sidebar.
 _Avoid_: sidebar, screen
 
-**All bookmarks**:
-The view that stands in for the panes and lists the bookmarks of every repo, under one folder disclosure per repo. The star in the header switches it.
-_Avoid_: global bookmarks
+**Bookmarks pane**:
+The pane between the Repositories pane and the Repo pane. It lists the bookmarks of every repo, under one folder disclosure per repo, and its header counts them and their changed files.
+_Avoid_: global bookmarks, all bookmarks
 
 **Header**:
 The fixed top of the panel: root name, repo total, summary chips, panel-wide actions and notices.

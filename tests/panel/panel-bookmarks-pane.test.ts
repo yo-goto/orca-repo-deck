@@ -21,7 +21,7 @@ const filesOf = (input: unknown): readonly ChangedFile[] => {
 
 let panel: MountedPanel;
 beforeAll(async () => {
-  panel = await mountPanel(Window, 'all-bookmarks', {
+  panel = await mountPanel(Window, 'bookmarks-pane', {
     'repo.files': (input) => ({ files: filesOf(input), total: filesOf(input).length }),
     'repo.tree': (input) => {
       if (infraFails && (input as Input).path === `${ROOT}/infra`) throw new Error('boom');
@@ -42,9 +42,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   infraFails = false;
   panel.document.dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape' }));
-  if (view() !== null) await toggle();
+  if (!open()) await toggle();
   await panel.pick('api');
-  await toggle();
   await filter('');
   if (contentsOn()) await contentsToggle();
   panel.calls.length = 0;
@@ -54,10 +53,13 @@ afterAll(() => panel.close());
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
-const view = (): Element | null => panel.document.querySelector('.all-bookmarks');
-const toggle = () => panel.click(panel.document.querySelector('.header button[aria-label="Bookmarks of all repos"]'));
+const view = (): Element => panel.document.querySelector('.pane-bookmarks')!;
+const toggle = () => panel.click(view().querySelector('.pane-toggle'));
+const open = (): boolean => view().querySelector('.pane-toggle')?.getAttribute('aria-expanded') === 'true';
 const title = (d: Element): string => d.querySelector(':scope > summary .stitle')?.textContent ?? '';
-const headings = (): Element[] => [...panel.document.querySelectorAll('.all-bookmarks-body > .list > details')];
+const headings = (): Element[] => [
+  ...panel.document.querySelectorAll('.pane-bookmarks > .pane-body > .list > details'),
+];
 const heading = (name: string): Element => headings().find((d) => title(d) === name)!;
 const row = (repo: string, name: string): Element =>
   [...heading(repo).querySelectorAll('.row')].find((r) => r.querySelector('.fname')?.textContent === name)!;
@@ -70,35 +72,70 @@ const rightClick = async (el: Element): Promise<void> => {
   el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }));
   await settle();
 };
-const filter = (text: string) => panel.type(panel.document.querySelector('#q-all-bookmarks'), text);
+const filter = (text: string) => panel.type(panel.document.querySelector('#q-bookmarks-pane'), text);
 
-test('all bookmarks: one heading for each repo with a bookmark, in the order of the repo list', () => {
+test('bookmarks pane: one heading for each repo with a bookmark, in the order of the repo list', () => {
   assert.deepEqual(headings().map(title), ['api', 'web', 'docs', 'infra']);
-  assert.equal(panel.document.querySelector('.pane'), null);
 });
 
-test('all bookmarks: the star brings the panes back, and the choice is stored', async () => {
-  assert.equal(panel.storage.get('allBookmarks'), true);
+test('bookmarks pane: sits between the repositories and the details', () => {
+  const panes = [...panel.document.querySelectorAll<HTMLElement>('.pane')].map((p) => p.dataset.pane);
+  assert.deepEqual(panes, ['repos', 'bookmarks', 'repo']);
+  assert.equal(panel.document.querySelector('.header button[aria-label="Bookmarks of all repos"]'), null);
+});
+
+test('bookmarks pane: the header counts the bookmarks and their changes, also while collapsed', async () => {
+  const head = () => view().querySelector('.pane-head')!;
+  const counts = () => [head().querySelector('.cnt')?.textContent, head().querySelector('.pane-changed')?.textContent];
+  assert.deepEqual(counts(), ['6', '1 changed']);
   await toggle();
-  assert.equal(view(), null);
-  assert.equal(panel.document.querySelectorAll('.pane').length, 2);
-  assert.equal(panel.storage.get('allBookmarks'), false);
+  assert.equal(view().querySelector('.pane-body') === null, true);
+  assert.deepEqual(counts(), ['6', '1 changed']);
 });
 
-test('all bookmarks: a row opens the file of its own repo, not of the selected one', async () => {
+test('bookmarks pane: collapsing it is saved', async () => {
+  await toggle();
+  await new Promise((r) => setTimeout(r, 300));
+  const { closed } = panel.storage.get('view') as { closed: string[] };
+  assert.ok(closed.includes('pane:bookmarks'));
+});
+
+test('bookmarks pane: a repo bookmarked for the first time is read and listed', async () => {
+  await panel.pick('ui');
+  await panel.click(panel.document.querySelector('.pane-repo button.tab[aria-label="Explorer"]'));
+  panel.calls.length = 0;
+  await panel.click(button(panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder'));
+  assert.ok(headings().map(title).includes('packages/ui'));
+  assert.ok(panel.requests('repo.tree').some((r) => (r as Input).path.endsWith('/packages/ui')));
+  assert.equal(heading('packages/ui').querySelector('.row .fname') === null, false);
+  await panel.click(button(panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder'));
+});
+
+test('bookmarks pane: focus stays on the row of the pane it was on', async () => {
+  const focused = (): string | undefined =>
+    (panel.document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.pane')?.dataset.pane;
+  await panel.click(panel.document.querySelector('.pane-repo button.tab[aria-label="Bookmarks"]'));
+  // The pane comes first in the document: a lookup by key alone would move the focus up to it.
+  const own = [...panel.document.querySelectorAll<HTMLElement>('.pane-repo .row')].find(
+    (r) => r.querySelector('.fname')?.textContent === 'README.md',
+  )!;
+  own.focus();
+  await panel.click(panel.document.querySelector('.header button[aria-label="Refresh all repos"]'));
+  assert.equal(focused(), 'repo');
+});
+
+test('bookmarks pane: a row opens the file of its own repo, not of the selected one', async () => {
   await panel.click(row('web', 'package.json'));
   assert.deepEqual(panel.requests('file.open'), [{ repoPath: `${ROOT}/web`, file: 'package.json' }]);
 });
 
-test('all bookmarks: stage takes the changes of the repo of the row and reads that repo again', async () => {
+test('bookmarks pane: stage takes the changes of the repo of the row and reads that repo again', async () => {
   await panel.click(button(row('infra', 'README.md'), 'Stage (git add)'));
   assert.deepEqual(panel.requests('file.stage'), [{ path: `${ROOT}/infra`, files: ['README.md'], op: 'stage' }]);
   assert.deepEqual(panel.requests('repo.tree'), [{ path: `${ROOT}/infra` }]);
 });
 
-test('all bookmarks: a repo that cannot be read says so under its heading, the others stay', async () => {
-  await toggle();
-  await toggle();
+test('bookmarks pane: a repo that cannot be read says so under its heading, the others stay', async () => {
   infraFails = true;
   await panel.click(panel.document.querySelector('.header button[aria-label="Refresh all repos"]'));
   assert.notEqual(row('web', 'package.json'), undefined);
@@ -106,74 +143,63 @@ test('all bookmarks: a repo that cannot be read says so under its heading, the o
   assert.notEqual(row('infra', 'README.md'), undefined, 'a failed reload keeps the rows');
 });
 
-test('all bookmarks: the path filter leaves only the repos with a match', async () => {
+test('bookmarks pane: the path filter leaves only the repos with a match', async () => {
   await filter('package');
   assert.deepEqual(headings().map(title), ['web']);
   await filter('nothing-like-this');
   assert.equal(headings().length, 0);
-  assert.equal(panel.document.querySelector('.all-bookmarks-body')?.textContent, 'No files match "nothing-like-this"');
+  assert.equal(
+    panel.document.querySelector('.pane-bookmarks > .pane-body')?.textContent,
+    'No files match "nothing-like-this"',
+  );
   await filter('');
 });
 
-test('all bookmarks: Only with changes drops the clean bookmarks', async () => {
-  const onlyChanged = () => panel.click(button(view()!, 'Only with changes'));
+test('bookmarks pane: Only with changes drops the clean bookmarks', async () => {
+  const onlyChanged = () => panel.click(button(view(), 'Only with changes'));
   await onlyChanged();
   // web's file is clean and goes; a clean folder bookmark stays, as in the tab
   assert.deepEqual(headings().map(title), ['api', 'docs', 'infra']);
   await onlyChanged();
 });
 
-test('all bookmarks: the button of a heading opens the whole Changes tab of that repo', async () => {
+test('bookmarks pane: the button of a heading opens the whole Changes tab of that repo', async () => {
   // A query left in the Changes tab would hide part of the repo
-  await toggle();
   await panel.pick('infra'); // the one repo with changes, so it has a search box
   await panel.click(panel.document.querySelector('.pane-repo button.tab[aria-label="Changes"]'));
   await panel.type(panel.document.querySelector('#q-changes'), 'leftover');
-  await toggle();
+  await panel.pick('api');
   await panel.click(button(heading('infra'), 'Show the changes of this repo'));
-  assert.equal(view(), null);
+  assert.equal(open(), true);
   assert.equal(selected(), 'infra');
   assert.equal(tabOn(), 'Changes');
   assert.equal(panel.document.querySelector<HTMLInputElement>('#q-changes')?.value, '');
 });
 
-test('all bookmarks: Show in Changes selects the repo of the row and filters to its path', async () => {
+test('bookmarks pane: Show in Changes selects the repo of the row and filters to its path', async () => {
   await rightClick(row('infra', 'README.md'));
   const item = [...panel.document.querySelectorAll('.menu-item')].find((b) => b.textContent === 'Show in Changes');
   await panel.click(item ?? null);
-  assert.equal(view(), null);
   assert.equal(selected(), 'infra');
   assert.equal(tabOn(), 'Changes');
   assert.equal(panel.document.querySelector<HTMLInputElement>('#q-changes')?.value, 'README.md');
 });
 
-test('all bookmarks: the panes come back where they were scrolled, and the saved scroll is kept', async () => {
-  await toggle();
-  const body = () => panel.document.querySelector<HTMLElement>('.pane-repo > .pane-body')!;
-  body().scrollTop = 40;
-  await toggle();
-  panel.document.querySelector('#app')!.dispatchEvent(new panel.document.defaultView!.Event('scroll'));
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal((panel.storage.get('view') as { scroll: number }).scroll, 40);
-  await toggle();
-  assert.equal(body().scrollTop, 40);
-});
-
-const contentsButton = (): Element | null => button(view()!, 'Search the contents of the files');
+const contentsButton = (): Element | null => button(view(), 'Search the contents of the files');
 const contentsOn = (): boolean => contentsButton()?.getAttribute('aria-pressed') === 'true';
 const contentsToggle = () => panel.click(contentsButton());
 const enter = async (): Promise<void> => {
   const KeyboardEvent = panel.document.defaultView!.KeyboardEvent;
   panel.document
-    .querySelector('#q-all-bookmarks')!
+    .querySelector('#q-bookmarks-pane')!
     .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await settle();
 };
 const fileNames = (repo: string): string[] =>
   [...heading(repo).querySelectorAll('.row .fname')].map((e) => e.textContent ?? '');
 
-test('all bookmarks: the sort order reorders the rows of each repo and is the one of the tab', async () => {
-  const sort = () => view()!.querySelector('select[aria-label="Sort by"]');
+test('bookmarks pane: the sort order reorders the rows of each repo and is the one of the tab', async () => {
+  const sort = () => view().querySelector('select[aria-label="Sort by"]');
   const bookmarks = (): string[] =>
     [...heading('api').querySelectorAll(':scope .list > *')].map((e) =>
       e.matches('details') ? title(e) : (e.querySelector('.fname')?.textContent ?? ''),
@@ -186,7 +212,7 @@ test('all bookmarks: the sort order reorders the rows of each repo and is the on
   await panel.choose(sort(), 'path');
 });
 
-test('all bookmarks: Enter searches the contents under the bookmarks of every repo', async () => {
+test('bookmarks pane: Enter searches the contents under the bookmarks of every repo', async () => {
   await contentsToggle();
   await filter('token');
   assert.deepEqual(panel.requests('repo.grep'), [], 'typing alone does not search');
@@ -207,17 +233,16 @@ test('all bookmarks: Enter searches the contents under the bookmarks of every re
   assert.equal(heading('docs').querySelector('.notice.err')?.textContent, 'Content search failed: grep broke');
 });
 
-test('all bookmarks: the search of the view leaves the Bookmarks tab alone', async () => {
+test('bookmarks pane: the search of the view leaves the Bookmarks tab alone', async () => {
   await contentsToggle();
   await filter('token');
   await enter();
-  await toggle();
   await panel.click(panel.document.querySelector('.pane-repo button.tab[aria-label="Bookmarks"]'));
   assert.equal(panel.document.querySelector<HTMLInputElement>('#q-bookmarks')?.value, '');
 });
 
 // Last: it changes the stored bookmarks
-test('all bookmarks: removing the last bookmark of a repo drops its heading', async () => {
+test('bookmarks pane: removing the last bookmark of a repo drops its heading', async () => {
   await panel.click(button(heading('docs').querySelector('.tree details.dir > summary')!, 'Remove the bookmark'));
   assert.deepEqual(headings().map(title), ['api', 'web', 'infra']);
   assert.equal((panel.storage.get('bookmarks') as Record<string, unknown>)[DOCS], undefined);
