@@ -78,7 +78,7 @@ test('parsePrefs: ignores values of the wrong shape', () => {
 
 test('parseViewSettings: unknown values fall back to the defaults', () => {
   assert.deepEqual(parseViewSettings({}), {
-    prEnabled: true,
+    prEnabled: false,
     changesLayout: 'vscode',
     clickOpens: false,
     rendersHtml: false,
@@ -88,7 +88,7 @@ test('parseViewSettings: unknown values fall back to the defaults', () => {
   assert.deepEqual(
     parseViewSettings({ changesLayout: 'split', changesClick: 'open', htmlClick: 'render', fileIcons: 'material' }),
     {
-      prEnabled: true,
+      prEnabled: false,
       changesLayout: 'split',
       clickOpens: true,
       rendersHtml: true,
@@ -118,6 +118,9 @@ test('the display of bookmark paths is one of the three offered, the front cut o
   assert.equal(parseViewSettings({ bookmarkPathDisplay: 'end' }).bookmarkPathDisplay, 'start');
 });
 
-test('parseViewSettings: PR support can be turned off', () => {
-  assert.equal(parseViewSettings({ pullRequests: 'off' }).prEnabled, false);
+test('parseViewSettings: PR support is on only when turned on', () => {
+  assert.equal(parseViewSettings({ pullRequests: 'on' }).prEnabled, true);
+  for (const value of [undefined, 'off', 'yes', true]) {
+    assert.equal(parseViewSettings({ pullRequests: value }).prEnabled, false);
+  }
 });

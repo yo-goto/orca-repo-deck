@@ -37,6 +37,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | workspace-state-parse-total | core/prefs-properties.test.ts |
 | tab-order-move-preserves-others | core/tab-order-properties.test.ts |
 | tab-drop-marker-matches-move | core/tab-order-properties.test.ts |
+| tab-visible-only-pr-hidden | core/tab-order-properties.test.ts |
 | revocation-empty-list-explained-any-order | core/revocation-properties.test.ts |
 | revocation-subtree-covers-descendants-only | core/revocation-properties.test.ts |
 | revocation-worktree-does-not-propagate | core/revocation-properties.test.ts |
@@ -128,6 +129,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | pr-outcome-ok-only-when-gh-ran | core/pr-properties.test.ts |
 | pr-draft-preserves-terminal-state | core/pr-properties.test.ts |
 | pr-load-visible-only | core/selection-properties.test.ts |
+| pr-tab-hidden-never-shown | core/model-properties.test.ts |
 | pr-diff-file-isolation | core/pr-properties.test.ts |
 | pr-unpushed-count-roundtrip | core/pr-properties.test.ts |
 | pr-file-pages-order | core/pr-properties.test.ts |

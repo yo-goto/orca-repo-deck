@@ -233,7 +233,7 @@ export const initialState: PanelState = {
   changesLayout: 'vscode',
   clickOpens: false,
   rendersHtml: false,
-  prEnabled: true,
+  prEnabled: false,
   fileIcons: false,
   bookmarkPathDisplay: 'start',
   commitMsg: new Map(),
@@ -650,7 +650,7 @@ const repoGrepAnswer = (
   return g?.load === load ? { ...s, repoGreps: { ...s.repoGreps, [path]: change(g) } } : s;
 };
 
-export const update = (s: PanelState, msg: Msg): PanelState => {
+const reduce = (s: PanelState, msg: Msg): PanelState => {
   switch (msg.type) {
     case 'start':
       return { ...s, ...msg.values };
@@ -896,3 +896,9 @@ export const knownBranches = (s: PanelState): readonly Branch[] =>
 export const activeRepos = (s: PanelState): readonly RepoStatus[] => s.repos.filter((r) => !s.hidden.has(r.path));
 
 export const selectedRepo = (s: PanelState): RepoStatus | undefined => s.repos.find((r) => r.path === s.selected);
+
+// The saved tab and the setting arrive separately: a hidden tab is never the shown one, whichever came last.
+export const update = (s: PanelState, msg: Msg): PanelState => {
+  const next = reduce(s, msg);
+  return next.tab === 'pr' && !next.prEnabled ? { ...next, tab: 'changes' } : next;
+};

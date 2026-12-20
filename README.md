@@ -49,7 +49,7 @@ graph).
 - **Changes and commits**: stage, unstage and discard, commit, and undo the last commit.
 - **Diffs**: side by side or in one column, in an editor tab, also beside the source you are editing.
 - **History and branches**: commit graph, file history, and a branch switch that is never forced.
-- **Pull request**: the description, checks, commits and files of the current branch's GitHub pull request.
+- **Pull request** (off by default): the description, checks, commits and files of the current branch's GitHub pull request.
 - **Files**: explorer and bookmarks, search by path or contents, and sending a file to an agent.
 
 [Features and settings](docs/features.md) describes each of them.
@@ -59,7 +59,8 @@ graph).
 - Orca `>= 1.4.291`
 - `git` >= 2.36 on `PATH` (`git worktree list -z`, `rev-parse --path-format`, `config --show-scope`)
 - Optional, for the **Pull request** tab only: [GitHub CLI](https://cli.github.com) (`gh`), logged in with
-  `gh auth login`
+  `gh auth login`. The tab is hidden until you set **Pull requests** to **On** in the plugin
+  [settings](docs/features.md#settings).
 
 ## Install
 
@@ -92,7 +93,7 @@ Reading is all the panel does on its own, apart from temporary diff files (see
 **Stage**, **Unstage**, **Discard**, **Commit**, **Undo Commit**, **New File**, **New Folder** and
 **Delete**.
 
-The **Pull request** tab reads GitHub with your `gh` login. The only thing it writes there is the
+The **Pull request** tab is off by default. Once turned on, it reads GitHub with your `gh` login. The only thing it writes there is the
 **Viewed** mark of a file, when you click it (see [GitHub access](docs/security.md#github-access)).
 
 - The plugin runs as a `trusted-worker`, with your user's access.

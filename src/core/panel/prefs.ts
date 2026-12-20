@@ -59,6 +59,10 @@ export const parseTabOrder = (raw: unknown): readonly Tab[] => {
   return [...new Set([...known, ...TABS])];
 };
 
+/** The tabs to show: the PR tab only while PR support is on. */
+export const visibleTabs = (order: readonly Tab[], prEnabled: boolean): readonly Tab[] =>
+  prEnabled ? order : order.filter((tab) => tab !== 'pr');
+
 export const tabDropSide = (order: readonly Tab[], tab: Tab, target: Tab): 'before' | 'after' | undefined => {
   const from = order.indexOf(tab);
   const to = order.indexOf(target);
@@ -103,7 +107,7 @@ export const parsePrefs = (raw: Readonly<Record<string, unknown>>): StoredPrefs 
 
 export const parseViewSettings = (raw: Readonly<Record<string, unknown>>): ViewSettings => {
   return {
-    prEnabled: raw.pullRequests !== 'off',
+    prEnabled: raw.pullRequests === 'on',
     changesLayout: raw.changesLayout === 'split' ? 'split' : 'vscode',
     clickOpens: raw.changesClick === 'open',
     rendersHtml: raw.htmlClick === 'render',
