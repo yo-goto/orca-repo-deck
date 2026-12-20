@@ -103,6 +103,9 @@ const RISKY: readonly RegExp[] = [
   /^core\.(sshcommand|gitproxy|askpass|worktree|alternaterefscommand)$/,
   /^credential\.(.*\.)?helper$/s,
   /^gpg\.(.*\.)?program$/s,
+  /^gpg\.ssh\.defaultkeycommand$/,
+  /^lfs\.extension\..*\.(clean|smudge)$/s,
+  /^lfs\.customtransfer\..*\.path$/s,
   /^diff\.external$/,
   /^diff\..*\.(command|textconv)$/s,
   /^merge\..*\.driver$/s,
@@ -120,6 +123,24 @@ const risky = ({ scope, key, value }: ConfigEntry): boolean => {
 
 export const riskyConfigKeys = (entries: readonly ConfigEntry[]): readonly string[] => {
   return [...new Set(entries.filter(risky).map((e) => e.key))].sort();
+};
+
+// git itself writes `core.worktree` into the config of a submodule, so that one value is not a risk.
+export const riskySubmoduleKeys = (
+  entries: readonly ConfigEntry[],
+  isOwnWorktree: (value: string) => boolean,
+): readonly string[] =>
+  riskyConfigKeys(
+    entries.filter(({ key, value }) => key !== 'core.worktree' || value === undefined || !isOwnWorktree(value)),
+  );
+
+const FALSE_RE = /^(false|no|off|0|)$/i;
+
+/** Whether `submodule.recurse` makes switch and restore enter submodules. A key without a value means true. */
+export const recursesSubmodules = (entries: readonly ConfigEntry[]): boolean => {
+  // The `-c` values are the plugin's own: a write runs without them.
+  const set = entries.filter(({ scope, key }) => scope !== 'command' && key === 'submodule.recurse').at(-1);
+  return set !== undefined && (set.value === undefined || !FALSE_RE.test(set.value));
 };
 
 export const isRepoDir = (dir: TrustedDir, entries: readonly ConfigEntry[]): dir is RepoDir =>
