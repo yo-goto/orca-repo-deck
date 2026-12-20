@@ -26,7 +26,7 @@ const ALLOWED: Record<string, string[]> = {
   core: ['core', 'type:protocol'],
   protocol: ['protocol'],
   dom: ['dom', 'core', 'vendor', 'type:protocol'],
-  worker: ['worker', 'core', 'protocol', 'node', 'orca'],
+  worker: ['worker', 'core', 'protocol', 'vendor', 'node', 'orca'],
   panel: ['panel', 'core', 'dom', 'protocol', 'vendor', 'orca'],
   editor: ['editor', 'core', 'dom', 'protocol', 'vendor', 'orca'],
 };

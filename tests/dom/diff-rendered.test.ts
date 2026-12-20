@@ -2,6 +2,8 @@ import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
+import type { DiffImages } from '../../src/protocol/protocol';
+
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
 for (const k of Object.getOwnPropertyNames(win)) {
@@ -154,4 +156,51 @@ test('rendered diff: shows the alt text of an HTML image', () => {
   rendered(['+<img src="https://example.com/a.png" alt="alone">', '+', '+in <img src="b.png" alt="line"> text']);
   assert.equal(root.querySelector('img') === null, true);
   assert.deepEqual(texts(sides('after')), ['alone', 'in line text']);
+});
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+const OLD = 'data:image/png;base64,iVBORw0KGgoB';
+
+const withImages = (lines: readonly string[], images: DiffImages): void => {
+  renderWithPierre(root, { title: 'unstaged', file: 'doc.md', diff: diffOf(lines), layout: 'split', images });
+  button('Rendered')?.click();
+};
+const srcs = (side: 'before' | 'after') => sides(side).map((b) => b.querySelector('img')?.getAttribute('src') ?? '');
+
+test('rendered diff: shows the images of the repository in each version', () => {
+  withImages([' ![md](a.png)', ' ', ' <img src="a.png" alt="html" width="40" onerror="alert(1)">', '-x', '+y'], {
+    data: { old: OLD, new: PNG },
+    before: { 'a.png': 'old' },
+    after: { 'a.png': 'new' },
+  });
+  assert.deepEqual(srcs('before').slice(0, 2), [OLD, OLD]);
+  assert.deepEqual(srcs('after').slice(0, 2), [PNG, PNG]);
+  const html = sides('after')[1]?.querySelector('img');
+  assert.equal(html?.getAttribute('width'), '40');
+  assert.equal(html?.hasAttribute('onerror'), false);
+});
+
+test('rendered diff: marks a block whose image alone was replaced', () => {
+  const same = ['p1', 'p2', 'p3'].flatMap((p) => [` ${p}`, ' ']);
+  const lines = [' ![a](a.png)', ' ', ...same, ' ![b](b.png)', ' ', ...same, '-old', '+new'];
+  withImages(lines, {
+    data: { one: OLD, two: PNG },
+    before: { 'a.png': 'one', 'b.png': 'one' },
+    after: { 'a.png': 'two', 'b.png': 'one' },
+  });
+  const rows = [...root.querySelectorAll('.md-row')];
+  assert.equal(rows[0]?.getAttribute('data-change'), 'changed');
+  assert.equal(rows[0]?.querySelector('.after img')?.getAttribute('src'), PNG);
+  // The untouched one stays folded.
+  assert.equal(root.querySelector('img[alt="b"]') === null, true);
+});
+
+test('rendered diff: never loads a remote image', () => {
+  withImages(['+![remote](https://example.com/c.png)', '+', '+<img src="//example.com/d.png" alt="proto">'], {
+    data: { x: 'https://example.com/c.png' },
+    before: {},
+    after: { 'https://example.com/c.png': 'x' },
+  });
+  assert.equal(root.querySelector('img') === null, true);
+  assert.deepEqual(texts(sides('after')), ['remote', 'proto']);
 });

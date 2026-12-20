@@ -9,6 +9,8 @@ export type DiffPayload = {
   readonly missing?: boolean;
   /** The worker cut the diff at the limit (400 KB): the user must be told. */
   readonly truncated?: boolean;
+  /** Of a markdown file, for the rendered diff. */
+  readonly images?: DiffImages;
   readonly layout?: DiffLayout;
   readonly splitMinWidth?: number;
 };
@@ -29,6 +31,8 @@ export const parsePayload = (text: string): DiffPayload | undefined => {
     return undefined;
   }
 };
+import type { DiffImages } from '../../protocol/protocol';
+
 import { isRecord } from '../unknown';
 
 export type DiffMode = 'split' | 'unified';

@@ -1,6 +1,9 @@
+import type { DiffImages } from '../protocol/protocol';
+
 // The two versions of a markdown file rendered block by block, side by side or one above the other.
 import { diffSides, foldRows, pairBlocks, type BlockRow } from '../core/diff/blocks';
 import type { Row } from '../core/diff/diff';
+import { versionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
 import { markdownBlocks, type MarkdownBlock } from './markdown';
@@ -24,6 +27,7 @@ export const RENDERED_CSS = `
 .md-block th, .md-block td { border:1px solid var(--diff-line-strong); padding:2px 8px; white-space:normal }
 .md-block blockquote { margin-left:0; padding-left:10px; border-left:2px solid var(--diff-line-strong) }
 .md-block svg { display:block }
+.md-block img { max-width:100%; height:auto; vertical-align:middle }
 .md-block a { text-decoration:underline }
 .md-alt, .md-omitted { opacity:.7; font-style:italic }
 .md-fold, .md-all { font:inherit; font-size:11px; color:inherit; cursor:pointer; border:0; opacity:.7; background:var(--diff-fold-bg) }
@@ -60,11 +64,14 @@ const button = (cls: string, text: string): HTMLButtonElement => {
   return el;
 };
 
-export const renderedDiff = (lines: readonly Row[]): HTMLElement => {
+export const renderedDiff = (lines: readonly Row[], images?: DiffImages): HTMLElement => {
   const sides = diffSides(lines);
   const has = { before: sides.before !== undefined, after: sides.after !== undefined };
   const rows = pairBlocks(
-    { before: markdownBlocks(sides.before ?? ''), after: markdownBlocks(sides.after ?? '') },
+    {
+      before: markdownBlocks(sides.before ?? '', (src) => versionImage(images, 'before', src)),
+      after: markdownBlocks(sides.after ?? '', (src) => versionImage(images, 'after', src)),
+    },
     lines,
   );
   const doc = document.createElement('div');

@@ -1,8 +1,10 @@
 import { frontmatterLength, type Block } from '../core/diff/blocks';
+import { imageSources, type VersionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
 // The blocks of a markdown document and the DOM of each one. The document is untrusted: of its HTML only
-// tables and image alt texts are shown, nothing is loaded from it and nothing in it can be clicked.
+// tables and images are shown, nothing is loaded from it and nothing in it can be clicked. An image is
+// drawn only from the data the worker read from the repository; any other one is its alt text.
 import { MarkdownIt, renderDiagram } from '../../vendor/markdown.js';
 
 export type MarkdownBlock = Block & {
@@ -28,17 +30,51 @@ const DROPPED_WHOLE = new Set([
   'textarea',
 ]);
 
-const altText = (text: string): HTMLSpanElement => {
+/** How the document's version of the repository shows an image `src`. */
+export type ImageLookup = (src: string) => VersionImage | undefined;
+
+type ImageText = { readonly src: string; readonly alt: string };
+
+/** An image as its alt text, keeping what `drawImages` needs to put the picture there. */
+const imageText = ({ src, alt }: ImageText): HTMLSpanElement => {
   const span = document.createElement('span');
   span.className = 'md-alt';
-  span.textContent = text;
+  span.dataset['src'] = src;
+  span.textContent = alt;
   return span;
+};
+
+const SIZES = ['width', 'height'] as const;
+
+const htmlImage = (node: Element): HTMLSpanElement => {
+  const src = node.getAttribute('src') ?? '';
+  const span = imageText({ src, alt: node.getAttribute('alt') ?? src });
+  for (const name of SIZES) {
+    const value = node.getAttribute(name) ?? '';
+    if (/^\d+%?$/.test(value)) span.dataset[name] = value;
+  }
+  return span;
+};
+
+const drawImages = (content: DocumentFragment, image: ImageLookup): void => {
+  for (const span of content.querySelectorAll<HTMLElement>('.md-alt[data-src]')) {
+    const url = image(span.dataset['src'] ?? '')?.url;
+    if (url === undefined) continue;
+    const img = document.createElement('img');
+    img.setAttribute('src', url);
+    img.setAttribute('alt', span.textContent);
+    for (const name of SIZES) {
+      const value = span.dataset[name];
+      if (value !== undefined) img.setAttribute(name, value);
+    }
+    span.replaceWith(img);
+  }
 };
 
 const rebuilt = (node: Node): readonly Node[] => {
   if (node.nodeType === Node.TEXT_NODE) return [document.createTextNode(node.textContent ?? '')];
   if (!(node instanceof Element) || DROPPED_WHOLE.has(node.localName)) return [];
-  if (node.localName === 'img') return [altText(node.getAttribute('alt') ?? node.getAttribute('src') ?? '')];
+  if (node.localName === 'img') return [htmlImage(node)];
   const children = Array.from(node.childNodes).flatMap(rebuilt);
   if (!TABLE_TAGS.has(node.localName)) return children;
   const el = document.createElement(node.localName);
@@ -67,8 +103,10 @@ rules['html_block'] = (tokens, i) => {
     : `<p class="md-omitted">${escaped(t('diffHtmlOmitted'))}</p>`;
 };
 rules['html_inline'] = (tokens, i) => shownHtml(tokens[i]?.content ?? '').querySelector('.md-alt')?.outerHTML ?? '';
-rules['image'] = (tokens, i) =>
-  `<span class="md-alt">${escaped(md.renderer.renderInlineAsText(tokens[i]?.children ?? [], md.options, {}))}</span>`;
+rules['image'] = (tokens, i) => {
+  const src = String(tokens[i]?.attrGet('src') ?? '');
+  return imageText({ src, alt: md.renderer.renderInlineAsText(tokens[i]?.children ?? [], md.options, {}) }).outerHTML;
+};
 // A link without a target: following one would navigate the editor's frame away.
 rules['link_open'] = () => '<a>';
 
@@ -107,15 +145,16 @@ const diagram = (source: string): Node => {
 };
 
 /** The rendered markdown, its mermaid fences drawn (also the ones nested in a list or a quote). */
-const html = (markup: string): DocumentFragment => {
+const html = (markup: string, image: ImageLookup): DocumentFragment => {
   const template = document.createElement('template');
   template.innerHTML = markup;
+  drawImages(template.content, image);
   for (const fence of template.content.querySelectorAll('pre > code.language-mermaid'))
     fence.parentElement?.replaceWith(diagram(fence.textContent));
   return template.content;
 };
 
-export const markdownBlocks = (text: string): readonly MarkdownBlock[] => {
+export const markdownBlocks = (text: string, image: ImageLookup): readonly MarkdownBlock[] => {
   const lines = text.split('\n');
   const skip = frontmatterLength(lines);
   const env = {};
@@ -130,8 +169,11 @@ export const markdownBlocks = (text: string): readonly MarkdownBlock[] => {
       .slice(skip + from, skip + to)
       .join('\n')
       .trimEnd();
-    const draw = () => html(md.renderer.render(own, md.options, env));
-    return [{ line: skip + from + 1, kind: first.type.replace(/_open$/, ''), source, draw }];
+    const draw = () => html(md.renderer.render(own, md.options, env), image);
+    const images = imageSources(own)
+      .map((src) => image(src)?.id ?? '')
+      .join(' ');
+    return [{ line: skip + from + 1, kind: first.type.replace(/_open$/, ''), source, images, draw }];
   });
   if (skip === 0) return blocks;
   const source = lines.slice(0, skip).join('\n');

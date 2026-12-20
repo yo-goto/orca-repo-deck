@@ -224,3 +224,13 @@ export type GrepResult = {
   readonly files: readonly HitFile[];
   readonly truncated: boolean;
 };
+
+/**
+ * The repository images a markdown diff shows: `before` and `after` map each `src` written in that version to
+ * the object id of the file, and `data` maps an id to its `data:` URL unless the image is over the size limits.
+ */
+export type DiffImages = {
+  readonly data: Readonly<Record<string, string>>;
+  readonly before: Readonly<Record<string, string>>;
+  readonly after: Readonly<Record<string, string>>;
+};

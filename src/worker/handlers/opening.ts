@@ -3,14 +3,16 @@ import { dirname, join } from 'node:path';
 
 import type { OpenOutcome, WriteOutcome } from '../../protocol/protocol';
 
+import { commitVersions, diffVersions } from '../../core/git/args';
 import { t } from '../../core/i18n/i18n';
 import { agentRef } from '../../core/repo/explorer';
 import { newEntryPath } from '../../core/repo/newentry';
 import { isHtml } from '../../core/repo/render';
 import { errorMessage } from '../../core/unknown';
 
-import { assertRel, commitDiffArgs, diffArgs } from '../args';
+import { assertHash, assertRel, commitDiffArgs, diffArgs } from '../args';
 import { cappedDiff } from '../git';
+import { diffImages } from '../images';
 import { fsIO, io, operationOptions } from '../operations';
 import { nativeDiff, renderedTab } from '../orca-cli';
 import { assertInside } from '../paths';
@@ -122,13 +124,20 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
       const ws = await findWorkspace(orca, path);
       if (!ws) return { opened: false, reason: 'no-workspace' };
       if (hash !== undefined && hash !== '') {
-        const { diff, truncated } = await cappedDiff(repo, commitDiffArgs(hash, file, origFile));
-        return showPreview(orca, { path: repo, m: ws, payload: { title: hash.slice(0, 10), file, diff, truncated } });
+        const capped = await cappedDiff(repo, commitDiffArgs(hash, file, origFile));
+        const versions = commitVersions(assertHash(hash));
+        const images = await diffImages(repo, { file, origFile, ...capped, versions });
+        return showPreview(orca, {
+          path: repo,
+          m: ws,
+          payload: { title: hash.slice(0, 10), file, ...capped, ...images },
+        });
       }
       if (engine === 'native' && (await nativeDiff(path, file, changeGroup)) === 'ok') return { opened: true };
       if (changeGroup === 'untracked') await assertInside(path, file);
-      const { diff, truncated } = await cappedDiff(repo, diffArgs(file, changeGroup));
-      return showPreview(orca, { path: repo, m: ws, payload: { title: changeGroup, file, diff, truncated } });
+      const capped = await cappedDiff(repo, diffArgs(file, changeGroup));
+      const images = await diffImages(repo, { file, ...capped, versions: diffVersions(changeGroup) });
+      return showPreview(orca, { path: repo, m: ws, payload: { title: changeGroup, file, ...capped, ...images } });
     },
   );
 
