@@ -123,7 +123,7 @@ A message block that reports a result or a problem.
 _Avoid_: note, banner, alert
 
 **Rendered diff**:
-The view of a markdown diff that shows both versions rendered, block by block, instead of their lines. Switched to with the Text / Rendered buttons.
+The view of a diff that shows both versions rendered instead of their lines: a markdown file block by block, an image file as two pictures. Switched to with the Text / Rendered buttons; an image diff without lines shows only this view.
 
 **Block**:
 A top-level part of a markdown document (heading, paragraph, list, table, diagram), the unit the rendered diff pairs, marks and folds.

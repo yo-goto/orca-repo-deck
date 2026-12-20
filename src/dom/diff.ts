@@ -1,8 +1,9 @@
-import { isMarkdownPath } from '../core/diff/blocks';
 import { openableRepo, parseUnified, type DiffMode, type DiffPayload, type Row } from '../core/diff/diff';
+import { isPictureDiff, renderedKind } from '../core/diff/rendered';
 // Side-by-side/unified renderer, shared by the .gitdiff editor and the panel.
 import { t } from '../core/i18n/i18n';
 
+import { IMAGE_CSS, imageDiff } from './image-diff';
 import { RENDERED_CSS, renderedDiff } from './rendered-diff';
 
 const FOLD_MIN = 14;
@@ -44,7 +45,8 @@ tr.fold:hover td { opacity:1 }
 .pick button { font:inherit; padding:2px 8px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; cursor:pointer; text-align:left }
 .msg.warn { opacity:1; padding:8px 16px; background:var(--diff-warn-bg) }
 header.dh .dl button:disabled { opacity:.4; cursor:default }
-${RENDERED_CSS}`;
+${RENDERED_CSS}
+${IMAGE_CSS}`;
 
 const cell = (cls: string, text: string): HTMLTableCellElement => {
   const td = document.createElement('td');
@@ -163,12 +165,6 @@ const viewButtons = ({ current, onView }: ViewSwitch, available: boolean): HTMLE
   return buttons;
 };
 
-/** Whether the diff has a rendered view to switch to. */
-export const hasRenderedView = (p: DiffPayload): boolean => {
-  const { rows, binary } = parseUnified(p.diff);
-  return isMarkdownPath(p.file) && !binary && rows.length > 0;
-};
-
 export const renderDiff = (
   root: HTMLElement,
   p: DiffPayload,
@@ -202,11 +198,16 @@ export const renderDiff = (
   }
   head.append(actions);
   root.append(head);
+  const picture = isPictureDiff(p);
   if (p.truncated === true) {
     const w = document.createElement('div');
     w.className = 'msg warn';
-    w.textContent = view ? `${t('diffTruncated')} ${t('diffRenderedTruncated')}` : t('diffTruncated');
+    w.textContent = view && !picture ? `${t('diffTruncated')} ${t('diffRenderedTruncated')}` : t('diffTruncated');
     root.append(w);
+  }
+  if (renderedKind(p) === 'only') {
+    root.append(imageDiff(p, mode === 'unified'));
+    return;
   }
   if (binary || rows.length === 0) {
     const m = document.createElement('div');
@@ -215,9 +216,9 @@ export const renderDiff = (
     root.append(m);
     return;
   }
-  if (view) actions.append(viewButtons(view, p.truncated !== true));
+  if (view) actions.append(viewButtons(view, picture || p.truncated !== true));
   if (view?.current === 'rendered') {
-    root.append(renderedDiff(rows, p.images));
+    root.append(picture ? imageDiff(p, mode === 'unified') : renderedDiff(rows, p.images));
     return;
   }
   if (onMode) {

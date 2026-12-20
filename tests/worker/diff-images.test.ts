@@ -1,6 +1,6 @@
 // The images the worker embeds in a markdown diff, over real git repositories.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
@@ -184,4 +184,47 @@ test('diff images: the answer of file.diff stays within the 1 MiB Orca accepts',
   ]);
   const japanese = await diffOf(w, ws, 'untracked', 'ja.md');
   assert.ok(Buffer.byteLength(JSON.stringify(japanese)) < 1 << 20);
+});
+
+test('diff images: an image file shows its own two versions', async () => {
+  const { ws, w } = await setup();
+  put(ws, 'img/p.png', png('head\0'));
+  put(ws, 'i.svg', '<svg>old</svg>\n');
+  commit(ws);
+  put(ws, 'img/p.png', png('worktree\0'));
+  put(ws, 'i.svg', '<svg>new</svg>\n');
+  put(ws, 'added.png', png('added\0'));
+
+  const binary = await diffOf(w, ws, 'unstaged', 'img/p.png');
+  assert.match(binary.diff, /^Binary files /m);
+  assert.deepEqual(shown(binary.images, 'before'), { 'img/p.png': url(png('head\0')) });
+  assert.deepEqual(shown(binary.images, 'after'), { 'img/p.png': url(png('worktree\0')) });
+  const svg = (await diffOf(w, ws, 'unstaged', 'i.svg')).images;
+  const svgUrl = (text: string) => `data:image/svg+xml;base64,${Buffer.from(text).toString('base64')}`;
+  assert.deepEqual(shown(svg, 'before'), { 'i.svg': svgUrl('<svg>old</svg>\n') });
+  assert.deepEqual(shown(svg, 'after'), { 'i.svg': svgUrl('<svg>new</svg>\n') });
+  const added = (await diffOf(w, ws, 'untracked', 'added.png')).images;
+  assert.deepEqual(shown(added, 'before'), {});
+  assert.deepEqual(shown(added, 'after'), { 'added.png': url(png('added\0')) });
+
+  rmSync(join(ws, 'img/p.png'));
+  const removed = (await diffOf(w, ws, 'unstaged', 'img/p.png')).images;
+  assert.deepEqual(shown(removed, 'before'), { 'img/p.png': url(png('head\0')) });
+  assert.deepEqual(shown(removed, 'after'), {});
+});
+
+test('diff images: a renamed image in a commit diff is read under its old path before', async () => {
+  const { ws, w } = await setup();
+  const body = 'x\0'.repeat(200);
+  put(ws, 'old.png', png(body));
+  commit(ws);
+  git(ws, 'mv', 'old.png', 'new.png');
+  commit(ws);
+
+  const hash = git(ws, 'rev-parse', 'HEAD');
+  const input = { path: ws, file: 'new.png', changeGroup: 'staged', hash, origFile: 'old.png' } as const;
+  await w.request('file.diff.open', input);
+  const payload = JSON.parse(readFileSync(join(ws, '.repo-deck', 'new.png.gitdiff'), 'utf8')) as { images: DiffImages };
+  assert.deepEqual(shown(payload.images, 'before'), { 'new.png': url(png(body)) });
+  assert.deepEqual(shown(payload.images, 'after'), { 'new.png': url(png(body)) });
 });

@@ -47,7 +47,7 @@ graph).
 
 - **Repositories**: search, filter, hide and bookmark them, with a summary in Orca's status bar.
 - **Changes and commits**: stage, unstage and discard, commit, and undo the last commit.
-- **Diffs**: side by side or in one column, in an editor tab, also beside the source you are editing.
+- **Diffs**: side by side or in one column, in an editor tab, also beside the source you are editing. Changed images are shown before and after.
 - **History and branches**: commit graph, file history, and a branch switch that is never forced.
 - **Pull request** (off by default): the description, checks, commits and files of the current branch's GitHub pull request.
 - **Files**: explorer and bookmarks, search by path or contents, and sending a file to an agent.
