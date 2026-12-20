@@ -213,5 +213,5 @@ details.pr-files > summary { position:sticky; top:0; z-index:1; background:var(-
 .select.sort-control > select { padding-left:26px; padding-right:22px }
 .select::after { content:''; position:absolute; right:10px; top:50%; width:5px; height:5px; border:solid var(--dim); border-width:0 1.5px 1.5px 0; transform:translateY(-70%) rotate(45deg); pointer-events:none }
 .gtools .select { flex:1; min-width:0 } .gtools .select select { width:100% }
-.repo-folder-bm { align-self:flex-start; gap:6px } .repo-folder-bm[aria-pressed="true"] svg { color:var(--c-warn); fill:currentcolor }
+.repo-folder-bm { flex:none } .repo-folder-bm[aria-pressed="true"] svg { color:var(--c-warn); fill:currentcolor }
 `;

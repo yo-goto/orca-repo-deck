@@ -42,8 +42,7 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
     return h(
       'div',
       { class: 'stack' },
-      listTools('explorer'),
-      repoFolderBtn(repo),
+      listTools('explorer', repoFolderBtn(repo, true)),
       contentView('explorer', repo, foundTree(repo)),
     );
   const files = explorerFiles(tree.paths, changedFiles());
@@ -66,9 +65,8 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
   return h(
     'div',
     { class: 'stack' },
-    listTools('explorer'),
+    listTools('explorer', repoFolderBtn(repo, true)),
     contentHint('explorer'),
-    repoFolderBtn(repo),
     shown.length || dirs.length || !query.trim()
       ? h(
           'div',

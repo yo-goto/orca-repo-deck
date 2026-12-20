@@ -77,6 +77,21 @@ test('panel: the button of the Explorer bookmarks the repo folder and survives a
   assert.deepEqual(panel.storage.get('bookmarks'), {});
 });
 
+test('panel: the Explorer repo folder bookmark sits in the search tools row as an icon button', async () => {
+  const button = folderButton();
+  assert.ok(button);
+  assert.equal(button.closest('.list-tools') !== null, true);
+  assert.equal(button.getAttribute('aria-label'), 'Bookmark the repo folder');
+  assert.equal(button.textContent, '');
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+
+  await panel.click(button);
+
+  const pressed = folderButton();
+  assert.equal(pressed?.getAttribute('aria-pressed'), 'true');
+  assert.equal(pressed?.classList.contains('primary'), true);
+});
+
 test('panel: a repo bookmark adds nothing to the Bookmarks lists', async () => {
   await panel.click(repoStar('api'));
   assert.deepEqual(panel.storage.get('repoBookmarks'), [API]);
