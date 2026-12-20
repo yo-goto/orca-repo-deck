@@ -4,6 +4,8 @@ The name of each invariant and the test file that checks it, and nothing more. W
 
 The name of a property test (`tests/**/*-properties.test.ts`) starts with `invariant: <name>: <description>`. `tests/repo/invariants-ledger.test.ts` checks that these names and the rows below match exactly. When you add a property test, name it and add a row.
 
+Generate a [test guarantees report](test-guarantees.md) to read the descriptions, source links and recorded execution results together.
+
 | Invariant | Test file (under `tests/`) |
 |---|---|
 | submodule-exempts-only-own-worktree | core/safety-properties.test.ts |
