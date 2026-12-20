@@ -386,13 +386,13 @@ export const SCENARIOS = {
   pr: {
     title: 'Pull request',
     storage: selected('api', 'pr'),
-    settings: {},
+    settings: { pullRequests: 'on' },
     handlers: { ...base(REPOS), 'repo.pr': () => PULL_REQUEST },
   },
   prFailing: {
     title: 'Pull request with failing checks and an open description',
     storage: selected('api', 'pr'),
-    settings: {},
+    settings: { pullRequests: 'on' },
     handlers: {
       ...base(REPOS),
       'repo.pr': () => ({
@@ -412,20 +412,20 @@ export const SCENARIOS = {
   prCommits: {
     title: 'Pull request with the commits open',
     storage: selected('api', 'pr'),
-    settings: {},
+    settings: { pullRequests: 'on' },
     handlers: { ...base(REPOS), 'repo.pr': () => PULL_REQUEST },
     click: '.pr-commits > summary',
   },
   prDisabled: {
-    title: 'PR support disabled',
+    title: 'PR support not turned on',
     storage: selected('api', 'pr'),
-    settings: { pullRequests: 'off' },
+    settings: {},
     handlers: base(REPOS),
   },
   prNone: {
     title: 'No pull request for the branch',
     storage: selected('api', 'pr'),
-    settings: {},
+    settings: { pullRequests: 'on' },
     handlers: { ...base(REPOS), 'repo.pr': () => ({ ok: false, reason: 'no-pull-request', error: '' }) },
   },
   explorer: {

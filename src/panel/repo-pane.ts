@@ -2,7 +2,7 @@ import { type RepoStatus } from '../protocol/protocol';
 
 import { type OpenCommit } from '../core/graph/state';
 import { type PaneSize } from '../core/panel/panes';
-import { moveTab, tabDropSide, type Tab } from '../core/panel/prefs';
+import { moveTab, tabDropSide, visibleTabs, type Tab } from '../core/panel/prefs';
 import { loadsFor } from '../core/panel/selection';
 import { isReadable } from '../core/repo/summary';
 
@@ -80,10 +80,11 @@ const viewTabs = (repo: RepoStatus): HTMLElement => {
     graph: [t('tabGraph'), 'gitGraph'],
     pr: [t('tabPr'), 'pullRequest'],
   };
+  const shown = visibleTabs(S.tabOrder, S.prEnabled);
   return h(
     'div',
     { class: 'tabs' },
-    ...S.tabOrder.map((id) => {
+    ...shown.map((id) => {
       const [label, icon] = tabs[id];
       return h(
         'button',
@@ -127,7 +128,7 @@ const viewTabs = (repo: RepoStatus): HTMLElement => {
           onkeydown: (ev: KeyboardEvent) => {
             if (!ev.altKey || ev.ctrlKey || ev.metaKey || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
             ev.preventDefault();
-            const target = S.tabOrder[S.tabOrder.indexOf(id) + (ev.key === 'ArrowLeft' ? -1 : 1)];
+            const target = shown[shown.indexOf(id) + (ev.key === 'ArrowLeft' ? -1 : 1)];
             if (target !== undefined) reorderTab(id, target);
           },
           'aria-label': label,
