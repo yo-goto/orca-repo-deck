@@ -21,6 +21,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | diff-target-unstaged-first | core/stage-targets-properties.test.ts |
 | browser-tabs-parse-total | core/render-properties.test.ts |
 | row-menu-keeps-each-offered-action | core/rowmenu-properties.test.ts |
+| folds-set-only-their-own-state | core/folds-properties.test.ts |
 | bookmark-filter-hidden-staged | core/listquery-properties.test.ts |
 | bookmark-filter-subset | core/listquery-properties.test.ts |
 | filetree-every-file-once-in-its-folder | core/filetree-properties.test.ts |

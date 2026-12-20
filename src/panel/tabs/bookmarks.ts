@@ -8,17 +8,20 @@ import {
   type BookmarkView,
 } from '../../core/repo/bookmarks';
 import { explorerFiles, folderStatusLetters, type ExplorerFile } from '../../core/repo/explorer';
-import { buildTree, subtree, type TreeNode } from '../../core/repo/filetree';
+import { buildTree, childDirs, subtree, type TreeNode } from '../../core/repo/filetree';
+import { folderFolds, type Fold } from '../../core/repo/folds';
 
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
 import { h, iconBtn, muted } from '../dom';
 import { addEntryBtn, entryMenu, missingMenu } from '../entry-menu';
 import { bookmarkBtn, diffBtns, explorerRow, repoFolderBtn } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
-import { type DirLook, remoteView, treeNodes, treeCapped } from '../file-list';
+import { type DirLook, type PeerFolds, remoteView, treeNodes, treeCapped } from '../file-list';
+import { foldActions } from '../folds';
 import { listTools, noMatch, searchScope } from '../list-tools';
 import { shortenPath } from '../path-fit';
 import { setPref } from '../persist';
+import { type RowActions } from '../row-menu';
 import { folderDisclosure } from '../section';
 import { pathStageBtns } from '../stage';
 import { repoChanges, t, S, type FileTree } from '../state';
@@ -96,10 +99,11 @@ export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }:
   const folderStageBtns = (path: string): HTMLElement[] =>
     hits ? [] : pathStageBtns(repo, path, { cls: 'sum-btn', query });
   const folderActions = hits ? {} : { stageQuery: query };
+  const openFolders = S.bookmarksChanged || !!query.trim() || hits !== undefined;
   const look = (_: TreeNode<ExplorerFile>, name: string, path: string): DirLook => ({
-    open: S.bookmarksChanged || !!query.trim() || hits !== undefined,
+    open: openFolders,
     title: letteredDirTitle(name, statusLetters.get(path.slice(0, -1))),
-    menu: entryMenu(repo, path, folderActions),
+    menu: (folds) => entryMenu(repo, path, { ...folderActions, folds }),
     extra: [addEntryBtn(repo, path), ...folderStageBtns(path)],
   });
   const all = bookmarkViews(list, { files, dirs: tree.dirs }, S.bookmarksChanged);
@@ -110,6 +114,23 @@ export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }:
     return lines ? [r, lines] : [r];
   };
   const peers = views.map(shownPath).filter((path) => path !== '');
+  const rootDirs = (): readonly string[] => (S.bookmarksChanged ? [] : filterDirs(tree.dirs, query));
+  const sectionKey = (b: BookmarkView): string => `bm:${repo.path}:${b.path}`;
+  const folderNode = (b: BookmarkView): TreeNode<ExplorerFile> =>
+    subtree(b.files, b.path, filterDirs(tree.dirs, query));
+  const inside = (node: TreeNode<ExplorerFile>, path: string): readonly Fold[] =>
+    folderFolds(node, { scope, openByDefault: openFolders, path });
+  const sectionFolds = (b: BookmarkView): readonly Fold[] => [
+    { key: sectionKey(b), openByDefault: true },
+    ...childDirs(folderNode(b)).flatMap((dir) => inside(dir, `${b.path}${dir.name}/`)),
+  ];
+  // Bookmarked folders and the folders of a bookmarked repo are siblings of each other.
+  const bookmarkPeers: PeerFolds = () =>
+    views.flatMap((b) => {
+      if (b.missing) return [];
+      if (b.path !== REPO_FOLDER_BOOKMARK) return b.dir ? [sectionFolds(b)] : [];
+      return childDirs(buildTree(b.files, rootDirs())).map((dir) => inside(dir, `${dir.name}/`));
+    });
   const items = views.flatMap((b): Node[] => {
     if (b.missing) {
       const name = h('span', { class: 'fname' }, b.path);
@@ -132,8 +153,11 @@ export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }:
     }
     // The whole repo has no folder row of its own: what is in it is listed directly.
     if (b.path === REPO_FOLDER_BOOKMARK) {
-      const dirs = S.bookmarksChanged ? [] : filterDirs(tree.dirs, query);
-      const nodes = treeNodes(buildTree(b.files, dirs), { scope, row: (f) => row(f), look });
+      const nodes = treeNodes(
+        buildTree(b.files, rootDirs()),
+        { scope, row: (f) => row(f), look },
+        { peers: bookmarkPeers },
+      );
       return nodes.length || query.trim() ? nodes : [muted(t('noBookmarkedFiles'))];
     }
     const [file] = b.files;
@@ -143,17 +167,19 @@ export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }:
       if (under) shortenPath(under, { path: shownPath(b), peers });
       return nodes;
     }
-    const node = subtree(b.files, b.path, filterDirs(tree.dirs, query));
+    const node = folderNode(b);
     const name = b.path.slice(0, -1);
     const label = h('span', {}, name);
     const section = folderDisclosure({
-      key: `bm:${repo.path}:${b.path}`,
+      key: sectionKey(b),
       title: letteredDirTitle(name, b.statusLetter, label),
-      content: () => h('div', { class: 'tree' }, ...treeNodes(node, { scope, row: (f) => row(f), look }, b.path)),
+      content: () =>
+        h('div', { class: 'tree' }, ...treeNodes(node, { scope, row: (f) => row(f), look }, { prefix: b.path })),
       count: b.files.length,
       extra: [addEntryBtn(repo, b.path), ...folderStageBtns(b.path), bookmarkBtn(repo, b.path, 'sum-btn')],
     });
-    section.addEventListener('contextmenu', entryMenu(repo, b.path, { ...folderActions, bookmark: true }));
+    const folds = (): RowActions => foldActions(sectionFolds(b), bookmarkPeers());
+    section.addEventListener('contextmenu', entryMenu(repo, b.path, { ...folderActions, bookmark: true, folds }));
     const box = section.querySelector<HTMLElement>(':scope > summary > .stitle');
     if (box) shortenPath(box, { path: name, peers, label });
     return [section];
