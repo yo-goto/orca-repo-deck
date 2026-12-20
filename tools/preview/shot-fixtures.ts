@@ -118,7 +118,7 @@ export const SHOT_SCENARIOS = {
   },
   shotBookmarks: {
     title: 'Store screenshot: bookmarks of all repos',
-    storage: selected('api', 'changes', { allBookmarks: true, bookmarks: BOOKMARKS }),
+    storage: selected('api', 'changes', { bookmarks: BOOKMARKS }),
     settings: { fileIcons: 'material' },
     handlers: {
       ...handlers,

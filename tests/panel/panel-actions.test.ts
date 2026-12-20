@@ -51,7 +51,7 @@ const fire = async (el: Element, type: string, props: Record<string, unknown> = 
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
 const choose = async (value: string): Promise<void> => {
-  const select = $('select') as HTMLSelectElement;
+  const select = $('.pane-repo select') as HTMLSelectElement;
   select.value = value;
   await fire(select, 'change');
 };

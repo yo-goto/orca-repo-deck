@@ -25,8 +25,9 @@ afterAll(() => panel.close());
 
 const doc = (): Document => panel.document;
 const tab = (label: string): Element | null => doc().querySelector(`button.tab[aria-label="${label}"]`);
-const search = (): HTMLInputElement | null => doc().querySelector('input.search');
-const toggle = (): HTMLElement | null => doc().querySelector('button[aria-label="Search the contents of the files"]');
+const search = (): HTMLInputElement | null => doc().querySelector('.pane-repo input.search');
+const toggle = (): HTMLElement | null =>
+  doc().querySelector('.pane-repo button[aria-label="Search the contents of the files"]');
 const body = (): Element | null | undefined => doc().querySelector('.pane-repo > .pane-body');
 const names = (): string[] => [...(body()?.querySelectorAll('.row .fname') ?? [])].map((e) => e.textContent ?? '');
 const hitTexts = (): string[] => [...(body()?.querySelectorAll('.hit') ?? [])].map((e) => e.textContent ?? '');
@@ -89,7 +90,7 @@ test('explorer: typing and committing a conversion preserve the expanded folders
   await open('Explorer');
   const PanelEvent = doc().defaultView!.Event;
   const folder = (name: string): HTMLDetailsElement | undefined =>
-    [...doc().querySelectorAll<HTMLDetailsElement>('details.dir')].find(
+    [...doc().querySelectorAll<HTMLDetailsElement>('.pane-repo details.dir')].find(
       (d) => d.querySelector('summary .stitle')?.textContent === name,
     );
   const src = folder('src');

@@ -12,15 +12,10 @@ export const app = h('div', { id: 'app' });
 export const paneBody = (id: PaneId): HTMLElement | undefined =>
   app.querySelector<HTMLElement>(`.pane-${id} > .pane-body`) ?? undefined;
 
-let held: PaneScroll = { scroll: 0, reposScroll: 0 };
-
-/** The scroll of the panes while the all bookmarks view stands in for them. */
-export const holdScroll = (scroll: PaneScroll): void => {
-  held = scroll;
-};
-
-export const paneScroll = (): PaneScroll =>
-  S.allBookmarks ? held : { scroll: paneBody('repo')?.scrollTop ?? 0, reposScroll: paneBody('repos')?.scrollTop ?? 0 };
+export const paneScroll = (): PaneScroll => ({
+  scroll: paneBody('repo')?.scrollTop ?? 0,
+  reposScroll: paneBody('repos')?.scrollTop ?? 0,
+});
 
 /** Saves the selected repo, scrolls and closed sections: Orca can drop a hidden panel at any time. */
 let saveTimer: number | undefined;
@@ -51,7 +46,7 @@ export const setPref = <K extends Exclude<Pref, 'tabOrder'>>(key: K, value: (typ
 };
 
 /** Saves a share of the splitter without redrawing, which would replace the bar being held or focused. */
-export const setPaneShare = (key: 'reposR' | 'paneR', value: number): void => {
+export const setPaneShare = (key: 'reposR' | 'bookmarksR' | 'paneR', value: number): void => {
   dispatchQuietly({ type: 'pref', values: { [key]: value } });
   void orca.storage.set(key, value);
 };

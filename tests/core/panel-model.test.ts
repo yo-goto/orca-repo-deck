@@ -361,7 +361,7 @@ test('update: revoked trust drops what was read of the repo', () => {
   assert.deepEqual(Object.keys(next.repoContents), ['/w/b']);
 });
 
-test('repoChanges: the Repo pane knows the selected repo, the all bookmarks view each repo it read', () => {
+test('repoChanges: the Repo pane knows the selected repo, the Bookmarks pane each repo it read', () => {
   const selected = run(initialState, { type: 'select', path: '/w/a' }, { type: 'filesLoading' });
   const panes = update(selected, {
     type: 'filesLoaded',
@@ -371,19 +371,15 @@ test('repoChanges: the Repo pane knows the selected repo, the all bookmarks view
   });
   assert.deepEqual(repoChanges(panes, '/w/a'), [file]);
   assert.deepEqual(repoChanges(panes, '/w/b'), []);
-  const view = run(
-    panes,
-    { type: 'pref', values: { allBookmarks: true } },
-    { type: 'contentsLoading', paths: ['/w/b'] },
-  );
-  assert.deepEqual(repoChanges(view, '/w/a'), []);
+  const view = run(panes, { type: 'contentsLoading', paths: ['/w/b'] });
+  assert.deepEqual(repoChanges(view, '/w/a'), [file]);
   assert.deepEqual(repoChanges(update(view, contentsOf('/w/b', view.repoContents['/w/b']!.load)), '/w/b'), [file]);
 });
 
 const found: GrepResult = { files: [], truncated: false };
 const viewSearch: Msg[] = [
-  { type: 'allBookmarksSearchMode', mode: 'content' },
-  { type: 'allBookmarksQuery', text: 'token' },
+  { type: 'bookmarksPaneSearchMode', mode: 'content' },
+  { type: 'bookmarksPaneQuery', text: 'token' },
 ];
 
 test('update: the content search of the all bookmarks view takes only the latest answer of each repo', () => {
@@ -396,8 +392,8 @@ test('update: the content search of the all bookmarks view takes only the latest
 
 test('update: emptying the box or leaving the content search drops the results of every repo', () => {
   const searched = run(initialState, ...viewSearch, { type: 'repoGrepStart', paths: ['/w/a', '/w/b'] });
-  assert.deepEqual(update(searched, { type: 'allBookmarksQuery', text: ' ' }).repoGreps, {});
-  assert.deepEqual(update(searched, { type: 'allBookmarksSearchMode', mode: 'path' }).repoGreps, {});
+  assert.deepEqual(update(searched, { type: 'bookmarksPaneQuery', text: ' ' }).repoGreps, {});
+  assert.deepEqual(update(searched, { type: 'bookmarksPaneSearchMode', mode: 'path' }).repoGreps, {});
   const revoked = update(searched, { type: 'trustRevoked', paths: ['/w/a'] });
   assert.deepEqual(Object.keys(revoked.repoGreps), ['/w/b']);
 });

@@ -18,7 +18,7 @@ import {
   toggleBookmark,
 } from './actions';
 import { h, rowBtn } from './dom';
-import { openFromAllBookmarks, refresh } from './loaders';
+import { openFromBookmarksPane, refresh } from './loaders';
 import { openPopup, type Popup } from './menu';
 import { saveView, setPref } from './persist';
 import { closing, menuButton, openRowMenu, type MenuAction, type RowActions } from './row-menu';
@@ -99,7 +99,7 @@ const askTrash = (repo: RepoStatus, path: string, popup: Popup): void => {
 
 const showInChanges = (repo: RepoStatus, path: string): void => {
   setPref('tab', 'changes');
-  if (S.allBookmarks) openFromAllBookmarks(repo.path);
+  openFromBookmarksPane(repo.path);
   dispatch({ type: 'showInChanges', repo: repo.path, path });
   saveView();
 };

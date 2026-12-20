@@ -25,7 +25,6 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (onlyChanged()?.getAttribute('aria-pressed') === 'true') await panel.click(onlyChanged());
-  if (allView()) await toggleAll();
   await panel.pick('api');
   await openTab('Explorer');
   if (folderButton()?.getAttribute('aria-pressed') === 'true') await panel.click(folderButton());
@@ -54,10 +53,9 @@ const pressFolderButton = async (name: string): Promise<void> => {
   await panel.click(folderButton());
 };
 const body = (): Element => find('.pane-repo > .pane-body')!;
-const allView = (): Element | null => find('.all-bookmarks-body');
-const toggleAll = () => panel.click(find('button[aria-label="Bookmarks of all repos"]'));
+const allView = (): Element | null => find('.pane-bookmarks > .pane-body');
 const onlyChanged = (): Element | null =>
-  find('.all-bookmarks button[aria-label="Only with changes"]') ??
+  find('.pane-bookmarks button[aria-label="Only with changes"]') ??
   find('.pane-repo button[aria-label="Only with changes"]');
 const openTab = (label: string) => panel.click(find(`button.tab[aria-label="${label}"]`));
 const fileNames = (root: Element): string[] =>
@@ -85,8 +83,7 @@ test('panel: a repo bookmark adds nothing to the Bookmarks lists', async () => {
   assert.deepEqual(panel.storage.get('bookmarks'), {});
   await openTab('Bookmarks');
   assert.deepEqual(fileNames(body()), []);
-  await toggleAll();
-  assert.equal(find('.all-bookmarks-lead .cnt')?.textContent, '0');
+  assert.equal(find('.pane-bookmarks > .pane-head .cnt')?.textContent, '0');
 });
 
 test('panel: a bookmarked repo folder lists its files without a root folder row', async () => {
@@ -94,10 +91,9 @@ test('panel: a bookmarked repo folder lists its files without a root folder row'
   await openTab('Bookmarks');
   assert.deepEqual(folders(body()), ['docs', 'src']);
   assert.deepEqual(fileNames(body()), ['README.md']);
-  await toggleAll();
-  assert.deepEqual(folders(find('.all-bookmarks-body .tree')!), ['docs', 'src']);
+  assert.deepEqual(folders(find('.pane-bookmarks > .pane-body .tree')!), ['docs', 'src']);
   assert.deepEqual(fileNames(allView()!), ['README.md']);
-  assert.equal(find('.all-bookmarks-lead .cnt')?.textContent, '1');
+  assert.equal(find('.pane-bookmarks > .pane-head .cnt')?.textContent, '1');
 });
 
 test('panel: a file created after the repo folder was bookmarked is listed', async () => {
@@ -114,7 +110,6 @@ test('panel: only with changes narrows a bookmarked repo folder to its changes',
   await openTab('Bookmarks');
   await panel.click(onlyChanged());
   assert.deepEqual(fileNames(body()), ['session.ts']);
-  await toggleAll();
   assert.deepEqual(fileNames(allView()!), ['session.ts']);
   const headings = [...allView()!.querySelectorAll(':scope > .list > details > summary .stitle')].map(
     (e) => e.textContent,
@@ -146,9 +141,8 @@ test('panel: the Bookmarks tab shows the repo folder bookmark and removes it', a
   assert.deepEqual(fileNames(body()), []);
 });
 
-test('panel: a repo heading of all bookmarks shows the repo folder bookmark and removes it', async () => {
+test('panel: a repo heading of the Bookmarks pane shows the repo folder bookmark and removes it', async () => {
   await pressFolderButton('api');
-  await toggleAll();
-  await panel.click(find('.all-bookmarks-body summary button[aria-label="Remove the bookmark"]'));
+  await panel.click(find('.pane-bookmarks > .pane-body summary button[aria-label="Remove the bookmark"]'));
   assert.deepEqual(panel.storage.get('bookmarks'), {});
 });

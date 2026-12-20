@@ -124,13 +124,11 @@ export type PanelState = {
   readonly bookmarks: Bookmarks;
   readonly bookmarksChanged: boolean;
   readonly changesBookmarked: boolean;
-  /** The all bookmarks view replaces the panes. */
-  readonly allBookmarks: boolean;
-  readonly allBookmarksQuery: string;
-  readonly allBookmarksSearchMode: SearchMode;
-  /** The content search of the all bookmarks view, by repo; empty while there is none. */
+  readonly bookmarksPaneQuery: string;
+  readonly bookmarksPaneSearchMode: SearchMode;
+  /** The content search of the Bookmarks pane, by repo; empty while there is none. */
   readonly repoGreps: Readonly<Record<string, ContentSearch>>;
-  /** What the all bookmarks view read of each repo, by path. */
+  /** What the Bookmarks pane read of each repo, by path. */
   readonly repoContents: Readonly<Record<string, RepoContents>>;
   readonly sort: Sorts;
   readonly query: Readonly<Record<ListTab, string>>;
@@ -150,6 +148,7 @@ export type PanelState = {
   readonly hist: History | undefined;
   /** See `PaneInput` in `panes.ts`. */
   readonly reposR: number;
+  readonly bookmarksR: number;
   readonly paneR: number;
   readonly restoreScroll: number | undefined;
   readonly restoreReposScroll: number | undefined;
@@ -225,9 +224,8 @@ export const initialState: PanelState = {
   bookmarks: {},
   bookmarksChanged: false,
   changesBookmarked: false,
-  allBookmarks: false,
-  allBookmarksQuery: '',
-  allBookmarksSearchMode: 'path',
+  bookmarksPaneQuery: '',
+  bookmarksPaneSearchMode: 'path',
   repoGreps: {},
   repoContents: {},
   sort: DEFAULT_SORTS,
@@ -247,6 +245,7 @@ export const initialState: PanelState = {
   undoAsk: undefined,
   hist: undefined,
   reposR: 0.4,
+  bookmarksR: 0.3,
   paneR: 0.55,
   restoreScroll: undefined,
   restoreReposScroll: undefined,
@@ -267,10 +266,10 @@ export type Pref =
   | 'tabOrder'
   | 'bookmarksChanged'
   | 'changesBookmarked'
-  | 'allBookmarks'
   | 'graphRemotes'
   | 'fileView'
   | 'reposR'
+  | 'bookmarksR'
   | 'paneR'
   | 'sort';
 
@@ -291,9 +290,9 @@ type Startup = Pick<
   | 'bookmarks'
   | 'bookmarksChanged'
   | 'changesBookmarked'
-  | 'allBookmarks'
   | 'sort'
   | 'reposR'
+  | 'bookmarksR'
   | 'paneR'
   | 'closed'
   | 'changesLayout'
@@ -378,8 +377,8 @@ export type Msg =
   | { readonly type: 'discardClear' }
   | { readonly type: 'query'; readonly tab: ListTab; readonly text: string }
   | { readonly type: 'showInChanges'; readonly repo: string; readonly path: string }
-  | { readonly type: 'allBookmarksQuery'; readonly text: string }
-  | { readonly type: 'allBookmarksSearchMode'; readonly mode: SearchMode }
+  | { readonly type: 'bookmarksPaneQuery'; readonly text: string }
+  | { readonly type: 'bookmarksPaneSearchMode'; readonly mode: SearchMode }
   | { readonly type: 'repoGrepStart'; readonly paths: readonly string[] }
   | { readonly type: 'repoGrepLoaded'; readonly path: string; readonly load: number; readonly value: GrepResult }
   | { readonly type: 'repoGrepFailed'; readonly path: string; readonly load: number; readonly message: string }
@@ -425,7 +424,6 @@ const revealFile = (s: PanelState, repo: string, file: string): PanelState => {
   return {
     ...base,
     tab: 'explorer',
-    allBookmarks: false,
     showHidden: base.showHidden || base.hidden.has(repo),
     closed: withItem(opened, PANE_KEYS.repo, false),
     query: { ...base.query, explorer: '' },
@@ -450,8 +448,8 @@ const workspaceState = (s: PanelState, { scroll, reposScroll }: PaneScroll): Wor
     repoSearch: s.repoSearch,
     searchMode: s.searchMode,
     searched: { explorer: s.grep.explorer?.query, bookmarks: s.grep.bookmarks?.query },
-    allBookmarksQuery: s.allBookmarksQuery,
-    allBookmarksSearchMode: s.allBookmarksSearchMode,
+    bookmarksPaneQuery: s.bookmarksPaneQuery,
+    bookmarksPaneSearchMode: s.bookmarksPaneSearchMode,
     searchedRepos: Object.fromEntries(Object.entries(s.repoGreps).map(([path, g]) => [path, g.query])),
     selFile: s.selFile,
     graph: s.graph,
@@ -476,8 +474,8 @@ const EMPTY_SESSION: WorkspaceSession = {
   repoSearch: initialState.repoSearch,
   searchMode: initialState.searchMode,
   searched: { explorer: undefined, bookmarks: undefined },
-  allBookmarksQuery: '',
-  allBookmarksSearchMode: 'path',
+  bookmarksPaneQuery: '',
+  bookmarksPaneSearchMode: 'path',
   searchedRepos: {},
   selFile: undefined,
   graph: undefined,
@@ -523,8 +521,8 @@ const restoreWorkspace = (s: PanelState, { view, session = EMPTY_SESSION }: Work
     repoSearch: session.repoSearch,
     searchMode: session.searchMode,
     grep: { explorer: search(session.searched.explorer), bookmarks: search(session.searched.bookmarks) },
-    allBookmarksQuery: session.allBookmarksQuery,
-    allBookmarksSearchMode: session.allBookmarksSearchMode,
+    bookmarksPaneQuery: session.bookmarksPaneQuery,
+    bookmarksPaneSearchMode: session.bookmarksPaneSearchMode,
     repoGreps: Object.fromEntries(
       Object.entries(session.searchedRepos).map(([path, query]) => [path, resumedSearch(query, id)]),
     ),
@@ -559,8 +557,8 @@ const freshWorkspace = (s: PanelState): PanelState => ({
   query: initialState.query,
   repoSearch: initialState.repoSearch,
   searchMode: initialState.searchMode,
-  allBookmarksQuery: '',
-  allBookmarksSearchMode: 'path',
+  bookmarksPaneQuery: '',
+  bookmarksPaneSearchMode: 'path',
   repoGreps: {},
 });
 
@@ -653,10 +651,10 @@ const withContents = (s: PanelState, path: string, contents: RepoContents): Pane
   repoContents: { ...s.repoContents, [path]: contents },
 });
 
-/** Searches the query of the all bookmarks view in each of `paths`, if it searches contents. */
+/** Searches the query of the Bookmarks pane in each of `paths`, if it searches contents. */
 const repoGrepStart = (s: PanelState, paths: readonly string[]): PanelState => {
-  const query = s.allBookmarksQuery.trim();
-  if (s.allBookmarksSearchMode !== 'content' || !isSearchable(query)) return s;
+  const query = s.bookmarksPaneQuery.trim();
+  if (s.bookmarksPaneSearchMode !== 'content' || !isSearchable(query)) return s;
   const entries = paths.map((path, i): readonly [string, ContentSearch] => {
     const prev = s.repoGreps[path];
     const result = prev?.query === query ? reloading(prev.result) : LOADING;
@@ -880,10 +878,10 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
         query: { ...s.query, changes: msg.path },
         closed: new Set([...s.closed].filter((key) => !isChangesFold(key, msg.repo))),
       };
-    case 'allBookmarksQuery':
-      return { ...s, allBookmarksQuery: msg.text, repoGreps: msg.text.trim() === '' ? {} : s.repoGreps };
-    case 'allBookmarksSearchMode':
-      return { ...s, allBookmarksSearchMode: msg.mode, repoGreps: {} };
+    case 'bookmarksPaneQuery':
+      return { ...s, bookmarksPaneQuery: msg.text, repoGreps: msg.text.trim() === '' ? {} : s.repoGreps };
+    case 'bookmarksPaneSearchMode':
+      return { ...s, bookmarksPaneSearchMode: msg.mode, repoGreps: {} };
     case 'repoGrepStart':
       return repoGrepStart(s, msg.paths);
     case 'repoGrepLoaded':
@@ -916,9 +914,9 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
 export const changedFiles = (s: PanelState): readonly ChangedFile[] =>
   s.files.type === 'ready' ? s.files.value.files : [];
 
-/** The changes of `repo` behind the rows on screen: each row of the all bookmarks view has its own repo. */
+/** The changes of `repo` behind its rows: the Bookmarks pane lists repos other than the selected one. */
 export const repoChanges = (s: PanelState, repo: string): readonly ChangedFile[] => {
-  if (!s.allBookmarks) return s.selected === repo ? changedFiles(s) : [];
+  if (s.selected === repo && s.files.type === 'ready') return s.files.value.files;
   const read = s.repoContents[repo]?.contents;
   return read?.type === 'ready' ? read.value.files : [];
 };

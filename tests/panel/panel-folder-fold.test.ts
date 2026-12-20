@@ -197,8 +197,9 @@ test('panel: collapse sibling folders stays within its repo', async () => {
     const button = bookmarkButton(named(childFolders(top()), name));
     if (button?.getAttribute('aria-pressed') !== 'true') await panel.click(button);
   }
-  await panel.click(panel.document.querySelector('.header button[aria-label="Bookmarks of all repos"]'));
-  const headings = (): Element[] => [...panel.document.querySelectorAll('.all-bookmarks-body > .list > details')];
+  const headings = (): Element[] => [
+    ...panel.document.querySelectorAll('.pane-bookmarks > .pane-body > .list > details'),
+  ];
   const rows = async (repo: string): Promise<Element[]> => {
     const heading = named(headings(), repo);
     await setOpen(heading, true);

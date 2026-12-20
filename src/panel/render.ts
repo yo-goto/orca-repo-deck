@@ -4,7 +4,7 @@ import { isReadable } from '../core/repo/summary';
 
 import { hideTip } from '../dom/tooltip';
 
-import { viewAllBookmarks } from './all-bookmarks';
+import { viewBookmarksPane } from './bookmarks-pane';
 import { type Child, h } from './dom';
 import { viewHeader } from './header';
 import { app, paneBody } from './persist';
@@ -49,29 +49,31 @@ const viewPanes = (): HTMLElement => {
       hasRepo: repo !== undefined,
       hasCommit: commit !== undefined,
       reposR: S.reposR,
+      bookmarksR: S.bookmarksR,
       paneR: S.paneR,
     });
   const layout = layoutNow();
   const panes = h('div', { class: 'panes' });
   const reposPane = viewReposPane(layout.repos);
+  const bookmarksPane = viewBookmarksPane(layout.bookmarks);
+  const shareSplitter = (pref: 'reposR' | 'bookmarksR', upper: HTMLElement): HTMLElement =>
+    splitter({
+      pref,
+      upper,
+      total: () => panes.clientHeight,
+      resize: () => {
+        upper.style.maxHeight = `${S[pref] * 100}%`;
+      },
+    });
   panes.append(reposPane);
+  if (layout.reposSplitter) panes.append(shareSplitter('reposR', reposPane));
+  panes.append(bookmarksPane);
   if (!repo || !layout.repo) {
     panes.append(h('div', { class: 'muted pick-hint' }, t('pickRepo')));
     return panes;
   }
   const repoPane = viewRepoPane(repo, layout.repo);
-  if (layout.reposSplitter) {
-    panes.append(
-      splitter({
-        pref: 'reposR',
-        upper: reposPane,
-        total: () => panes.clientHeight,
-        resize: () => {
-          reposPane.style.maxHeight = `${S.reposR * 100}%`;
-        },
-      }),
-    );
-  }
+  if (layout.bookmarksSplitter) panes.append(shareSplitter('bookmarksR', bookmarksPane));
   panes.append(repoPane);
   if (commit && layout.commit) {
     const commitPane = viewCommitPane(commit, layout.commit);
@@ -97,15 +99,9 @@ const viewPanes = (): HTMLElement => {
 const scrollPositions = (): ReadonlyMap<string | undefined, number> =>
   new Map([...app.querySelectorAll<HTMLElement>('[data-scroll]')].map((el) => [el.dataset.scroll, el.scrollTop]));
 
-/** The panes are gone while the all bookmarks view is shown: their positions are carried over it. */
-let shownScrolls: ReadonlyMap<string | undefined, number> = new Map();
-let drewAllBookmarks = false;
-
 export const draw = (): void => {
   hideTip();
-  const scrolls = new Map([...(drewAllBookmarks ? shownScrolls : []), ...scrollPositions()]);
-  shownScrolls = scrolls;
-  drewAllBookmarks = S.allBookmarks;
+  const scrolls = scrollPositions();
   applyColorScheme();
   const hiddenN = S.repos.length - activeRepos().length;
   if (hiddenN === 0 && S.showHidden) dispatchQuietly({ type: 'showHidden', on: false });
@@ -115,20 +111,26 @@ export const draw = (): void => {
     focused instanceof HTMLElement && app.contains(focused) && focused.dataset.key !== undefined
       ? {
           key: focused.dataset.key,
+          // The Bookmarks pane and the Repo pane can list the same file.
+          pane: focused.closest<HTMLElement>('[data-pane]')?.dataset.pane,
           start: isTextField(focused) ? (focused.selectionStart ?? undefined) : undefined,
           end: isTextField(focused) ? (focused.selectionEnd ?? undefined) : undefined,
         }
       : undefined;
-  app.replaceChildren(header, S.allBookmarks ? viewAllBookmarks() : viewPanes());
+  app.replaceChildren(header, viewPanes());
   for (const el of app.querySelectorAll<HTMLElement>('[data-scroll]'))
     el.scrollTop = scrolls.get(el.dataset.scroll) ?? 0;
-  const again = keep && [...app.querySelectorAll<HTMLElement>('[data-key]')].find((el) => el.dataset.key === keep.key);
+  const again =
+    keep &&
+    [...app.querySelectorAll<HTMLElement>('[data-key]')].find(
+      (el) => el.dataset.key === keep.key && el.closest<HTMLElement>('[data-pane]')?.dataset.pane === keep.pane,
+    );
   if (keep && again) {
     again.focus({ preventScroll: true });
     if (isTextField(again) && keep.start !== undefined) again.setSelectionRange(keep.start, keep.end ?? keep.start);
   }
   // Restore of the saved scroll: the content grows as the files arrive, so it is applied again until it is done.
-  if (S.restoreScroll !== undefined && !S.allBookmarks) {
+  if (S.restoreScroll !== undefined) {
     const body = paneBody('repo');
     if (body) body.scrollTop = S.restoreScroll;
     if (S.files.type !== 'loading') dispatchQuietly({ type: 'restoreScroll', scroll: undefined });
