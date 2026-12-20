@@ -179,6 +179,48 @@ test('renderWithPierre: auto follows the width and the configured breakpoint', a
   assert.equal(pressed(root), 'split');
 });
 
+test('diff: a diff with only the changed lines keeps the line numbers of the file', async () => {
+  const diff = [
+    'diff --git a/x.ts b/x.ts',
+    '--- a/x.ts',
+    '+++ b/x.ts',
+    '@@ -10,3 +10,3 @@',
+    ' ten',
+    '-old',
+    '+new',
+    ' twelve',
+    '@@ -40,2 +40,3 @@',
+    ' forty',
+    '+added',
+    ' last',
+  ].join('\n');
+  const root = mountRoot(1000);
+  renderWithPierre(root, { title: 't', file: 'x.ts', diff, layout: 'split' });
+  await settle();
+  const shadow = root.querySelector('diffs-container')?.shadowRoot;
+  const numbers = [...(shadow?.querySelectorAll('[data-column-number]') ?? [])].map((el) =>
+    Number(el.getAttribute('data-column-number')),
+  );
+  assert.deepEqual(
+    [...new Set(numbers)].sort((a, b) => a - b),
+    [10, 11, 12, 40, 41, 42],
+  );
+  const colors = [...(shadow?.querySelectorAll('[data-line] span[style]') ?? [])];
+  assert.equal(colors.length > 0, true);
+});
+
+test('diff: a cut diff with skipped lines stays a table with the numbers of the file', async () => {
+  const diff = ['@@ -10,3 +10,3 @@', ' ten', '-old', '+new'].join('\n');
+  const root = mountRoot(1000);
+  renderWithPierre(root, { title: 't', file: 'x.ts', diff, truncated: true, layout: 'split' });
+  await settle();
+  assert.equal(root.querySelector('diffs-container') === null, true);
+  assert.deepEqual(
+    [...root.querySelectorAll('tbody td.n')].map((td) => td.textContent),
+    ['10', '10', '11', '11'],
+  );
+});
+
 // Runs last: a button choice sticks for the rest of the editor's life.
 test('renderWithPierre: a button choice overrides auto and survives resizes and reloads', async () => {
   const root = mountRoot(1000);
