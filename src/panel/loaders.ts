@@ -3,11 +3,12 @@ import { type SearchTab } from '../core/panel/listquery';
 import { PANE_KEYS } from '../core/panel/panes';
 import { loadsFor, type Load } from '../core/panel/selection';
 import { bookmarkedRepos, searchedPaths } from '../core/repo/bookmarks';
+import { explorerFiles } from '../core/repo/explorer';
 
 import { coalesce, latest, pool } from './async';
 import { holdScroll, paneScroll, saveView, setPref } from './persist';
 import { req, invalidateRequests } from './rpc';
-import { t, GRAPH_PAGE, S, dispatch, msg } from './state';
+import { t, GRAPH_PAGE, S, dispatch, msg, changedFiles } from './state';
 
 export const trustChanged = (paths: readonly string[]): void => {
   invalidateRequests();
@@ -246,6 +247,35 @@ export const select = async (path: string): Promise<void> => {
   saveView();
   runLoads(path, loadsFor('select', S.tab, false));
   await branches;
+};
+
+/** Points out in Explorer the file asked for from a diff tab, if one is waiting. */
+export const takeReveal = async (): Promise<void> => {
+  let target: { repoPath: string; file: string } | undefined;
+  try {
+    ({ target } = await req('explorer.take'));
+  } catch (e) {
+    dispatch({ type: 'notice', notice: msg(e) });
+    return;
+  }
+  if (!target) return;
+  const { repoPath, file } = target;
+  const listed = (): boolean => S.repos.some((r) => r.path === repoPath);
+  if (!listed()) await refresh();
+  if (!listed()) {
+    dispatch({ type: 'notice', notice: t('revealNoRepo', { path: repoPath }) });
+    return;
+  }
+  const changed = S.selected !== repoPath;
+  setPref('tab', 'explorer');
+  setPref('allBookmarks', false);
+  dispatch({ type: 'reveal', repo: repoPath, file });
+  saveView();
+  if (changed) void loadBranches(repoPath);
+  await Promise.all([loadFiles(repoPath), loadTree(repoPath)]);
+  if (S.selected !== repoPath || S.tree.type !== 'ready') return;
+  if (!explorerFiles(S.tree.value.paths, changedFiles()).some((f) => f.path === file))
+    dispatch({ type: 'notice', notice: t('revealNoFile', { file }) });
 };
 
 /** Loads (or reloads) the graph; `limit` commits from the top. Keeps the selection if the commit is still there. */

@@ -2,7 +2,7 @@ import { parseUnified, resolveMode, type DiffMode, type DiffPayload } from '../c
 
 import { FileDiff, canUseWASM } from '../../vendor/pierre-diffs.js';
 
-import { hasRenderedView, markMode, renderDiff, type DocView } from './diff';
+import { hasRenderedView, markMode, renderDiff, type DiffView, type DocView } from './diff';
 
 let drawn: FileDiff | undefined;
 let observer: ResizeObserver | undefined;
@@ -24,17 +24,19 @@ export const disposeDiff = (): void => {
   observer?.disconnect();
 };
 
-export const renderWithPierre = (root: HTMLElement, p: DiffPayload, onOpenFile?: () => Promise<string>): void => {
+type FileActions = Pick<DiffView, 'onOpenFile' | 'onShowInExplorer'>;
+
+export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: FileActions = {}): void => {
   disposeDiff();
   const pick = (): DiffMode => chosen ?? resolveMode(p.layout ?? 'split', root.clientWidth, p.splitMinWidth);
   let mode = pick();
   const current: DocView = p.truncated === true ? 'text' : chosenView;
   const onView = (next: DocView): void => {
     chosenView = next;
-    renderWithPierre(root, p, onOpenFile);
+    renderWithPierre(root, p, actions);
   };
   const view = hasRenderedView(p) ? { current, onView } : undefined;
-  let apply = (next: DiffMode): void => renderDiff(root, p, { mode: next, onMode: choose, onOpenFile, view });
+  let apply = (next: DiffMode): void => renderDiff(root, p, { mode: next, onMode: choose, ...actions, view });
   const update = (): void => {
     const next = pick();
     if (next === mode) return;

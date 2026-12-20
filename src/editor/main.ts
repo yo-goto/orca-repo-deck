@@ -9,6 +9,8 @@ import { openOutcomeNotice } from '../core/panel/present';
 import { DIFF_CSS } from '../dom/diff';
 import { renderWithPierre } from '../dom/pierre';
 
+import { showInExplorer } from './show-in-explorer';
+
 declare const orca: {
   plugin: { request: <T>(name: string, input?: unknown) => Promise<T> };
   document?: {
@@ -35,7 +37,10 @@ const openFile = (p: DiffPayload) => async (): Promise<string> => {
 
 const show = (text: string): void => {
   const p = parse(text);
-  renderWithPierre(root, p, openFile(p));
+  renderWithPierre(root, p, {
+    onOpenFile: openFile(p),
+    onShowInExplorer: showInExplorer((input) => orca.plugin.request('explorer.show', input), p),
+  });
 };
 
 const style = document.createElement('style');

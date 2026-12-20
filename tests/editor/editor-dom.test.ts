@@ -89,3 +89,13 @@ test('editor: says why the file could not be opened', async () => {
   await settle();
   assert.equal(status(), 'boom');
 });
+
+test('diff view: the reveal button asks to show the file in Explorer', async () => {
+  outcome = {};
+  requests.length = 0;
+  replace(payload('src/a.ts', 'one'));
+  document.body.querySelector<HTMLButtonElement>('button.explorer')?.click();
+  await settle();
+  assert.deepEqual(requests, [{ name: 'explorer.show', input: { repoPath: '/repo', file: 'src/a.ts' } }]);
+  assert.match(status() ?? '', /Sent to Repo Deck/);
+});

@@ -21,6 +21,12 @@ export const folderFolds = <T>(node: TreeNode<T>, tree: FoldTree): readonly Fold
   ...childDirs(node).flatMap((child) => folderFolds(child, { ...tree, path: `${tree.path}${child.name}/` })),
 ];
 
+/** The folders above `file` in a tree whose folders start closed. */
+export const ancestorFolds = (scope: string, file: string): readonly Fold[] => {
+  const names = file.split('/').slice(0, -1);
+  return names.map((_, i) => ({ key: folderKey(scope, `${names.slice(0, i + 1).join('/')}/`), openByDefault: false }));
+};
+
 /** What the other folders of a set of siblings hold. A key the folder shares with one of them stays its own. */
 export const otherFolds = (own: readonly Fold[], siblings: readonly (readonly Fold[])[]): readonly Fold[] => {
   const kept = new Set(own.map((f) => f.key));

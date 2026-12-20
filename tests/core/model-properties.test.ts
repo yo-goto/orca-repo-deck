@@ -86,6 +86,8 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     .constantFrom('a', 'b')
     .map((workspaceId): Msg => ({ type: 'switched', workspaceId, left: { scroll: 1, reposScroll: 2 } })),
   fc.option(path, { nil: undefined }).map((p): Msg => ({ type: 'select', path: p })),
+  fc.record({ repo: path, file: fc.constantFrom('a', 'd/a', 'd/e/b') }).map((v): Msg => ({ type: 'reveal', ...v })),
+  fc.constant<Msg>({ type: 'revealScrolled' }),
   fc.constant<Msg>({ type: 'filesLoading' }),
   fc.constant<Msg>({ type: 'treeLoading' }),
   fc.constant<Msg>({ type: 'branchesLoading' }),
@@ -764,5 +766,39 @@ test('invariant: pr-tab-hidden-never-shown: the shown tab is never the PR tab wh
         assert.ok(state.prEnabled || state.tab !== 'pr');
       }
     }),
+  );
+});
+
+test('invariant: model-reveal-leaves-file-in-sight: update: after a reveal from any state, nothing keeps the file out of Explorer', () => {
+  const names = fc.array(fc.constantFrom('a', 'b', 'c'), { minLength: 1, maxLength: 4 });
+  fc.assert(
+    fc.property(steps, path, names, fc.boolean(), (list, repoPath, parts, shownBefore) => {
+      const before = replay(list).s;
+      // Half the runs start from the repo already shown, with its files read
+      const s = shownBefore
+        ? ([{ type: 'select', path: repoPath }, { type: 'filesLoading' }] satisfies readonly Msg[]).reduce(
+            update,
+            before,
+          )
+        : before;
+      const read = shownBefore
+        ? update(s, { type: 'filesLoaded', path: repoPath, load: s.filesLoad, value: { files: [], total: 0 } })
+        : s;
+      const file = parts.join('/');
+      const next = update(read, { type: 'reveal', repo: repoPath, file });
+      assert.deepEqual([next.selected, next.tab, next.allBookmarks], [repoPath, 'explorer', false]);
+      assert.deepEqual([next.query.explorer, next.searchMode.explorer, next.grep.explorer], ['', 'path', undefined]);
+      for (let i = 1; i < parts.length; i++)
+        assert.ok(next.closed.has(`t:${repoPath}:explorer:${parts.slice(0, i).join('/')}/`), 'a folder stays closed');
+      assert.ok(!next.closed.has('pane:repo'), 'the Details pane stays folded');
+      assert.ok(next.showHidden || !next.hidden.has(repoPath), 'the repo stays hidden');
+      assert.deepEqual(next.reveal, { file, scroll: true });
+      assert.equal(next.showHidden, read.showHidden || read.hidden.has(repoPath), 'hidden repos shown without need');
+      // What was read of the repo already shown is kept
+      if (read.selected === repoPath) assert.deepEqual([next.files, next.tree], [read.files, read.tree]);
+      assert.deepEqual(update(next, { type: 'revealScrolled' }).reveal, { file, scroll: false });
+      checkInvariants(next);
+    }),
+    { numRuns: 300 },
   );
 });

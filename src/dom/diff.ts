@@ -20,9 +20,9 @@ header.dh { position:sticky; top:0; z-index:1; padding:8px 12px; display:flex; g
 header.dh b { font-weight:600 } header.dh span { opacity:.7 }
 .add-n { color:var(--diff-add) } .del-n { color:var(--diff-del) }
 header.dh .dr { margin-left:auto; display:flex; gap:8px; align-items:baseline }
-header.dh .dr button.open { font:inherit; font-size:11px; padding:1px 8px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; opacity:.7; cursor:pointer }
-header.dh .dr button.open:hover:enabled { opacity:1 }
-header.dh .dr button.open:disabled { opacity:.4; cursor:default }
+header.dh .dr button.open, header.dh .dr button.explorer { font:inherit; font-size:11px; padding:1px 8px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; opacity:.7; cursor:pointer }
+header.dh .dr button.open:hover:enabled, header.dh .dr button.explorer:hover:enabled { opacity:1 }
+header.dh .dr button.open:disabled, header.dh .dr button.explorer:disabled { opacity:.4; cursor:default }
 header.dh .dl { display:flex; border:1px solid var(--diff-line-strong); border-radius:4px; overflow:hidden }
 header.dh .dl button { font:inherit; font-size:11px; padding:1px 8px; border:0; color:inherit; background:none; opacity:.7; cursor:pointer }
 header.dh .dl button + button { border-left:1px solid var(--diff-line-strong) }
@@ -105,25 +105,34 @@ export type ViewSwitch = {
   readonly onView: (view: DocView) => void;
 };
 
-type DiffView = {
+export type DiffView = {
   /** Given for the files that have a rendered view. */
   readonly view?: ViewSwitch | undefined;
   readonly mode?: DiffMode;
   readonly onMode?: (mode: DiffMode) => void;
   /** Opens the file of the diff; resolves to the text to show when it could not be opened ('' when it was). */
   readonly onOpenFile?: (() => Promise<string>) | undefined;
+  /** Shows the file in the panel's Explorer; resolves to the text to show. */
+  readonly onShowInExplorer?: (() => Promise<string>) | undefined;
 };
 
-const openButton = (p: DiffPayload, onOpenFile: () => Promise<string>, notice: HTMLElement): HTMLButtonElement => {
+type FileButton = {
+  readonly cls: string;
+  readonly label: string;
+  readonly run: () => Promise<string>;
+};
+
+/** A button about the file of the diff, disabled when that file is not there. */
+const fileButton = (p: DiffPayload, { cls, label, run }: FileButton, notice: HTMLElement): HTMLButtonElement => {
   const btn = document.createElement('button');
-  btn.className = 'open';
-  btn.textContent = t('diffOpenFile');
+  btn.className = cls;
+  btn.textContent = label;
   const enabled = openableRepo(p) !== undefined;
   btn.disabled = !enabled;
   if (!enabled) btn.title = t('diffOpenFileGone');
   btn.addEventListener('click', () => {
     notice.textContent = '';
-    void onOpenFile().then((text) => {
+    void run().then((text) => {
       notice.textContent = text;
     });
   });
@@ -153,7 +162,7 @@ export const hasRenderedView = (p: DiffPayload): boolean => {
 export const renderDiff = (
   root: HTMLElement,
   p: DiffPayload,
-  { mode = 'split', onMode, onOpenFile, view }: DiffView = {},
+  { mode = 'split', onMode, onOpenFile, onShowInExplorer, view }: DiffView = {},
 ): void => {
   root.replaceChildren();
   const { rows, binary, added, deleted } = parseUnified(p.diff);
@@ -173,10 +182,13 @@ export const renderDiff = (
   );
   const actions = document.createElement('div');
   actions.className = 'dr';
-  if (onOpenFile) {
+  if (onOpenFile || onShowInExplorer) {
     const notice = part('span', 'open-notice', '');
     notice.setAttribute('role', 'status');
-    actions.append(notice, openButton(p, onOpenFile, notice));
+    actions.append(notice);
+    if (onOpenFile) actions.append(fileButton(p, { cls: 'open', label: t('diffOpenFile'), run: onOpenFile }, notice));
+    if (onShowInExplorer)
+      actions.append(fileButton(p, { cls: 'explorer', label: t('diffShowInExplorer'), run: onShowInExplorer }, notice));
   }
   head.append(actions);
   root.append(head);

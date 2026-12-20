@@ -9,6 +9,8 @@ import { t } from '../core/i18n/i18n';
 import { DIFF_CSS } from '../dom/diff';
 import { disposeDiff, renderWithPierre } from '../dom/pierre';
 
+import { showInExplorer } from './show-in-explorer';
+
 declare const orca: {
   plugin: {
     request: <K extends keyof PluginRequests>(
@@ -57,7 +59,10 @@ const showDiff = async (found: Found, c: DiffCandidate): Promise<void> => {
     const answer = await orca.plugin.request('file.diff', { path: repoPath, file, changeGroup });
     if (ticket !== latest) return;
     const { layout, splitMinWidth } = found;
-    renderWithPierre(root, { ...answer, title: `${repoName} · ${changeGroup}`, file, layout, splitMinWidth });
+    const p = { ...answer, title: `${repoName} · ${changeGroup}`, file, repoPath, layout, splitMinWidth };
+    renderWithPierre(root, p, {
+      onShowInExplorer: showInExplorer((input) => orca.plugin.request('explorer.show', input), p),
+    });
   } catch (e) {
     fail(ticket)(e);
   }

@@ -196,6 +196,7 @@ export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = 
     const files = path.endsWith('/api') ? FILES : path.endsWith('/infra') ? CONFLICT_FILES : [];
     return { files, total: files.length };
   },
+  'explorer.take': () => ({}),
   'repo.tree': () => ({ paths: TREE, dirs: ['assets/', 'src/legacy/old/'], total: TREE.length }),
   'repo.grep': () => GREP,
   'repo.branches': () => ({ branches: BRANCHES }),
