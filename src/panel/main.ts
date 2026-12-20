@@ -101,6 +101,7 @@ void (async () => {
         'fileView',
         'reposR',
         'paneR',
+        'graphLanesW',
         'view',
       ],
     ),

@@ -18,6 +18,7 @@ import { fmtDate } from '../format';
 import { loadGraph } from '../loaders';
 import { setPref } from '../persist';
 import { req } from '../rpc';
+import { columnSplitter } from '../splitter';
 import { t, GRAPH_PAGE, S, dispatch, knownBranches, msg, renderNow } from '../state';
 import { switchPrompt } from '../switch';
 
@@ -208,7 +209,7 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
     'div',
     {
       class: 'glanes',
-      style: `width:${Math.min(layout.width, GRAPH_MAX_WIDTH)}px`,
+      style: `width:${S.graphLanesW ?? Math.min(layout.width, GRAPH_MAX_WIDTH)}px`,
       'data-scroll': `${v.scrollKey}:lanes`,
     },
     h(
@@ -224,7 +225,12 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
     h('div', { class: 'gtrack' }, ...lines.map((l) => l.text)),
   );
   root.append(
-    h('div', { class: 'gscroll', 'data-scroll': v.scrollKey }, h('div', { class: 'ginner' }, lanes, texts), more),
+    h(
+      'div',
+      { class: 'gscroll', 'data-scroll': v.scrollKey },
+      h('div', { class: 'ginner' }, lanes, columnSplitter(lanes), texts),
+      more,
+    ),
   );
   return root;
 };

@@ -12,6 +12,9 @@ export type ListView = 'flat' | 'tree';
 export const PANE_MIN = 0.1;
 export const PANE_MAX = 0.9;
 
+/** Narrowest width of the lanes column of the Graph tab, in px. */
+export const LANES_MIN = 32;
+
 const listView = (v: unknown): ListView => (v === 'flat' ? 'flat' : 'tree');
 
 export type StoredPrefs = {
@@ -32,6 +35,8 @@ export type StoredPrefs = {
   readonly sort: Sorts;
   readonly reposR: number;
   readonly paneR: number;
+  /** `undefined` until the user drags it: the column then takes its width from the graph. */
+  readonly graphLanesW: number | undefined;
   readonly selected: string | undefined;
   readonly scroll: number | undefined;
   readonly reposScroll: number | undefined;
@@ -49,6 +54,9 @@ export type ViewSettings = {
 
 const share = (v: unknown, fallback: number): number =>
   typeof v === 'number' && v >= PANE_MIN && v <= PANE_MAX ? v : fallback;
+
+const lanesWidth = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= LANES_MIN ? v : undefined;
 
 const strings = (v: unknown): readonly string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
@@ -98,6 +106,7 @@ export const parsePrefs = (raw: Readonly<Record<string, unknown>>): StoredPrefs 
     sort: parseSorts(raw.sort),
     reposR: share(raw.reposR, 0.4),
     paneR: share(raw.paneR, 0.55),
+    graphLanesW: lanesWidth(raw.graphLanesW),
     selected: typeof view.selected === 'string' && view.selected ? view.selected : undefined,
     scroll: typeof view.scroll === 'number' ? view.scroll : undefined,
     reposScroll: typeof view.reposScroll === 'number' ? view.reposScroll : undefined,

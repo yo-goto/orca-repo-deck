@@ -147,6 +147,35 @@ test('graph: pressing the lanes of a row opens its commit', async () => {
   assert.equal(panel.requests('commit.detail').length, 1);
 });
 
+const columnSplitter = (): HTMLElement => panel.document.querySelector<HTMLElement>('.gsplit')!;
+const sized = (): void => {
+  Object.defineProperty(lanes(), 'offsetWidth', { value: 120 });
+  Object.defineProperty(panel.document.querySelector('.ginner')!, 'clientWidth', { value: 360 });
+};
+
+test('graph: dragging between the columns resizes the lanes and remembers it on release', async () => {
+  const win = panel.document.defaultView!;
+  const bar = columnSplitter();
+  sized();
+  Object.defineProperty(bar, 'setPointerCapture', { value: () => undefined });
+  bar.dispatchEvent(new win.PointerEvent('pointerdown', { clientX: 100, bubbles: true }));
+  bar.dispatchEvent(new win.PointerEvent('pointermove', { clientX: 160, bubbles: true }));
+  assert.equal(lanes().style.width, '180px');
+  assert.equal(panel.storage.get('graphLanesW'), undefined);
+  bar.dispatchEvent(new win.PointerEvent('pointerup', { clientX: 160, bubbles: true }));
+  assert.equal(panel.storage.get('graphLanesW'), 180);
+  await showLongHistory();
+  assert.equal(lanes().style.width, '180px');
+});
+
+test('graph: the arrow keys move the column splitter', () => {
+  sized();
+  const win = panel.document.defaultView!;
+  columnSplitter().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  assert.equal(panel.storage.get('graphLanesW'), 136);
+  assert.equal(lanes().style.width, '136px');
+});
+
 const marked = (): number[] =>
   [...lanes().querySelectorAll('circle')].flatMap((c, i) => (c.classList.contains('sel') ? [i] : []));
 

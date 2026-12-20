@@ -330,6 +330,7 @@ const en = {
   commitErr: 'Commit: {msg}',
   tipCloseCommitPane: 'Close commit',
   tipSplitter: 'Drag to resize the panes',
+  tipColumnSplitter: 'Drag to resize the lanes column',
   paneRepos: 'Repositories',
   paneDetails: 'Details',
   paneCommit: 'Commit',

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import {
+  columnStep,
+  dragColumn,
   dragPane,
   menuPosition,
   pointMenuPosition,
@@ -66,4 +68,17 @@ test('themeOfClasses: reads the class Orca puts on the root, among any other cla
       },
     ),
   );
+});
+
+test('columnStep: the left and right arrows move the splitter, other keys do nothing', () => {
+  assert.equal(columnStep('ArrowLeft'), -16);
+  assert.equal(columnStep('ArrowRight'), 16);
+  assert.equal(columnStep('ArrowUp'), undefined);
+});
+
+test('dragColumn: both columns keep their minimum width', () => {
+  assert.equal(dragColumn({ start: 120, moved: 30, total: 360 }), 150);
+  assert.equal(dragColumn({ start: 120, moved: -500, total: 360 }), 32);
+  assert.equal(dragColumn({ start: 120, moved: 500, total: 360 }), 280);
+  assert.equal(dragColumn({ start: 32, moved: 0, total: 112 }), undefined);
 });

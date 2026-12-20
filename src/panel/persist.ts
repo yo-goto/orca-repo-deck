@@ -43,7 +43,7 @@ export const saveView = (): void => {
   }, 250);
 };
 
-export const setPref = <K extends Exclude<Pref, 'tabOrder'>>(key: K, value: (typeof S)[K]): void => {
+export const setPref = <K extends Exclude<Pref, 'tabOrder' | 'graphLanesW'>>(key: K, value: (typeof S)[K]): void => {
   const values: Prefs = { [key]: value };
   dispatch({ type: 'pref', values });
   void orca.storage.set(key, value);
@@ -54,6 +54,12 @@ export const setPref = <K extends Exclude<Pref, 'tabOrder'>>(key: K, value: (typ
 export const setPaneShare = (key: 'reposR' | 'paneR', value: number): void => {
   dispatchQuietly({ type: 'pref', values: { [key]: value } });
   void orca.storage.set(key, value);
+};
+
+/** Like a share of a pane splitter: no redraw, which would replace the splitter being held or focused. */
+export const setLanesWidth = (width: number): void => {
+  dispatchQuietly({ type: 'pref', values: { graphLanesW: width } });
+  void orca.storage.set('graphLanesW', width);
 };
 
 export const setTabOrder = (order: readonly Tab[]): void => {

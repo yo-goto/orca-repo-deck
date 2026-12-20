@@ -97,7 +97,7 @@ _Avoid_: section, area, detail
 The title row of a pane. It stays visible while the pane's content scrolls, and collapses the pane.
 
 **Splitter**:
-The draggable boundary between two panes.
+The draggable boundary between two panes, or between the lanes column and the subject column.
 _Avoid_: sash, divider
 
 **Tab**:
