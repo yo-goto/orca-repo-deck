@@ -277,3 +277,101 @@ test('image diff: never runs or loads anything from an SVG file', () => {
   assert.deepEqual(pictures(), ['Image not shown: too large or not readable.', hostile]);
   assert.equal(root.querySelector('.img-diff :is(svg, script, object, iframe, embed)') === null, true);
 });
+
+const zoom = () => root.querySelector('dialog.zoom');
+const zoomed = () => zoom()?.querySelector('.zoom-media');
+const zoomedSrc = () => zoomed()?.querySelector('img')?.getAttribute('src');
+const click = (el: Element | null | undefined): void => {
+  el?.dispatchEvent(new win.MouseEvent('click', { bubbles: true }) as unknown as Event);
+};
+const press = (el: Element | null | undefined, key: string): void => {
+  el?.dispatchEvent(new win.KeyboardEvent('keydown', { key, bubbles: true }) as unknown as Event);
+};
+const fence = (body: string) => [' ```mermaid', ' flowchart LR', body, ' ```'];
+
+test('rendered diff: opens a larger view of a clicked diagram', () => {
+  rendered([' ```mermaid', ' flowchart LR', '-  A-->Old', '+  A-->New', ' ```']);
+  assert.equal(zoom() === null, true);
+  click(sides('after')[0]?.querySelector('svg text'));
+  assert.equal((zoom() as HTMLDialogElement | null)?.open, true);
+  assert.match(zoomed()?.querySelector('svg')?.textContent ?? '', /New/);
+  assert.equal(zoomed()?.getAttribute('aria-pressed'), 'false');
+  click(zoomed());
+  assert.equal(zoomed()?.getAttribute('aria-pressed'), 'true');
+  click(zoomed());
+  assert.equal(zoomed()?.getAttribute('aria-pressed'), 'false');
+});
+
+test('rendered diff: opens a diagram from the keyboard', () => {
+  for (const key of ['Enter', ' ']) {
+    rendered(fence('+  A-->B'));
+    const diagram = sides('after')[0]?.querySelector('svg');
+    assert.equal(diagram?.getAttribute('tabindex'), '0');
+    assert.equal(diagram?.getAttribute('role'), 'button');
+    press(diagram, key);
+    assert.equal(zoom() === null, false);
+  }
+});
+
+test('rendered diff: closes the larger view and keeps the scroll position', () => {
+  rendered(fence('+  A-->B'));
+  const diagram = sides('after')[0]?.querySelector('svg');
+  const closes = [
+    () => click(zoom()?.querySelector('.zoom-close')),
+    () => press(zoomed(), 'Escape'),
+    () => click(zoom()?.querySelector('.zoom-stage')),
+    // The margin around the stage.
+    () => click(zoom()),
+  ];
+  for (const close of closes) {
+    click(diagram);
+    document.documentElement.scrollTop = 120;
+    close();
+    assert.equal(zoom() === null, true);
+    assert.equal(document.documentElement.scrollTop, 120);
+    assert.equal(document.activeElement === diagram, true);
+  }
+});
+
+test('rendered diff: switches the larger view between before and after', () => {
+  withImages(['-![one](a.png) ![two](b.png)', '+![one](a.png) ![two](b.png) new'], {
+    data: { a: OLD, b: PNG, c: `${PNG}c`, d: `${PNG}d` },
+    before: { 'a.png': 'a', 'b.png': 'b' },
+    after: { 'a.png': 'c', 'b.png': 'd' },
+  });
+  click(sides('after')[0]?.querySelectorAll('img')[1]);
+  assert.equal(zoomedSrc(), `${PNG}d`);
+  press(zoomed(), 'ArrowLeft');
+  assert.equal(zoomedSrc(), PNG);
+  press(zoomed(), 'ArrowRight');
+  assert.equal(zoomedSrc(), `${PNG}d`);
+  click(button('Before'));
+  assert.equal(zoomedSrc(), PNG);
+  assert.equal(button('Before')?.getAttribute('aria-pressed'), 'true');
+});
+
+test('rendered diff: offers no switch for a diagram on one side only', () => {
+  rendered([' text', ' ', '+```mermaid', '+flowchart LR', '+  A-->B', '+```']);
+  click(sides('after')[1]?.querySelector('svg'));
+  assert.equal(zoom() === null, false);
+  assert.equal(button('Before') === undefined, true);
+});
+
+test('rendered diff: opens a larger view of a clicked image', () => {
+  withImages([' ![md](a.png)', '-x', '+y'], {
+    data: { new: PNG },
+    before: { 'a.png': 'new' },
+    after: { 'a.png': 'new' },
+  });
+  // The paragraph folds nothing, so both sides are drawn.
+  click(sides('after')[0]?.querySelector('img'));
+  assert.equal(zoomedSrc(), PNG);
+});
+
+test('image diff: opens a larger view of a clicked picture', () => {
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  click(root.querySelector('.img-side.after img'));
+  assert.equal(zoomedSrc(), PNG);
+  press(zoomed(), 'ArrowLeft');
+  assert.equal(zoomedSrc(), OLD);
+});

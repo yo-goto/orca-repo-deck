@@ -5,6 +5,7 @@ import { t } from '../core/i18n/i18n';
 
 import { IMAGE_CSS, imageDiff } from './image-diff';
 import { RENDERED_CSS, renderedDiff } from './rendered-diff';
+import { ZOOM_CSS } from './zoom';
 
 const FOLD_MIN = 14;
 const FOLD_KEEP = 3;
@@ -46,7 +47,8 @@ tr.fold:hover td { opacity:1 }
 .msg.warn { opacity:1; padding:8px 16px; background:var(--diff-warn-bg) }
 header.dh .dl button:disabled { opacity:.4; cursor:default }
 ${RENDERED_CSS}
-${IMAGE_CSS}`;
+${IMAGE_CSS}
+${ZOOM_CSS}`;
 
 const cell = (cls: string, text: string): HTMLTableCellElement => {
   const td = document.createElement('td');

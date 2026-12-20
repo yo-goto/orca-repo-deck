@@ -7,6 +7,7 @@ import { versionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
 import { markdownBlocks, type MarkdownBlock } from './markdown';
+import { markZoomable, zoomOnActivate } from './zoom';
 
 export const RENDERED_CSS = `
 .md-doc { font:13px/1.6 system-ui, sans-serif; padding:8px 12px;
@@ -40,6 +41,7 @@ const cell = (side: 'before' | 'after', block: MarkdownBlock | undefined): HTMLD
   const el = document.createElement('div');
   el.className = `md-block ${side}`;
   if (block) el.append(block.draw());
+  markZoomable(el);
   return el;
 };
 
@@ -104,5 +106,6 @@ export const renderedDiff = (lines: readonly Row[], images?: DiffImages): HTMLEl
     });
     doc.prepend(all);
   }
+  zoomOnActivate(doc);
   return doc;
 };
