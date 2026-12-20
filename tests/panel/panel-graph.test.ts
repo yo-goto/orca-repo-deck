@@ -107,3 +107,60 @@ test('graph: load more keeps the scroll position', async () => {
 test('graph: no load more button at the end of the history', () => {
   assert.equal(loadMore() === null, true);
 });
+
+const lanes = (): HTMLElement => panel.document.querySelector<HTMLElement>('.glanes')!;
+const subjects = (): HTMLElement => panel.document.querySelector<HTMLElement>('.gsubjects')!;
+
+test('graph: both graph columns keep their scroll position', async () => {
+  await showLongHistory();
+  lanes().scrollLeft = 30;
+  subjects().scrollLeft = 50;
+  await panel.click(loadMore());
+  assert.equal(lanes().scrollLeft, 30);
+  assert.equal(subjects().scrollLeft, 50);
+});
+
+test('graph: clicking a commit scrolls the graph to its node', async () => {
+  lanes().scrollLeft = 0;
+  const row = [...panel.document.querySelectorAll('.grow')].find(
+    (r) => r.querySelector('.gsub')?.textContent === 'fix: keep the redirect after login',
+  );
+  const index = [...panel.document.querySelectorAll('.grow')].indexOf(row!);
+  await panel.click(row ?? null);
+  // happy-dom lays nothing out: the column has no width, so the node goes to its left edge.
+  const node = [...lanes().querySelectorAll('circle')][index]!;
+  assert.ok(Number(node.getAttribute('cx')) > 12);
+  assert.equal(lanes().scrollLeft, Number(node.getAttribute('cx')));
+});
+
+test('graph: hovering a row highlights its lanes too', async () => {
+  const row = panel.document.querySelector('.grow')!;
+  const lane = panel.document.querySelector('.glane')!;
+  row.dispatchEvent(new panel.document.defaultView!.Event('mouseenter'));
+  assert.equal(lane.classList.contains('hover'), true);
+  row.dispatchEvent(new panel.document.defaultView!.Event('mouseleave'));
+  assert.equal(lane.classList.contains('hover'), false);
+});
+
+test('graph: pressing the lanes of a row opens its commit', async () => {
+  await panel.click(panel.document.querySelectorAll('.glane')[1] ?? null);
+  assert.equal(panel.requests('commit.detail').length, 1);
+});
+
+test('graph: a narrow graph has no column splitter, whatever width was saved', () => {
+  assert.equal(panel.document.querySelector('.gsplit') === null, true);
+  assert.notEqual(lanes().style.width, '120px');
+});
+
+const marked = (): number[] =>
+  [...lanes().querySelectorAll('circle')].flatMap((c, i) => (c.classList.contains('sel') ? [i] : []));
+
+test('graph: the node of the opened commit is emphasized, and no other', async () => {
+  const rows = (): Element[] => [...panel.document.querySelectorAll('.grow')];
+  await panel.click(rows()[2] ?? null);
+  assert.deepEqual(marked(), [2]);
+  await panel.click(rows()[4] ?? null);
+  assert.deepEqual(marked(), [4]);
+  await panel.click(panel.document.querySelector('.pane-commit button[aria-label="Close commit"]'));
+  assert.deepEqual(marked(), []);
+});

@@ -93,12 +93,19 @@ const viewPanes = (): HTMLElement => {
   return panes;
 };
 
+type Scrolls = ReadonlyMap<string | undefined, { readonly top: number; readonly left: number }>;
+
 /** A rebuilt scroll container starts at the top: its position is carried over by `data-scroll`. */
-const scrollPositions = (): ReadonlyMap<string | undefined, number> =>
-  new Map([...app.querySelectorAll<HTMLElement>('[data-scroll]')].map((el) => [el.dataset.scroll, el.scrollTop]));
+const scrollPositions = (): Scrolls =>
+  new Map(
+    [...app.querySelectorAll<HTMLElement>('[data-scroll]')].map((el) => [
+      el.dataset.scroll,
+      { top: el.scrollTop, left: el.scrollLeft },
+    ]),
+  );
 
 /** The panes are gone while the all bookmarks view is shown: their positions are carried over it. */
-let shownScrolls: ReadonlyMap<string | undefined, number> = new Map();
+let shownScrolls: Scrolls = new Map();
 let drewAllBookmarks = false;
 
 export const draw = (): void => {
@@ -120,8 +127,11 @@ export const draw = (): void => {
         }
       : undefined;
   app.replaceChildren(header, S.allBookmarks ? viewAllBookmarks() : viewPanes());
-  for (const el of app.querySelectorAll<HTMLElement>('[data-scroll]'))
-    el.scrollTop = scrolls.get(el.dataset.scroll) ?? 0;
+  for (const el of app.querySelectorAll<HTMLElement>('[data-scroll]')) {
+    const at = scrolls.get(el.dataset.scroll);
+    el.scrollTop = at?.top ?? 0;
+    el.scrollLeft = at?.left ?? 0;
+  }
   const again = keep && [...app.querySelectorAll<HTMLElement>('[data-key]')].find((el) => el.dataset.key === keep.key);
   if (keep && again) {
     again.focus({ preventScroll: true });

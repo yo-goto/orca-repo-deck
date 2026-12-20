@@ -21,7 +21,7 @@ graph).
 - In the tree, a repository inside another repository's folder is shown under that repository's row. The root repository is the exception.
 - A folder group shows how many of its repositories have changes.
 - A folder group can be collapsed.
-- A button switches between the folder tree and a flat list.
+- One button switches between the folder tree and a flat list.
 - The eye button of a repository hides it. The eye button of a folder hides the repositories in it.
 - A hidden repository is left out of the list, the header counts and Fetch.
 - A button with the number of hidden repositories shows them again, so they can be restored.
@@ -119,6 +119,7 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
+- The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.
 - With all branches shown, the **Remotes** checkbox includes or leaves out the remote ones.

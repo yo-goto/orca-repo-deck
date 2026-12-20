@@ -263,7 +263,7 @@ const repoActions = (a: ReposActions | undefined): Child[] =>
         a.hidden && hiddenCounter(a.hidden),
         changesFilter(a.onlyDirty),
         bookmarkedFilter(a.reposBookmarked),
-        ...viewToggle(a.repoView, [t('tipRepoFlat'), t('tipRepoTree')], setRepoView),
+        viewToggle(a.repoView, [t('tipRepoFlat'), t('tipRepoTree')], setRepoView),
       ];
 
 export const viewReposPane = (size: PaneSize): HTMLElement => {

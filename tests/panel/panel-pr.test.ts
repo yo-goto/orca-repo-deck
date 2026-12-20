@@ -214,10 +214,11 @@ test('pr: the files switch between a tree and a flat list like the changes', asy
   await reload();
   const folders = (): number => panel.document.querySelectorAll('.pr-files details.dir').length;
   const view = (name: string) => panel.document.querySelector(`.pr-files > summary button[aria-label="${name}"]`);
-  await panel.click(view('Tree by folder'));
   assert.equal(folders(), 1);
   await panel.click(view('Flat list'));
   assert.equal(folders(), 0);
+  await panel.click(view('Tree by folder'));
+  assert.equal(folders(), 1);
 });
 
 test('pr: the commits are listed closed, with the unpushed count on the heading', async () => {

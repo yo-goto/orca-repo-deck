@@ -183,11 +183,12 @@ export const checkbox = (label: string, checked: boolean, onChange: (checked: bo
   return h('label', { class: 'hstack' }, input, label);
 };
 
+/** One button for both views: the icon is the view shown now, and the tooltip names the one a press brings. */
 export const viewToggle = (
   current: 'flat' | 'tree',
   [flat, tree]: [string, string],
   pick: (view: 'flat' | 'tree') => void,
-): [HTMLElement, HTMLElement] => [
-  iconBtn({ icon: 'list', title: flat, onclick: () => pick('flat'), active: current === 'flat' }),
-  iconBtn({ icon: 'tree', title: tree, onclick: () => pick('tree'), active: current === 'tree' }),
-];
+): HTMLElement =>
+  current === 'flat'
+    ? iconBtn({ icon: 'list', title: tree, onclick: () => pick('tree') })
+    : iconBtn({ icon: 'tree', title: flat, onclick: () => pick('flat') });

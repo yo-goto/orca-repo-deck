@@ -165,7 +165,7 @@ const setFileView = (v: 'flat' | 'tree'): void => {
 };
 
 export const fileViewToggle = (): HTMLElement => {
-  return h('span', { class: 'hstack' }, ...viewToggle(S.fileView, [t('tipFlat'), t('tipTree')], setFileView));
+  return viewToggle(S.fileView, [t('tipFlat'), t('tipTree')], setFileView);
 };
 
 export const remoteView = <T, R extends Node | Node[]>(r: Remote<T>, ready: (value: T) => R): R | HTMLElement => {

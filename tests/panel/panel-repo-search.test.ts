@@ -55,7 +55,8 @@ test('panel: Escape clears the repo search, then closes it', async () => {
 });
 
 test('panel: the search opens closed folders in the repo tree', async () => {
-  await panel.click(panel.document.querySelector('button[aria-label="Repos grouped by folder (collapsible)"]'));
+  if (panel.document.querySelector('button[aria-label="Repos grouped by folder (collapsible)"]') !== null)
+    await panel.click(panel.document.querySelector('button[aria-label="Repos grouped by folder (collapsible)"]'));
   const group = folderGroup('packages');
   group.open = false;
   group.dispatchEvent(new panel.document.defaultView!.Event('toggle'));

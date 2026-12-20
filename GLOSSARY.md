@@ -97,7 +97,7 @@ _Avoid_: section, area, detail
 The title row of a pane. It stays visible while the pane's content scrolls, and collapses the pane.
 
 **Splitter**:
-The draggable boundary between two panes.
+The draggable boundary between two panes, or between the lanes column and the subject column.
 _Avoid_: sash, divider
 
 **Tab**:
@@ -110,6 +110,12 @@ _Avoid_: group, pane
 **Row**:
 One line of a list, such as a repo, a file or a commit.
 _Avoid_: item, entry
+
+**Lanes column**:
+The left part of the Graph tab, with the lanes and their nodes. It scrolls sideways on its own, and opening a commit scrolls it to that commit's node.
+
+**Subject column**:
+The right part of the Graph tab, with the subject and ref labels of each commit. It scrolls sideways apart from the lanes column, and the two scroll up and down together.
 
 **Menu item**:
 One action in a menu that opens from a button or a right click. It is not a row.

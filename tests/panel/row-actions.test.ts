@@ -195,7 +195,8 @@ test('panel: the menu asks before discarding, and asking twice keeps the questio
 
 test('panel: a folder menu runs the same actions as its buttons', async () => {
   await tab('Changes');
-  await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
+    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
   const changes = (): Element =>
     [...body().querySelectorAll('details')].find(
       (d) => d.querySelector(':scope > summary .stitle')?.textContent === 'Changes',
@@ -281,7 +282,8 @@ test('panel: a folder menu reveals the folder in Finder', async () => {
   await openExplorer();
   await panel.fromMenu(folder('src').querySelector('summary'), FINDER);
   await tab('Changes');
-  await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
+    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
   await panel.fromMenu(body().querySelector('details.dir > summary'), FINDER);
   await panel.click(panel.document.querySelector('button[aria-label="Flat list"]'));
   const input = { path: API, file: 'src' };

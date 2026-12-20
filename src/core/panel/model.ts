@@ -151,6 +151,7 @@ export type PanelState = {
   /** See `PaneInput` in `panes.ts`. */
   readonly reposR: number;
   readonly paneR: number;
+  readonly graphLanesW: number | undefined;
   readonly restoreScroll: number | undefined;
   readonly restoreReposScroll: number | undefined;
   /** The file of the selected repo pointed out in Explorer; `scroll` until its row has been brought into view. */
@@ -248,6 +249,7 @@ export const initialState: PanelState = {
   hist: undefined,
   reposR: 0.4,
   paneR: 0.55,
+  graphLanesW: undefined,
   restoreScroll: undefined,
   restoreReposScroll: undefined,
   reveal: undefined,
@@ -272,6 +274,7 @@ export type Pref =
   | 'fileView'
   | 'reposR'
   | 'paneR'
+  | 'graphLanesW'
   | 'sort';
 
 export type Prefs = Partial<Pick<PanelState, Pref>>;
@@ -295,6 +298,7 @@ type Startup = Pick<
   | 'sort'
   | 'reposR'
   | 'paneR'
+  | 'graphLanesW'
   | 'closed'
   | 'changesLayout'
   | 'clickOpens'

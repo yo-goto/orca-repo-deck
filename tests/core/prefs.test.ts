@@ -22,6 +22,7 @@ const defaults = {
   sort: DEFAULT_SORTS,
   reposR: 0.4,
   paneR: 0.55,
+  graphLanesW: undefined,
   selected: undefined,
   scroll: undefined,
   reposScroll: undefined,
@@ -50,6 +51,7 @@ test('parsePrefs: restores what was saved', () => {
     allBookmarks: true,
     reposR: 0.2,
     paneR: 0.3,
+    graphLanesW: 200,
     sort: { changes: 'status', explorer: 'name', bookmarks: 'ext' },
     view: { selected: '/b', scroll: 12, reposScroll: 7, closed: ['g:staged'] },
   };
@@ -123,4 +125,10 @@ test('parseViewSettings: PR support is on only when turned on', () => {
   for (const value of [undefined, 'off', 'yes', true]) {
     assert.equal(parseViewSettings({ pullRequests: value }).prEnabled, false);
   }
+});
+
+test('prefs: the width of the lanes column is read, and an unusable one is left to the graph', () => {
+  assert.equal(parsePrefs({ graphLanesW: 200 }).graphLanesW, 200);
+  for (const bad of [undefined, '200', 10, Number.NaN, Infinity])
+    assert.equal(parsePrefs({ graphLanesW: bad }).graphLanesW, undefined);
 });

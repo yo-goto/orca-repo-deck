@@ -46,7 +46,8 @@ const open = async (tab: string): Promise<void> => {
 for (const tab of ['Explorer', 'Bookmarks', 'Changes']) {
   test(`panel: no file or folder row of ${tab} has more than four buttons`, async () => {
     await open(tab);
-    if (tab === 'Changes') await panel.click(body().querySelector('button[aria-label="Tree by folder"]'));
+    if (tab === 'Changes' && body().querySelector('button[aria-label="Tree by folder"]') !== null)
+      await panel.click(body().querySelector('button[aria-label="Tree by folder"]'));
     const most = mostButtons();
     assert.ok(most <= MAX_ROW_BUTTONS, `${most} buttons on a row`);
     // Guards the check itself: the rows it counts do carry buttons.
