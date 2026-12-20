@@ -57,9 +57,9 @@ graph).
 ## Requirements
 
 - Orca `>= 1.4.291`
-- `git` >= 2.36 on `PATH` (`git worktree list -z`, `rev-parse --path-format`, `config --show-scope`)
-- Optional, for the experimental **Pull request** tab only: [GitHub CLI](https://cli.github.com) (`gh`), logged in with
-  `gh auth login`. The tab is hidden until you set **Pull requests** to **On** in the plugin
+- `git` >= 2.38 on `PATH` (the content search uses `git grep --max-count`)
+- Optional, for the experimental **Pull request** tab only: [GitHub CLI](https://cli.github.com) (`gh`) >= 2.63, logged in
+  with `gh auth login`. The tab is hidden until you set **Pull requests** to **On** in the plugin
   [settings](docs/features.md#settings).
 
 ## Install
