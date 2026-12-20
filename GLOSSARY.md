@@ -1,6 +1,6 @@
 # Repo Deck
 
-The words used for what the panel shows and for the parts it is made of. New names in code and documents follow this list. `tests/repo/glossary.test.ts` fails when an identifier or a class name uses an alias listed under `_Avoid_`. `DESIGN.md` covers how the parts look and behave. [`docs/anatomy.md`](docs/anatomy.md) shows the parts on the panel.
+The words used for what the panel shows and for the parts it is made of. New names in code and documents follow this list. `tests/repo/glossary.test.ts` fails when an identifier, a class name or a text on screen (the English dictionary and the manifest) uses an alias listed under `_Avoid_`. `DESIGN.md` covers how the parts look and behave. [`docs/anatomy.md`](docs/anatomy.md) shows the parts on the panel.
 
 ## Domain
 
@@ -33,11 +33,11 @@ What the panel remembers of each workspace and brings back when it becomes activ
 A git worktree, never an Orca workspace.
 
 **Repo bookmark**:
-The mark on a repo, set with the star on its repo row. It only picks the repo out in the Repositories pane: nothing is listed in Bookmarks.
+The mark on a repo itself. It only picks the repo out in the Repositories pane: nothing is listed in Bookmarks.
 _Avoid_: favorite repo, pinned repo
 
 **Repo folder bookmark**:
-The folder bookmark of a repo's own folder, set with the button at the top of the Explorer tab. It covers every file of the repo, and is listed in Bookmarks without a folder line.
+The folder bookmark of a repo's own folder. It covers every file of the repo, and is listed in Bookmarks without a folder line.
 
 **Folder group**:
 A folder between the root and some repos, shown as one level of the repo tree.
@@ -112,7 +112,7 @@ One line of a list, such as a repo, a file or a commit.
 _Avoid_: item, entry
 
 **Lanes column**:
-The left part of the Graph tab, with the lanes and their nodes. It scrolls sideways on its own, and opening a commit scrolls it to that commit's node.
+The left part of the Graph tab, with the lanes and their nodes. It scrolls sideways on its own.
 
 **Subject column**:
 The right part of the Graph tab, with the subject and ref labels of each commit. It scrolls sideways apart from the lanes column, and the two scroll up and down together.
@@ -121,7 +121,7 @@ The right part of the Graph tab, with the subject and ref labels of each commit.
 One action in a menu that opens from a button or a right click. It is not a row.
 
 **Folder disclosure**:
-The collapsible line of a folder: a folder group, a folder in a file tree or a folder bookmark. It is built like a section but is not one. Its menu opens or closes many at once (**Expand All**, **Collapse All**, **Collapse Sibling Folders**).
+The collapsible line of a folder: a folder group, a folder in a file tree or a folder bookmark. It is built like a section but is not one.
 _Avoid_: directory section, folder section
 
 **Notice**:
@@ -129,16 +129,16 @@ A message block that reports a result or a problem.
 _Avoid_: note, banner, alert
 
 **Rendered diff**:
-The view of a diff that shows both versions rendered instead of their lines: a markdown file block by block, an HTML file as two pages with the changed elements outlined, an image file as two pictures. Switched to with the Text / Rendered buttons; an image diff without lines shows only this view.
+The view of a diff that shows both versions rendered instead of their lines: a markdown file block by block, an HTML file as two pages with the changed elements outlined, an image file as two pictures.
 
 **Block**:
 A top-level part of a markdown document (heading, paragraph, list, table, diagram), the unit the rendered diff pairs, marks and folds.
 
 **Enlarged view**:
-A diagram or an image of the rendered diff shown over the whole tab, opened by clicking it or pressing Enter on it. It has two sizes and, for a picture both versions have, switches between before and after.
+A diagram or an image of the rendered diff shown large, over the whole tab.
 
 **Rendered page**:
-An HTML file shown as a web page, in a browser tab of Orca, instead of its source. Chosen by the `htmlClick` setting or from the context menu (Open Rendered / Open Source).
+An HTML file shown as a web page, in a browser tab of Orca, instead of its source.
 _Avoid_: HTML preview
 
 **Editor diff view**:
@@ -161,7 +161,7 @@ The `S` before the status letter of a file in the Explorer and Bookmarks tabs: i
 _Avoid_: staged badge
 
 **Bookmark filter**:
-An **Only bookmarked** toggle. In the Changes tab it lists the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it lists the repos that have a repo bookmark, not those with other bookmarks.
+A toggle that narrows a list to what is bookmarked. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
 _Avoid_: star filter
 
 **Shortened path**:
@@ -172,7 +172,7 @@ _Avoid_: truncated path, abbreviated path
 The box at the top of the Branches tab. It narrows the local and remote branches to those whose name matches.
 
 **Repo search**:
-The search box that a button in the Repositories pane header opens. It lists the repos whose name or branch matches.
+The search box of the Repositories pane. It lists the repos whose name or branch matches.
 
 **Summary chip**:
 A bordered count of unreadable or conflicted repos in the header. The repo total is plain text.

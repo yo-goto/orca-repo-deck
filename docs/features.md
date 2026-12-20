@@ -15,6 +15,7 @@ graph).
 - A row shows the number of stashes.
 - In the flat list, and within a folder group, the repositories with the most changes come first.
 - **Only with changes** hides the clean repositories.
+- A button in the Repositories header opens a search box, which lists the repositories whose name or branch matches.
 - The star on a repository row bookmarks the repository itself. It adds nothing to the Bookmarks lists. Worktrees are bookmarked separately.
 - **Only bookmarked** lists the repositories bookmarked with that star, in the same order and tree. It works with **Only with changes**, and is remembered.
 - Repositories are grouped by folder. A chain of folders with a single child is one group, such as `projects/app/.worktrees`.
@@ -55,6 +56,8 @@ graph).
 - The tab order is the same for every repository and survives panel reloads.
 - A list that fails to load shows the reason in its place.
 - Right-clicking a file or folder offers the actions that have no button on its row.
+- The context menu of a folder opens or closes many folders at once: **Expand All**, **Collapse All** and
+  **Collapse Sibling Folders**.
 
 ## Changes
 
@@ -101,6 +104,9 @@ graph).
 - An HTML file (`.html`, `.htm`) has **Text** / **Rendered** buttons too. Rendered shows both versions as pages, each in its own scrolling frame, and outlines the elements that differ (red before, green after). Nothing is folded. An added or deleted file shows one page without outlines.
 - The pages get their `<style>`, `style` attributes, the repository stylesheets of `<link rel="stylesheet">` (256 KB a file, 1 MB and 20 files a version) and the repository images of `<img>` (limits as above), each version as the diff compares it. A line above the pages says when the styles differ. To see a changed stylesheet the HTML file needs changed lines of its own.
 - The pages run no script, follow no link and load nothing from `http` or `https`. `@import` and `url()` in a stylesheet file are not followed, `<base>` is ignored, and styles that select links by their address (`a:link`) do not apply. A diff cut at 400 KB and a pull request follow the same rules as for markdown.
+- A changed image file is shown as two pictures, before and after. When the diff has no lines to show, this is the only view.
+- Clicking a diagram or an image of the rendered view, or pressing **Enter** on it, enlarges it over the whole tab. The
+  enlarged view has two sizes and, for a picture both versions have, switches between before and after.
 - In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history

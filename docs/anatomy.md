@@ -15,8 +15,8 @@ Which part of the panel each word of [GLOSSARY.md](../GLOSSARY.md) means. The da
 | 3 | **Notice** | A message block that reports a result or a problem. |
 | 4 | **Pane** | A vertical part of the panel that can be collapsed and scrolls on its own. |
 | 5 | **Pane header** | The title row of a pane. |
-| 6 | **Splitter** | The draggable boundary between two panes. |
-| 7 | **Tab** | One of the views of the Repo pane: Explorer, Bookmarks, Changes, Branches or Graph. |
+| 6 | **Splitter** | The draggable boundary between two panes, or between the lanes column and the subject column. |
+| 7 | **Tab** | One of the views of the Repo pane: Explorer, Bookmarks, Changes, Branches, Graph or Pull request. |
 | 8 | **Section** | A collapsible group of rows inside a pane, such as the staged changes. |
 | 9 | **Folder disclosure** | The collapsible line of a folder: a folder group, a folder in a file tree or a folder bookmark. |
 | 10 | **Row** | One line of a list, such as a repo, a file or a commit. |
@@ -53,7 +53,10 @@ Which part of the panel each word of [GLOSSARY.md](../GLOSSARY.md) means. The da
 
 | # | Term | Meaning |
 | --- | --- | --- |
-| 1 | **Ref label** | The name of a branch or tag shown on a commit. |
+| 1 | **Lanes column** | The left part of the Graph tab, with the lanes and their nodes. |
+| 2 | **Subject column** | The right part of the Graph tab, with the subject and ref labels of each commit. |
+| 3 | **Ref label** | The name of a branch or tag shown on a commit. |
+| 4 | **More refs button** | The `+N` on a row of the Graph tab when its commit has more than one ref. |
 
 ## Staged mark
 
@@ -63,6 +66,22 @@ Which part of the panel each word of [GLOSSARY.md](../GLOSSARY.md) means. The da
 | --- | --- | --- |
 | 1 | **Staged mark** | The `S` before the status letter of a file in the Explorer and Bookmarks tabs: its changes are staged. |
 
+## Bookmark filter
+
+<img src="anatomy/bookmark-filter.png" width="508" alt="Bookmark filter">
+
+| # | Term | Meaning |
+| --- | --- | --- |
+| 1 | **Bookmark filter** | A toggle that narrows a list to what is bookmarked. |
+
+## Branch filter
+
+<img src="anatomy/branch-filter.png" width="508" alt="Branch filter">
+
+| # | Term | Meaning |
+| --- | --- | --- |
+| 1 | **Branch filter** | The box at the top of the Branches tab. |
+
 ## Shortened path
 
 <img src="anatomy/shortened-path.png" width="508" alt="Shortened path">
@@ -71,13 +90,13 @@ Which part of the panel each word of [GLOSSARY.md](../GLOSSARY.md) means. The da
 | --- | --- | --- |
 | 1 | **Shortened path** | A bookmark path with folders left out or cut to their first letter so that it fits. |
 
-## All bookmarks
+## Bookmarks pane
 
-<img src="anatomy/all-bookmarks.png" width="508" alt="All bookmarks">
+<img src="anatomy/bookmarks-pane.png" width="508" alt="Bookmarks pane">
 
 | # | Term | Meaning |
 | --- | --- | --- |
-| 1 | **All bookmarks** | The view that stands in for the panes and lists the bookmarks of every repo, under one folder disclosure per repo. |
+| 1 | **Bookmarks pane** | The pane between the Repositories pane and the Repo pane. |
 
 ## Menus
 

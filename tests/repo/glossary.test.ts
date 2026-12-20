@@ -1,5 +1,5 @@
-// New names must not use the aliases that GLOSSARY.md lists under `_Avoid_`.
-// Only declared identifiers and CSS class names are read, never comments or text.
+// New names and texts on screen must not use the aliases that GLOSSARY.md lists under `_Avoid_`.
+// Read: declared identifiers, CSS class names, the English dictionary and the manifest. Never comments.
 // The values a definition enumerates must also match the code.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -76,13 +76,31 @@ const parseGlossary = (text: string): Glossary => ({
   aliases: [...new Set([...text.matchAll(/^_Avoid_: (.+)$/gm)].flatMap((m) => m[1]!.split(', ')))],
 });
 
-/** The aliases a name uses, once the glossary's own terms in it are set aside. */
-const aliasesIn = (name: string, { terms, aliases }: Glossary): string[] => {
-  const ws = words(name);
+/** The aliases the words use, except where every word of the alias is part of one of the glossary's own terms. */
+const aliasesAmong = (ws: readonly string[], { terms, aliases }: Glossary): string[] => {
   const inTerm = new Set(terms.flatMap((term) => found(ws, term).flatMap((at) => term.map((_, i) => at + i))));
-  const rest = ws.map((w, i) => (inTerm.has(i) ? '' : w));
-  return aliases.filter((alias) => !UNCHECKED.includes(alias) && found(rest, alias.split(' ')).length > 0);
+  return aliases.filter((alias) => {
+    const phrase = alias.split(' ');
+    return !UNCHECKED.includes(alias) && found(ws, phrase).some((at) => phrase.some((_, i) => !inTerm.has(at + i)));
+  });
 };
+
+const aliasesIn = (name: string, g: Glossary): string[] => aliasesAmong(words(name), g);
+
+// A phrase does not run across punctuation, and a {placeholder} is not a word of the text.
+const aliasesInText = (text: string, g: Glossary): string[] => [
+  ...new Set(
+    text.split(/\{\w+\}|[.,:;!?()"“”]/).flatMap((part) =>
+      aliasesAmong(
+        part
+          .toLowerCase()
+          .split(/[^a-z]+/)
+          .filter(Boolean),
+        g,
+      ),
+    ),
+  ),
+];
 
 const isDeclaration = (node: ts.Node): node is ts.NamedDeclaration =>
   ts.isVariableDeclaration(node) ||
@@ -158,11 +176,61 @@ const violations = (names: typeof declared): string[] =>
       .map((alias) => `${file}: ${name} (avoid "${alias}")`),
   );
 
+type Text = { readonly at: string; readonly text: string };
+
+const SHOWN_FIELDS = ['title', 'description', 'text', 'enumLabels', 'alt', 'caption'];
+
+/** The strings of the manifest that Orca shows, each at a path that names array items by their key or id. */
+const manifestTexts = (value: unknown, at: string, shown = false): Text[] => {
+  if (typeof value === 'string') return shown ? [{ at, text: value }] : [];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([field, child]) => {
+    const { key, id } = (typeof child === 'object' && child !== null ? child : {}) as { key?: string; id?: string };
+    return manifestTexts(child, `${at}.${key ?? id ?? field}`, shown || SHOWN_FIELDS.includes(field));
+  });
+};
+
+const screenTexts: readonly Text[] = [
+  ...Object.entries(DICTIONARY).map(([key, text]) => ({ at: `i18n.${key}`, text })),
+  ...manifestTexts(JSON.parse(readFileSync(join(ROOT, 'orca-plugin.json'), 'utf8')), 'manifest'),
+];
+
+// Texts that use an alias in another sense, by where they are. Add one only when it does not mean the glossary's concept.
+const ALLOWED_TEXT: Readonly<Record<string, readonly string[]>> = {
+  // the label of the Repo pane
+  detail: ['i18n.showInDetails', 'i18n.paneDetails'],
+  // the depth of folders
+  level: [
+    'manifest.contributes.settings.autoTrustWorkspace.enumLabels.2',
+    'manifest.contributes.settings.scanDepth.description',
+  ],
+  // the verb
+  group: ['manifest.contributes.settings.changesLayout.description'],
+  // VS Code
+  code: [
+    'manifest.contributes.settings.changesLayout.description',
+    'manifest.contributes.settings.changesLayout.enumLabels.0',
+  ],
+  // a folder name in an example path
+  package: ['manifest.contributes.settings.bookmarkPathDisplay.enumLabels.1'],
+};
+
+const textViolations = (texts: readonly Text[]): string[] =>
+  texts.flatMap(({ at, text }) =>
+    aliasesInText(text, glossary)
+      .filter((alias) => ALLOWED_TEXT[alias]?.includes(at) !== true)
+      .map((alias) => `${at}: "${text}" (avoid "${alias}")`),
+  );
+
 const violationsIn = (source: string): string[] =>
   violations(namesIn('panel/x.ts', source).map((name) => ({ file: 'panel/x.ts', name })));
 
 test('no identifier or class name uses an alias the glossary avoids', () => {
   assert.deepEqual(violations(declared), []);
+});
+
+test('no text on screen uses an alias the glossary avoids', () => {
+  assert.deepEqual(textViolations(screenTexts), []);
 });
 
 test('the glossary is read', () => {
@@ -175,6 +243,12 @@ test('every allowed and unchecked entry is still needed', () => {
     names.filter((n) => !declared.some((d) => d.name === n && aliasesIn(n, glossary).includes(alias))),
   );
   assert.deepEqual(stale, []);
+  const staleText = Object.entries(ALLOWED_TEXT).flatMap(([alias, places]) =>
+    places.filter(
+      (p) => !screenTexts.some(({ at, text }) => at === p && aliasesInText(text, glossary).includes(alias)),
+    ),
+  );
+  assert.deepEqual(staleText, []);
   assert.deepEqual(
     UNCHECKED.filter((alias) => !glossary.aliases.includes(alias)),
     [],
@@ -190,6 +264,7 @@ test('the check rejects an alias in each kind of name', () => {
   rejected('type A = { readonly note: string };', 'note');
   rejected('const f = (repoBadges: string) => repoBadges;', 'repoBadges');
   rejected('function screenEntries() {}', 'screenEntries');
+  rejected('const pinnedRepos = 1;', 'pinnedRepos');
   rejected('const NOTE_MS = 1;', 'NOTE_MS');
   rejected('export const STYLE = `.item:hover { color:red }`;', '.item');
   rejected('export const DIFF_CSS = `.hdr .ref-chip { color:red }`;', '.ref-chip');
@@ -204,6 +279,26 @@ test('the check leaves glossary terms, comments and text alone', () => {
     'export const STYLE = `.menu-item { color:red } /* .note */`;',
   ].join('\n');
   assert.deepEqual(violationsIn(source), []);
+});
+
+test('the check rejects an alias in each kind of screen text', () => {
+  const manifest = {
+    description: 'a sidebar',
+    contributes: { settings: [{ key: 'k', title: 'Pinned repos', enumLabels: ['No badge'], default: 'note' }] },
+  };
+  assert.deepEqual(
+    textViolations([{ at: 'i18n.x', text: 'Delete worktree…' }, ...manifestTexts(manifest, 'manifest')]),
+    [
+      'i18n.x: "Delete worktree…" (avoid "delete worktree")',
+      'manifest.description: "a sidebar" (avoid "sidebar")',
+      'manifest.contributes.settings.k.title: "Pinned repos" (avoid "pinned repo")',
+      'manifest.contributes.settings.k.enumLabels.0: "No badge" (avoid "badge")',
+    ],
+  );
+});
+
+test('the check leaves glossary terms, placeholders and phrases split by punctuation alone', () => {
+  assert.deepEqual(textViolations([{ at: 'i18n.x', text: 'Menu item of {group}: delete. Worktree kept' }]), []);
 });
 
 test('the Tab definition lists every tab', () => {
