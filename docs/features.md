@@ -119,7 +119,7 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
-- The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. Drag the splitter between the columns to resize them; the width is remembered.
+- The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.
 - With all branches shown, the **Remotes** checkbox includes or leaves out the remote ones.

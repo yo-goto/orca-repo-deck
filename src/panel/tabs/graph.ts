@@ -10,6 +10,7 @@ import {
   type GraphTabView,
 } from '../../core/panel/graph-tab';
 import { PANE_KEYS } from '../../core/panel/panes';
+import { lanesColumn } from '../../core/panel/place';
 
 import { renderGraphSvg } from '../../dom/graph-svg';
 
@@ -23,8 +24,6 @@ import { t, GRAPH_PAGE, S, dispatch, knownBranches, msg, renderNow } from '../st
 import { switchPrompt } from '../switch';
 
 import { refLabel } from './commit-detail';
-
-const GRAPH_MAX_WIDTH = 120;
 
 const GRAPH_ROW = 24;
 
@@ -205,11 +204,12 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
       { class: 'gmore' },
       btn({ label: t('loadMore', { n: GRAPH_PAGE }), onclick: () => void loadGraph(repo.path, v.limit + GRAPH_PAGE) }),
     );
+  const column = lanesColumn(layout.width, S.graphLanesW);
   const lanes = h(
     'div',
     {
       class: 'glanes',
-      style: `width:${S.graphLanesW ?? Math.min(layout.width, GRAPH_MAX_WIDTH)}px`,
+      style: `width:${column.width}px`,
       'data-scroll': `${v.scrollKey}:lanes`,
     },
     h(
@@ -228,7 +228,13 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
     h(
       'div',
       { class: 'gscroll', 'data-scroll': v.scrollKey },
-      h('div', { class: 'ginner' }, lanes, columnSplitter(lanes), texts),
+      h(
+        'div',
+        { class: 'ginner' },
+        lanes,
+        column.resizable ? columnSplitter(lanes, layout.width) : h('div', { class: 'gline' }),
+        texts,
+      ),
       more,
     ),
   );

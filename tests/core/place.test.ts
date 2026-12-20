@@ -6,6 +6,7 @@ import {
   columnStep,
   dragColumn,
   dragPane,
+  lanesColumn,
   menuPosition,
   pointMenuPosition,
   stepPane,
@@ -76,9 +77,25 @@ test('columnStep: the left and right arrows move the splitter, other keys do not
   assert.equal(columnStep('ArrowUp'), undefined);
 });
 
-test('dragColumn: both columns keep their minimum width', () => {
-  assert.equal(dragColumn({ start: 120, moved: 30, total: 360 }), 150);
-  assert.equal(dragColumn({ start: 120, moved: -500, total: 360 }), 32);
-  assert.equal(dragColumn({ start: 120, moved: 500, total: 360 }), 280);
-  assert.equal(dragColumn({ start: 32, moved: 0, total: 112 }), undefined);
+test('dragColumn: the subjects keep their room and the lanes their minimum', () => {
+  const drag = (moved: number, graph = 1000) => dragColumn({ start: 120, moved, total: 360, graph });
+  assert.equal(drag(30), 150);
+  assert.equal(drag(-500), 32);
+  assert.equal(drag(500), 280);
+  assert.equal(dragColumn({ start: 32, moved: 0, total: 112, graph: 1000 }), undefined);
+});
+
+test('dragColumn: the lanes column is not widened past the graph', () => {
+  assert.equal(dragColumn({ start: 120, moved: 500, total: 360, graph: 200 }), 200);
+});
+
+test('lanesColumn: a graph up to 120px takes its own width and cannot be resized', () => {
+  assert.deepEqual(lanesColumn(56, undefined), { width: 56, resizable: false });
+  assert.deepEqual(lanesColumn(120, 40), { width: 120, resizable: false });
+});
+
+test('lanesColumn: a wider graph can be resized, from 120px or the saved width', () => {
+  assert.deepEqual(lanesColumn(216, undefined), { width: 120, resizable: true });
+  assert.deepEqual(lanesColumn(216, 40), { width: 40, resizable: true });
+  assert.deepEqual(lanesColumn(216, 300), { width: 216, resizable: true });
 });

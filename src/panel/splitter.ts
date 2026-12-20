@@ -59,7 +59,7 @@ export const splitter = ({ pref, upper, total, resize }: Splitter): HTMLElement 
 };
 
 /** Draggable boundary between the lanes column and the subject column; saves on release. */
-export const columnSplitter = (lanes: HTMLElement): HTMLElement => {
+export const columnSplitter = (lanes: HTMLElement, graph: number): HTMLElement => {
   const bar = h('div', {
     class: 'gsplit',
     title: t('tipColumnSplitter'),
@@ -77,7 +77,7 @@ export const columnSplitter = (lanes: HTMLElement): HTMLElement => {
     const moved = columnStep(ev.key);
     if (moved === undefined) return;
     ev.preventDefault();
-    const next = dragColumn({ start: lanes.offsetWidth, moved, total: total() });
+    const next = dragColumn({ start: lanes.offsetWidth, moved, total: total(), graph });
     if (next === undefined) return;
     resize(next);
     setLanesWidth(next);
@@ -90,7 +90,7 @@ export const columnSplitter = (lanes: HTMLElement): HTMLElement => {
     const width = total();
     let dragged: number | undefined;
     const move = (e: PointerEvent) => {
-      const next = dragColumn({ start, moved: e.clientX - x0, total: width });
+      const next = dragColumn({ start, moved: e.clientX - x0, total: width, graph });
       if (next === undefined) return;
       dragged = next;
       resize(next);

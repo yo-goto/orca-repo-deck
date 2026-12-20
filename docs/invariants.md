@@ -67,6 +67,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | graph-focus-node-in-view | core/graph-focus-properties.test.ts |
 | graph-focus-stable | core/graph-focus-properties.test.ts |
 | graph-column-drag-bounds | core/column-properties.test.ts |
+| graph-column-within-graph | core/column-properties.test.ts |
 | graph-full-history-no-line-off-bottom | core/graph-properties.test.ts |
 | stage-discard-paths-after-double-dash | core/git-properties.test.ts |
 | stage-discard-accepts-plain-relative-paths | core/git-properties.test.ts |
