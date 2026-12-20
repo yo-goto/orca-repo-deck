@@ -20,6 +20,12 @@ const parseLedger = (markdown: string): readonly Row[] =>
     return m ? [{ id: m[1]!, file: m[2]! }] : [];
   });
 
+// A blank line ends a Markdown table, so a row after one renders as plain text.
+const strayRows = (markdown: string): readonly string[] => {
+  const lines = markdown.split('\n');
+  return lines.filter((line, i) => /^\| [a-z0-9-]+ \|/.test(line) && !lines[i - 1]?.startsWith('|'));
+};
+
 const idOf = (title: string) => PREFIX.exec(title)?.[1];
 
 const duplicates = (items: readonly string[]) => items.filter((x, i) => items.indexOf(x) !== i);
@@ -70,6 +76,10 @@ const actualTests = (): TestsByFile =>
 
 test('ledger: every property test is listed, and every row names a test that exists', () => {
   assert.deepEqual(ledgerProblems(parseLedger(readFileSync(LEDGER, 'utf8')), actualTests()), []);
+});
+
+test('ledger: every row is inside a table', () => {
+  assert.deepEqual(strayRows(readFileSync(LEDGER, 'utf8')), []);
 });
 
 test('ledger: a renamed, removed, unnamed or unlisted test is reported', () => {

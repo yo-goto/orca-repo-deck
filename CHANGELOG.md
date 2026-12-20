@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1] - 2026-12-21
+
+### Fixed
+
+- Fit the Repo Deck Diff editor into Orca's catalog limit, so the plugin can be listed. It now
+  appears as two editors with the same name, each for a different set of files.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added

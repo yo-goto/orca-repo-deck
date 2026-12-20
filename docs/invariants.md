@@ -181,5 +181,4 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | html-insertion-is-alone | core/diff-html-properties.test.ts |
 | html-keeps-the-most-siblings | core/diff-html-properties.test.ts |
 | on-disk | core/ondisk-properties.test.ts |
-
 | pr-local-late-answers | core/model-properties.test.ts |
