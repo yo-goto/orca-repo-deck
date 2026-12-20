@@ -48,10 +48,10 @@ export type BranchDeletion =
   | { readonly deleted: true }
   | { readonly deleted: false; readonly reason: string };
 
-/** Outcome of removing a worktree: `branch` is undefined when its branch was not to be deleted, or it had none. */
+/** Outcome of removing a worktree: `branch` is left out when its branch was not to be deleted, or it had none. */
 // oxfmt-ignore
 export type RemoveWorktreeOutcome =
-  | { readonly ok: true; readonly branch: BranchDeletion | undefined }
+  | { readonly ok: true; readonly branch?: BranchDeletion }
   | { readonly ok: false; readonly error: string };
 
 // oxfmt-ignore
