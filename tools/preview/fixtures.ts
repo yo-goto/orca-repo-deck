@@ -475,6 +475,19 @@ export const SCENARIOS = {
     settings: { pullRequests: 'on' },
     handlers: { ...base(REPOS), 'repo.pr': () => PULL_REQUEST },
   },
+  prLocal: {
+    title: 'Local PR diff including uncommitted changes',
+    storage: selected('api', 'pr'),
+    settings: { pullRequests: 'on' },
+    handlers: {
+      ...base(REPOS),
+      'repo.pr': () => PULL_REQUEST,
+      'pr.local.files': () => ({
+        files: [{ path: 'src/local.ts', statusLetter: 'A', additions: 8, deletions: 0, viewed: 'unviewed' }],
+      }),
+    },
+    click: '[aria-label="Files"] button:last-child',
+  },
   prFailing: {
     title: 'Pull request with failing checks and an open description',
     storage: selected('api', 'pr'),

@@ -113,6 +113,8 @@ export type PanelState = {
   readonly discardDir: string | undefined;
   readonly branches: Remote<readonly Branch[]>;
   readonly pr: Remote<PrOutcome>;
+  readonly prLocal: Remote<readonly PrFile[]> | undefined;
+  readonly prLocalLoad: number;
   /** Viewed marks sent to GitHub and not answered yet, by `viewedKey`. */
   readonly prViewing: ReadonlyMap<string, boolean>;
   readonly target: Branch | undefined;
@@ -215,6 +217,8 @@ export const initialState: PanelState = {
   discardDir: undefined,
   branches: LOADING,
   pr: LOADING,
+  prLocal: undefined,
+  prLocalLoad: 0,
   prViewing: new Map(),
   target: undefined,
   switchNotice: undefined,
@@ -329,6 +333,9 @@ export type Msg =
   | { readonly type: 'treeLoading' }
   | { readonly type: 'treeLoaded'; readonly path: string; readonly load: number; readonly value: FileTree }
   | { readonly type: 'treeFailed'; readonly path: string; readonly load: number; readonly failure: string; readonly message: string }
+  | { readonly type: 'prLocalStart' }
+  | { readonly type: 'prLocalEnd'; readonly path: string; readonly load: number; readonly value: Remote<readonly PrFile[]> }
+  | { readonly type: 'prGithub' }
   | { readonly type: 'prLoading' }
   | { readonly type: 'prViewing'; readonly id: string; readonly file: string; readonly viewed: boolean }
   | { readonly type: 'prViewed'; readonly id: string; readonly file: string; readonly ok: boolean }
@@ -412,6 +419,8 @@ const resetRepoPane = (s: PanelState, path: string | undefined): PanelState => (
   undoAsk: undefined,
   branches: LOADING,
   pr: LOADING,
+  prLocal: undefined,
+  prLocalLoad: 0,
   target: undefined,
   switchNotice: undefined,
   graph: undefined,
@@ -743,12 +752,20 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       const [failure, tree] = failedLoad(s, s.tree, msg);
       return { ...s, failure, tree };
     }
+    case 'prLocalStart':
+      return { ...s, prLocal: LOADING, prLocalLoad: s.lastId + 1, lastId: s.lastId + 1 };
+    case 'prLocalEnd':
+      return s.selected === msg.path && s.prLocal !== undefined && s.prLocalLoad === msg.load
+        ? { ...s, prLocal: msg.value }
+        : s;
+    case 'prGithub':
+      return { ...s, prLocal: undefined };
     case 'prViewing':
       return { ...s, prViewing: new Map([...s.prViewing, [viewedKey(msg.id, msg.file), msg.viewed]]) };
     case 'prViewed':
       return answerViewed(s, msg);
     case 'prLoading':
-      return { ...s, pr: reloading(s.pr), prLoad: s.lastId + 1, lastId: s.lastId + 1 };
+      return { ...s, prLocal: undefined, pr: reloading(s.pr), prLoad: s.lastId + 1, lastId: s.lastId + 1 };
     case 'prLoaded':
       return s.selected === msg.path && s.prLoad === msg.load ? { ...s, pr: loaded(msg.outcome) } : s;
     case 'prFailed': {

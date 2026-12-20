@@ -188,6 +188,8 @@ button.ref-switch { font-family:inherit; line-height:inherit; background:transpa
 .pr-thread-body { padding:2px 0 6px 14px }
 .pr-thread-body .pr-body { display:block }
 .pr-comment + .pr-comment { border-top:1px solid var(--line); padding-top:4px }
+.pr-diff-source button { font:inherit; color:var(--dim); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:3px 6px; cursor:pointer }
+.pr-diff-source button[aria-pressed='true'] { color:var(--accent); border-color:var(--accent); font-weight:600 }
 details.pr-files > summary .ico-btn { padding:0 3px; margin:-3px 0 }
 .pr-summary { font-size:var(--text-2xs); font-weight:600 }
 details.pr-files > summary { position:sticky; top:0; z-index:1; background:var(--surface) }

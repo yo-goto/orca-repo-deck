@@ -508,3 +508,65 @@ test('pr.diff.open: puts the threads of the file in the diff without calling gh'
   // Only the diff itself is asked for: the commits are not in this repo.
   assert.doesNotMatch(readFileSync(gh.marker, 'utf8'), /graphql/);
 });
+
+test('pr.local.files: includes commits, index, working tree and untracked files without ignored files or base-only changes', async () => {
+  const { dir, base } = branchedRepo();
+  write(dir, 'committed.txt', 'unpushed\n');
+  git(dir, 'add', 'committed.txt');
+  git(dir, 'commit', '-m', 'local commit');
+  write(dir, 'staged.txt', 'staged\n');
+  write(dir, '.gitignore', 'ignored.txt\n');
+  git(dir, 'add', 'staged.txt', '.gitignore');
+  write(dir, 'staged.txt', 'staged\nunstaged\n');
+  write(dir, 'untracked.txt', 'new\n');
+  write(dir, 'ignored.txt', 'secret\n');
+  const index = git(dir, 'ls-files', '--stage');
+  const w = await mount(dir);
+  const { files } = await w.request('pr.local.files', { path: dir, base });
+  assert.equal(
+    files.some((f) => f.path === 'base-only.txt' || f.path === 'ignored.txt'),
+    false,
+  );
+  assert.deepEqual(
+    files.find((f) => f.path === 'staged.txt'),
+    { path: 'staged.txt', statusLetter: 'A', additions: 2, deletions: 0, viewed: 'unviewed' },
+  );
+  assert.equal(files.find((f) => f.path === 'untracked.txt')?.additions, 1);
+  assert.equal(files.find((f) => f.path === 'committed.txt')?.additions, 1);
+  await w.request('pr.local.diff.open', { path: dir, base, number: 7, file: 'untracked.txt' });
+  assert.match(payloadOf(dir, 'untracked.txt').diff, /\+new/);
+  await w.request('pr.local.diff.open', { path: dir, base, number: 7, file: 'new name.txt' });
+  assert.match(payloadOf(dir, 'new name.txt').diff, /\+uncommitted/);
+  assert.equal(payloadOf(dir, 'new name.txt').threads, undefined);
+  assert.equal(git(dir, 'ls-files', '--stage'), index);
+});
+
+test('pr.local.files: excludes merged base changes and reports renames and deletions', async () => {
+  const dir = repo(join(folder(), 'r'));
+  write(dir, 'old.txt', 'keep\n');
+  write(dir, 'delete.txt', 'remove\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-m', 'base');
+  git(dir, 'switch', '-c', 'feature');
+  git(dir, 'switch', 'main');
+  write(dir, 'base-only.txt', 'base\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-m', 'base advances');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  git(dir, 'switch', 'feature');
+  git(dir, 'merge', 'main');
+  git(dir, 'mv', 'old.txt', 'renamed.txt');
+  git(dir, 'rm', 'delete.txt');
+  const w = await mount(dir);
+  const { files } = await w.request('pr.local.files', { path: dir, base });
+  assert.deepEqual(
+    files.map((f) => [f.path, f.statusLetter, f.additions, f.deletions]),
+    [
+      ['delete.txt', 'D', 0, 1],
+      ['renamed.txt', 'R', 0, 0],
+    ],
+  );
+  await w.request('pr.local.diff.open', { path: dir, base, number: 7, file: 'renamed.txt' });
+  assert.match(payloadOf(dir, 'renamed.txt').diff, /rename from old.txt/);
+  await assert.rejects(w.request('pr.local.files', { path: dir, base: ABSENT.base }));
+});

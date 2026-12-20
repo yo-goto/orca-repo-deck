@@ -137,6 +137,8 @@ const en = {
   prSectionDescription: 'Description',
   prSectionChecks: 'Checks',
   prSectionFiles: 'Files',
+  prGithub: 'GitHub PR',
+  prLocal: 'Local (including uncommitted)',
   prSectionCommits: 'Commits',
   prSectionComments: 'Comments',
   prThreadsUnresolved: '{n} unresolved',
