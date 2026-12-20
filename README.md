@@ -100,21 +100,9 @@ The **Pull request** tab reads GitHub with your `gh` login. The only thing it wr
 - A repository whose own config can run commands is skipped.
 - Background reads run without the repository's hooks. The explicit Git actions run them, so do not open folders whose `.git` you received from someone you do not trust.
 
-### Permissions
-
-Orca asks you to approve these when you install. Each one covers more than Repo Deck does with it.
-
-| Permission | What Repo Deck uses it for |
-| --- | --- |
-| `storage:own` | Keeping your bookmarks, hidden repositories and view of the panel |
-| `settings:own` | Its settings, including the folders you trust or untrust |
-| `workspace:read` | Finding the workspaces and the folder to scan |
-| `workspace:write` | Opening a workspace, opening files and diffs in it, and showing Orca's Explorer |
-| `agent:read` | Listing the agent terminals for **Send to agent** |
-| `terminal:send` | **Send to agent**: it types the file's path into the terminal you pick, without pressing Enter |
-
-It does not rename workspaces, hide projects, or open or close terminals. The permissions do not limit
-the worker itself, which runs with your user's access.
+Orca asks you to approve the plugin's permissions when you install. Repo Deck does not rename
+workspaces, hide projects, or open or close terminals (see
+[what each permission is used for](docs/security.md#permissions)).
 
 [Security](docs/security.md) has the details, including how to [revoke trust](docs/security.md#revoke-trust).
 
