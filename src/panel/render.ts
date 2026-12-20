@@ -2,6 +2,8 @@ import { paneLayout, type PaneLayout } from '../core/panel/panes';
 import { themeOf, themeOfClasses } from '../core/panel/place';
 import { isReadable } from '../core/repo/summary';
 
+import { hideTip } from '../dom/tooltip';
+
 import { viewAllBookmarks } from './all-bookmarks';
 import { type Child, h } from './dom';
 import { viewHeader } from './header';
@@ -11,7 +13,6 @@ import { viewCommitPane, viewRepoPane } from './repo-pane';
 import { isShown } from './shown';
 import { splitter } from './splitter';
 import { t, S, dispatchQuietly, activeRepos, selectedRepo } from './state';
-import { hideTip } from './tooltip';
 
 export const probe = h('div', { style: 'display:none' });
 

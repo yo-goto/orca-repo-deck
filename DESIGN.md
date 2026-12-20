@@ -33,7 +33,7 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 - Build icon-only buttons with `iconBtn` (`rowBtn` inside a row). The same description goes into `title` and `aria-label`
 - Build a clickable row by passing `onclick` to `h`. It gets `role="button"`, `tabIndex`, and Enter and Space handling
 - During tab reordering, highlight the hovered tab and show a vertical Tab drop marker at the insertion edge. Keep the tabs still until drop so the target does not move under the pointer
-- Write tooltips with the `title` attribute. Orca's panels do not show the native `title`, so `src/panel/tooltip.ts` picks it up and displays it
+- Write tooltips with the `title` attribute. Orca's panels do not show the native `title`, so `src/dom/tooltip.ts` picks it up and displays it
 
 ## Row buttons and context menus
 

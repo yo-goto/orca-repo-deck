@@ -6,6 +6,8 @@ import { moveTab, tabDropSide, visibleTabs, type Tab } from '../core/panel/prefs
 import { loadsFor } from '../core/panel/selection';
 import { isReadable } from '../core/repo/summary';
 
+import { hideTip } from '../dom/tooltip';
+
 import { openRepo } from './actions';
 import { h, svgIcon, iconBtn, type ICONS } from './dom';
 import { refreshRepoManually, runLoads } from './loaders';
@@ -19,7 +21,6 @@ import { viewCommitDetail } from './tabs/commit-detail';
 import { viewExplorer } from './tabs/explorer';
 import { viewGraph } from './tabs/graph';
 import { prLead, viewPr } from './tabs/pr';
-import { hideTip } from './tooltip';
 
 const unreadable = (error: string): HTMLElement =>
   h('div', { class: 'desc err-text' }, t('errorPrefix', { msg: error.split('\n')[0] ?? '' }));

@@ -2,6 +2,8 @@
 import { parsePrefs, parseViewSettings, type ViewSettings } from '../core/panel/prefs';
 import { parseWorkspaces } from '../core/panel/workspace-state';
 
+import { tip } from '../dom/tooltip';
+
 import { latest } from './async';
 import { h } from './dom';
 import { refresh, showActiveWorkspace, takeReveal, trustChanged } from './loaders';
@@ -10,7 +12,6 @@ import { probe, applyColorScheme, draw } from './render';
 import { watchShown } from './shown';
 import { S, dispatch, render, setRenderer } from './state';
 import { STYLE } from './style';
-import { tip } from './tooltip';
 
 document.body.append(app, probe, tip);
 setRenderer(draw);

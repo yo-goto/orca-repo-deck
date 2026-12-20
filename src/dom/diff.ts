@@ -15,12 +15,12 @@ export const DIFF_CSS = `
   --diff-add-bg:rgba(63,185,80,.18); --diff-del-bg:rgba(248,81,73,.18); --diff-blank-bg:rgba(128,128,128,.10); --diff-fold-bg:rgba(128,128,128,.12); --diff-warn-bg:rgba(210,153,34,.2) }
 body { margin:0; font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   color:var(--orca-foreground); background:var(--orca-background); }
-header.dh { position:sticky; top:0; z-index:1; padding:8px 12px; display:flex; gap:12px; align-items:baseline;
+header.dh { position:sticky; top:0; z-index:1; padding:8px 12px; display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline;
   background:var(--orca-background); border-bottom:1px solid var(--diff-line); }
-header.dh b { font-weight:600 } header.dh span { opacity:.7 }
+header.dh b { font-weight:600; min-width:0; overflow-wrap:anywhere } header.dh span { opacity:.7 }
 .add-n { color:var(--diff-add) } .del-n { color:var(--diff-del) }
-header.dh .dr { margin-left:auto; display:flex; gap:8px; align-items:baseline }
-header.dh .dr button.open, header.dh .dr button.explorer { font:inherit; font-size:11px; padding:1px 8px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; opacity:.7; cursor:pointer }
+header.dh .dr { margin-left:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 8px; align-items:center; white-space:nowrap }
+header.dh .dr button.open, header.dh .dr button.explorer { display:inline-flex; align-items:center; height:20px; padding:0 5px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; opacity:.7; cursor:pointer }
 header.dh .dr button.open:hover:enabled, header.dh .dr button.explorer:hover:enabled { opacity:1 }
 header.dh .dr button.open:disabled, header.dh .dr button.explorer:disabled { opacity:.4; cursor:default }
 header.dh .dl { display:flex; border:1px solid var(--diff-line-strong); border-radius:4px; overflow:hidden }
@@ -116,8 +116,17 @@ export type DiffView = {
   readonly onShowInExplorer?: (() => Promise<string>) | undefined;
 };
 
+/** Line icons on a 24px grid: the header has no room for the labels in a narrow tab. */
+const BUTTON_ICONS = {
+  open: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4',
+  explorer: 'M12 2L2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
+} as const;
+
+const buttonIcon = (d: string): string =>
+  `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
 type FileButton = {
-  readonly cls: string;
+  readonly cls: keyof typeof BUTTON_ICONS;
   readonly label: string;
   readonly run: () => Promise<string>;
 };
@@ -126,10 +135,11 @@ type FileButton = {
 const fileButton = (p: DiffPayload, { cls, label, run }: FileButton, notice: HTMLElement): HTMLButtonElement => {
   const btn = document.createElement('button');
   btn.className = cls;
-  btn.textContent = label;
+  btn.innerHTML = buttonIcon(BUTTON_ICONS[cls]);
+  btn.setAttribute('aria-label', label);
   const enabled = openableRepo(p) !== undefined;
   btn.disabled = !enabled;
-  if (!enabled) btn.title = t('diffOpenFileGone');
+  btn.title = enabled ? label : `${label}: ${t('diffOpenFileGone')}`;
   btn.addEventListener('click', () => {
     notice.textContent = '';
     void run().then((text) => {
