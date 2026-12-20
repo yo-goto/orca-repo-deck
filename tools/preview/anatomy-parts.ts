@@ -79,7 +79,11 @@ export const FIGURES: readonly Figure[] = [
     scenario: 'graph',
     click: ['.grow:not(.unc)'],
     height: 760,
-    parts: [{ term: 'Ref label', selector: '.ref', side: 'right' }],
+    parts: [
+      { term: 'Lanes column', selector: '.glanes', side: 'left' },
+      { term: 'Subject column', selector: '.gsubjects', side: 'right' },
+      { term: 'Ref label', selector: '.ref', side: 'right' },
+    ],
   },
   {
     name: 'bookmarks',

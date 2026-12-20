@@ -206,6 +206,17 @@ export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = 
   'agents.targets': () => ({ agents: [], chats: 0 }),
 });
 
+// One tip per topic branch, listed before any of their parents: each takes a lane of its own.
+export const WIDE_GRAPH: GraphCommit[] = [
+  ...Array.from({ length: 12 }, (_, i) =>
+    commit(`w${i}`, [`p${i}`], i + 1, `feat: topic ${i + 1} of a change with a long subject to scroll to`, [
+      { name: `topic/${i + 1}`, kind: 'head' },
+    ]),
+  ),
+  ...Array.from({ length: 12 }, (_, i) => commit(`p${i}`, ['base'], i + 20, `test: cover topic ${i + 1}`)),
+  commit('base', [], 100, 'chore: the common base'),
+];
+
 const pending = (): Promise<never> => new Promise(() => {});
 
 export const selected = (name: string, tab: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -343,6 +354,20 @@ export const SCENARIOS = {
     storage: selected('api', 'graph'),
     settings: {},
     handlers: base(REPOS),
+  },
+  'graph-wide': {
+    title: 'Commit graph with more lanes than the column shows',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-wide-focus': {
+    title: 'Commit graph scrolled to the node of the opened commit',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+    // The first row is the uncommitted changes: this is the tip in the last lane.
+    click: '.grow:nth-child(13)',
   },
   'graph-more': {
     title: 'Commit graph with more history to load',
