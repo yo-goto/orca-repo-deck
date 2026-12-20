@@ -1,5 +1,5 @@
 import { openableRepo, parseUnified, type DiffMode, type DiffPayload, type Row } from '../core/diff/diff';
-import { isPictureDiff, renderedKind } from '../core/diff/rendered';
+import { isPictureDiff, renderedBlocker, renderedKind } from '../core/diff/rendered';
 // Side-by-side/unified renderer, shared by the .gitdiff editor and the panel.
 import { t } from '../core/i18n/i18n';
 
@@ -153,13 +153,17 @@ const fileButton = (p: DiffPayload, { cls, label, run }: FileButton, notice: HTM
   return btn;
 };
 
-const viewButtons = ({ current, onView }: ViewSwitch, available: boolean): HTMLElement => {
+type Blocker = ReturnType<typeof renderedBlocker>;
+
+const viewButtons = ({ current, onView }: ViewSwitch, blocker: Blocker): HTMLElement => {
   const buttons = document.createElement('div');
   buttons.className = 'dl';
   for (const view of ['text', 'rendered'] as const) {
     const btn = document.createElement('button');
     btn.textContent = t(view === 'text' ? 'diffViewText' : 'diffViewRendered');
-    btn.disabled = view === 'rendered' && !available;
+    btn.disabled = view === 'rendered' && blocker !== undefined;
+    // A truncated diff has its own warning above the lines.
+    if (view === 'rendered' && blocker === 'excerpt') btn.title = t('diffRenderedExcerpt');
     btn.setAttribute('aria-pressed', String(view === current));
     btn.addEventListener('click', () => onView(view));
     buttons.append(btn);
@@ -218,7 +222,7 @@ export const renderDiff = (
     root.append(m);
     return;
   }
-  if (view) actions.append(viewButtons(view, picture || p.truncated !== true));
+  if (view) actions.append(viewButtons(view, renderedBlocker(p)));
   if (view?.current === 'rendered') {
     root.append(picture ? imageDiff(p, mode === 'unified') : renderedDiff(rows, p.images));
     return;

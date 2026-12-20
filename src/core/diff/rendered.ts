@@ -8,6 +8,13 @@ export const isPictureDiff = ({ file, images }: DiffPayload): boolean =>
   imageType(file) !== undefined &&
   (versionImage(images, 'before', file) !== undefined || versionImage(images, 'after', file) !== undefined);
 
+/** Why a markdown document cannot be built from the diff; pictures are read from the files instead. */
+export const renderedBlocker = (p: DiffPayload): 'truncated' | 'excerpt' | undefined => {
+  if (isPictureDiff(p)) return undefined;
+  if (p.truncated === true) return 'truncated';
+  return p.excerpt === true ? 'excerpt' : undefined;
+};
+
 /** `only`: there are no lines to switch to (a binary image, or an unchanged one). */
 export type RenderedKind = 'none' | 'switchable' | 'only';
 

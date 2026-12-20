@@ -104,12 +104,15 @@ export const prNameStatusArgs = ({ base, head }: PrRange): readonly GitArg[] => 
   head,
 ];
 
-type PrFilePatch = PrRange & { readonly paths: readonly RelPath[] };
+type PrFilePatch = PrRange & { readonly paths: readonly RelPath[]; readonly wholeFile?: boolean };
 
-/** git arguments for one file of a pull request, in the shape of GitHub's diff whatever the user's config says. */
-export const prPatchArgs = ({ base, head, paths }: PrFilePatch): readonly GitArg[] => [
+/**
+ * git arguments for one file of a pull request, in the shape of GitHub's diff whatever the user's config says.
+ * `wholeFile` keeps every line as context instead of GitHub's three.
+ */
+export const prPatchArgs = ({ base, head, paths, wholeFile = false }: PrFilePatch): readonly GitArg[] => [
   ...prDiffBase,
-  '--unified=3',
+  wholeFile ? '-U1000000' : '--unified=3',
   '--inter-hunk-context=0',
   '--src-prefix=a/',
   '--dst-prefix=b/',
