@@ -1,10 +1,17 @@
 // New names must not use the aliases that GLOSSARY.md lists under `_Avoid_`.
 // Only declared identifiers and CSS class names are read, never comments or text.
+// The values a definition enumerates must also match the code.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { test } from 'vitest';
+
+import type { ChangeGroup } from '../../src/protocol/protocol';
+
+import { DICTIONARY, type Key } from '../../src/core/i18n/i18n';
+import { TABS, type Tab } from '../../src/core/panel/prefs';
+import type { SemanticStatus } from '../../src/core/status';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const SRC = join(ROOT, 'src');
@@ -101,7 +108,39 @@ const namesIn = (file: string, text: string): string[] => {
   return [...new Set(names)];
 };
 
-const glossary = parseGlossary(readFileSync(join(ROOT, 'GLOSSARY.md'), 'utf8'));
+const glossaryText = readFileSync(join(ROOT, 'GLOSSARY.md'), 'utf8');
+const glossary = parseGlossary(glossaryText);
+
+/** The values the definition of `term` lists in the part that `pattern` captures. */
+const listedIn = (term: string, pattern: RegExp): string[] => {
+  const definition = new RegExp(`^\\*\\*${term}\\*\\*:\n(.+)$`, 'm').exec(glossaryText)?.[1] ?? '';
+  return (pattern.exec(definition)?.[1]?.split(/, | or /) ?? []).sort();
+};
+
+const TAB_LABELS: Readonly<Record<Tab, Key>> = {
+  explorer: 'tabExplorer',
+  bookmarks: 'tabBookmarks',
+  changes: 'tabChanges',
+  branches: 'tabBranches',
+  graph: 'tabGraph',
+  pr: 'tabPr',
+};
+
+const STATUS_WORDS: Readonly<Record<SemanticStatus, string>> = {
+  ok: 'success',
+  warn: 'warning',
+  info: 'information',
+  danger: 'danger',
+  conflict: 'conflict',
+  retyped: 'retyped',
+};
+
+const CHANGE_GROUP_WORDS: Readonly<Record<ChangeGroup, string>> = {
+  staged: 'staged',
+  unstaged: 'unstaged',
+  untracked: 'untracked',
+  conflict: 'conflict',
+};
 
 const declared = LAYERS.flatMap((layer) =>
   readdirSync(join(SRC, layer), { recursive: true, encoding: 'utf8' })
@@ -165,4 +204,16 @@ test('the check leaves glossary terms, comments and text alone', () => {
     'export const STYLE = `.menu-item { color:red } /* .note */`;',
   ].join('\n');
   assert.deepEqual(violationsIn(source), []);
+});
+
+test('the Tab definition lists every tab', () => {
+  assert.deepEqual(listedIn('Tab', /: (.+?)\./), TABS.map((tab) => DICTIONARY[TAB_LABELS[tab]]).sort());
+});
+
+test('the Status definition lists every semantic status', () => {
+  assert.deepEqual(listedIn('Status', /\((.+?)\)/), Object.values(STATUS_WORDS).sort());
+});
+
+test('the Change group definition lists every change group', () => {
+  assert.deepEqual(listedIn('Change group', /: (.+?)\./), Object.values(CHANGE_GROUP_WORDS).sort());
 });
