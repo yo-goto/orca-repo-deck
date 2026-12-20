@@ -5,7 +5,7 @@ import { test } from 'vitest';
 type Manifest = {
   contributes: {
     settings: { key: string }[];
-    customEditors: { id: string; icon?: string; priority?: string }[];
+    customEditors: { id: string; icon?: string; priority?: string; extensions: string[] }[];
   };
 };
 
@@ -19,6 +19,11 @@ test('the manifest offers no language setting, because the panel is English only
 });
 
 // `default` would take files such as `.rs` away from Source.
+// Orca refuses to load the whole plugin over this limit.
+test('manifest: a custom editor lists no more extensions than Orca accepts', () => {
+  for (const { id, extensions } of manifest.contributes.customEditors) assert.ok(extensions.length <= 32, id);
+});
+
 test('the diff view of a source file is only offered beside Source', () => {
   const view = manifest.contributes.customEditors.find((e) => e.id === 'filediff');
   assert.equal(view?.priority, 'option');
