@@ -1,7 +1,7 @@
 import type { DocView } from '../core/diff/controls';
-import { parseUnified, resolveMode, type DiffMode, type DiffPayload } from '../core/diff/diff';
+import { hasNoSkippedLines, parseUnified, resolveMode, type DiffMode, type DiffPayload } from '../core/diff/diff';
 
-import { FileDiff, canUseWASM } from '../../vendor/pierre-diffs.js';
+import { FileDiff, canUseWASM, parsePatchFiles } from '../../vendor/pierre-diffs.js';
 
 import { isStacked, markMode, renderDiff, type DiffView } from './diff';
 
@@ -23,6 +23,37 @@ export const disposeDiff = (): void => {
   drawn?.cleanUp();
   drawn = undefined;
   observer?.disconnect();
+};
+
+type Source = Parameters<FileDiff['render']>[0];
+type Sources = {
+  readonly plain: Source;
+  readonly colored: Source;
+};
+
+/** What Pierre draws, first as plain text and then highlighted. `undefined` leaves the table. */
+const sources = (p: DiffPayload): Sources | undefined => {
+  const { rows } = parseUnified(p.diff);
+  if (hasNoSkippedLines(rows)) {
+    const contents = (side: 'old' | 'new') =>
+      rows
+        .filter((r) => r[`${side}No`] !== undefined)
+        .map((r) => r[`${side}Text`] + '\n')
+        .join('');
+    const oldFile = { name: p.file, contents: contents('old') };
+    const newFile = { name: p.file, contents: contents('new') };
+    return {
+      plain: { oldFile: { ...oldFile, lang: 'text' }, newFile: { ...newFile, lang: 'text' } },
+      colored: { oldFile, newFile },
+    };
+  }
+  // A cut patch ends inside a hunk; the table still shows all of it.
+  if (p.truncated === true) return;
+  // Joined texts would be numbered from 1: only the patch says where each hunk is.
+  const patch = parsePatchFiles(p.diff)[0]?.files[0];
+  if (patch === undefined) return;
+  const fileDiff = { ...patch, name: p.file };
+  return { plain: { fileDiff: { ...fileDiff, lang: 'text' } }, colored: { fileDiff } };
 };
 
 type FileActions = Pick<DiffView, 'onOpenFile' | 'onShowInExplorer'>;
@@ -61,19 +92,13 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     return;
   }
   if (!canUseWASM()) return;
-  const { rows } = parseUnified(p.diff);
   const table = root.querySelector('table');
   if (controls.body !== 'table' || !table) return;
+  const source = sources(p);
+  if (!source) return;
   table.remove();
-  const contents = (side: 'old' | 'new') =>
-    rows
-      .filter((r) => r[`${side}No`] !== undefined)
-      .map((r) => r[`${side}Text`] + '\n')
-      .join('');
   const host = document.createElement('div');
   root.append(host);
-  const oldFile = { name: p.file, contents: contents('old') };
-  const newFile = { name: p.file, contents: contents('new') };
   let colored = false;
   const options = {
     theme: { dark: 'github-dark-default', light: 'github-light-default' },
@@ -88,7 +113,7 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
       colored = true;
       requestAnimationFrame(() =>
         setTimeout(() => {
-          if (drawn === instance) instance.render({ oldFile, newFile });
+          if (drawn === instance) instance.render(source.colored);
         }),
       );
     },
@@ -100,9 +125,5 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     instance.setOptions({ ...options, diffStyle: next });
     instance.rerender();
   };
-  instance.render({
-    oldFile: { ...oldFile, lang: 'text' },
-    newFile: { ...newFile, lang: 'text' },
-    containerWrapper: host,
-  });
+  instance.render({ ...source.plain, containerWrapper: host });
 };

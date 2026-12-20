@@ -157,6 +157,13 @@ export const parseUnified = (diff: string): ParsedDiff => {
   };
 };
 
+const countsFromOne = (numbers: readonly (number | undefined)[]): boolean =>
+  numbers.filter((n) => n !== undefined).every((n, i) => n === i + 1);
+
+/** No line is left out before or between the rows, so joining a side's texts keeps its line numbers. */
+export const hasNoSkippedLines = (rows: readonly Row[]): boolean =>
+  countsFromOne(rows.map((r) => r.oldNo)) && countsFromOne(rows.map((r) => r.newNo));
+
 /** The diff deletes the file: git says so, or the new side has no line. */
 export const isDeletedDiff = (diff: string): boolean => {
   if (/^deleted file mode/m.test(diff)) return true;
