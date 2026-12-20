@@ -90,7 +90,7 @@ const viewTabs = (repo: RepoStatus): HTMLElement => {
         'button',
         {
           class: 'tab' + (S.tab === id ? ' on' : ''),
-          title: t('tipReorderTab', { tab: label }),
+          title: label,
           'data-tab': id,
           'data-key': `tab:${id}`,
           draggable: 'true',
