@@ -60,6 +60,19 @@ export const switchTarget = (ref: GraphRef, branches: readonly Branch[]): Branch
     ? undefined
     : branches.find((b) => b.name === ref.name && b.remote === (ref.kind === 'remote') && !b.current);
 
+const refRank = (ref: GraphRef): number => {
+  if (ref.current === true) return 0;
+  return { head: 1, remote: 2, tag: 3 }[ref.kind];
+};
+
+export type RowRefs = { readonly shown: GraphRef | undefined; readonly hidden: readonly GraphRef[] };
+
+/** A graph row has room for one ref label: the one to show, and the rest for the menu. */
+export const rowRefs = (refs: readonly GraphRef[]): RowRefs => {
+  const [shown, ...hidden] = [...refs].sort((a, b) => refRank(a) - refRank(b));
+  return { shown, hidden };
+};
+
 const listedOptions = (graph: GraphData, repo: ReadableRepo, branches: readonly Branch[]): readonly BranchOption[] => [
   { value: '', selected: !graph.branch, label: { type: 'all' } },
   {

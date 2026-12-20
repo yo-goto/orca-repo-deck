@@ -171,7 +171,10 @@ details:not(.dir) > .list { padding-left:12px }
 .ref.head { color:var(--c-info); border-color:color-mix(in srgb, var(--c-info) 60%, transparent) } .ref.remote { color:var(--c-purple); border-color:color-mix(in srgb, var(--c-purple) 55%, transparent) }
 button.ref-switch { font-family:inherit; line-height:inherit; background:transparent; cursor:pointer } button.ref-switch:hover { background:var(--hover) }
 .ref.tag { color:var(--c-warn); border-color:color-mix(in srgb, var(--c-warn) 55%, transparent) } .ref.cur { font-weight:700 }
-.gsub + .gmeta, .ref + .gmeta { margin-left:auto }
+.gsub + .gmeta { margin-left:auto }
+.grow .ref { max-width:110px }
+.menu-ref { display:flex; padding:4px 8px; opacity:.6 }
+.menu .ref { flex:0 1 auto; min-width:0; max-width:100%; overflow-wrap:anywhere } .menu-item .desc { flex:none; margin-left:auto }
 .pr-branches { flex:1; min-width:0 }
 .pr-body { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere; font-size:var(--text-sm); margin:2px 0 6px }
 .pr-lines { flex:none; display:inline-flex; gap:4px; font-size:var(--text-2xs); font-weight:400 }

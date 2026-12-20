@@ -186,6 +186,9 @@ _Avoid_: badge, chip
 The name of a branch or tag shown on a commit.
 _Avoid_: ref chip, badge
 
+**More refs button**:
+The `+N` on a row of the Graph tab when its commit has more than one ref. A row shows one ref label, and this opens a menu with the others.
+
 **Section count**:
 The number of rows in a section or pane, at the end of its title.
 _Avoid_: badge

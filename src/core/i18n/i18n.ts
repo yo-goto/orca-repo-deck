@@ -323,6 +323,7 @@ const en = {
   tipBranchSel: 'Branch to show',
   tipShowInGraph: 'Show in Graph',
   tipSwitchBranch: 'Switch to {name}',
+  moreRefs: 'More refs',
   allBranches: 'All branches',
   currentBranch: 'Current ({name})',
   remotesLabel: 'Remotes',
