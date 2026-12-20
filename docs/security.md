@@ -141,6 +141,10 @@ do not trust.
 - Discard works on the files of one row, folder or section. An unstaged change runs `git restore --worktree` (the staged part of the file is kept). An untracked file runs `git clean -f`, which never deletes ignored or tracked files.
 - A folder or a section restores its unstaged files first, and stops there if that fails.
 - Discard cannot be undone.
+- Fetch, Switch and Discard can enter submodules, so their configs are first checked against the same deny
+  list (`core.worktree` may point inside the repository, as git writes it). If one can run commands, the
+  action is not run and the panel names the file and the keys. Switch and Discard enter submodules only with
+  `submodule.recurse`, and are checked only then.
 - Commit runs `git commit` with your message, so `pre-commit`, `commit-msg` and the other commit hooks run, and signing follows your global configuration.
 - Undo Commit runs `git reset --soft HEAD~1`, which rewrites history but leaves your files as they are. It never pushes.
 

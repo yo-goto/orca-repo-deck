@@ -111,6 +111,7 @@ const en = {
   switchRunning: 'Switching...',
   switchedTo: 'Now on {name}',
   switchFailed: 'switch failed',
+  submoduleRisky: 'Not run: {config} of a submodule can run commands ({keys}). Run it in a terminal if you trust it.',
   // tabs
   tabChanges: 'Changes',
   tabBranches: 'Branches',

@@ -6,6 +6,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 
 | Invariant | Test file (under `tests/`) |
 |---|---|
+| submodule-exempts-only-own-worktree | core/safety-properties.test.ts |
 | all-bookmarks-keep-list-order | core/all-bookmarks-properties.test.ts |
 | repo-folder-bookmark-lists-each-file-once | core/all-bookmarks-properties.test.ts |
 | model-state-invariants-and-latest-answer-only | core/model-properties.test.ts |
