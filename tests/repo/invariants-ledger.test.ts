@@ -23,7 +23,7 @@ const parseLedger = (markdown: string): readonly Row[] =>
 // A blank line ends a Markdown table, so a row after one renders as plain text.
 const strayRows = (markdown: string): readonly string[] => {
   const lines = markdown.split('\n');
-  return lines.filter((line, i) => /^\| [a-z0-9-]+ \|/.test(line) && !lines[i - 1]?.startsWith('|'));
+  return lines.filter((line, i) => /^\| [a-z0-9-]+ \|/.test(line) && lines[i - 1]?.startsWith('|') !== true);
 };
 
 const idOf = (title: string) => PREFIX.exec(title)?.[1];
