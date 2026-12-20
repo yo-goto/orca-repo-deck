@@ -21,7 +21,7 @@ graph).
 - In the tree, a repository inside another repository's folder is shown under that repository's row. The root repository is the exception.
 - A folder group shows how many of its repositories have changes.
 - A folder group can be collapsed.
-- A button switches between the folder tree and a flat list.
+- One button switches between the folder tree and a flat list.
 - The eye button of a repository hides it. The eye button of a folder hides the repositories in it.
 - A hidden repository is left out of the list, the header counts and Fetch.
 - A button with the number of hidden repositories shows them again, so they can be restored.

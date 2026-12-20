@@ -62,6 +62,18 @@ test('panel: a folder group shows how many of its repos have changes, and collap
   assert.equal(folderGroup('packages').open, false);
 });
 
+test('panel: one button switches between the list and the tree', async () => {
+  const toggles = (): string[] =>
+    [...panel.document.querySelectorAll('.pane-repos > .pane-head button[aria-label*="repos" i]')]
+      .map((b) => b.getAttribute('aria-label') ?? '')
+      .filter((label) => /^(Flat list of repos|Repos grouped by folder)/.test(label));
+  assert.deepEqual(toggles(), ['Flat list of repos']);
+  await panel.click(panel.document.querySelector('button[aria-label="Flat list of repos"]'));
+  assert.deepEqual(toggles(), ['Repos grouped by folder (collapsible)']);
+  await panel.click(panel.document.querySelector('button[aria-label="Repos grouped by folder (collapsible)"]'));
+  assert.deepEqual(toggles(), ['Flat list of repos']);
+});
+
 test('panel: hiding a folder hides its repos, and Fetch leaves hidden repos out', async () => {
   const hideTitle = () => folderGroup('packages').querySelector(':scope > summary .hide-btn')?.getAttribute('title');
   assert.match(hideTitle() ?? '', /^Hide the 2 repos in /);
