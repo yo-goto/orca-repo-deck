@@ -26,7 +26,7 @@ export const repoFolderBtn = (repo: RepoStatus, compact = false): HTMLElement =>
   const b = iconBtn({
     icon: 'star',
     title: label,
-    active: compact ? on : undefined,
+    ...(compact ? { active: on } : {}),
     onclick: () => toggleBookmark(repo, REPO_FOLDER_BOOKMARK),
   });
   b.classList.add('repo-folder-bm');
