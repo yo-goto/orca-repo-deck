@@ -172,8 +172,6 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | diff-images-stay-inside | core/diff-images-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
-| diff-layout-choice-keeps-controls | core/diff-controls-properties.test.ts |
-| diff-cut-document-not-rendered | core/diff-controls-properties.test.ts |
 | diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
 | html-marks-exactly-differences | core/diff-html-properties.test.ts |
 | html-unmarked-elements-correspond | core/diff-html-properties.test.ts |
@@ -181,5 +179,4 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | html-insertion-is-alone | core/diff-html-properties.test.ts |
 | html-keeps-the-most-siblings | core/diff-html-properties.test.ts |
 | on-disk | core/ondisk-properties.test.ts |
-
 | pr-local-late-answers | core/model-properties.test.ts |

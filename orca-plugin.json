@@ -34,7 +34,7 @@
       "caption": "Read a diff side by side or in one column, in its own tab"
     }
   ],
-  "version": "0.11.0",
+  "version": "0.11.1",
   "license": "MIT",
   "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
@@ -199,7 +199,16 @@
       {
         "id": "filediff",
         "title": "Repo Deck Diff",
-        "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json", ".md", ".mdx", ".yaml", ".yml", ".toml", ".css", ".scss", ".html", ".rs", ".go", ".py", ".rb", ".sh", ".nu", ".java", ".kt", ".swift", ".c", ".h", ".cpp", ".lua", ".vue", ".svelte"],
+        "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json", ".md", ".mdx", ".yaml", ".yml", ".toml", ".css", ".scss", ".html", ".rs", ".go"],
+        "entry": "src/editor/file-diff.ts",
+        "icon": "assets/tab-icon.png",
+        "priority": "option",
+        "frame": "isolated"
+      },
+      {
+        "id": "filediff-more",
+        "title": "Repo Deck Diff",
+        "extensions": [".py", ".rb", ".sh", ".nu", ".java", ".kt", ".swift", ".c", ".h", ".cpp", ".lua", ".vue", ".svelte"],
         "filenames": ["Makefile", "Dockerfile", ".gitignore", "justfile"],
         "entry": "src/editor/file-diff.ts",
         "icon": "assets/tab-icon.png",

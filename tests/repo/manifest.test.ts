@@ -5,7 +5,7 @@ import { test } from 'vitest';
 type Manifest = {
   contributes: {
     settings: { key: string }[];
-    customEditors: { id: string; icon?: string; priority?: string; extensions: string[] }[];
+    customEditors: { id: string; icon?: string; priority?: string; extensions: string[]; filenames?: string[] }[];
   };
 };
 
@@ -24,9 +24,19 @@ test('manifest: a custom editor lists no more extensions than Orca accepts', () 
   for (const { id, extensions } of manifest.contributes.customEditors) assert.ok(extensions.length <= 32, id);
 });
 
+// A catalog drops an editor whose list is longer than this, and then refuses the whole release.
+test('manifest: the file list of a custom editor fits the catalog summary', () => {
+  for (const { id, extensions, filenames = [] } of manifest.contributes.customEditors) {
+    assert.ok([...extensions, ...filenames].join(', ').length <= 160, id);
+  }
+});
+
 test('the diff view of a source file is only offered beside Source', () => {
-  const view = manifest.contributes.customEditors.find((e) => e.id === 'filediff');
-  assert.equal(view?.priority, 'option');
+  const views = manifest.contributes.customEditors.filter((e) => e.id.startsWith('filediff'));
+  assert.deepEqual(
+    views.map((e) => e.priority),
+    ['option', 'option'],
+  );
 });
 
 // Without its own icon, Orca draws the square plugin icon on the editor tab.
