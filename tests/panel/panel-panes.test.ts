@@ -26,9 +26,9 @@ const saved = (): Promise<unknown> => new Promise((r) => setTimeout(r, 300));
 const commit = (): Element => el('.grow:not(.unc)');
 
 test('panes: the repositories and the selected repo, then the commit once one is picked', async () => {
-  assert.deepEqual(headers(), ['Repositories', 'Details: api']);
+  assert.deepEqual(headers(), ['Repositories', 'Bookmarks', 'Details: api']);
   await panel.click(commit());
-  assert.deepEqual(headers(), ['Repositories', 'Details: api', 'Commit: c9']);
+  assert.deepEqual(headers(), ['Repositories', 'Bookmarks', 'Details: api', 'Commit: c9']);
   assert.equal(el('.pane-commit .pane-hash').getAttribute('title'), 'c9');
 });
 

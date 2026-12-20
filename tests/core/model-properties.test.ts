@@ -86,7 +86,9 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     .constantFrom('a', 'b')
     .map((workspaceId): Msg => ({ type: 'switched', workspaceId, left: { scroll: 1, reposScroll: 2 } })),
   fc.option(path, { nil: undefined }).map((p): Msg => ({ type: 'select', path: p })),
-  fc.record({ repo: path, file: fc.constantFrom('a', 'd/a', 'd/e/b') }).map((v): Msg => ({ type: 'reveal', ...v })),
+  fc
+    .record({ repo: path, file: fc.constantFrom('a', 'd/a', 'd/e/b', 'd/e/') })
+    .map((v): Msg => ({ type: 'reveal', ...v })),
   fc.constant<Msg>({ type: 'revealScrolled' }),
   fc.constant<Msg>({ type: 'filesLoading' }),
   fc.constant<Msg>({ type: 'treeLoading' }),
@@ -111,13 +113,12 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   fc.constantFrom('a', 'b').map((key): Msg => ({ type: 'discardAskDir', key, section: 'changes' })),
   fc.constant<Msg>({ type: 'discardClear' }),
   path.map((repo): Msg => ({ type: 'showInChanges', repo, path: 'a' })),
-  fc.boolean().map((on): Msg => ({ type: 'pref', values: { allBookmarks: on } })),
   fc.boolean().map((on): Msg => ({ type: 'pref', values: { changesBookmarked: on } })),
   fc.constantFrom('/a', '/b').map((repo): Msg => ({ type: 'repoBookmark', repo })),
   fc.boolean().map((on): Msg => ({ type: 'pref', values: { reposBookmarked: on } })),
-  fc.constantFrom('', 'a').map((text): Msg => ({ type: 'allBookmarksQuery', text })),
+  fc.constantFrom('', 'a').map((text): Msg => ({ type: 'bookmarksPaneQuery', text })),
   fc.subarray(PATHS).map((paths): Msg => ({ type: 'contentsLoading', paths })),
-  fc.constantFrom('path' as const, 'content' as const).map((mode): Msg => ({ type: 'allBookmarksSearchMode', mode })),
+  fc.constantFrom('path' as const, 'content' as const).map((mode): Msg => ({ type: 'bookmarksPaneSearchMode', mode })),
   fc.subarray(PATHS).map((paths): Msg => ({ type: 'repoGrepStart', paths })),
   path.map((repo): Msg => ({ type: 'undoAsk', repo })),
   fc.boolean().map((on): Msg => ({ type: 'undoing', on })),
@@ -415,8 +416,8 @@ const checkAnswer = (prev: PanelState, next: PanelState, r: Requests, msg: Msg) 
     if (msg.load !== prev.repoGreps[msg.path]?.load) assert.equal(next, prev);
   }
   if (msg.type === 'repoGrepStart') {
-    const q = prev.allBookmarksQuery.trim();
-    const starts = prev.allBookmarksSearchMode === 'content' && isSearchable(q);
+    const q = prev.bookmarksPaneQuery.trim();
+    const starts = prev.bookmarksPaneSearchMode === 'content' && isSearchable(q);
     if (starts) assert.deepEqual(Object.keys(next.repoGreps), [...msg.paths]);
     else assert.equal(next, prev);
   }
@@ -786,7 +787,7 @@ test('invariant: model-reveal-leaves-file-in-sight: update: after a reveal from 
         : s;
       const file = parts.join('/');
       const next = update(read, { type: 'reveal', repo: repoPath, file });
-      assert.deepEqual([next.selected, next.tab, next.allBookmarks], [repoPath, 'explorer', false]);
+      assert.deepEqual([next.selected, next.tab], [repoPath, 'explorer']);
       assert.deepEqual([next.query.explorer, next.searchMode.explorer, next.grep.explorer], ['', 'path', undefined]);
       for (let i = 1; i < parts.length; i++)
         assert.ok(next.closed.has(`t:${repoPath}:explorer:${parts.slice(0, i).join('/')}/`), 'a folder stays closed');

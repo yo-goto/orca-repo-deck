@@ -60,7 +60,7 @@ test('a folder path that does not fit is shortened, and twins stay apart', () =>
 test('the folder under a file name and the path of a missing bookmark are shortened too', () => {
   resize(40);
   assert.deepEqual(texts(elements('.pane-repo .row:not(.repo) > .desc')), ['…/com/example/myapplication/ui/settings']);
-  assert.deepEqual(texts(elements('.row.missing .fname')), ['…/resources/db/migration/removed.sql']);
+  assert.deepEqual(texts(elements('.pane-repo .row.missing .fname')), ['…/resources/db/migration/removed.sql']);
 });
 
 const tooltips = (): (string | null)[] =>
@@ -83,9 +83,8 @@ test('widening the panel brings the whole paths back', () => {
   );
 });
 
-test('the bookmarks of all repos shorten their paths the same way', async () => {
-  await panel.click(panel.document.querySelector('.header button[aria-label="Bookmarks of all repos"]'));
+test('the Bookmarks pane shortens their paths the same way', async () => {
   resize(40);
-  const shown = texts(elements('.all-bookmarks-body details.dir details.dir > summary .stitle'));
+  const shown = texts(elements('.pane-bookmarks > .pane-body details.dir details.dir > summary .stitle'));
   assert.ok(shown.includes('…/web-dashboard/…/invoice-table'), shown.join('\n'));
 });

@@ -18,7 +18,7 @@ import {
   toggleBookmark,
 } from './actions';
 import { h, rowBtn } from './dom';
-import { openFromAllBookmarks, refresh } from './loaders';
+import { openFromBookmarksPane, refresh, showInExplorer } from './loaders';
 import { openPopup, type Popup } from './menu';
 import { saveView, setPref } from './persist';
 import { closing, menuButton, openRowMenu, type MenuAction, type RowActions } from './row-menu';
@@ -99,10 +99,13 @@ const askTrash = (repo: RepoStatus, path: string, popup: Popup): void => {
 
 const showInChanges = (repo: RepoStatus, path: string): void => {
   setPref('tab', 'changes');
-  if (S.allBookmarks) openFromAllBookmarks(repo.path);
+  openFromBookmarksPane(repo.path);
   dispatch({ type: 'showInChanges', repo: repo.path, path });
   saveView();
 };
+
+const showInExplorerAction = (repo: RepoStatus, path: string): MenuAction =>
+  closing({ label: t('showInDetails') }, () => void showInExplorer(repo.path, path));
 
 const showChangesAction = (repo: RepoStatus, path: string): MenuAction | undefined => {
   if (changesUnder(repoChanges(repo.path), path).length === 0) return undefined;
@@ -171,6 +174,8 @@ export const missingMenu = (repo: RepoStatus, path: string): ((e: MouseEvent) =>
 export type FolderActions = {
   /** Set where the row has stage buttons; holds the path search they act within. */
   readonly stageQuery?: string;
+  /** Set in the lists of bookmarks, which are apart from the Explorer tree. */
+  readonly bookmarkList?: boolean;
   /** Set where the row has a star. */
   readonly bookmark?: boolean;
   /** Set for the folders of a tree. */
@@ -198,6 +203,7 @@ export const entryMenu = (repo: RepoStatus, path: string, folder: FolderActions 
       ...(stageQuery === undefined ? {} : stageActions(repo, path, stageQuery)),
       'reveal-in-finder': finderAction(repo, path),
       'show-in-changes': showChangesAction(repo, path),
+      'show-in-details': folder.bookmarkList === true ? showInExplorerAction(repo, path) : undefined,
       bookmark: isFile || folder.bookmark === true ? bookmarkAction(repo, path) : undefined,
       ...folder.folds?.(),
       'new-file': create('file'),

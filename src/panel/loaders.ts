@@ -3,10 +3,10 @@ import { type SearchTab } from '../core/panel/listquery';
 import { PANE_KEYS } from '../core/panel/panes';
 import { loadsFor, type Load } from '../core/panel/selection';
 import { bookmarkedRepos, searchedPaths } from '../core/repo/bookmarks';
-import { explorerFiles } from '../core/repo/explorer';
+import { explorerFiles, isListed } from '../core/repo/explorer';
 
 import { coalesce, latest, pool } from './async';
-import { holdScroll, paneScroll, saveView, setPref } from './persist';
+import { paneScroll, saveView, setPref } from './persist';
 import { req, invalidateRequests } from './rpc';
 import { t, GRAPH_PAGE, S, dispatch, msg, changedFiles } from './state';
 
@@ -17,7 +17,7 @@ export const trustChanged = (paths: readonly string[]): void => {
   void refresh();
 };
 
-/** Repos read at a time for the all bookmarks view (two requests each). */
+/** Repos read at a time for the Bookmarks pane (two requests each). */
 const CONTENTS_PARALLEL = 3;
 
 // ---- actions
@@ -34,18 +34,16 @@ const loadContents = async (paths: readonly string[]): Promise<void> => {
   });
 };
 
-const loadAllBookmarks = (): Promise<void> =>
+const loadBookmarked = (): Promise<void> =>
   loadContents(bookmarkedRepos(S.repos, S.hidden, S.bookmarks).map((r) => r.path));
 
-export const toggleAllBookmarks = (): void => {
-  const on = !S.allBookmarks;
-  if (on) holdScroll(paneScroll());
-  setPref('allBookmarks', on);
-  if (on) void loadAllBookmarks();
+/** A repo bookmarked for the first time has not been read for the Bookmarks pane. */
+export const readNewlyBookmarked = (path: string): void => {
+  if (S.bookmarks[path] && !S.repoContents[path]) void loadContents([path]);
 };
 
-/** Runs the content search typed in the all bookmarks view, in every repo it lists. */
-export const searchAllBookmarks = async (): Promise<void> => {
+/** Runs the content search typed in the Bookmarks pane, in every repo it lists. */
+export const searchBookmarksPane = async (): Promise<void> => {
   const before = S.lastId;
   const paths = bookmarkedRepos(S.repos, S.hidden, S.bookmarks).map((r) => r.path);
   dispatch({ type: 'repoGrepStart', paths });
@@ -62,11 +60,11 @@ export const searchAllBookmarks = async (): Promise<void> => {
   });
 };
 
-/** Leaves the all bookmarks view for the Repo pane of `path`. */
-export const openFromAllBookmarks = (path: string): void => {
-  setPref('allBookmarks', false);
+/** Shows the repo of a row of the Bookmarks pane in the Repo pane. */
+export const openFromBookmarksPane = (path: string): void => {
   dispatch({ type: 'section', key: PANE_KEYS.repo, closed: false });
-  void select(path);
+  if (S.selected === path) runLoads(path, loadsFor('tab', S.tab, !!S.graph));
+  else void select(path);
 };
 
 export const refresh = coalesce(() => refreshOnce());
@@ -128,10 +126,10 @@ const refreshOnce = async (): Promise<void> => {
     else if (S.selected !== undefined) reloadSelected(S.selected);
     if (switched) {
       saveView();
-      if (Object.keys(S.repoGreps).length > 0) void searchAllBookmarks();
+      if (Object.keys(S.repoGreps).length > 0) void searchBookmarksPane();
     }
     // Awaited: a refresh that starts before the reads end would drop their answers every time.
-    if (S.allBookmarks) await loadAllBookmarks();
+    await loadBookmarked();
   } catch (e) {
     dispatch({ type: 'scanFailed', failure: msg(e) });
   }
@@ -139,7 +137,7 @@ const refreshOnce = async (): Promise<void> => {
 
 export const refreshRepo = async (path: string): Promise<void> => {
   if (S.selected === path) reloadSelected(path);
-  if (S.allBookmarks && S.bookmarks[path]) void loadContents([path]);
+  if (S.bookmarks[path]) void loadContents([path]);
   try {
     dispatch({ type: 'repoRead', repo: await req('repo.status', { path }) });
   } catch {
@@ -249,6 +247,20 @@ export const select = async (path: string): Promise<void> => {
   await branches;
 };
 
+/** Selects the repo and shows the file, or the folder (ending with `/`), in the Explorer tab. */
+export const showInExplorer = async (repoPath: string, path: string): Promise<void> => {
+  const changed = S.selected !== repoPath;
+  setPref('tab', 'explorer');
+  dispatch({ type: 'reveal', repo: repoPath, file: path });
+  saveView();
+  if (changed) void loadBranches(repoPath);
+  await Promise.all([loadFiles(repoPath), loadTree(repoPath)]);
+  if (S.selected !== repoPath || S.tree.type !== 'ready') return;
+  const files = explorerFiles(S.tree.value.paths, changedFiles());
+  if (!isListed(path, files, S.tree.value.dirs))
+    dispatch({ type: 'notice', notice: t('revealNoFile', { file: path }) });
+};
+
 /** Points out in Explorer the file asked for from a diff tab, if one is waiting. */
 export const takeReveal = async (): Promise<void> => {
   let target: { repoPath: string; file: string } | undefined;
@@ -266,16 +278,7 @@ export const takeReveal = async (): Promise<void> => {
     dispatch({ type: 'notice', notice: t('revealNoRepo', { path: repoPath }) });
     return;
   }
-  const changed = S.selected !== repoPath;
-  setPref('tab', 'explorer');
-  setPref('allBookmarks', false);
-  dispatch({ type: 'reveal', repo: repoPath, file });
-  saveView();
-  if (changed) void loadBranches(repoPath);
-  await Promise.all([loadFiles(repoPath), loadTree(repoPath)]);
-  if (S.selected !== repoPath || S.tree.type !== 'ready') return;
-  if (!explorerFiles(S.tree.value.paths, changedFiles()).some((f) => f.path === file))
-    dispatch({ type: 'notice', notice: t('revealNoFile', { file }) });
+  await showInExplorer(repoPath, file);
 };
 
 /** Loads (or reloads) the graph; `limit` commits from the top. Keeps the selection if the commit is still there. */

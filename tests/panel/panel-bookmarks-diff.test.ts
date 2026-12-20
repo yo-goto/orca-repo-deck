@@ -28,7 +28,7 @@ const filesOf = (input: unknown): readonly ChangedFile[] => CHANGES[(input as In
 
 let panel: MountedPanel;
 beforeAll(async () => {
-  panel = await mountPanel(Window, 'all-bookmarks', {
+  panel = await mountPanel(Window, 'bookmarks-pane', {
     'repo.files': (input) => ({ files: filesOf(input), total: filesOf(input).length }),
     'repo.tree': () => ({ paths: PATHS, dirs: [], total: PATHS.length }),
     'file.diff.open': () => ({ opened: true }),
@@ -36,16 +36,12 @@ beforeAll(async () => {
   });
 });
 beforeEach(async () => {
-  if (allOn()) await toggleAll();
   await panel.pick('api');
   await tab('Bookmarks');
   panel.calls.length = 0;
 });
 afterAll(() => panel.close());
 
-const allOn = (): boolean => panel.document.querySelector('.all-bookmarks') !== null;
-const toggleAll = () =>
-  panel.click(panel.document.querySelector('.header button[aria-label="Bookmarks of all repos"]'));
 const tab = (label: string) => panel.click(panel.document.querySelector(`button.tab[aria-label="${label}"]`));
 const body = (): Element => panel.document.querySelector('.pane-repo > .pane-body')!;
 const row = (name: string, within: Element = body()): Element =>
@@ -93,9 +89,8 @@ test('bookmarks: the row of a deleted file opens the diff of the deletion', asyn
   assert.deepEqual(panel.requests('file.diff.open'), [request('infra', 'src/gone.ts', 'unstaged')]);
 });
 
-test('bookmarks: in the list of all repos, the diff opens for the repo of the row', async () => {
-  await toggleAll();
-  const infra = [...panel.document.querySelectorAll('.all-bookmarks-body > .list > details')].find(
+test('bookmarks: in the Bookmarks pane, the diff opens for the repo of the row', async () => {
+  const infra = [...panel.document.querySelectorAll('.pane-bookmarks > .pane-body > .list > details')].find(
     (d) => d.querySelector(':scope > summary .stitle')?.textContent === 'infra',
   )!;
   await panel.click(button(row('README.md', infra), SHOW));

@@ -54,8 +54,8 @@ export type WorkspaceSession = {
   readonly repoSearch: RepoSearch;
   readonly searchMode: Readonly<Record<SearchTab, SearchMode>>;
   readonly searched: Readonly<Record<SearchTab, string | undefined>>;
-  readonly allBookmarksQuery: string;
-  readonly allBookmarksSearchMode: SearchMode;
+  readonly bookmarksPaneQuery: string;
+  readonly bookmarksPaneSearchMode: SearchMode;
   readonly searchedRepos: Readonly<Record<string, string>>;
   readonly selFile: { readonly path: string; readonly changeGroup: ChangeGroup } | undefined;
   readonly graph: GraphData | undefined;
