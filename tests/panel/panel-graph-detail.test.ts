@@ -73,7 +73,8 @@ test('graph: a commit shows the names of its branches and tags', async () => {
     const found = rows.find((r) => r.querySelector('.gsub')?.textContent === subject);
     return [...(found?.querySelectorAll('.ref') ?? [])].map((e) => e.textContent ?? '');
   };
-  assert.deepEqual(names("Merge branch 'fix/login-redirect'"), ['origin/main', 'main']);
+  assert.deepEqual(names("Merge branch 'fix/login-redirect'"), ['main', '+1']);
+  assert.equal(panel.document.querySelector<HTMLElement>('.grow .ref-more')?.title, 'origin/main');
   assert.deepEqual(names('refactor: split the auth module'), ['v1.2.0']);
 });
 
