@@ -207,7 +207,22 @@ export const renderDiff = (
     w.textContent = view && !picture ? `${t('diffTruncated')} ${t('diffRenderedTruncated')}` : t('diffTruncated');
     root.append(w);
   }
+  const addModeButtons = (): void => {
+    if (!onMode) return;
+    const dl = document.createElement('div');
+    dl.className = 'dl modes';
+    for (const m of ['split', 'unified'] as const) {
+      const btn = document.createElement('button');
+      btn.dataset.mode = m;
+      btn.textContent = t(m === 'split' ? 'diffSplit' : 'diffUnified');
+      btn.addEventListener('click', () => onMode(m));
+      dl.append(btn);
+    }
+    actions.append(dl);
+    markMode(root, mode);
+  };
   if (renderedKind(p) === 'only') {
+    addModeButtons();
     root.append(imageDiff(p, mode === 'unified'));
     return;
   }
@@ -220,22 +235,13 @@ export const renderDiff = (
   }
   if (view) actions.append(viewButtons(view, picture || p.truncated !== true));
   if (view?.current === 'rendered') {
-    root.append(picture ? imageDiff(p, mode === 'unified') : renderedDiff(rows, p.images));
+    const doc = picture ? imageDiff(p, mode === 'unified') : renderedDiff(rows, p.images);
+    // A document on one side only looks the same in both layouts.
+    if (!doc.classList.contains('one-side')) addModeButtons();
+    root.append(doc);
     return;
   }
-  if (onMode) {
-    const dl = document.createElement('div');
-    dl.className = 'dl modes';
-    for (const m of ['split', 'unified'] as const) {
-      const btn = document.createElement('button');
-      btn.dataset.mode = m;
-      btn.textContent = t(m === 'split' ? 'diffSplit' : 'diffUnified');
-      btn.addEventListener('click', () => onMode(m));
-      dl.append(btn);
-    }
-    actions.append(dl);
-    markMode(root, mode);
-  }
+  addModeButtons();
   const els = (r: Row): HTMLTableRowElement[] => (mode === 'split' ? [rowEl(r)] : unifiedEls(r));
   const tbody = document.createElement('tbody');
   const table = document.createElement('table');
