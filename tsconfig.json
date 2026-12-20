@@ -16,5 +16,5 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["src", "tests", "tools/preview", "tools/brand", ".orca/types/**/index.d.ts"]
+  "include": ["src", "tests", "tools/preview", "tools/brand", "tools/dev", ".orca/types/**/index.d.ts"]
 }

@@ -1,5 +1,5 @@
 # git-cliff config: drafts one version's section of CHANGELOG.md from Conventional Commits.
-# Run through scripts/changelog.nu, which passes the range and the version.
+# Run through tools/dev/changelog.nu, which passes the range and the version.
 
 [changelog]
 body = """

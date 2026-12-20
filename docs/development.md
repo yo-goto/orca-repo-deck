@@ -11,6 +11,27 @@ pnpm run lint               # Oxlint with type-aware rules
 pnpm run format             # Oxfmt (format:check only reports)
 ```
 
+## Development scripts
+
+The scripts in `tools/dev/` work on the worktree they are in. They need [Nushell](https://www.nushell.sh/), pnpm
+and the Orca app in `/Applications` (the tests use its test kit). The changelog script also needs
+[git-cliff](https://git-cliff.org/).
+
+```sh
+nu tools/dev/check.nu                      # install from the lockfile, then every check; run before committing
+nu tools/dev/check.nu --tests a.test.ts    # only some test files (--coverage, --fix, --file-timeout)
+nu tools/dev/preview.nu --shots <dir>      # draw the panel with fake data (--styles, --only, --store, --anatomy)
+nu tools/dev/preview-diff.nu dev           # compare computed styles with a sibling worktree
+nu tools/dev/mutate.nu src/core/<file>.ts  # mutation testing (--since <ref>)
+nu tools/dev/changelog.nu 1.2.3            # draft a release section (--write)
+nu tools/dev/dev-plugin.nu                 # load a copy of this worktree into Orca (unload to remove it)
+```
+
+`check.nu` writes the time each test file took to `.test-cost/latest.md`, and warns when lint, type or test
+settings changed. `dev-plugin.nu` copies the worktree to `.dev-plugin/` in the main worktree and loads that copy.
+
+## Generated files
+
 `src/core/fileicon/data.ts` is generated. To update the icons, run the generator on a checkout of
 `plugins/material-icons` from [stablyai/orca-plugins](https://github.com/stablyai/orca-plugins), passing the commit:
 
