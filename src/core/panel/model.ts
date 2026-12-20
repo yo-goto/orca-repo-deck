@@ -27,6 +27,7 @@ import {
 import { failed, loaded, LOADING, reloading, type Remote } from '../remote';
 import { toggleRepoBookmark, type Bookmarks } from '../repo/bookmarks';
 import { keepSelected, sameFile, type ChangesLayout } from '../repo/changes';
+import { setFolds, type Fold } from '../repo/folds';
 import { losesSelection } from '../repo/repotree';
 
 import { DEFAULT_SORTS, type ListTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
@@ -346,6 +347,7 @@ export type Msg =
   | { readonly type: 'skippedOpen' }
   | { readonly type: 'skippedClose' }
   | { readonly type: 'section'; readonly key: string; readonly closed: boolean }
+  | { readonly type: 'folds'; readonly folds: readonly Fold[]; readonly open: boolean }
   | { readonly type: 'restoreScroll'; readonly scroll: number | undefined }
   | { readonly type: 'bookmark'; readonly repo: string; readonly path: string }
   | { readonly type: 'repoBookmark'; readonly repo: string }
@@ -775,6 +777,8 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, skippedOpen: false, skipSeen: new Set([...s.skipSeen, ...s.skipped.map(skipKey)]) };
     case 'section':
       return { ...s, closed: withItem(s.closed, msg.key, msg.closed) };
+    case 'folds':
+      return { ...s, closed: setFolds(s.closed, msg.folds, msg.open) };
     case 'restoreScroll':
       return { ...s, restoreScroll: msg.scroll };
     case 'repoBookmark':

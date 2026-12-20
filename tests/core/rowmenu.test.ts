@@ -30,3 +30,12 @@ test('menu blocks leave out what is not offered and empty blocks', () => {
   assert.deepEqual(menuBlocks(['discard', 'history', 'open-file']), [['open-file', 'history'], ['discard']]);
   assert.deepEqual(menuBlocks([]), []);
 });
+
+test('the fold items form their own block, before the create items', () => {
+  const offered = ['new-file', 'collapse-siblings', 'collapse-all', 'expand-all', 'bookmark'] as const;
+  assert.deepEqual(menuBlocks(offered), [
+    ['bookmark'],
+    ['expand-all', 'collapse-all', 'collapse-siblings'],
+    ['new-file'],
+  ]);
+});

@@ -173,6 +173,8 @@ export type FolderActions = {
   readonly stageQuery?: string;
   /** Set where the row has a star. */
   readonly bookmark?: boolean;
+  /** Set for the folders of a tree. */
+  readonly folds?: () => RowActions;
 };
 
 /** The menu of a file (`path`), a folder (`path` ends with `/`) or the repository root (empty `path`). */
@@ -197,6 +199,7 @@ export const entryMenu = (repo: RepoStatus, path: string, folder: FolderActions 
       'reveal-in-finder': finderAction(repo, path),
       'show-in-changes': showChangesAction(repo, path),
       bookmark: isFile || folder.bookmark === true ? bookmarkAction(repo, path) : undefined,
+      ...folder.folds?.(),
       'new-file': create('file'),
       'new-folder': create('dir'),
       delete: path ? { label: t('delete'), danger: true, run: (popup) => askTrash(repo, path, popup) } : undefined,

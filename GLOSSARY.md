@@ -115,7 +115,7 @@ _Avoid_: item, entry
 One action in a menu that opens from a button or a right click. It is not a row.
 
 **Folder disclosure**:
-The collapsible line of a folder: a folder group, a folder in a file tree or a folder bookmark. It is built like a section but is not one.
+The collapsible line of a folder: a folder group, a folder in a file tree or a folder bookmark. It is built like a section but is not one. Its menu opens or closes many at once (**Expand All**, **Collapse All**, **Collapse Sibling Folders**).
 _Avoid_: directory section, folder section
 
 **Notice**:

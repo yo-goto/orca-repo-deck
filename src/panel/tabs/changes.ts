@@ -16,6 +16,7 @@ import {
   stageable,
 } from '../../core/repo/changes';
 import { onDisk } from '../../core/repo/explorer';
+import { folderKey } from '../../core/repo/folds';
 
 import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
 import { confirmRow } from '../confirm';
@@ -26,7 +27,7 @@ import { fileList, fileViewToggle, remoteView } from '../file-list';
 import { listTools, noMatch } from '../list-tools';
 import { refreshRepo } from '../loaders';
 import { setPref } from '../persist';
-import { closing, openRowMenu, type MenuAction } from '../row-menu';
+import { closing, openRowMenu, type MenuAction, type RowActions } from '../row-menu';
 import { call } from '../rpc';
 import { section } from '../section';
 import { stageFiles } from '../stage';
@@ -170,10 +171,10 @@ const fileMenu =
     });
   };
 
-type FolderScope = DiscardScope & { readonly dir: string };
+type FolderScope = DiscardScope & { readonly dir: string; readonly folds: () => RowActions };
 
 const folderMenu =
-  (repo: RepoStatus, { key, open, files, dir }: FolderScope) =>
+  (repo: RepoStatus, { key, open, files, dir, folds }: FolderScope) =>
   (e: MouseEvent): void => {
     const list = stageable(files);
     const unstage = list[0]?.changeGroup === 'staged';
@@ -185,6 +186,7 @@ const folderMenu =
       ...(list.length === 0 ? {} : { [unstage ? 'unstage' : 'stage']: stage }),
       'reveal-in-finder': onDiskFinderAction(repo, dir),
       bookmark: bookmarkAction(repo, dir),
+      ...folds(),
       discard: files.some(discardable)
         ? closing({ label: t('menuDiscardFolder'), danger: true }, () => {
             if (S.discardDir !== key) askDiscardDir(key, open);
@@ -249,14 +251,15 @@ const changesList = (repo: RepoStatus, files: readonly ChangedFile[], total: num
         onSelect: (f) => clickChanged(repo, f),
         actions: (f) => fileActions(repo, f),
         menu: (f) => fileMenu(repo, f),
-        dirMenu: (files, dir) => folderMenu(repo, { key: dirKey(dir), open: `t:${scope}:${dir}`, files, dir }),
+        dirMenu: (files, dir, folds) =>
+          folderMenu(repo, { key: dirKey(dir), open: folderKey(scope, dir), files, dir, folds }),
         below: (f) => viewDiscard(repo, f) ?? viewHistory(repo, f),
         dirActions: (files, dir) => [
-          bulkDiscardBtn({ key: dirKey(dir), open: `t:${scope}:${dir}`, files, dir }),
+          bulkDiscardBtn({ key: dirKey(dir), open: folderKey(scope, dir), files, dir }),
           bulkStageBtn(repo, files, 'folder'),
           bookmarkBtn(repo, dir, 'sum-btn'),
         ],
-        dirBelow: (files, dir) => viewDiscardDir(repo, { key: dirKey(dir), open: `t:${scope}:${dir}`, files, dir }),
+        dirBelow: (files, dir) => viewDiscardDir(repo, { key: dirKey(dir), open: folderKey(scope, dir), files, dir }),
       }),
     );
     nodes.push(

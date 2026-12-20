@@ -706,6 +706,12 @@ const inPanel = fc.array(
       .record({ key: fc.constantFrom('repos', 'repo', 'commit'), closed: fc.boolean() })
       .map((v): Msg => ({ type: 'section', ...v })),
     fc.string().map((text): Msg => ({ type: 'query', tab: 'explorer', text })),
+    fc
+      .record({
+        folds: fc.array(fc.record({ key: fc.constantFrom('t:x:a/', 't:x:b/'), openByDefault: fc.boolean() })),
+        open: fc.boolean(),
+      })
+      .map((v): Msg => ({ type: 'folds', ...v })),
   ),
   { maxLength: 8 },
 );

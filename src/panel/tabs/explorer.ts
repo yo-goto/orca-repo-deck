@@ -28,7 +28,7 @@ const foundTree =
       open: true,
       title: letteredDirTitle(name, statusLetters.get(path.slice(0, -1))),
       count: allFiles(n).length,
-      menu: entryMenu(repo, path),
+      menu: (folds) => entryMenu(repo, path, { folds }),
     });
     const row = (f: ExplorerFile): Node[] => {
       const lines = below(f);
@@ -60,7 +60,7 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
         ...pathStageBtns(repo, path, { cls: 'sum-btn', query }),
         bookmarkBtn(repo, path, 'sum-btn'),
       ],
-      menu: entryMenu(repo, path, { stageQuery: query, bookmark: true }),
+      menu: (folds) => entryMenu(repo, path, { stageQuery: query, bookmark: true, folds }),
     };
   };
   return h(

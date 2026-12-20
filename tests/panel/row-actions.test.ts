@@ -207,7 +207,18 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
     'Bookmark: show it in the Bookmarks tab',
   ]);
   await rightClick(src().querySelector('summary')!);
-  assert.deepEqual(menu(), ['Reveal in Finder', '-', 'Stage Folder', '-', 'Bookmark', '-', 'Discard Folder Changes']);
+  assert.deepEqual(menu(), [
+    'Reveal in Finder',
+    '-',
+    'Stage Folder',
+    '-',
+    'Bookmark',
+    '-',
+    'Expand All',
+    'Collapse All',
+    '-',
+    'Discard Folder Changes',
+  ]);
   await panel.fromMenu(src().querySelector('summary'), 'Stage Folder');
   const staged = panel.requests('file.stage') as { files: string[]; op: string }[];
   assert.deepEqual(
@@ -229,6 +240,10 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
     'Show in Changes',
     '-',
     'Bookmark',
+    '-',
+    'Expand All',
+    'Collapse All',
+    'Collapse Sibling Folders',
     '-',
     'New File…',
     'New Folder…',
