@@ -117,7 +117,7 @@ The **Pull request** tab is off by default, and the plugin does not run `gh` unt
 to `on`. It then runs the GitHub CLI (`gh`) with your login, in repositories that the last scan
 accepted. It runs when you use the tab, not in the background.
 
-- It reads the pull request of the checked-out branch: title, description, state, checks, commits and files.
+- It reads the pull request of the checked-out branch: title, description, state, checks, commits, files and review threads. Comments are drawn without loading anything from them.
 - It writes one thing: the **Viewed** mark of a file, when you click its box. GitHub keeps the mark per user.
 - A description opened with **Open full text** is written to `.repo-deck/` (see below).
 - Set `pullRequests` back to `off` to hide the tab and stop running `gh`.

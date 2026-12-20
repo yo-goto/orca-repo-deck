@@ -1,7 +1,8 @@
-import type { PrOutcome, WriteOutcome } from '../protocol/protocol';
+import type { PrOutcome, ThreadsOutcome, WriteOutcome } from '../protocol/protocol';
 
 import type { RepoDir } from '../core/git/types';
 import { parsePrFilePages, prAddress, pullRequestOutcome, type GhResult } from '../core/pr';
+import { parsePrThreadPages } from '../core/pr-threads';
 import { errorField, errorText } from '../core/unknown';
 
 import { findBinary } from './binary';
@@ -16,6 +17,15 @@ const FILES_QUERY = `query($owner:String!,$repo:String!,$number:Int!,$endCursor:
   repository(owner:$owner,name:$repo){pullRequest(number:$number){files(first:100,after:$endCursor){
     pageInfo{hasNextPage endCursor}
     nodes{path changeType additions deletions viewerViewedState}
+  }}}
+}`;
+
+// The threads carry their resolved state only in GraphQL, not in the REST list of review comments.
+const THREADS_QUERY = `query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){
+  repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100,after:$endCursor){
+    pageInfo{hasNextPage endCursor}
+    nodes{id path line startLine diffSide startDiffSide subjectType isResolved isOutdated
+      comments(first:100){totalCount nodes{author{login} body createdAt url}}}
   }}}
 }`;
 
@@ -74,24 +84,39 @@ export const readPullRequest = async (repoDir: RepoDir): Promise<PrOutcome> => {
   const address = prAddress(outcome.pr.url);
   if (address === undefined || address.number !== outcome.pr.number)
     return { ok: false, reason: 'unreadable', error: 'Invalid pull request URL' };
+  const pages = (query: string): Promise<string> =>
+    graphql({
+      bin,
+      cwd: repoDir,
+      host: address.host,
+      args: [
+        '--paginate',
+        '--slurp',
+        '-f',
+        `query=${query}`,
+        '-f',
+        `owner=${address.owner}`,
+        '-f',
+        `repo=${address.repo}`,
+        '-F',
+        `number=${address.number}`,
+      ],
+    });
+  // The threads are extra: without them the pull request is still shown.
+  const threadsRead = pages(THREADS_QUERY).then(
+    (stdout): ThreadsOutcome => {
+      const parsed = parsePrThreadPages(stdout);
+      return parsed.ok
+        ? { ok: true, threads: parsed.value }
+        : { ok: false, error: 'GitHub returned unreadable review threads' };
+    },
+    (e: unknown): ThreadsOutcome => ({ ok: false, error: failureText(e) }),
+  );
   try {
-    const args = [
-      '--paginate',
-      '--slurp',
-      '-f',
-      `query=${FILES_QUERY}`,
-      '-f',
-      `owner=${address.owner}`,
-      '-f',
-      `repo=${address.repo}`,
-      '-F',
-      `number=${address.number}`,
-    ];
-    const stdout = await graphql({ bin, cwd: repoDir, host: address.host, args });
-    const files = parsePrFilePages(stdout);
+    const files = parsePrFilePages(await pages(FILES_QUERY));
     if (!files.ok || files.value.length !== outcome.pr.totalFiles)
       return { ok: false, reason: 'unreadable', error: 'GitHub returned an incomplete file list' };
-    return { ok: true, pr: { ...outcome.pr, files: files.value } };
+    return { ok: true, pr: { ...outcome.pr, files: files.value }, threads: await threadsRead };
   } catch (e) {
     return { ok: false, reason: 'failed', error: failureText(e) };
   }

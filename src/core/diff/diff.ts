@@ -13,6 +13,10 @@ export type DiffPayload = {
   readonly excerpt?: boolean;
   /** Of a markdown or HTML file, for the rendered diff. */
   readonly images?: DiffImages;
+  /** Of a pull request: the review threads of the file. Read with `readThreads`. */
+  readonly threads?: readonly ReviewThread[];
+  /** The thread to scroll to; `at` tells one request from the next. */
+  readonly focus?: ThreadFocus;
   /** Of an HTML file, for the rendered diff. */
   readonly styles?: DiffStyles;
   readonly layout?: DiffLayout;
@@ -35,9 +39,14 @@ export const parsePayload = (text: string): DiffPayload | undefined => {
     return undefined;
   }
 };
-import type { DiffImages, DiffStyles } from '../../protocol/protocol';
+import type { DiffImages, DiffStyles, ReviewThread } from '../../protocol/protocol';
 
 import { isRecord } from '../unknown';
+
+export type ThreadFocus = {
+  readonly thread: string;
+  readonly at: number;
+};
 
 export type DiffMode = 'split' | 'unified';
 export type DiffLayout = 'auto' | DiffMode;

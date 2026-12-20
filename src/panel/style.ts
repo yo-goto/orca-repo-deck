@@ -123,6 +123,7 @@ details[open] > summary::before { transform:rotate(90deg) }
 .stitle { flex:1; min-width:0; font-size:var(--text-2xs); font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .cnt { flex:none; min-width:14px; text-align:right; font-size:var(--text-2xs); font-weight:600; color:var(--dim) }
 details.dir > summary .stitle { text-transform:none; letter-spacing:0; font-size:var(--text-md); font-weight:500 }
+details.pr-thread > summary .stitle { flex:none; max-width:55%; text-transform:none; letter-spacing:0 }
 details:not(.dir) > .list { padding-left:12px }
 .tabs { display:flex; border-bottom:1px solid var(--line); container-type:inline-size }
 .tab .tico { display:none } .end { justify-content:flex-end }
@@ -182,6 +183,11 @@ button.ref-switch { font-family:inherit; line-height:inherit; background:transpa
 .pr-viewed[aria-checked='true'] { background:var(--accent); border-color:var(--accent); color:var(--on-accent) }
 .pr-viewed:focus-visible { outline:1px solid var(--ring); outline-offset:1px }
 .pr-commit { padding:3px 0 }
+.pr-thread-first { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.pr-thread.resolved { opacity:.65 }
+.pr-thread-body { padding:2px 0 6px 14px }
+.pr-thread-body .pr-body { display:block }
+.pr-comment + .pr-comment { border-top:1px solid var(--line); padding-top:4px }
 details.pr-files > summary .ico-btn { padding:0 3px; margin:-3px 0 }
 .pr-summary { font-size:var(--text-2xs); font-weight:600 }
 details.pr-files > summary { position:sticky; top:0; z-index:1; background:var(--surface) }
@@ -207,5 +213,5 @@ details.pr-files > summary { position:sticky; top:0; z-index:1; background:var(-
 .select.sort-control > select { padding-left:26px; padding-right:22px }
 .select::after { content:''; position:absolute; right:10px; top:50%; width:5px; height:5px; border:solid var(--dim); border-width:0 1.5px 1.5px 0; transform:translateY(-70%) rotate(45deg); pointer-events:none }
 .gtools .select { flex:1; min-width:0 } .gtools .select select { width:100% }
-.repo-folder-bm { align-self:flex-start; gap:6px } .repo-folder-bm[aria-pressed="true"] svg { color:var(--c-warn); fill:currentcolor }
+.repo-folder-bm { flex:none } .repo-folder-bm[aria-pressed="true"] svg { color:var(--c-warn); fill:currentcolor }
 `;

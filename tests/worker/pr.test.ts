@@ -431,3 +431,80 @@ test('preview pruning keeps markdown files it did not write', async () => {
   for (const name of foreign) assert.ok(left.includes(name), name);
   assert.equal(left.includes('0.gitdiff'), false);
 });
+
+const threadNode = (path: string, line: number) => ({
+  id: `PRRT_${path.length}_${line}`,
+  path,
+  line,
+  startLine: null,
+  diffSide: 'RIGHT',
+  startDiffSide: null,
+  subjectType: 'LINE',
+  isResolved: false,
+  isOutdated: false,
+  comments: { totalCount: 1, nodes: [{ author: { login: 'alice' }, body: 'Why?', createdAt: null, url: null }] },
+});
+
+const threadPage = (...nodes: readonly unknown[]) => ({
+  data: { repository: { pullRequest: { reviewThreads: { nodes } } } },
+});
+
+/** A `gh` that answers the pull request, its one file and its review threads; `threads` is the shell of that answer. */
+const ghWithThreads = (threads: string): FakeGh => {
+  const gh = fakeGh({ code: 0 });
+  writeFileSync(
+    join(process.env.PATH!.split(':')[0]!, 'gh'),
+    [
+      '#!/bin/sh',
+      `echo "$*" >> '${gh.marker}'`,
+      'case "$*" in',
+      `*reviewThreads*) ${threads};;`,
+      `api*) printf '%s' '${JSON.stringify([page('a.txt')])}';;`,
+      `"pr diff"*) printf 'diff --git a/a.txt b/a.txt\\n--- a/a.txt\\n+++ b/a.txt\\n@@ -1 +1 @@\\n-old\\n+new\\n';;`,
+      `*) printf '%s' '${JSON.stringify(PR)}';;`,
+      'esac',
+    ].join('\n'),
+  );
+  return gh;
+};
+
+const answerThreads = (...pages: readonly unknown[]): string => `printf '%s' '${JSON.stringify(pages)}'`;
+
+test('repo.pr: reads every page of review threads', async () => {
+  const gh = ghWithThreads(answerThreads(threadPage(threadNode('a.txt', 1)), threadPage(threadNode('b.txt', 2))));
+  const dir = repo(join(folder(), 'r'));
+  const w = await mount(dir);
+  const outcome = await w.request('repo.pr', { path: dir });
+  assert.ok(outcome.ok && outcome.threads.ok);
+  assert.deepEqual(
+    outcome.threads.threads.map((thread) => thread.path),
+    ['a.txt', 'b.txt'],
+  );
+  assert.match(readFileSync(gh.marker, 'utf8'), /--paginate --slurp -f query=[^)]*\$endCursor: ?String/);
+});
+
+test('repo.pr: keeps the pull request when the review threads cannot be read', async () => {
+  ghWithThreads("echo 'rate limited' >&2; exit 1");
+  const dir = repo(join(folder(), 'r'));
+  const w = await mount(dir);
+  const outcome = await w.request('repo.pr', { path: dir });
+  assert.ok(outcome.ok && outcome.pr.number === 7);
+  assert.deepEqual(outcome.threads, { ok: false, error: 'rate limited' });
+});
+
+test('pr.diff.open: puts the threads of the file in the diff without calling gh', async () => {
+  const gh = ghWithThreads(answerThreads(threadPage(threadNode('a.txt', 1), threadNode('other.txt', 1))));
+  const dir = repo(join(folder(), 'r'));
+  const w = await mount(dir);
+  await w.request('repo.pr', { path: dir });
+  writeFileSync(gh.marker, '');
+  await w.request('pr.diff.open', { path: dir, number: 7, ...ABSENT, file: 'a.txt', thread: 'PRRT_5_1' });
+  const payload = payloadOf(dir, 'a.txt');
+  assert.deepEqual(
+    payload.threads.map((thread: { path: string }) => thread.path),
+    ['a.txt'],
+  );
+  assert.equal(payload.focus.thread, 'PRRT_5_1');
+  // Only the diff itself is asked for: the commits are not in this repo.
+  assert.doesNotMatch(readFileSync(gh.marker, 'utf8'), /graphql/);
+});

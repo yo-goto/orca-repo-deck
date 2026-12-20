@@ -1,8 +1,20 @@
-import type { Check, CheckState, PrCommit, PrFailure, PrFile, PrOutcome, PullRequest } from '../../protocol/protocol';
+import type {
+  Check,
+  CheckState,
+  PrCommit,
+  PrFailure,
+  PrFile,
+  PrOutcome,
+  PullRequest,
+  ReviewThread,
+  ThreadPlace,
+  ThreadsOutcome,
+} from '../../protocol/protocol';
 
 import { viewedKey } from '../../core/panel/model';
 import { openOutcomeNotice } from '../../core/panel/present';
 import { checkSummary, countChecks, lineTotals, pullRequestStatus, type PullRequestStatus } from '../../core/pr';
+import { unresolvedCount } from '../../core/pr-threads';
 import type { SemanticStatus } from '../../core/status';
 
 import { btn, h, iconBtn, keepFromRow, muted, statusClass } from '../dom';
@@ -271,6 +283,76 @@ const commitsSection = (commits: readonly PrCommit[], unpushed: number | undefin
   );
 };
 
+const withLine = (path: string, place: ThreadPlace): string =>
+  place.type === 'lines' ? `${path}:${place.line}` : path;
+
+const threadRow = (pr: PullRequest, thread: ReviewThread): HTMLElement => {
+  const { id, path, place, resolved, outdated, comments, omitted, url } = thread;
+  // The row has no room for the folders; the tooltip and the body have them.
+  const where = withLine(path, place);
+  const short = withLine(path.slice(path.lastIndexOf('/') + 1), place);
+  const row = section({
+    key: `pr:thread:${id}`,
+    title: h('span', { class: 'mono', title: where }, short),
+    openByDefault: false,
+    extra: [
+      resolved && h('span', { class: 'chip' }, t('threadResolved')),
+      outdated && h('span', { class: 'chip' }, t('threadOutdated')),
+      h('span', { class: 'desc pr-thread-first' }, comments[0]?.body.split('\n')[0] ?? ''),
+    ],
+    content: () =>
+      h(
+        'div',
+        { class: 'pr-thread-body' },
+        h('div', { class: 'desc mono' }, where),
+        place.type === 'lines' &&
+          place.startLine !== undefined &&
+          muted(t('threadLines', { from: place.startLine, to: place.line })),
+        ...comments.map(({ author, body, time }) =>
+          h(
+            'div',
+            { class: 'pr-comment' },
+            h(
+              'div',
+              { class: 'desc' },
+              [author || t('threadUnknownAuthor'), time === undefined ? '' : fmtDate(time)]
+                .filter((part) => part !== '')
+                .join(' · '),
+            ),
+            h('div', { class: 'pr-body' }, body),
+          ),
+        ),
+        omitted > 0 && muted(t('threadOmitted', { n: omitted })),
+        h(
+          'div',
+          { class: 'hstack' },
+          !outdated && btn({ label: t('threadShowInDiff'), onclick: () => void openPrDiff(pr, path, id) }),
+          url !== undefined && btn({ label: t('threadOpenOnGithub'), onclick: () => void openLink(url) }),
+        ),
+      ),
+  });
+  row.classList.add('pr-thread');
+  if (resolved) row.classList.add('resolved');
+  return row;
+};
+
+const commentsSection = (pr: PullRequest, outcome: ThreadsOutcome): HTMLElement =>
+  classed(
+    'pr-comments',
+    section({
+      key: 'pr:comments',
+      title: t('prSectionComments'),
+      extra: [
+        outcome.ok && h('span', { class: 'cnt' }, t('prThreadsUnresolved', { n: unresolvedCount(outcome.threads) })),
+      ],
+      content: () => {
+        if (!outcome.ok) return h('div', { class: 'notice err' }, t('prThreadsFailed', { msg: outcome.error }));
+        if (outcome.threads.length === 0) return muted(t('prNoThreads'));
+        return h('div', { class: 'list' }, ...outcome.threads.map((thread) => threadRow(pr, thread)));
+      },
+    }),
+  );
+
 const openDescription = async (pr: PullRequest): Promise<void> => {
   const path = S.selected;
   if (path === undefined) return;
@@ -282,12 +364,19 @@ const openDescription = async (pr: PullRequest): Promise<void> => {
   if (result && !result.opened) dispatch({ type: 'notice', notice: openOutcomeNotice(result, path, t) });
 };
 
-const openPrDiff = async (pr: PullRequest, file: string): Promise<void> => {
+const openPrDiff = async (pr: PullRequest, file: string, thread?: string): Promise<void> => {
   const path = S.selected;
   if (path === undefined) return;
   const result = await call(
     'pr.diff.open',
-    { path, number: pr.number, base: pr.baseRefOid, head: pr.headRefOid, file },
+    {
+      path,
+      number: pr.number,
+      base: pr.baseRefOid,
+      head: pr.headRefOid,
+      file,
+      ...(thread === undefined ? {} : { thread }),
+    },
     { label: t('lblDiff'), timeoutMs: 40_000 },
   );
   if (result && !result.opened) dispatch({ type: 'notice', notice: openOutcomeNotice(result, path, t) });
@@ -295,7 +384,7 @@ const openPrDiff = async (pr: PullRequest, file: string): Promise<void> => {
 
 const outcomeView = (outcome: PrOutcome): HTMLElement => {
   if (!outcome.ok) return muted(failureText(outcome.reason, outcome.error));
-  const { pr, unpushed } = outcome;
+  const { pr, unpushed, threads } = outcome;
   return h(
     'div',
     {},
@@ -307,6 +396,7 @@ const outcomeView = (outcome: PrOutcome): HTMLElement => {
     descriptionSection(pr),
     checksSection(pr.checks),
     commitsSection(pr.commits, unpushed),
+    commentsSection(pr, threads),
     filesSection(pr),
   );
 };

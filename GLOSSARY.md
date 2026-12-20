@@ -7,6 +7,9 @@ The words used for what the panel shows and for the parts it is made of. New nam
 **Pull request**:
 The GitHub request associated with the selected local branch, fetched through `gh`.
 
+**Review thread**:
+A comment on a line or a file of a pull request with its replies. It is resolved or not, and outdated once GitHub cannot map it to the current diff.
+
 **Check**:
 One CI result on the head of a pull request: a GitHub check run or commit status.
 

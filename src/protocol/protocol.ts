@@ -125,9 +125,45 @@ export type PullRequest = {
 /** Why the pull request of a branch could not be read (the panel turns it into text). */
 export type PrFailure = 'disabled' | 'gh-missing' | 'unauthenticated' | 'no-pull-request' | 'unreadable' | 'failed';
 
+export type ReviewComment = {
+  /** Empty for a deleted account. */
+  readonly author: string;
+  readonly body: string;
+  /** Time in ms. */
+  readonly time?: number;
+};
+
+/** `old` numbers the lines before the change, `new` the lines after it. */
+export type DiffSide = 'old' | 'new';
+
+/** Where a thread sits in its file. `none`: GitHub no longer has a line for it. */
+// oxfmt-ignore
+export type ThreadPlace =
+  | { readonly type: 'lines'; readonly side: DiffSide; readonly line: number; readonly startLine?: number }
+  | { readonly type: 'file' }
+  | { readonly type: 'none' };
+
+export type ReviewThread = {
+  readonly id: string;
+  readonly path: string;
+  readonly place: ThreadPlace;
+  readonly resolved: boolean;
+  readonly outdated: boolean;
+  readonly comments: readonly ReviewComment[];
+  /** Replies that were not read. */
+  readonly omitted: number;
+  /** The web page of the first comment, an https URL. */
+  readonly url?: string;
+};
+
+// oxfmt-ignore
+export type ThreadsOutcome =
+  | { readonly ok: true; readonly threads: readonly ReviewThread[] }
+  | { readonly ok: false; readonly error: string };
+
 // oxfmt-ignore
 export type PrOutcome =
-  | { readonly ok: true; readonly pr: PullRequest; readonly unpushed?: number }
+  | { readonly ok: true; readonly pr: PullRequest; readonly threads: ThreadsOutcome; readonly unpushed?: number }
   | { readonly ok: false; readonly reason: PrFailure; readonly error: string };
 
 export type SkipReason =

@@ -203,7 +203,8 @@ declare module 'orca' {
     'pr.description.open': { input: { path: string; number: number }; output: OpenOutcome };
     /** Opens the base diff of one PR file in the existing diff editor. `base` and `head` are the PR's commits. */
     'pr.diff.open': {
-      input: { path: string; number: number; base: string; head: string; file: string };
+      /** `thread`: the review thread to scroll to. */
+      input: { path: string; number: number; base: string; head: string; file: string; thread?: string };
       output: OpenOutcome;
     };
     /** Writes to GitHub: marks one PR file as viewed or not, only on an explicit user action. */

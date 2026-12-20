@@ -145,9 +145,11 @@ graph).
 - It shows the GitHub pull request of the branch checked out in the selected repository, through `gh`.
 - It is read when the tab is opened, and when you refresh.
 - The title, state and base and head branches stay at the top, with a button that opens the pull request on GitHub.
-- **Description**, **Checks**, **Commits** and **Files** are sections. **Checks** starts open when a check is failing or running.
+- **Description**, **Checks**, **Commits**, **Comments** and **Files** are sections. **Checks** starts open when a check is failing or running.
 - **Open full text** opens the description in an editor tab.
 - Clicking a file opens its diff. It is built from the local commits when they are there, and read from GitHub otherwise.
+- **Comments** lists the review threads, read only. A row opens the comments, and **Show in diff** opens the diff at that line. Comments that are not on a line (the conversation and the text of a review) are not listed.
+- The diff of a file shows its threads under their lines, in the Text view. Resolved ones are folded to one line, and outdated ones are only in the list. A diff shows the threads of the last time the tab was read.
 - The box on a file marks it as **Viewed** on GitHub. A file that changed after you viewed it is marked **Updated**.
 - Commits that are not pushed yet are counted, as the pull request does not include them.
 
