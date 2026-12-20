@@ -125,6 +125,7 @@ graph).
 
 ## Pull request
 
+- The tab is shown only with `pullRequests` set to `on`. It is off by default.
 - It shows the GitHub pull request of the branch checked out in the selected repository, through `gh`.
 - It is read when the tab is opened, and when you refresh.
 - The title, state and base and head branches stay at the top, with a button that opens the pull request on GitHub.
@@ -133,7 +134,6 @@ graph).
 - Clicking a file opens its diff. It is built from the local commits when they are there, and read from GitHub otherwise.
 - The box on a file marks it as **Viewed** on GitHub. A file that changed after you viewed it is marked **Updated**.
 - Commits that are not pushed yet are counted, as the pull request does not include them.
-- With `pullRequests` set to `off`, nothing is read from GitHub.
 
 ## Explorer
 
@@ -183,7 +183,7 @@ graph).
 
 | Key | Meaning |
 | --- | --- |
-| `pullRequests` | The Pull request tab: `on` (default) or `off`. A change applies when the panel is shown again. |
+| `pullRequests` | The Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |

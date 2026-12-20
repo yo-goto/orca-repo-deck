@@ -754,3 +754,15 @@ test('invariant: model-workspace-cached-switch: update: a workspace shown before
     }),
   );
 });
+
+test('invariant: pr-tab-hidden-never-shown: the shown tab is never the PR tab while PR support is off', () => {
+  fc.assert(
+    fc.property(fc.array(plainMsg, { maxLength: 30 }), (msgs) => {
+      let state = initialState;
+      for (const msg of msgs) {
+        state = update(state, msg);
+        assert.ok(state.prEnabled || state.tab !== 'pr');
+      }
+    }),
+  );
+});

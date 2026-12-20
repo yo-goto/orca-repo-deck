@@ -6,7 +6,7 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 
 let panel: MountedPanel;
 beforeAll(async () => {
-  panel = await mountPanel(Window, 'tab-order');
+  panel = await mountPanel(Window, 'tab-order', {}, { pullRequests: 'on' });
 });
 afterAll(() => panel.close());
 const tab = (id: string): HTMLButtonElement => {

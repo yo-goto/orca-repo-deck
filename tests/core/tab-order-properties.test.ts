@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { initialState, update } from '../../src/core/panel/model';
-import { tabDropSide, moveTab, parseTabOrder, TABS } from '../../src/core/panel/prefs';
+import { tabDropSide, moveTab, parseTabOrder, TABS, visibleTabs } from '../../src/core/panel/prefs';
 
 const tab = fc.constantFrom(...TABS);
 const orders = fc.shuffledSubarray([...TABS], { minLength: TABS.length });
@@ -49,6 +49,19 @@ test('invariant: tab-drop-marker-matches-move: tab drop marker: its edge always 
       const moved = moveTab(order, source, target);
       assert.equal(side, moved.indexOf(source) < moved.indexOf(target) ? 'before' : 'after');
       assert.equal(Math.abs(moved.indexOf(source) - moved.indexOf(target)), 1);
+    }),
+  );
+});
+
+test('invariant: tab-visible-only-pr-hidden: only the PR tab is ever hidden, and the others keep their order', () => {
+  fc.assert(
+    fc.property(orders, fc.boolean(), (order, prEnabled) => {
+      const shown = visibleTabs(order, prEnabled);
+      assert.equal(shown.includes('pr'), prEnabled);
+      assert.deepEqual(
+        shown.filter((t) => t !== 'pr'),
+        order.filter((t) => t !== 'pr'),
+      );
     }),
   );
 });

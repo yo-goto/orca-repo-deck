@@ -15,10 +15,15 @@ let repos = scan.repos;
 
 let panel: MountedPanel;
 beforeAll(async () => {
-  panel = await mountPanel(Window, 'graph', {
-    'repos.list': () => ({ ...scan, workspaceId, repos }),
-    'repo.pr': () => ({ ok: false, reason: 'no-pull-request', error: '' }),
-  });
+  panel = await mountPanel(
+    Window,
+    'graph',
+    {
+      'repos.list': () => ({ ...scan, workspaceId, repos }),
+      'repo.pr': () => ({ ok: false, reason: 'no-pull-request', error: '' }),
+    },
+    { pullRequests: 'on' },
+  );
 });
 afterAll(() => panel.close());
 

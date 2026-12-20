@@ -36,9 +36,11 @@ const remotePrDiff = async (repo: RepoDir, number: number, file: string) => {
 };
 
 export const registerPr = ({ orca, registry }: HandlerContext): void => {
+  // Opt-in: gh runs with the user's login, so anything but an explicit `on` keeps it off.
+  const prEnabled = async () => (await orca.settings.get('pullRequests')) === 'on';
   registry.handle('repo.pr', async ({ path }): Promise<PrOutcome> => {
     const repo = await registry.assertRepo(path);
-    if ((await orca.settings.get('pullRequests')) === 'off') return { ok: false, reason: 'disabled', error: '' };
+    if (!(await prEnabled())) return { ok: false, reason: 'disabled', error: '' };
     const result = await readPullRequest(repo);
     if (!result.ok) return result;
     const count = await git(repo, ['rev-list', '--count', 'HEAD', '--not', assertHash(result.pr.headRefOid)], {
@@ -51,12 +53,12 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     const repo = await registry.assertRepo(path);
     assertRel(file);
     if (!isNodeId(id)) throw new Error('invalid pull request id');
-    if ((await orca.settings.get('pullRequests')) === 'off') throw new Error('Pull requests are disabled in settings');
+    if (!(await prEnabled())) throw new Error('Pull requests are disabled in settings');
     return writeFileViewed(repo, { url, id, file, viewed });
   });
   registry.handle('pr.description.open', async ({ path, number }): Promise<OpenOutcome> => {
     const repo = await registry.assertRepo(path);
-    if ((await orca.settings.get('pullRequests')) === 'off') throw new Error('Pull requests are disabled in settings');
+    if (!(await prEnabled())) throw new Error('Pull requests are disabled in settings');
     const ws = await findWorkspace(orca, path);
     if (!ws) return { opened: false, reason: 'no-workspace' };
     const markdown = prDescriptionMarkdown(await readPrDescription(repo, number), number);
@@ -67,7 +69,7 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     const repo = await registry.assertRepo(path);
     const range = { base: assertHash(base), head: assertHash(head), file: assertRel(file) };
     assertPrNumber(number);
-    if ((await orca.settings.get('pullRequests')) === 'off') throw new Error('Pull requests are disabled in settings');
+    if (!(await prEnabled())) throw new Error('Pull requests are disabled in settings');
     const ws = await findWorkspace(orca, path);
     if (!ws) return { opened: false, reason: 'no-workspace' };
     const diff = (await localPrDiff(repo, range)) ?? (await remotePrDiff(repo, number, file));

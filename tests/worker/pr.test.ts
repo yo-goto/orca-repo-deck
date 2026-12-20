@@ -3,7 +3,9 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import { folder, mount, repo, git, write } from './worker-harness';
+const mount = (ws: string, settings: Record<string, string> = {}) =>
+  mountUnset(ws, { pullRequests: 'on', ...settings });
+import { folder, mount as mountUnset, repo, git, write } from './worker-harness';
 
 const PATH = process.env.PATH;
 afterEach(() => {
@@ -95,6 +97,17 @@ test('repo.pr: does not run gh in an untrusted repo', async () => {
   const dir = repo(join(folder(), 'r'));
   const w = await mount(dir, { trustedDirs: '', autoTrustWorkspace: 'off' });
   await assert.rejects(w.request('repo.pr', { path: dir }), /./);
+  assert.equal(existsSync(gh.marker), false);
+});
+
+test('repo.pr: never starts gh unless pull requests are turned on', async () => {
+  const gh = fakeGh({ stdout: JSON.stringify(PR), code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const w = await mountUnset(dir);
+  const outcome = await w.request('repo.pr', { path: dir });
+  assert.ok(!outcome.ok && outcome.reason === 'disabled');
+  await assert.rejects(w.request('pr.file.viewed', viewedInput(dir, true)));
+  await assert.rejects(w.request('pr.description.open', { path: dir, number: 7 }));
   assert.equal(existsSync(gh.marker), false);
 });
 

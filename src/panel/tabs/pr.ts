@@ -311,4 +311,4 @@ const outcomeView = (outcome: PrOutcome): HTMLElement => {
   );
 };
 
-export const viewPr = (): HTMLElement => (S.prEnabled ? remoteView(S.pr, outcomeView) : muted(t('prDisabled')));
+export const viewPr = (): HTMLElement => remoteView(S.pr, outcomeView);

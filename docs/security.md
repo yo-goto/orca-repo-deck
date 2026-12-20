@@ -92,13 +92,14 @@ the **Pull request** tab, `gh`, for the native diff, the `orca` CLI, for **Delet
 
 ### GitHub access
 
-The **Pull request** tab runs the GitHub CLI (`gh`) with your login, in repositories that the last scan
+The **Pull request** tab is off by default, and the plugin does not run `gh` until you set `pullRequests`
+to `on`. It then runs the GitHub CLI (`gh`) with your login, in repositories that the last scan
 accepted. It runs when you use the tab, not in the background.
 
 - It reads the pull request of the checked-out branch: title, description, state, checks, commits and files.
 - It writes one thing: the **Viewed** mark of a file, when you click its box. GitHub keeps the mark per user.
 - A description opened with **Open full text** is written to `.repo-deck/` (see below).
-- Set `pullRequests` to `off` to keep the plugin from running `gh`.
+- Set `pullRequests` back to `off` to hide the tab and stop running `gh`.
 
 ### Temporary diff files
 
