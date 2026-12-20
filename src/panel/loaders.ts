@@ -3,7 +3,7 @@ import { type SearchTab } from '../core/panel/listquery';
 import { PANE_KEYS } from '../core/panel/panes';
 import { loadsFor, type Load } from '../core/panel/selection';
 import { bookmarkedRepos, searchedPaths } from '../core/repo/bookmarks';
-import { explorerFiles } from '../core/repo/explorer';
+import { explorerFiles, isListed } from '../core/repo/explorer';
 
 import { coalesce, latest, pool } from './async';
 import { paneScroll, saveView, setPref } from './persist';
@@ -247,6 +247,20 @@ export const select = async (path: string): Promise<void> => {
   await branches;
 };
 
+/** Selects the repo and shows the file, or the folder (ending with `/`), in the Explorer tab. */
+export const showInExplorer = async (repoPath: string, path: string): Promise<void> => {
+  const changed = S.selected !== repoPath;
+  setPref('tab', 'explorer');
+  dispatch({ type: 'reveal', repo: repoPath, file: path });
+  saveView();
+  if (changed) void loadBranches(repoPath);
+  await Promise.all([loadFiles(repoPath), loadTree(repoPath)]);
+  if (S.selected !== repoPath || S.tree.type !== 'ready') return;
+  const files = explorerFiles(S.tree.value.paths, changedFiles());
+  if (!isListed(path, files, S.tree.value.dirs))
+    dispatch({ type: 'notice', notice: t('revealNoFile', { file: path }) });
+};
+
 /** Points out in Explorer the file asked for from a diff tab, if one is waiting. */
 export const takeReveal = async (): Promise<void> => {
   let target: { repoPath: string; file: string } | undefined;
@@ -264,15 +278,7 @@ export const takeReveal = async (): Promise<void> => {
     dispatch({ type: 'notice', notice: t('revealNoRepo', { path: repoPath }) });
     return;
   }
-  const changed = S.selected !== repoPath;
-  setPref('tab', 'explorer');
-  dispatch({ type: 'reveal', repo: repoPath, file });
-  saveView();
-  if (changed) void loadBranches(repoPath);
-  await Promise.all([loadFiles(repoPath), loadTree(repoPath)]);
-  if (S.selected !== repoPath || S.tree.type !== 'ready') return;
-  if (!explorerFiles(S.tree.value.paths, changedFiles()).some((f) => f.path === file))
-    dispatch({ type: 'notice', notice: t('revealNoFile', { file }) });
+  await showInExplorer(repoPath, file);
 };
 
 /** Loads (or reloads) the graph; `limit` commits from the top. Keeps the selection if the commit is still there. */

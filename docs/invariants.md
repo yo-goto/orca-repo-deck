@@ -9,6 +9,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | submodule-exempts-only-own-worktree | core/safety-properties.test.ts |
 | all-bookmarks-keep-list-order | core/all-bookmarks-properties.test.ts |
 | bookmarked-change-count-bounded | core/all-bookmarks-properties.test.ts |
+| listed-files-and-their-folders | core/explorer-properties.test.ts |
 | repo-folder-bookmark-lists-each-file-once | core/all-bookmarks-properties.test.ts |
 | model-state-invariants-and-latest-answer-only | core/model-properties.test.ts |
 | model-content-search-follows-box | core/model-properties.test.ts |

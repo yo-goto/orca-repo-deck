@@ -1,5 +1,6 @@
 import { paneLayout, type PaneLayout } from '../core/panel/panes';
 import { themeOf, themeOfClasses } from '../core/panel/place';
+import { folderKey } from '../core/repo/folds';
 import { isReadable } from '../core/repo/summary';
 
 import { hideTip } from '../dom/tooltip';
@@ -99,6 +100,18 @@ const viewPanes = (): HTMLElement => {
 const scrollPositions = (): ReadonlyMap<string | undefined, number> =>
   new Map([...app.querySelectorAll<HTMLElement>('[data-scroll]')].map((el) => [el.dataset.scroll, el.scrollTop]));
 
+/** The row of the revealed file, or the line of the revealed folder, in the Explorer tab. */
+const revealedRow = (): HTMLElement | undefined => {
+  if (!S.reveal || S.tab !== 'explorer' || S.selected === undefined) return undefined;
+  const { file } = S.reveal;
+  const folder = file.endsWith('/');
+  const key = folder ? folderKey(`${S.selected}:explorer`, file) : `file:${JSON.stringify([S.selected, file])}`;
+  const found = [...(paneBody('repo')?.querySelectorAll<HTMLElement>('[data-key], [data-fold]') ?? [])].find(
+    (el) => (folder ? el.dataset.fold : el.dataset.key) === key,
+  );
+  return folder ? (found?.querySelector<HTMLElement>(':scope > summary') ?? undefined) : found;
+};
+
 export const draw = (): void => {
   hideTip();
   const scrolls = scrollPositions();
@@ -135,17 +148,13 @@ export const draw = (): void => {
     if (body) body.scrollTop = S.restoreScroll;
     if (S.files.type !== 'loading') dispatchQuietly({ type: 'restoreScroll', scroll: undefined });
   }
+  const revealed = revealedRow();
+  revealed?.classList.add('cur');
   // A hidden panel has no layout to scroll: the draw after it is shown does.
-  if (S.reveal?.scroll === true && isShown()) {
-    const key = `file:${JSON.stringify([S.selected, S.reveal.file])}`;
-    const row = [...(paneBody('repo')?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(
-      (el) => el.dataset.key === key,
-    );
-    if (row) {
-      row.scrollIntoView({ block: 'center' });
-      // The states that arrive with the files can still move the row.
-      if (S.files.type !== 'loading') dispatchQuietly({ type: 'revealScrolled' });
-    }
+  if (revealed && S.reveal?.scroll === true && isShown()) {
+    revealed.scrollIntoView({ block: 'center' });
+    // The states that arrive with the files can still move the row.
+    if (S.files.type !== 'loading') dispatchQuietly({ type: 'revealScrolled' });
   }
   const repos = paneBody('repos');
   if (S.restoreReposScroll !== undefined && repos) {

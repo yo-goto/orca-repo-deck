@@ -189,6 +189,7 @@ const en = {
   newFile: 'New File…',
   newFolder: 'New Folder…',
   showInChanges: 'Show in Changes',
+  showInDetails: 'Show in Details',
   menuOpenFile: 'Open File',
   menuDiff: 'Open Diff',
   menuNativeDiff: 'Open Native Diff',

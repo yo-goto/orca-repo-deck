@@ -1,7 +1,7 @@
 // The order of the context menu of a file or folder: open, git, other, fold, create, then what destroys.
 const ROW_MENU = [
   ['open-file', 'open-other', 'diff', 'native-diff', 'history', 'reveal', 'reveal-in-finder'],
-  ['stage', 'unstage', 'show-in-changes'],
+  ['stage', 'unstage', 'show-in-changes', 'show-in-details'],
   ['send-to-agent', 'bookmark'],
   ['expand-all', 'collapse-all', 'collapse-siblings'],
   ['new-file', 'new-folder'],

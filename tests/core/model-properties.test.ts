@@ -86,7 +86,9 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     .constantFrom('a', 'b')
     .map((workspaceId): Msg => ({ type: 'switched', workspaceId, left: { scroll: 1, reposScroll: 2 } })),
   fc.option(path, { nil: undefined }).map((p): Msg => ({ type: 'select', path: p })),
-  fc.record({ repo: path, file: fc.constantFrom('a', 'd/a', 'd/e/b') }).map((v): Msg => ({ type: 'reveal', ...v })),
+  fc
+    .record({ repo: path, file: fc.constantFrom('a', 'd/a', 'd/e/b', 'd/e/') })
+    .map((v): Msg => ({ type: 'reveal', ...v })),
   fc.constant<Msg>({ type: 'revealScrolled' }),
   fc.constant<Msg>({ type: 'filesLoading' }),
   fc.constant<Msg>({ type: 'treeLoading' }),

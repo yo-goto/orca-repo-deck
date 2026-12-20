@@ -437,3 +437,9 @@ test('update: a repo bookmark toggles, apart from the path bookmarks', () => {
   assert.deepEqual(on.bookmarks, {});
   assert.deepEqual([...update(on, { type: 'repoBookmark', repo: '/a' }).repoBookmarks], []);
 });
+
+test('update: revealing a folder opens it and the folders above it', () => {
+  const next = update(initialState, { type: 'reveal', repo: '/w/a', file: 'src/auth/' });
+  assert.deepEqual([...next.closed].sort(), ['t:/w/a:explorer:src/', 't:/w/a:explorer:src/auth/']);
+  assert.equal(next.tab, 'explorer');
+});
