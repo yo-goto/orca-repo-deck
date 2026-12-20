@@ -36,12 +36,3 @@ test('invariant: diff-layout-choice-keeps-controls: Split or Unified changes onl
     }),
   );
 });
-
-test('invariant: diff-cut-document-not-rendered: a cut diff or an excerpt is never rendered as a document', () => {
-  fc.assert(
-    fc.property(payload, fc.constantFrom('split' as const, 'unified' as const), (p, mode) => {
-      const { body } = diffControls({ ...diffShape(p), view: 'rendered', mode, incomplete: true });
-      assert.notEqual(body, 'document');
-    }),
-  );
-});

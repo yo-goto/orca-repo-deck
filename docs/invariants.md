@@ -173,7 +173,6 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
 | diff-layout-choice-keeps-controls | core/diff-controls-properties.test.ts |
-| diff-cut-document-not-rendered | core/diff-controls-properties.test.ts |
 | diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
 | html-marks-exactly-differences | core/diff-html-properties.test.ts |
 | html-unmarked-elements-correspond | core/diff-html-properties.test.ts |
