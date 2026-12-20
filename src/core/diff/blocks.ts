@@ -29,6 +29,8 @@ export type Block = {
   readonly line: number;
   readonly kind: string;
   readonly source: string;
+  /** Identifies the content of the images the block shows: a replaced file changes the block. */
+  readonly images?: string;
 };
 
 // oxfmt-ignore
@@ -42,6 +44,8 @@ export type Segment<B extends Block> = {
   readonly folded: boolean;
   readonly rows: readonly BlockRow<B>[];
 };
+
+const reads = (a: Block, b: Block): boolean => a.source === b.source && a.images === b.images;
 
 type Versions<B extends Block> = {
   readonly before: readonly B[];
@@ -64,7 +68,7 @@ const pairGap = <B extends Block>({ before, after }: Versions<B>): readonly Bloc
       const at = after.findIndex((a, i) => i >= used && a.kind === b.kind);
       const a = after[at];
       if (!a) return { used, rows: [...rows, { type: 'removed', before: b }] };
-      const type = a.source === b.source ? 'same' : 'changed';
+      const type = reads(a, b) ? 'same' : 'changed';
       return { used: at + 1, rows: [...rows, ...added(after.slice(used, at)), { type, before: b, after: a }] };
     },
     { used: 0, rows: [] },
@@ -91,7 +95,7 @@ export const pairBlocks = <B extends Block>(
     const newNo = kept.get(block.line);
     const a = newNo === undefined ? undefined : starts.get(newNo);
     const other = a === undefined ? undefined : after[a];
-    return a !== undefined && other?.kind === block.kind && other.source === block.source ? [{ b, a }] : [];
+    return a !== undefined && other?.kind === block.kind && reads(other, block) ? [{ b, a }] : [];
   });
   const ends = [...anchors, { b: before.length, a: after.length }];
   return ends.flatMap((end, i) => {

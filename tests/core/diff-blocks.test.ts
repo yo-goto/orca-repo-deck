@@ -100,3 +100,12 @@ test('rendered blocks: measures the frontmatter only when it is at the top and c
   assert.equal(frontmatterLength(['x', '---', 'a', '---']), 0);
   assert.equal(frontmatterLength(['---', 'a: 1']), 0);
 });
+
+test('rendered blocks: a block whose images changed is changed, though it reads the same', () => {
+  const block = (images: string): Block => ({ line: 1, kind: 'paragraph', source: '![a](a.png)', images });
+  const lines = parseUnified('@@ -1 +1 @@\n ![a](a.png)').rows;
+  const types = (after: string) =>
+    pairBlocks({ before: [block('1')], after: [block(after)] }, lines).map((r) => r.type);
+  assert.deepEqual(types('2'), ['changed']);
+  assert.deepEqual(types('1'), ['same']);
+});
