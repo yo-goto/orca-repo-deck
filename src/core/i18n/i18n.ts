@@ -301,6 +301,8 @@ const en = {
   // branches
   current: 'current',
   switchTo: 'Switch to {name}?',
+  filterBranches: 'Filter by name',
+  noBranchMatch: 'No branches match "{q}"',
   localBranches: 'Local',
   remoteBranches: 'Remote',
   remotesHint: 'Remotes are the ones already known locally: use Fetch to update them.',

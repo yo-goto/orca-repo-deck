@@ -100,6 +100,13 @@ export const FIGURES: readonly Figure[] = [
     parts: [{ term: 'Bookmark filter', selector: '.pane-repo button[aria-label="Only bookmarked"]', side: 'right' }],
   },
   {
+    name: 'branch-filter',
+    title: 'Branch filter',
+    scenario: 'branches',
+    height: 700,
+    parts: [{ term: 'Branch filter', selector: '.pane-repo input[aria-label="Filter by name"]', side: 'right' }],
+  },
+  {
     name: 'shortened-path',
     title: 'Shortened path',
     scenario: 'bookmark-paths',

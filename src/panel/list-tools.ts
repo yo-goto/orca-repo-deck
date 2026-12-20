@@ -1,5 +1,5 @@
 import { type Key } from '../core/i18n/i18n';
-import { SORT_KEYS, type ListTab, type SearchTab, type SortKey } from '../core/panel/listquery';
+import { SORT_KEYS, type ListTab, type QueryTab, type SearchTab, type SortKey } from '../core/panel/listquery';
 
 import { type Child, h, iconBtn, muted, svgIcon } from './dom';
 import { searchContents } from './loaders';
@@ -126,7 +126,7 @@ const redrawFromListStart = (id: string): void => {
   if (above > 0) body.scrollTop -= above;
 };
 
-const isSearchTab = (tab: ListTab): tab is SearchTab => tab !== 'changes';
+const isSearchTab = (tab: QueryTab): tab is SearchTab => tab === 'explorer' || tab === 'bookmarks';
 
 const tabContents = (tab: SearchTab): NonNullable<SearchTools['contents']> => {
   const on = S.searchMode[tab] === 'content';
@@ -140,21 +140,40 @@ const tabContents = (tab: SearchTab): NonNullable<SearchTools['contents']> => {
   };
 };
 
+/** Applies the typed text to the list of `tab`; `then` runs once a Japanese conversion is over. */
+const typeQuery = (tab: QueryTab, then: () => void): SearchTools['onQuery'] => {
+  return (text, composing) => {
+    const change = { type: 'query', tab, text } as const;
+    if (composing) {
+      dispatchQuietly(change);
+      return;
+    }
+    dispatch(change);
+    then();
+  };
+};
+
+export const branchFilterBox = (): HTMLElement =>
+  h(
+    'div',
+    { class: 'hstack list-tools' },
+    searchBox({
+      id: 'q-branches',
+      query: S.query.branches,
+      label: t('filterBranches'),
+      onQuery: typeQuery('branches', () => redrawFromListStart('q-branches')),
+    }),
+  );
+
 export const listTools = (tab: ListTab, ...extra: Child[]): HTMLElement =>
   searchTools(
     {
       id: `q-${tab}`,
       query: S.query[tab],
-      onQuery: (text, composing) => {
-        const change = { type: 'query', tab, text } as const;
-        if (composing) {
-          dispatchQuietly(change);
-          return;
-        }
-        dispatch(change);
+      onQuery: typeQuery(tab, () => {
         // In content mode typing does not change the list: Enter does.
         if (!isSearchTab(tab) || S.searchMode[tab] !== 'content') redrawFromListStart(`q-${tab}`);
-      },
+      }),
       sort: S.sort[tab],
       onSort: (key) => {
         setPref('sort', { ...S.sort, [tab]: key });
@@ -166,7 +185,7 @@ export const listTools = (tab: ListTab, ...extra: Child[]): HTMLElement =>
 
 export const noMatch = (tab: ListTab): HTMLElement => muted(t('noMatch', { q: S.query[tab].trim() }));
 
-export const searchScope = (tab: ListTab, scope: string): string => {
+export const searchScope = (tab: QueryTab, scope: string): string => {
   const filtered =
     isSearchTab(tab) && S.searchMode[tab] === 'content' ? S.grep[tab] !== undefined : S.query[tab].trim() !== '';
   return filtered ? `${scope}?` : scope;

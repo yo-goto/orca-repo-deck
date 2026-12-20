@@ -28,6 +28,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | folds-set-only-their-own-state | core/folds-properties.test.ts |
 | bookmark-filter-hidden-staged | core/listquery-properties.test.ts |
 | bookmark-filter-subset | core/listquery-properties.test.ts |
+| branch-filter-subset | core/branch-filter-properties.test.ts |
 | filetree-every-file-once-in-its-folder | core/filetree-properties.test.ts |
 | filetree-extra-folder-adds-no-file | core/filetree-properties.test.ts |
 | filetree-child-dirs-sorted-lossless | core/filetree-properties.test.ts |
