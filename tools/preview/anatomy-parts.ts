@@ -32,7 +32,7 @@ export const FIGURES: readonly Figure[] = [
     title: 'Regions',
     whole: true,
     scenario: 'changes',
-    height: 760,
+    height: 1000,
     parts: [
       { term: 'Panel', selector: 'body', side: 'left' },
       { term: 'Header', selector: '.header', side: 'right' },
@@ -60,7 +60,7 @@ export const FIGURES: readonly Figure[] = [
     name: 'file-markers',
     title: 'Markers on files',
     scenario: 'changes',
-    height: 760,
+    height: 1000,
     parts: [
       { term: 'Section count', selector: '.pane-repo details:not(.dir) > summary .cnt', side: 'right' },
       { term: 'Status letter', selector: '.pane-repo .status-letter', side: 'right' },
@@ -90,14 +90,14 @@ export const FIGURES: readonly Figure[] = [
     name: 'bookmarks',
     title: 'Staged mark',
     scenario: 'bookmarks',
-    height: 620,
+    height: 920,
     parts: [{ term: 'Staged mark', selector: '.staged-mark', side: 'right' }],
   },
   {
     name: 'bookmark-filter',
     title: 'Bookmark filter',
     scenario: 'changes-bookmark-filter',
-    height: 700,
+    height: 1000,
     parts: [{ term: 'Bookmark filter', selector: '.pane-repo button[aria-label="Only bookmarked"]', side: 'right' }],
   },
   {
