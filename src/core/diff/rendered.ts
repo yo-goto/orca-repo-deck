@@ -1,4 +1,6 @@
-// Which rendered view a diff has: a markdown document, or the pictures of an image file.
+// Which rendered view a diff has: a markdown document, an HTML page, or the pictures of an image file.
+import { isHtml } from '../repo/render';
+
 import { isMarkdownPath } from './blocks';
 import { parseUnified, type DiffPayload } from './diff';
 import { imageType, versionImage } from './images';
@@ -15,5 +17,5 @@ export const renderedKind = (p: DiffPayload): RenderedKind => {
   const { rows, binary } = parseUnified(p.diff);
   const lines = !binary && rows.length > 0;
   if (isPictureDiff(p)) return lines ? 'switchable' : 'only';
-  return lines && isMarkdownPath(p.file) ? 'switchable' : 'none';
+  return lines && (isMarkdownPath(p.file) || isHtml(p.file)) ? 'switchable' : 'none';
 };

@@ -1,9 +1,9 @@
 // Reads the images a diff shows, each one in the version the diff shows: the diffed file itself when it
-// is an image, else the repository images of a markdown document.
+// is an image, else the repository images of a markdown or HTML document, and the stylesheets of the latter.
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { DiffImages } from '../protocol/protocol';
+import type { DiffImages, DiffStyles } from '../protocol/protocol';
 
 import { diffSides, frontmatterLength, isMarkdownPath } from '../core/diff/blocks';
 import { parseUnified } from '../core/diff/diff';
@@ -15,10 +15,17 @@ import {
   MAX_IMAGE_BYTES,
   MAX_IMAGES,
   MAX_IMAGES_BYTES,
+  MAX_STYLE_BYTES,
+  MAX_STYLES,
+  MAX_STYLES_BYTES,
+  htmlSources,
+  stylesheetPath,
+  stylesheetSources,
 } from '../core/diff/images';
 import type { FileVersion, FileVersions } from '../core/git/args';
 import { isHash } from '../core/git/args';
 import type { Hash, RelPath, RepoDir } from '../core/git/types';
+import { isHtml } from '../core/repo/render';
 
 import { assertRel } from './args';
 import { git, gitBytes } from './git';
@@ -80,7 +87,8 @@ const orNothing = async <T>(action: () => Promise<T>): Promise<T | undefined> =>
   }
 };
 
-const sourcesOf = async (text: string): Promise<readonly string[]> => {
+const sourcesOf = async (file: string, text: string): Promise<readonly string[]> => {
+  if (isHtml(file)) return [...new Set(htmlSources(text))];
   const { MarkdownIt } = await import('../../vendor/markdown.js');
   const lines = text.split('\n');
   const tokens = MarkdownIt({ html: true }).parse(lines.slice(frontmatterLength(lines)).join('\n'), {});
@@ -105,14 +113,55 @@ const ANSWER_MARGIN = 64 << 10;
 
 export const urlRoomBeside = (diff: string): number => MAX_ANSWER_BYTES - ANSWER_MARGIN - Buffer.byteLength(diff);
 
+/** Where the relative paths of a version start from. */
+const documentOf = ({ file, origFile }: ShownDiff, name: 'before' | 'after'): string =>
+  name === 'before' && origFile !== undefined && origFile !== '' ? origFile : file;
+
+/** `length`: of the texts as they travel in the answer. */
+const collectStyles = async (
+  repo: RepoDir,
+  request: ShownDiff,
+): Promise<{ readonly styles: DiffStyles; readonly length: number }> => {
+  const { diff, versions, maxUrlLength = Infinity } = request;
+  const sides = diffSides(parseUnified(diff).rows);
+  const data = new Map<Hash, string>();
+  let total = 0;
+  let length = 0;
+  const side = async (name: 'before' | 'after'): Promise<Record<string, string>> => {
+    const found: (readonly [string, Hash])[] = [];
+    for (const href of [...new Set(stylesheetSources(sides[name] ?? ''))].slice(0, MAX_STYLES)) {
+      const path = stylesheetPath(documentOf(request, name), href);
+      if (path === undefined) continue;
+      await orNothing(async () => {
+        const sheet = await find(repo, assertRel(path), versions[name]);
+        if (sheet === undefined) return;
+        if (!data.has(sheet.id)) {
+          if (sheet.size > MAX_STYLE_BYTES || total + sheet.size > MAX_STYLES_BYTES) return;
+          const text = (await sheet.read()).toString('utf8');
+          const cost = Buffer.byteLength(JSON.stringify(text));
+          if (length + cost > maxUrlLength) return;
+          total += sheet.size;
+          length += cost;
+          data.set(sheet.id, text);
+        }
+        found.push([href, sheet.id]);
+      });
+    }
+    return Object.fromEntries(found);
+  };
+  const before = await side('before');
+  const after = await side('after');
+  return { styles: { data: Object.fromEntries(data), before, after }, length };
+};
+
 const collect = async (repo: RepoDir, request: ShownDiff): Promise<DiffImages> => {
-  const { file, origFile, diff, versions, maxUrlLength = Infinity } = request;
+  const { file, diff, versions, maxUrlLength = Infinity } = request;
   const sides = diffSides(parseUnified(diff).rows);
   const picture = imageType(file) !== undefined;
   /** An image file is its own only image, under its path. */
   const targetsOf = async (name: 'before' | 'after', from: string) => {
     if (picture) return [{ src: file, path: from }];
-    return (await sourcesOf(sides[name] ?? '')).flatMap((src) => {
+    return (await sourcesOf(file, sides[name] ?? '')).flatMap((src) => {
       const path = imagePath(from, src);
       return path === undefined ? [] : [{ src, path }];
     });
@@ -121,7 +170,7 @@ const collect = async (repo: RepoDir, request: ShownDiff): Promise<DiffImages> =
   let total = 0;
   let urlLength = 0;
   const side = async (name: 'before' | 'after'): Promise<Record<string, string>> => {
-    const from = name === 'before' && origFile !== undefined && origFile !== '' ? origFile : file;
+    const from = documentOf(request, name);
     const found: (readonly [string, Hash])[] = [];
     const targets = await targetsOf(name, from);
     for (const { src, path } of targets.slice(0, MAX_IMAGES)) {
@@ -149,11 +198,24 @@ const collect = async (repo: RepoDir, request: ShownDiff): Promise<DiffImages> =
   return { data: Object.fromEntries(data), before, after };
 };
 
-/** The `images` of a diff payload, or nothing for a diff that has no rendered view or no image. */
-export const diffImages = async (repo: RepoDir, diff: ShownDiff): Promise<{ images?: DiffImages }> => {
-  // An image is read from the repository, so a cut diff does not matter; a markdown document is read from it.
-  const rendered = imageType(diff.file) !== undefined || (isMarkdownPath(diff.file) && !diff.truncated);
-  if (!rendered) return {};
-  const images = await orNothing(() => collect(repo, diff));
-  return images && Object.keys({ ...images.before, ...images.after }).length > 0 ? { images } : {};
+type DiffAssets = {
+  readonly images?: DiffImages;
+  readonly styles?: DiffStyles;
+};
+
+const isEmpty = ({ before, after }: DiffImages): boolean => Object.keys({ ...before, ...after }).length === 0;
+
+/** The `images` and `styles` of a diff payload; nothing for a diff without a rendered view, or without any. */
+export const diffAssets = async (repo: RepoDir, diff: ShownDiff): Promise<DiffAssets> => {
+  const { file, truncated, maxUrlLength = Infinity } = diff;
+  const html = isHtml(file);
+  // An image is read from the repository, so a cut diff does not matter; a document is read from it.
+  if (imageType(file) === undefined && (truncated || !(isMarkdownPath(file) || html))) return {};
+  // Stylesheets come first: without them the whole page looks different.
+  const sheets = html ? await orNothing(() => collectStyles(repo, diff)) : undefined;
+  const images = await orNothing(() => collect(repo, { ...diff, maxUrlLength: maxUrlLength - (sheets?.length ?? 0) }));
+  return {
+    ...(images && !isEmpty(images) ? { images } : {}),
+    ...(sheets && !isEmpty(sheets.styles) ? { styles: sheets.styles } : {}),
+  };
 };

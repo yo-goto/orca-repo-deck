@@ -9,7 +9,7 @@ import { isNodeId, prDescriptionMarkdown, prFileDiff, unpushedCount } from '../.
 import { assertHash, assertRel } from '../args';
 import { assertPrNumber, readPullRequest, readPrDescription, readPrDiff, writeFileViewed } from '../gh';
 import { cappedDiff, git } from '../git';
-import { diffImages } from '../images';
+import { diffAssets } from '../images';
 import { openPreviewFile, showPreview } from '../preview';
 import { findWorkspace } from '../workspace';
 
@@ -38,12 +38,12 @@ type PrImages = PrFileRange & {
 };
 
 /** Images need both commits locally; without them the alt texts stay. */
-const prImages = async (repo: RepoDir, { file, origFile, diff, truncated, ...range }: PrImages) => {
+const prAssets = async (repo: RepoDir, { file, origFile, diff, truncated, ...range }: PrImages) => {
   const mergeBase = await git(repo, ['merge-base', range.base, range.head]).catch(() => '');
   const base = mergeBase.trim();
   if (!isHash(base)) return {};
   const versions = { before: { type: 'tree', rev: base }, after: { type: 'tree', rev: range.head } } as const;
-  return diffImages(repo, { file, origFile, diff, truncated, versions });
+  return diffAssets(repo, { file, origFile, diff, truncated, versions });
 };
 
 const remotePrDiff = async (repo: RepoDir, number: number, file: string) => {
@@ -92,8 +92,8 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     if (!ws) return { opened: false, reason: 'no-workspace' };
     const local = await localPrDiff(repo, range);
     const capped = local?.capped ?? (await remotePrDiff(repo, number, file));
-    const images = await prImages(repo, { ...range, ...capped, origFile: local?.origFile });
-    const payload = { title: `PR #${number}`, file, ...capped, ...images };
+    const assets = await prAssets(repo, { ...range, ...capped, origFile: local?.origFile });
+    const payload = { title: `PR #${number}`, file, ...capped, ...assets };
     return showPreview(orca, { path: repo, m: ws, payload });
   });
 };

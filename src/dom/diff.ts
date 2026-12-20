@@ -2,9 +2,11 @@ import { openableRepo, parseUnified, type DiffMode, type DiffPayload, type Row }
 import { isPictureDiff, renderedKind } from '../core/diff/rendered';
 // Side-by-side/unified renderer, shared by the .gitdiff editor and the panel.
 import { t } from '../core/i18n/i18n';
+import { isHtml } from '../core/repo/render';
 
 import { IMAGE_CSS, imageDiff } from './image-diff';
 import { RENDERED_CSS, renderedDiff } from './rendered-diff';
+import { HTML_DIFF_CSS, renderedHtmlDiff } from './rendered-html';
 import { ZOOM_CSS } from './zoom';
 
 const FOLD_MIN = 14;
@@ -47,6 +49,7 @@ tr.fold:hover td { opacity:1 }
 .msg.warn { opacity:1; padding:8px 16px; background:var(--diff-warn-bg) }
 header.dh .dl button:disabled { opacity:.4; cursor:default }
 ${RENDERED_CSS}
+${HTML_DIFF_CSS}
 ${IMAGE_CSS}
 ${ZOOM_CSS}`;
 
@@ -235,7 +238,8 @@ export const renderDiff = (
   }
   if (view) actions.append(viewButtons(view, picture || p.truncated !== true));
   if (view?.current === 'rendered') {
-    const doc = picture ? imageDiff(p, mode === 'unified') : renderedDiff(rows, p.images);
+    const rendered = (): HTMLElement => (isHtml(p.file) ? renderedHtmlDiff(rows, p) : renderedDiff(rows, p.images));
+    const doc = picture ? imageDiff(p, mode === 'unified') : rendered();
     // A document on one side only looks the same in both layouts.
     if (!doc.classList.contains('one-side')) addModeButtons();
     root.append(doc);

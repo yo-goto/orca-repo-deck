@@ -5,6 +5,7 @@ import type {
   ChangedFile,
   DiffCandidate,
   DiffImages,
+  DiffStyles,
   FileCommit,
   FileEntry,
   GraphCommit,
@@ -97,7 +98,7 @@ declare module 'orca' {
     };
     'file.diff': {
       input: { path: string; file: string; changeGroup: ChangeGroup };
-      output: { diff: string; truncated: boolean; images?: DiffImages };
+      output: { diff: string; truncated: boolean; images?: DiffImages; styles?: DiffStyles };
     };
     /** The changed files of the focused workspace with this text, and how to lay out their diff. */
     'file.diff.find': {
