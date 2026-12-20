@@ -1,6 +1,6 @@
 import type { PrOutcome, OpenOutcome, WriteOutcome } from '../../protocol/protocol';
 
-import { prNameStatusArgs, prPatchArgs } from '../../core/git/args';
+import { isHash, prNameStatusArgs, prPatchArgs } from '../../core/git/args';
 import { capDiff, parseNameStatus } from '../../core/git/parse';
 import type { Hash, RelPath, RepoDir } from '../../core/git/types';
 import { isNodeId, prDescriptionMarkdown, prFileDiff, unpushedCount } from '../../core/pr';
@@ -8,6 +8,7 @@ import { isNodeId, prDescriptionMarkdown, prFileDiff, unpushedCount } from '../.
 import { assertHash, assertRel } from '../args';
 import { assertPrNumber, readPullRequest, readPrDescription, readPrDiff, writeFileViewed } from '../gh';
 import { cappedDiff, git } from '../git';
+import { diffImages } from '../images';
 import { openPreviewFile, showPreview } from '../preview';
 import { findWorkspace } from '../workspace';
 
@@ -22,10 +23,26 @@ const localPrDiff = async (repo: RepoDir, { base, head, file }: PrFileRange) => 
     const entry = parseNameStatus(list).find((f) => f.path === file);
     if (entry === undefined) return;
     const paths = entry.origPath === undefined ? [file] : [assertRel(entry.origPath), file];
-    return await cappedDiff(repo, prPatchArgs({ base, head, paths }));
+    const capped = await cappedDiff(repo, prPatchArgs({ base, head, paths }));
+    return { capped, origFile: entry.origPath };
   } catch {
     return;
   }
+};
+
+type PrImages = PrFileRange & {
+  readonly diff: string;
+  readonly truncated: boolean;
+  readonly origFile: string | undefined;
+};
+
+/** Images need both commits locally; without them the alt texts stay. */
+const prImages = async (repo: RepoDir, { file, origFile, diff, truncated, ...range }: PrImages) => {
+  const mergeBase = await git(repo, ['merge-base', range.base, range.head]).catch(() => '');
+  const base = mergeBase.trim();
+  if (!isHash(base)) return {};
+  const versions = { before: { type: 'tree', rev: base }, after: { type: 'tree', rev: range.head } } as const;
+  return diffImages(repo, { file, origFile, diff, truncated, versions });
 };
 
 const remotePrDiff = async (repo: RepoDir, number: number, file: string) => {
@@ -72,8 +89,10 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     if (!(await prEnabled())) throw new Error('Pull requests are disabled in settings');
     const ws = await findWorkspace(orca, path);
     if (!ws) return { opened: false, reason: 'no-workspace' };
-    const diff = (await localPrDiff(repo, range)) ?? (await remotePrDiff(repo, number, file));
-    const payload = { title: `PR #${number}`, file, ...diff };
+    const local = await localPrDiff(repo, range);
+    const capped = local?.capped ?? (await remotePrDiff(repo, number, file));
+    const images = await prImages(repo, { ...range, ...capped, origFile: local?.origFile });
+    const payload = { title: `PR #${number}`, file, ...capped, ...images };
     return showPreview(orca, { path: repo, m: ws, payload });
   });
 };

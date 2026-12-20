@@ -6,7 +6,7 @@ import { errorField, errorText } from '../core/unknown';
 
 import { createLimiter } from './limiter';
 import { io } from './operations';
-import { run } from './process';
+import { runBytes } from './process';
 
 export { run } from './process';
 
@@ -43,17 +43,17 @@ type GitOptions = {
  * Runs git on a repo that may be untrusted: no fsmonitor (arbitrary command from
  * `.git/config`), no optional index locks (polling must not block the user).
  */
-const exec = async (
+const execBytes = async (
   cwd: TrustedDir,
   args: readonly GitArg[],
   { timeout = 15_000, slot = readSlot, mode = 'read', maxBuffer = 8 << 20 }: GitOptions = {},
-): Promise<string> => {
+): Promise<Buffer> => {
   try {
     const base = ['-c', 'core.fsmonitor=false', '-c', 'color.ui=never'];
     const { stdout } = await io(() =>
       slot(() =>
         // color.ui=never: with `always` in the user's config the diffs would arrive with ANSI codes.
-        run('git', [...base, ...(mode === 'read' ? READ_ONLY_CONFIG : []), ...args], {
+        runBytes('git', [...base, ...(mode === 'read' ? READ_ONLY_CONFIG : []), ...args], {
           cwd,
           timeout,
           killSignal: 'SIGKILL' as const,
@@ -69,6 +69,12 @@ const exec = async (
     throw e;
   }
 };
+
+const exec = async (cwd: TrustedDir, args: readonly GitArg[], options?: GitOptions): Promise<string> =>
+  (await execBytes(cwd, args, options)).toString();
+
+/** The raw output, for the content of a binary file. */
+export const gitBytes: (cwd: RepoDir, args: readonly GitArg[], options?: GitOptions) => Promise<Buffer> = execBytes;
 
 export const git: (cwd: RepoDir, args: readonly GitArg[], options?: GitOptions) => Promise<string> = exec;
 

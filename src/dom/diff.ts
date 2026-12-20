@@ -195,7 +195,7 @@ export const renderDiff = (
   }
   if (view) actions.append(viewButtons(view, p.truncated !== true));
   if (view?.current === 'rendered') {
-    root.append(renderedDiff(rows));
+    root.append(renderedDiff(rows, p.images));
     return;
   }
   if (onMode) {

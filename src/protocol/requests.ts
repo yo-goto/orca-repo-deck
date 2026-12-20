@@ -1,22 +1,23 @@
 import type {
-  RepoStatus,
   AgentTarget,
-  OpenOutcome,
-  WriteOutcome,
-  RevokeOutcome,
-  SkippedRepo,
-  ChangeGroup,
-  FileEntry,
-  DiffCandidate,
-  TextDigest,
-  ChangedFile,
   Branch,
-  UndoOutcome,
-  RemoveWorktreeOutcome,
+  ChangeGroup,
+  ChangedFile,
+  DiffCandidate,
+  DiffImages,
   FileCommit,
+  FileEntry,
   GraphCommit,
   GrepResult,
+  OpenOutcome,
   PrOutcome,
+  RemoveWorktreeOutcome,
+  RepoStatus,
+  RevokeOutcome,
+  SkippedRepo,
+  TextDigest,
+  UndoOutcome,
+  WriteOutcome,
 } from './protocol';
 import type { Revocation, TrustScope } from './trust';
 
@@ -86,7 +87,7 @@ declare module 'orca' {
     };
     'file.diff': {
       input: { path: string; file: string; changeGroup: ChangeGroup };
-      output: { diff: string; truncated: boolean };
+      output: { diff: string; truncated: boolean; images?: DiffImages };
     };
     /** The changed files of the focused workspace with this text, and how to lay out their diff. */
     'file.diff.find': {
