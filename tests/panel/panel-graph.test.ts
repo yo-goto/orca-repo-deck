@@ -10,10 +10,11 @@ const API = '/Users/dev/work/api';
 
 let refuse = false;
 let more = false;
+let commits = GRAPH;
 let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'graph', {
-    'repo.graph': () => ({ commits: GRAPH, head: 'c9', hasMore: more }),
+    'repo.graph': () => ({ commits, head: 'c9', hasMore: more }),
     'repo.switch': () =>
       refuse ? { ok: false, message: 'local changes would be overwritten' } : { ok: true, message: 'Now on main' },
   });
@@ -21,6 +22,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   refuse = false;
   more = false;
+  commits = GRAPH;
   await panel.pick('api');
   panel.calls.length = 0;
 });
@@ -31,6 +33,10 @@ const label = (name: string): Element | null =>
   [...panel.document.querySelectorAll('.grow .ref')].find((r) => r.textContent === name) ?? null;
 const button = (name: string): Element | null =>
   [...panel.document.querySelectorAll('.confirm button')].find((b) => b.textContent === name) ?? null;
+const moreRefs = (): Element | null => panel.document.querySelector('.grow .ref-more');
+const menuItem = (name: string): Element | null =>
+  [...panel.document.querySelectorAll('.menu .menu-item')].find((b) => b.querySelector('.ref')?.textContent === name) ??
+  null;
 const shownTab = (): string | undefined => panel.document.querySelector<HTMLElement>('.tab.on')?.dataset.tab;
 
 test('graph: a branch label asks before switching, without opening the commit', async () => {
@@ -51,7 +57,8 @@ test('graph: confirming switches to the branch of the label and stays in Graph',
 });
 
 test('graph: a remote branch label switches to the remote branch', async () => {
-  await panel.click(label('origin/main'));
+  await panel.click(moreRefs());
+  await panel.click(menuItem('origin/main'));
   await panel.click(button('Switch'));
   assert.deepEqual(panel.requests('repo.switch'), [{ path: API, branch: 'origin/main', remote: true }]);
 });
@@ -163,4 +170,44 @@ test('graph: the node of the opened commit is emphasized, and no other', async (
   assert.deepEqual(marked(), [4]);
   await panel.click(panel.document.querySelector('.pane-commit button[aria-label="Close commit"]'));
   assert.deepEqual(marked(), []);
+});
+
+const rowOf = (subject: string): Element | undefined =>
+  [...panel.document.querySelectorAll('.grow')].find((r) => r.querySelector('.gsub')?.textContent === subject);
+const texts = (row: Element | undefined, selector: string): (string | null)[] =>
+  [...(row?.querySelectorAll(selector) ?? [])].map((el) => el.textContent);
+
+test('graph: the ref label comes before the subject', () => {
+  const row = rowOf('feat: add the token store');
+  assert.deepEqual(texts(row, '.ref, .gsub'), ['origin/feat/auth-refresh', 'feat: add the token store']);
+});
+
+test('graph: a commit with several refs shows one label and the count of the rest', () => {
+  const row = rowOf("Merge branch 'fix/login-redirect'");
+  assert.deepEqual(texts(row, '.ref'), ['main', '+1']);
+});
+
+test('graph: a ref in the more menu asks before switching, without opening the commit', async () => {
+  await panel.click(moreRefs());
+  await panel.click(menuItem('origin/main'));
+  assert.match(text(), /Switch to origin\/main\?/);
+  assert.equal(panel.document.querySelector('.menu') === null, true);
+  assert.deepEqual(panel.requests('commit.detail'), []);
+  await panel.click(button('Cancel'));
+});
+
+test('graph: a branch in the more menu shows its ref label and what pressing it does', async () => {
+  await panel.click(moreRefs());
+  const item = menuItem('origin/main');
+  assert.equal(item?.querySelector('.ref.remote') === null, false);
+  assert.equal(item?.querySelector('.desc')?.textContent, 'Switch');
+});
+
+test('graph: a tag in the more menu is not a button', async () => {
+  commits = GRAPH.map((c) => (c.hash === 'c9' ? { ...c, refs: [...c.refs, { name: 'v2.0.0', kind: 'tag' }] } : c));
+  await panel.pick('web');
+  await panel.pick('api');
+  await panel.click(moreRefs());
+  assert.equal(panel.document.querySelector('.menu')?.textContent?.includes('v2.0.0'), true);
+  assert.equal(menuItem('v2.0.0') === null, true);
 });
