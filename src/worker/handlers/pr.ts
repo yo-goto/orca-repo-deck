@@ -1,5 +1,6 @@
 import type { PrOutcome, OpenOutcome, WriteOutcome } from '../../protocol/protocol';
 
+import { prDescriptionName } from '../../core/diff/preview';
 import { isHash, prNameStatusArgs, prPatchArgs } from '../../core/git/args';
 import { capDiff, parseNameStatus } from '../../core/git/parse';
 import type { Hash, RelPath, RepoDir } from '../../core/git/types';
@@ -80,7 +81,7 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
     if (!ws) return { opened: false, reason: 'no-workspace' };
     const markdown = prDescriptionMarkdown(await readPrDescription(repo, number), number);
     if (!markdown.ok) throw new Error('GitHub returned an unreadable description');
-    return openPreviewFile(orca, { path: repo, m: ws, name: `pr-${number}.md`, content: markdown.value });
+    return openPreviewFile(orca, { path: repo, m: ws, name: prDescriptionName(number), content: markdown.value });
   });
   registry.handle('pr.diff.open', async ({ path, number, base, head, file }): Promise<OpenOutcome> => {
     const repo = await registry.assertRepo(path);

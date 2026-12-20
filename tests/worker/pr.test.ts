@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
@@ -308,4 +308,44 @@ test('pr.description.open: never runs gh for untrusted repos, invalid numbers or
   const untrusted = await mount(dir, { trustedDirs: '', autoTrustWorkspace: 'off' });
   await assert.rejects(untrusted.request('pr.description.open', { path: dir, number: 7 }));
   assert.equal(existsSync(gh.marker), false);
+});
+
+/** Puts a file in the preview folder, last modified `minutesAgo`. */
+const oldPreview = (dir: string, name: string, minutesAgo: number) => {
+  const folderPath = join(dir, '.repo-deck');
+  mkdirSync(folderPath, { recursive: true });
+  writeFileSync(join(folderPath, name), 'old');
+  const at = new Date(Date.now() - minutesAgo * 60_000);
+  utimesSync(join(folderPath, name), at, at);
+};
+
+const openDescription = async (dir: string) => {
+  fakeGh({ stdout: JSON.stringify({ title: 'T', body: 'Why' }), code: 0 });
+  const w = await mount(dir);
+  assert.deepEqual(await w.request('pr.description.open', { path: dir, number: 7 }), { opened: true });
+};
+
+test('pr.description.open: prunes old description previews together with diff previews', async () => {
+  const dir = repo(join(folder(), 'r'));
+  const names = ['pr-1.md', 'a.gitdiff', 'pr-2.md', 'b.gitdiff', 'pr-3.md', 'c.gitdiff'];
+  for (const [i, name] of names.entries()) oldPreview(dir, name, 60 - i);
+  await openDescription(dir);
+  assert.deepEqual(readdirSync(join(dir, '.repo-deck')).sort(), [
+    'b.gitdiff',
+    'c.gitdiff',
+    'pr-2.md',
+    'pr-3.md',
+    'pr-7.md',
+  ]);
+});
+
+test('preview pruning keeps markdown files it did not write', async () => {
+  const dir = repo(join(folder(), 'r'));
+  const foreign = ['notes.md', 'pr-.md', 'pr-7a.md', 'my-pr-1.md', 'pr-1.md.bak'];
+  for (const name of foreign) oldPreview(dir, name, 120);
+  for (let i = 0; i < 6; i++) oldPreview(dir, `${i}.gitdiff`, 60 - i);
+  await openDescription(dir);
+  const left = readdirSync(join(dir, '.repo-deck'));
+  for (const name of foreign) assert.ok(left.includes(name), name);
+  assert.equal(left.includes('0.gitdiff'), false);
 });
