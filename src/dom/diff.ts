@@ -1,5 +1,5 @@
+import { diffControls, diffShape, type DiffControls, type DocView } from '../core/diff/controls';
 import { openableRepo, parseUnified, type DiffMode, type DiffPayload, type Row } from '../core/diff/diff';
-import { isPictureDiff, renderedKind } from '../core/diff/rendered';
 // Side-by-side/unified renderer, shared by the .gitdiff editor and the panel.
 import { t } from '../core/i18n/i18n';
 
@@ -102,15 +102,13 @@ export const markMode = (root: HTMLElement, mode: DiffMode): void => {
     b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
 };
 
-export type DocView = 'text' | 'rendered';
-
 export type ViewSwitch = {
   readonly current: DocView;
   readonly onView: (view: DocView) => void;
 };
 
 export type DiffView = {
-  /** Given for the files that have a rendered view. */
+  /** The chosen view; without it the diff has no Text / Rendered buttons. */
   readonly view?: ViewSwitch | undefined;
   readonly mode?: DiffMode;
   readonly onMode?: (mode: DiffMode) => void;
@@ -153,13 +151,16 @@ const fileButton = (p: DiffPayload, { cls, label, run }: FileButton, notice: HTM
   return btn;
 };
 
-const viewButtons = ({ current, onView }: ViewSwitch, available: boolean): HTMLElement => {
+const VIEW_LABELS = { text: 'diffViewText', rendered: 'diffViewRendered' } as const satisfies Record<DocView, string>;
+
+const viewButtons = (controls: DiffControls, onView: (view: DocView) => void): HTMLElement => {
+  const current: DocView = controls.body === 'table' ? 'text' : 'rendered';
   const buttons = document.createElement('div');
   buttons.className = 'dl';
   for (const view of ['text', 'rendered'] as const) {
     const btn = document.createElement('button');
-    btn.textContent = t(view === 'text' ? 'diffViewText' : 'diffViewRendered');
-    btn.disabled = view === 'rendered' && !available;
+    btn.textContent = t(VIEW_LABELS[view]);
+    btn.disabled = view === 'rendered' && controls.views === 'rendered-disabled';
     btn.setAttribute('aria-pressed', String(view === current));
     btn.addEventListener('click', () => onView(view));
     buttons.append(btn);
@@ -167,87 +168,28 @@ const viewButtons = ({ current, onView }: ViewSwitch, available: boolean): HTMLE
   return buttons;
 };
 
-export const renderDiff = (
-  root: HTMLElement,
-  p: DiffPayload,
-  { mode = 'split', onMode, onOpenFile, onShowInExplorer, view }: DiffView = {},
-): void => {
-  root.replaceChildren();
-  const { rows, binary, added, deleted } = parseUnified(p.diff);
-  const head = document.createElement('header');
-  head.className = 'dh';
-  const part = (tag: 'b' | 'span', cls: string, text: string): HTMLElement => {
-    const el = document.createElement(tag);
-    if (cls) el.className = cls;
-    el.textContent = text;
-    return el;
-  };
-  head.append(
-    part('b', '', p.file),
-    part('span', '', p.title),
-    part('span', 'add-n', `+${added}`),
-    part('span', 'del-n', `-${deleted}`),
-  );
-  const actions = document.createElement('div');
-  actions.className = 'dr';
-  if (onOpenFile || onShowInExplorer) {
-    const notice = part('span', 'open-notice', '');
-    notice.setAttribute('role', 'status');
-    actions.append(notice);
-    if (onOpenFile) actions.append(fileButton(p, { cls: 'open', label: t('diffOpenFile'), run: onOpenFile }, notice));
-    if (onShowInExplorer)
-      actions.append(fileButton(p, { cls: 'explorer', label: t('diffShowInExplorer'), run: onShowInExplorer }, notice));
-  }
-  head.append(actions);
-  root.append(head);
-  const picture = isPictureDiff(p);
-  if (p.truncated === true) {
-    const w = document.createElement('div');
-    w.className = 'msg warn';
-    w.textContent = view && !picture ? `${t('diffTruncated')} ${t('diffRenderedTruncated')}` : t('diffTruncated');
-    root.append(w);
-  }
-  const addModeButtons = (): void => {
-    if (!onMode) return;
-    const dl = document.createElement('div');
-    dl.className = 'dl modes';
-    for (const m of ['split', 'unified'] as const) {
-      const btn = document.createElement('button');
-      btn.dataset.mode = m;
-      btn.textContent = t(m === 'split' ? 'diffSplit' : 'diffUnified');
-      btn.addEventListener('click', () => onMode(m));
-      dl.append(btn);
-    }
-    actions.append(dl);
-    markMode(root, mode);
-  };
-  if (renderedKind(p) === 'only') {
-    addModeButtons();
-    root.append(imageDiff(p, mode === 'unified'));
-    return;
-  }
-  if (binary || rows.length === 0) {
-    const m = document.createElement('div');
-    m.className = 'msg';
-    m.textContent = binary ? t('diffBinary') : t('diffNone');
-    root.append(m);
-    return;
-  }
-  if (view) actions.append(viewButtons(view, picture || p.truncated !== true));
-  if (view?.current === 'rendered') {
-    const doc = picture ? imageDiff(p, mode === 'unified') : renderedDiff(rows, p.images);
-    // A document on one side only looks the same in both layouts.
-    if (!doc.classList.contains('one-side')) addModeButtons();
-    root.append(doc);
-    return;
-  }
-  addModeButtons();
-  const els = (r: Row): HTMLTableRowElement[] => (mode === 'split' ? [rowEl(r)] : unifiedEls(r));
+type ModeShape = {
+  readonly label: 'diffSplit' | 'diffUnified';
+  readonly stacked: boolean;
+  /** Of the table of lines: which columns hold line numbers. */
+  readonly numbered: readonly boolean[];
+  readonly els: (r: Row) => HTMLTableRowElement[];
+};
+
+const MODES: Readonly<Record<DiffMode, ModeShape>> = {
+  split: { label: 'diffSplit', stacked: false, numbered: [true, false, true, false], els: (r) => [rowEl(r)] },
+  unified: { label: 'diffUnified', stacked: true, numbered: [true, true, false], els: unifiedEls },
+};
+
+export const isStacked = (mode: DiffMode): boolean => MODES[mode].stacked;
+
+const lineTable = (rows: readonly Row[], mode: DiffMode): HTMLTableElement => {
+  const { els, numbered: columns } = MODES[mode];
   const tbody = document.createElement('tbody');
   const table = document.createElement('table');
   const digits = rows.reduce((max, r) => Math.max(max, String(r.oldNo ?? '').length, String(r.newNo ?? '').length), 0);
   const cols = document.createElement('colgroup');
-  for (const numbered of mode === 'split' ? [true, false, true, false] : [true, true, false]) {
+  for (const numbered of columns) {
     const col = document.createElement('col');
     if (numbered) col.style.width = `calc(${digits}ch + 14px)`;
     cols.append(col);
@@ -276,7 +218,7 @@ export const renderDiff = (
       const fold = document.createElement('tr');
       fold.className = 'fold';
       const td = cell('', t('diffFold', { n: hidden.length }));
-      td.colSpan = mode === 'split' ? 4 : 3;
+      td.colSpan = columns.length;
       fold.append(td);
       fold.addEventListener('click', () => fold.replaceWith(...hidden.flatMap(els)));
       tbody.append(fold);
@@ -284,5 +226,83 @@ export const renderDiff = (
     }
     i = j;
   }
-  root.append(table);
+  return table;
+};
+
+export const renderDiff = (
+  root: HTMLElement,
+  p: DiffPayload,
+  { mode = 'split', onMode, onOpenFile, onShowInExplorer, view }: DiffView = {},
+): DiffControls => {
+  root.replaceChildren();
+  const { rows, binary, added, deleted } = parseUnified(p.diff);
+  const head = document.createElement('header');
+  head.className = 'dh';
+  const part = (tag: 'b' | 'span', cls: string, text: string): HTMLElement => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    el.textContent = text;
+    return el;
+  };
+  head.append(
+    part('b', '', p.file),
+    part('span', '', p.title),
+    part('span', 'add-n', `+${added}`),
+    part('span', 'del-n', `-${deleted}`),
+  );
+  const actions = document.createElement('div');
+  actions.className = 'dr';
+  if (onOpenFile || onShowInExplorer) {
+    const notice = part('span', 'open-notice', '');
+    notice.setAttribute('role', 'status');
+    actions.append(notice);
+    if (onOpenFile) actions.append(fileButton(p, { cls: 'open', label: t('diffOpenFile'), run: onOpenFile }, notice));
+    if (onShowInExplorer)
+      actions.append(fileButton(p, { cls: 'explorer', label: t('diffShowInExplorer'), run: onShowInExplorer }, notice));
+  }
+  head.append(actions);
+  root.append(head);
+  const truncated = p.truncated === true;
+  const controls = diffControls({ ...diffShape(p), view: view?.current ?? 'text', mode, truncated });
+  if (truncated) {
+    const w = document.createElement('div');
+    w.className = 'msg warn';
+    w.textContent =
+      view && controls.views === 'rendered-disabled'
+        ? `${t('diffTruncated')} ${t('diffRenderedTruncated')}`
+        : t('diffTruncated');
+    root.append(w);
+  }
+  if (view && controls.views !== 'none') actions.append(viewButtons(controls, view.onView));
+  if (onMode && controls.layout !== 'fixed') {
+    const dl = document.createElement('div');
+    dl.className = 'dl modes';
+    for (const m of ['split', 'unified'] as const) {
+      const btn = document.createElement('button');
+      btn.dataset.mode = m;
+      btn.textContent = t(MODES[m].label);
+      btn.addEventListener('click', () => onMode(m));
+      dl.append(btn);
+    }
+    actions.append(dl);
+    markMode(root, mode);
+  }
+  const bodyEl = (): HTMLElement => {
+    switch (controls.body) {
+      case 'message': {
+        const m = document.createElement('div');
+        m.className = 'msg';
+        m.textContent = binary ? t('diffBinary') : t('diffNone');
+        return m;
+      }
+      case 'table':
+        return lineTable(rows, mode);
+      case 'document':
+        return renderedDiff(rows, p.images);
+      case 'pictures':
+        return imageDiff(p, MODES[mode].stacked);
+    }
+  };
+  root.append(bodyEl());
+  return controls;
 };
