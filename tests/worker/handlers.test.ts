@@ -922,7 +922,7 @@ test('file.diff.open: previews an untracked file', async () => {
   assert.match(preview(ws, 'new.txt').diff, /^\+brand new$/m);
 });
 
-test('file.diff.open: removes old leftover temporary files and keeps only the latest 20 previews', async () => {
+test('file.diff.open: removes old leftover temporary files and keeps only the latest 5 previews', async () => {
   const ws = repo(join(folder(), 'ws'));
   write(ws, 'a.txt', 'changed\n');
   const dir = join(ws, '.repo-deck');
@@ -934,15 +934,15 @@ test('file.diff.open: removes old leftover temporary files and keeps only the la
   };
   age('old.gitdiff.1.x.tmp', 2);
   age('fresh.gitdiff.2.y.tmp', 0);
-  for (let i = 1; i <= 20; i++) age(`p${i}.gitdiff`, i);
+  for (let i = 1; i <= 5; i++) age(`p${i}.gitdiff`, i);
   const w = await mount(ws);
 
   await w.request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
   assert.equal(existsSync(join(dir, 'old.gitdiff.1.x.tmp')), false);
   assert.equal(existsSync(join(dir, 'fresh.gitdiff.2.y.tmp')), true);
   assert.equal(existsSync(join(dir, 'a.txt.gitdiff')), true);
-  assert.equal(existsSync(join(dir, 'p19.gitdiff')), true);
-  assert.equal(existsSync(join(dir, 'p20.gitdiff')), false);
+  assert.equal(existsSync(join(dir, 'p4.gitdiff')), true);
+  assert.equal(existsSync(join(dir, 'p5.gitdiff')), false);
 });
 
 test("file.diff.open: the native engine hands the file to Orca's diff and writes no preview", async () => {
@@ -1041,11 +1041,16 @@ test('repos.list: tells same-named workspaces apart by their terminals', async (
 
   await withOrcaCli({ result: { terminals: [{ handle: 'term_2', worktreePath: two }] } }, async () => {
     const w = await mount(one, {}, results);
-    assert.equal((await w.request('repos.list')).workspacePath, two);
+    const found = await w.request('repos.list');
+    assert.equal(found.workspacePath, two);
+    assert.equal(found.workspaceId, 'w2');
+    assert.deepEqual(await w.request('workspace.active'), { workspaceId: 'w2' });
   });
   await withOrcaCli({ result: { terminals: [] } }, async () => {
     const w = await mount(one, {}, results);
-    assert.equal((await w.request('repos.list')).source, 'ambiguous');
+    const unsure = await w.request('repos.list');
+    assert.equal(unsure.source, 'ambiguous');
+    assert.equal(unsure.workspaceId, undefined);
   });
 });
 

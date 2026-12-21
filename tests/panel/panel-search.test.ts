@@ -11,8 +11,10 @@ beforeAll(async () => {
 afterAll(() => panel.close());
 
 const tab = (label: string): Element | null => panel.document.querySelector(`button.tab[aria-label="${label}"]`);
-const search = (): HTMLInputElement | null => panel.document.querySelector('input[aria-label="Filter by path"]');
-const sortMenu = (): HTMLSelectElement | null => panel.document.querySelector('select[aria-label="Sort by"]');
+const search = (): HTMLInputElement | null =>
+  panel.document.querySelector('.pane-repo input[aria-label="Filter by path"]');
+const sortMenu = (): HTMLSelectElement | null =>
+  panel.document.querySelector('.pane-repo select[aria-label="Sort by"]');
 const body = (): Element | null | undefined => panel.document.querySelector('.pane-repo > .pane-body');
 const folders = (): string[] =>
   [...(body()?.querySelectorAll('details.dir > summary .stitle') ?? [])].map((e) => e.textContent ?? '');
@@ -102,7 +104,7 @@ test('explorer: shows empty folders, and keeps them when the query matches them'
   await open('Explorer');
   assert.deepEqual(folders(), ['assets', 'docs', 'src']);
   await panel.type(search(), 'old');
-  assert.deepEqual(folders(), ['src/legacy/old']);
+  assert.deepEqual(folders(), ['src', 'legacy', 'old']);
   await panel.type(search(), 'auth');
   assert.ok(!folders().includes('assets'));
 });

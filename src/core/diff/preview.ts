@@ -1,4 +1,4 @@
-export const MAX_PREVIEWS = 20;
+export const MAX_PREVIEWS = 5;
 
 const STALE_TMP_MS = 3_600_000;
 
@@ -14,6 +14,11 @@ export const parseDiffTabs = (v: unknown): DiffTabs => DIFF_TABS.find((x) => x =
  */
 export const previewName = (fileName: string, tabs: DiffTabs): string =>
   `${tabs === 'single' ? 'preview' : fileName}.gitdiff`;
+
+export const prDescriptionName = (number: number): string => `pr-${number}.md`;
+
+/** Whether the preview folder's entry has a name this plugin writes: nothing else is ever pruned. */
+export const isPreviewName = (name: string): boolean => name.endsWith('.gitdiff') || /^pr-\d+\.md$/.test(name);
 
 type PreviewFile = { readonly path: string; readonly mtime: number };
 

@@ -3,7 +3,7 @@ import { test } from 'vitest';
 
 import type { ChangedFile, ChangeGroup } from '../../src/protocol/protocol';
 
-import { agentRef, explorerFiles, folderStatusLetters } from '../../src/core/repo/explorer';
+import { agentRef, explorerFiles, folderStatusLetters, isListed } from '../../src/core/repo/explorer';
 
 const change = (path: string, statusLetter: string, changeGroup: ChangeGroup, origPath?: string): ChangedFile => ({
   path,
@@ -109,4 +109,17 @@ test('explorerFiles: the origin of a copy stays listed', () => {
     { path: 'a', statusLetter: undefined },
     { path: 'b', statusLetter: 'C' },
   ]);
+});
+
+test('isListed: a file by its path, a folder by what is under it, also when it is empty', () => {
+  const files = [{ path: 'src/auth/a.ts', statusLetter: undefined }];
+  const dirs = ['empty/'];
+  const listed = ['src/auth/a.ts', 'src/', 'empty/', 'src/auth', 'gone.ts', 'gone/'].map((p) =>
+    isListed(p, files, dirs),
+  );
+  assert.deepEqual(listed, [true, true, true, false, false, false]);
+});
+
+test('isListed: a folder that only holds empty folders is listed', () => {
+  assert.equal(isListed('empty/', [], ['empty/deep/']), true);
 });

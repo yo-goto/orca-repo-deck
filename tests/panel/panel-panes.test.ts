@@ -26,9 +26,9 @@ const saved = (): Promise<unknown> => new Promise((r) => setTimeout(r, 300));
 const commit = (): Element => el('.grow:not(.unc)');
 
 test('panes: the repositories and the selected repo, then the commit once one is picked', async () => {
-  assert.deepEqual(headers(), ['Repositories', 'Details: api']);
+  assert.deepEqual(headers(), ['Repositories', 'Bookmarks', 'Details: api']);
   await panel.click(commit());
-  assert.deepEqual(headers(), ['Repositories', 'Details: api', 'Commit: c9']);
+  assert.deepEqual(headers(), ['Repositories', 'Bookmarks', 'Details: api', 'Commit: c9']);
   assert.equal(el('.pane-commit .pane-hash').getAttribute('title'), 'c9');
 });
 
@@ -89,11 +89,11 @@ test('theme: the class Orca puts on the root wins over the background', async ()
   assert.equal(root.dataset.theme, 'dark');
 });
 
-test('panes: the filter, list and tree buttons are offered only while the list shows', async () => {
+test('panes: the search, filter, view buttons are offered only while the list shows', async () => {
   const buttons = (): number => el('.pane-repos > .pane-head').querySelectorAll('.ico-btn').length;
-  assert.equal(buttons(), 3);
+  assert.equal(buttons(), 4);
   await panel.click(toggle('repos'));
   assert.equal(buttons(), 0);
   await panel.click(toggle('repos'));
-  assert.equal(buttons(), 3);
+  assert.equal(buttons(), 4);
 });

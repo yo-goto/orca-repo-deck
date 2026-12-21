@@ -4,6 +4,7 @@ import { test } from 'vitest';
 
 import {
   commitDiffArgs,
+  prPatchArgs,
   diffArgs,
   discardArgs,
   isHash,
@@ -11,6 +12,7 @@ import {
   MAX_FILES,
   stageArgs,
 } from '../../src/core/git/args';
+import type { Hash, RelPath } from '../../src/core/git/types';
 
 import { commitDiffArgs as workerCommitDiffArgs } from '../../src/worker/args';
 
@@ -105,4 +107,10 @@ test('commitDiffArgs: one commit against its first parent, without external prog
 test('stageArgs: exactly MAX_FILES files are accepted', () => {
   const files = Array.from({ length: MAX_FILES }, () => 'a');
   assert.equal(stageArgs('stage', files, isAbsolute).ok, true);
+});
+
+test('prPatchArgs: three lines of context unless the whole file is asked for', () => {
+  const range = { base: 'abc1' as Hash, head: 'abc2' as Hash, paths: ['f' as RelPath] };
+  assert.ok(prPatchArgs(range).includes('--unified=3'));
+  assert.ok(prPatchArgs({ ...range, wholeFile: true }).includes('-U1000000'));
 });

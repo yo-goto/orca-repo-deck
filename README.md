@@ -2,9 +2,13 @@
 
 Every repo in your workspace, on one deck.
 
-Orca's Source Control shows one repository at a time. Repo Deck shows them all, in one right-sidebar
-panel of [Orca](https://github.com/stablyai/orca). It is for a project folder that holds several
-repositories with no common `.git` (for example `project/api`, `project/web`, `project/docs`).
+Repo Deck is a right-sidebar panel of [Orca](https://github.com/stablyai/orca) that shows every
+repository of a project folder at a glance. It is for a folder that holds several repositories with no
+common `.git` (for example `project/api`, `project/web`, `project/docs`).
+
+> [!NOTE]
+> **Alpha:** Repo Deck is still changing. Features, settings and the look of the panel may change
+> between releases.
 
 ![Repo Deck listing five repositories with their branches and change counts, above the staged and unstaged files of one of them](assets/screenshot-changes.png)
 
@@ -15,13 +19,16 @@ repositories with no common `.git` (for example `project/api`, `project/web`, `p
 - **Play it safe**: only the workspace and the folders you trust are scanned, repositories whose own
   config can run commands are skipped, and the panel discards or deletes nothing without asking.
 
-> Derived from [gino8080/orca-git-overview](https://github.com/gino8080/orca-git-overview), with
-> hardening (see [Security](#security)).
+> [!NOTE]
+> **Origin:** Repo Deck started as a fork of
+> [orca-git-overview](https://github.com/gino8080/orca-git-overview) by
+> [gino8080](https://github.com/gino8080) and builds on its design and code, with thanks. It has since
+> gained [security hardening](#security) and features of its own, and is now developed separately.
 
 ## When to use it
 
-Repo Deck complements Orca's native Source Control view and does not replace it: review one repository
-in depth there, and use this panel to see all the repositories of a folder and move between them.
+Repo Deck complements Orca's native Source Control view and does not replace it. Use this panel
+to see all the repositories of a folder and move between them.
 
 | Your setup | Use |
 | --- | --- |
@@ -35,69 +42,70 @@ The plugin does not manage worktrees. It reads repositories straight from disk.
 ## Features
 
 The panel has a header and up to three panes: **Repositories**, **Details** (the selected repository,
-with the Explorer, Bookmarks, Changes, Branches and Graph tabs) and **Commit** (the commit picked in the
+with the Explorer, Bookmarks, Changes, Branches, Graph and Pull request tabs) and **Commit** (the commit picked in the
 graph).
 
-- **Repositories**: branch, change counts, ahead/behind and stashes of every repository, grouped by folder, with filtering and hiding.
-- **Header and status bar**: Fetch and refresh for all repositories, and a summary in Orca's status bar.
-- **Changes**: the changed files, with diff, stage, unstage and discard per file, folder or section.
-- **Commit**: commit the staged files, and undo the last commit.
-- **Diff**: side by side or in one column, in an editor tab.
-- **File history**: the commits that touched a file, following renames.
-- **Branches**: local and remote branches, with a switch that is never forced.
-- **Graph**: the commit graph, with the files and diffs of each commit.
-- **Explorer**: the files of the repository, with their state, stage, new file and delete, and sending a file to an agent.
-- **Bookmarks**: starred files and folders, per repository or all repositories at once.
-- **Search and sort**: filter by path, search the contents and sort the file lists.
+- **Repositories**: search, filter, hide and bookmark them, with a summary in Orca's status bar.
+- **Changes and commits**: stage, unstage and discard, commit, and undo the last commit.
+- **Diffs**: side by side or in one column, in an editor tab, also beside the source you are editing. Changed images are shown before and after.
+- **History and branches**: commit graph, file history, and a branch switch that is never forced.
+- **Pull request** (experimental, off by default): the description, checks, commits and files of the current branch's GitHub pull request.
+- **Files**: explorer and bookmarks, search by path or contents, and sending a file to an agent.
 
 [Features and settings](docs/features.md) describes each of them.
 
 ## Requirements
 
-- Orca `>= 1.4.248`
-- `git` >= 2.36 on `PATH` (`git worktree list -z`, `rev-parse --path-format`, `config --show-scope`)
+- Orca `>= 1.4.291`
+- `git` >= 2.38 on `PATH` (the content search uses `git grep --max-count`)
+- Optional, for the experimental **Pull request** tab only: [GitHub CLI](https://cli.github.com) (`gh`) >= 2.63, logged in
+  with `gh auth login`. The tab is hidden until you set **Pull requests** to **On** in the plugin
+  [settings](docs/features.md#settings).
 
 ## Install
 
-Repo Deck is listed in Orca's community catalog (unreviewed). Install it on each machine with the
-`orca` CLI, in one of two ways.
-
-**Newest release.** Without a version Orca installs the newest `vX.Y.Z` tag, pinned to its commit:
+Repo Deck is listed in Orca's community catalog (unreviewed). Install the newest release with the
+`orca` CLI, on each machine:
 
 ```sh
 orca plugin install yo-goto/orca-repo-deck
 ```
 
-**Pinned version.** Install one exact tag or commit:
+The command first stops with `approval_required` and prints the access the plugin asks for, the
+publisher (`yo-goto`), the source repository and the command to re-run with `--approve <fingerprint>`.
+Check them before running it. An update that asks for more access stops for approval again.
 
-```sh
-orca plugin install yo-goto/orca-repo-deck@<tag or commit>
-```
+To stay on one version, add `@<tag or commit>` to the repository name. `orca plugin update` never
+moves a commit pin, so upgrade by installing a newer one the same way.
 
-`orca plugin update` never moves a commit pin. To upgrade, install a newer one the same way.
+## Getting started
 
-Both ways first stop with `approval_required`. Orca prints the access the plugin asks for, the
-publisher (`yo-goto`) and the source repository, with the exact command to re-run with
-`--approve <fingerprint>`. Check them before running it. An update that asks for more access stops
-for approval again.
-
-After installing, the repository at the active workspace folder is scanned right away. Other
-repositories are listed as *not trusted yet*: press **Trust** next to one, or **Trust <folder>** to trust
-the whole workspace folder, or set **Trusted folders** in the plugin [settings](docs/features.md#settings).
+1. Open Orca's right sidebar and pick the **Repo Deck** tab.
+2. The repository at the active workspace folder is scanned right away. Other repositories are listed
+   as *not trusted yet*: press **Trust** next to one, or **Trust \<folder>** to trust the whole
+   workspace folder. You can also set **Trusted folders** in the plugin
+   [settings](docs/features.md#settings).
 
 ## Security
 
 Reading is all the panel does on its own, apart from temporary diff files (see
-[Security notes](docs/security.md#security-notes)). Your repositories change only through **Switch**, **Fetch**,
+[Security notes](docs/security-model.md#security-notes)). Your repositories change only through **Switch**, **Fetch**,
 **Stage**, **Unstage**, **Discard**, **Commit**, **Undo Commit**, **New File**, **New Folder** and
 **Delete**.
 
+The **Pull request** tab is off by default. Once turned on, it reads GitHub with your `gh` login. The only thing it writes there is the
+**Viewed** mark of a file, when you click it (see [GitHub access](docs/security-model.md#github-access)).
+
 - The plugin runs as a `trusted-worker`, with your user's access.
-- Only the repository at the active workspace folder and the **Trusted folders** are scanned (see [How repositories are found](docs/security.md#how-repositories-are-found)).
+- Only the repository at the active workspace folder and the **Trusted folders** are scanned (see [How repositories are found](docs/security-model.md#how-repositories-are-found)).
 - A repository whose own config can run commands is skipped.
 - Background reads run without the repository's hooks. The explicit Git actions run them, so do not open folders whose `.git` you received from someone you do not trust.
 
-[Security](docs/security.md) has the details, including how to [revoke trust](docs/security.md#revoke-trust).
+Orca asks you to approve the plugin's permissions when you install. Repo Deck does not rename
+workspaces, hide projects, or open or close terminals (see
+[what each permission is used for](docs/security-model.md#permissions)).
+
+[Security](docs/security-model.md) has the details, including how to [revoke trust](docs/security-model.md#revoke-trust).
 
 ## Known limitations
 
@@ -125,6 +133,10 @@ Repo Deck is licensed under the [MIT License](LICENSE). Bundled components keep 
 
 - [Pierre Diffs](https://github.com/pierrecomputer/pierre) and Highlights, which render the diffs, are
   under Apache-2.0. [Their third-party licenses](vendor/pierre-licenses/THIRD_PARTY.txt) have the full texts.
+- [markdown-it](https://github.com/markdown-it/markdown-it) and [Pele](https://github.com/obsidianmd/pele),
+  which render markdown diffs and their diagrams, are under MIT; one of their dependencies is under
+  BSD-2-Clause.
+  [Their third-party licenses](vendor/markdown-licenses/THIRD_PARTY.txt) have the full texts.
 - The optional file icons are copied from
   [Material Icon Theme for Orca](https://github.com/stablyai/orca-plugins/tree/main/plugins/material-icons) 1.2.0,
   which takes them from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme).

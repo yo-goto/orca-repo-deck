@@ -1,26 +1,33 @@
 import type {
-  RepoStatus,
   AgentTarget,
-  OpenOutcome,
-  WriteOutcome,
-  RevokeOutcome,
-  SkippedRepo,
-  ChangeGroup,
-  FileEntry,
-  ChangedFile,
   Branch,
-  UndoOutcome,
-  RemoveWorktreeOutcome,
+  ChangeGroup,
+  ChangedFile,
+  DiffCandidate,
+  DiffImages,
+  DiffStyles,
   FileCommit,
+  FileEntry,
   GraphCommit,
   GrepResult,
+  OpenOutcome,
   PrOutcome,
+  PrFile,
+  RemoveWorktreeOutcome,
+  RepoStatus,
+  RevokeOutcome,
+  SkippedRepo,
+  TextDigest,
+  UndoOutcome,
+  WriteOutcome,
 } from './protocol';
 import type { Revocation, TrustScope } from './trust';
 
 declare module 'orca' {
   interface PluginPanelEvents {
     'trust.changed': { paths: readonly string[] };
+    /** A file waits to be taken with `explorer.take`. */
+    'explorer.requested': Record<string, never>;
   }
   interface PluginRequests {
     'repos.list': {
@@ -28,11 +35,16 @@ declare module 'orca' {
         root: string;
         source: string;
         workspacePath: string;
+        workspaceId?: string;
         blocked: '' | 'no-trusted-dirs' | 'root-untrusted';
         repos: readonly RepoStatus[];
         skipped: readonly SkippedRepo[];
         tookMs: number;
       };
+    };
+    /** The active workspace alone, without scanning its repos. */
+    'workspace.active': {
+      output: { workspaceId?: string };
     };
     /** One repo of the last scan, read again: after a write, instead of rescanning all of them. */
     'repo.status': {
@@ -56,6 +68,19 @@ declare module 'orca' {
       input: { repoPath: string; file: string };
       output: OpenOutcome;
     };
+    /** Opens an HTML file of the repo rendered, in a browser tab of its workspace. */
+    'file.render': {
+      input: { repoPath: string; file: string };
+      output: OpenOutcome;
+    };
+    /** Asks the panel to point a file out in Explorer. Kept until a panel takes it: one may not be open yet. */
+    'explorer.show': {
+      input: { repoPath: string; file: string };
+      output: Record<string, never>;
+    };
+    'explorer.take': {
+      output: { target?: { repoPath: string; file: string } };
+    };
     'file.reveal': {
       input: { repoPath: string; file: string };
       output: OpenOutcome;
@@ -74,7 +99,12 @@ declare module 'orca' {
     };
     'file.diff': {
       input: { path: string; file: string; changeGroup: ChangeGroup };
-      output: { diff: string; truncated: boolean };
+      output: { diff: string; truncated: boolean; images?: DiffImages; styles?: DiffStyles };
+    };
+    /** The changed files of the focused workspace with this text, and how to lay out their diff. */
+    'file.diff.find': {
+      input: TextDigest;
+      output: { candidates: readonly DiffCandidate[]; layout: 'auto' | 'split' | 'unified'; splitMinWidth: number };
     };
     /**
      * Writes `.repo-deck/<file-name>.gitdiff` (excluded via `.git/info/exclude`; same file name = tab reused) and opens it in the center tab.
@@ -128,6 +158,11 @@ declare module 'orca' {
       input: { path: string; file: string; kind: 'file' | 'dir' };
       output: WriteOutcome;
     };
+    /** Selects a file, a folder or (empty `file`) the repository in its parent folder in Finder. macOS only. */
+    'file.revealInFinder': {
+      input: { path: string; file: string };
+      output: WriteOutcome;
+    };
     /** Moves a file or a folder to the system Trash, never deleting it for good: only on an explicit user action. */
     'file.trash': {
       input: { path: string; file: string };
@@ -169,7 +204,16 @@ declare module 'orca' {
     'pr.description.open': { input: { path: string; number: number }; output: OpenOutcome };
     /** Opens the base diff of one PR file in the existing diff editor. `base` and `head` are the PR's commits. */
     'pr.diff.open': {
-      input: { path: string; number: number; base: string; head: string; file: string };
+      /** `thread`: the review thread to scroll to. */
+      input: { path: string; number: number; base: string; head: string; file: string; thread?: string };
+      output: OpenOutcome;
+    };
+    'pr.local.files': {
+      input: { path: string; base: string };
+      output: { files: readonly PrFile[] };
+    };
+    'pr.local.diff.open': {
+      input: { path: string; base: string; number: number; file: string };
       output: OpenOutcome;
     };
     /** Writes to GitHub: marks one PR file as viewed or not, only on an explicit user action. */

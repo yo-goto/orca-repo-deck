@@ -21,6 +21,7 @@ const withPr = (files: readonly PrFile[]): PanelState => ({
   ...initialState,
   pr: loaded({
     ok: true,
+    threads: { ok: true, threads: [] },
     pr: {
       id: 'PR_1',
       number: 1,

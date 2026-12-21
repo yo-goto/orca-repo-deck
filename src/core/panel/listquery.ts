@@ -1,8 +1,10 @@
-import { type BookmarkView } from '../repo/bookmarks';
+import { covers, type BookmarkView } from '../repo/bookmarks';
 import { RANK } from '../repo/explorer';
 import { isRecord } from '../unknown';
 
 export type ListTab = 'changes' | 'explorer' | 'bookmarks';
+/** The tabs with a search box of their own. */
+export type QueryTab = ListTab | 'branches';
 /** The tabs whose search box can also search the contents of the files. */
 export type SearchTab = Exclude<ListTab, 'changes'>;
 export type SearchMode = 'path' | 'content';
@@ -30,6 +32,11 @@ export const filterFiles = <T extends { readonly path: string }>(files: readonly
 
 export const filterDirs = (dirs: readonly string[], query: string): readonly string[] =>
   terms(query).length ? dirs.filter((d) => matchesQuery(d, query)) : dirs;
+
+export const filterBookmarked = <T extends { readonly path: string }>(
+  files: readonly T[],
+  bookmarks: readonly string[],
+): readonly T[] => files.filter((f) => bookmarks.some((b) => covers(b, f.path)));
 
 const baseName = (path: string): string => {
   const p = path.endsWith('/') ? path.slice(0, -1) : path;

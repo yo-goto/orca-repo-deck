@@ -1,10 +1,10 @@
 import { type Key } from '../core/i18n/i18n';
-import { SORT_KEYS, type ListTab, type SearchTab, type SortKey } from '../core/panel/listquery';
+import { SORT_KEYS, type ListTab, type QueryTab, type SearchTab, type SortKey } from '../core/panel/listquery';
 
 import { type Child, h, iconBtn, muted, svgIcon } from './dom';
 import { searchContents } from './loaders';
 import { setPref } from './persist';
-import { t, S, dispatch, dispatchQuietly } from './state';
+import { t, S, dispatch, dispatchQuietly, renderNow } from './state';
 
 const LABEL: Record<SortKey, Key> = { path: 'sortPath', name: 'sortName', ext: 'sortExt', status: 'sortStatus' };
 
@@ -49,64 +49,131 @@ const contentsToggle = (id: string, contents: NonNullable<SearchTools['contents'
     },
   });
 
-export const searchTools = (tools: SearchTools, ...extra: Child[]): HTMLElement => {
-  const { id, query, onQuery, sort, onSort, contents } = tools;
-  const label = contents?.on === true ? t('searchContents') : t('searchFiles');
+export type SearchBox = {
+  readonly id: string;
+  readonly query: string;
+  readonly label: string;
+  readonly onQuery: SearchTools['onQuery'];
+  readonly onEnter?: (() => void) | undefined;
+  /** Escape on an empty box. */
+  readonly onDismiss?: (() => void) | undefined;
+};
+
+export const searchBox = ({ id, query, label, onQuery, onEnter, onDismiss }: SearchBox): HTMLElement => {
   const input = (e: Event): void => {
     if (e.target instanceof HTMLInputElement) onQuery(e.target.value, 'isComposing' in e && e.isComposing === true);
   };
+  return h('input', {
+    id,
+    'data-key': id,
+    class: 'search',
+    type: 'search',
+    value: query,
+    placeholder: label,
+    'aria-label': label,
+    oninput: input,
+    oncompositionend: input,
+    onkeydown: (e: KeyboardEvent) => {
+      // Enter and Escape also end a Japanese conversion: only those outside one act on the box.
+      if (e.key === 'Enter' && !e.isComposing && onEnter) {
+        e.preventDefault();
+        onEnter();
+        return;
+      }
+      if (e.key !== 'Escape') return;
+      if (query) {
+        e.stopPropagation();
+        onQuery('', false);
+      } else if (onDismiss && !e.isComposing) {
+        e.stopPropagation();
+        onDismiss();
+      }
+    },
+  });
+};
+
+export const searchTools = (tools: SearchTools, ...extra: Child[]): HTMLElement => {
+  const { id, query, onQuery, sort, onSort, contents } = tools;
   return h(
     'div',
     { class: 'hstack list-tools' },
     contents && contentsToggle(id, contents),
-    h('input', {
+    searchBox({
       id,
-      'data-key': id,
-      class: 'search',
-      type: 'search',
-      value: query,
-      placeholder: label,
-      'aria-label': label,
-      oninput: input,
-      oncompositionend: input,
-      onkeydown: (e: KeyboardEvent) => {
-        // Enter also ends a Japanese conversion: only an Enter outside one searches.
-        if (e.key === 'Enter' && !e.isComposing && contents?.on === true) {
-          e.preventDefault();
-          contents.search();
-          return;
-        }
-        if (e.key !== 'Escape' || !query) return;
-        e.stopPropagation();
-        onQuery('', false);
-      },
+      query,
+      label: contents?.on === true ? t('searchContents') : t('searchFiles'),
+      onQuery,
+      onEnter: contents?.on === true ? contents.search : undefined,
     }),
     sortSelect(sort, onSort),
     ...extra,
   );
 };
 
-const isSearchTab = (tab: ListTab): tab is SearchTab => tab !== 'changes';
+/**
+ * Redraws for new results, and shows them from the first one: with the search box stuck to the top, the
+ * kept scroll position would leave the start of the new list above the pane.
+ */
+const redrawFromListStart = (id: string): void => {
+  renderNow();
+  const tools = document.getElementById(id)?.closest<HTMLElement>('.list-tools');
+  const body = tools?.closest('.pane-body');
+  if (!tools || !body) return;
+  // While stuck the box reports the top of the pane: unstuck for a moment, it tells where it belongs.
+  tools.style.position = 'static';
+  const above = body.getBoundingClientRect().top - tools.getBoundingClientRect().top;
+  tools.style.position = '';
+  if (above > 0) body.scrollTop -= above;
+};
+
+const isSearchTab = (tab: QueryTab): tab is SearchTab => tab === 'explorer' || tab === 'bookmarks';
 
 const tabContents = (tab: SearchTab): NonNullable<SearchTools['contents']> => {
   const on = S.searchMode[tab] === 'content';
   return {
     on,
     toggle: () => dispatch({ type: 'searchMode', tab, mode: on ? 'path' : 'content' }),
-    search: () => void searchContents(tab),
+    search: () => {
+      void searchContents(tab);
+      redrawFromListStart(`q-${tab}`);
+    },
   };
 };
+
+/** Applies the typed text to the list of `tab`; `then` runs once a Japanese conversion is over. */
+const typeQuery = (tab: QueryTab, then: () => void): SearchTools['onQuery'] => {
+  return (text, composing) => {
+    const change = { type: 'query', tab, text } as const;
+    if (composing) {
+      dispatchQuietly(change);
+      return;
+    }
+    dispatch(change);
+    then();
+  };
+};
+
+export const branchFilterBox = (): HTMLElement =>
+  h(
+    'div',
+    { class: 'hstack list-tools' },
+    searchBox({
+      id: 'q-branches',
+      query: S.query.branches,
+      label: t('filterBranches'),
+      onQuery: typeQuery('branches', () => redrawFromListStart('q-branches')),
+    }),
+  );
 
 export const listTools = (tab: ListTab, ...extra: Child[]): HTMLElement =>
   searchTools(
     {
       id: `q-${tab}`,
       query: S.query[tab],
-      onQuery: (text, composing) => {
-        const change = { type: 'query', tab, text } as const;
-        if (composing) dispatchQuietly(change);
-        else dispatch(change);
-      },
+      onQuery: typeQuery(tab, () => {
+        // In content mode typing does not change the list: Enter does.
+        if (!isSearchTab(tab) || S.searchMode[tab] !== 'content') redrawFromListStart(`q-${tab}`);
+      }),
       sort: S.sort[tab],
       onSort: (key) => {
         setPref('sort', { ...S.sort, [tab]: key });
@@ -118,7 +185,7 @@ export const listTools = (tab: ListTab, ...extra: Child[]): HTMLElement =>
 
 export const noMatch = (tab: ListTab): HTMLElement => muted(t('noMatch', { q: S.query[tab].trim() }));
 
-export const searchScope = (tab: ListTab, scope: string): string => {
+export const searchScope = (tab: QueryTab, scope: string): string => {
   const filtered =
     isSearchTab(tab) && S.searchMode[tab] === 'content' ? S.grep[tab] !== undefined : S.query[tab].trim() !== '';
   return filtered ? `${scope}?` : scope;

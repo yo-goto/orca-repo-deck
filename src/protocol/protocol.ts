@@ -48,10 +48,10 @@ export type BranchDeletion =
   | { readonly deleted: true }
   | { readonly deleted: false; readonly reason: string };
 
-/** Outcome of removing a worktree: `branch` is undefined when its branch was not to be deleted, or it had none. */
+/** Outcome of removing a worktree: `branch` is left out when its branch was not to be deleted, or it had none. */
 // oxfmt-ignore
 export type RemoveWorktreeOutcome =
-  | { readonly ok: true; readonly branch: BranchDeletion | undefined }
+  | { readonly ok: true; readonly branch?: BranchDeletion }
   | { readonly ok: false; readonly error: string };
 
 // oxfmt-ignore
@@ -66,7 +66,7 @@ export type FetchResult = {
 };
 
 /** Why opening in the workspace failed (the panel turns it into text). */
-export type OpenFailure = 'no-workspace' | 'preview-dir-unsafe';
+export type OpenFailure = 'no-workspace' | 'preview-dir-unsafe' | 'no-orca-cli' | 'render-failed';
 
 // oxfmt-ignore
 export type OpenOutcome =
@@ -125,9 +125,45 @@ export type PullRequest = {
 /** Why the pull request of a branch could not be read (the panel turns it into text). */
 export type PrFailure = 'disabled' | 'gh-missing' | 'unauthenticated' | 'no-pull-request' | 'unreadable' | 'failed';
 
+export type ReviewComment = {
+  /** Empty for a deleted account. */
+  readonly author: string;
+  readonly body: string;
+  /** Time in ms. */
+  readonly time?: number;
+};
+
+/** `old` numbers the lines before the change, `new` the lines after it. */
+export type DiffSide = 'old' | 'new';
+
+/** Where a thread sits in its file. `none`: GitHub no longer has a line for it. */
+// oxfmt-ignore
+export type ThreadPlace =
+  | { readonly type: 'lines'; readonly side: DiffSide; readonly line: number; readonly startLine?: number }
+  | { readonly type: 'file' }
+  | { readonly type: 'none' };
+
+export type ReviewThread = {
+  readonly id: string;
+  readonly path: string;
+  readonly place: ThreadPlace;
+  readonly resolved: boolean;
+  readonly outdated: boolean;
+  readonly comments: readonly ReviewComment[];
+  /** Replies that were not read. */
+  readonly omitted: number;
+  /** The web page of the first comment, an https URL. */
+  readonly url?: string;
+};
+
+// oxfmt-ignore
+export type ThreadsOutcome =
+  | { readonly ok: true; readonly threads: readonly ReviewThread[] }
+  | { readonly ok: false; readonly error: string };
+
 // oxfmt-ignore
 export type PrOutcome =
-  | { readonly ok: true; readonly pr: PullRequest; readonly unpushed?: number }
+  | { readonly ok: true; readonly pr: PullRequest; readonly threads: ThreadsOutcome; readonly unpushed?: number }
   | { readonly ok: false; readonly reason: PrFailure; readonly error: string };
 
 export type SkipReason =
@@ -147,6 +183,17 @@ export type SkippedRepo = {
 };
 
 export type ChangeGroup = 'staged' | 'unstaged' | 'untracked' | 'conflict';
+
+/** What identifies the text of an editor document without sending it. */
+export type TextDigest = { readonly length: number; readonly hash: string };
+
+/** A changed file whose working-tree text is that of the editor document. */
+export type DiffCandidate = {
+  readonly repoPath: string;
+  readonly repoName: string;
+  readonly file: string;
+  readonly changeGroup: ChangeGroup;
+};
 
 /** A file with its state. */
 export type FileEntry = {
@@ -213,3 +260,16 @@ export type GrepResult = {
   readonly files: readonly HitFile[];
   readonly truncated: boolean;
 };
+
+/**
+ * The repository images a markdown diff shows: `before` and `after` map each `src` written in that version to
+ * the object id of the file, and `data` maps an id to its `data:` URL unless the image is over the size limits.
+ */
+export type DiffImages = {
+  readonly data: Readonly<Record<string, string>>;
+  readonly before: Readonly<Record<string, string>>;
+  readonly after: Readonly<Record<string, string>>;
+};
+
+/** The repository stylesheets an HTML diff links, in the shape of `DiffImages`; `data` holds their text. */
+export type DiffStyles = DiffImages;

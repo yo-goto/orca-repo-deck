@@ -3,11 +3,11 @@ import { spawn, type ExecFileOptions } from 'node:child_process';
 import { checkOperation, operationSignal, trackProcess } from './operations';
 
 /** A separate process group lets cancellation stop hooks and transports as well as git. */
-export const run = (
+export const runBytes = (
   file: string,
   args: readonly string[],
   options: ExecFileOptions = {},
-): Promise<{ stdout: string; stderr: string }> => {
+): Promise<{ stdout: Buffer; stderr: string }> => {
   checkOperation();
   const signal = operationSignal();
   return trackProcess(
@@ -65,13 +65,13 @@ export const run = (
         clearTimeout(force);
         if (signal?.aborted === true) kill();
         signal?.removeEventListener('abort', abort);
-        const stdout = Buffer.concat(out).toString();
+        const stdout = Buffer.concat(out);
         const stderr = Buffer.concat(err).toString();
         if (failure || code !== 0)
           reject(
             Object.assign(failure ?? new Error(stderr || `command exited ${code}`), {
               ...(failure ? {} : { code }),
-              stdout,
+              stdout: stdout.toString(),
               stderr,
             }),
           );
@@ -79,4 +79,13 @@ export const run = (
       });
     }),
   );
+};
+
+export const run = async (
+  file: string,
+  args: readonly string[],
+  options: ExecFileOptions = {},
+): Promise<{ stdout: string; stderr: string }> => {
+  const { stdout, stderr } = await runBytes(file, args, options);
+  return { stdout: stdout.toString(), stderr };
 };

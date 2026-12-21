@@ -3,16 +3,23 @@ import { type RepoStatus, type SkippedRepo } from '../protocol/protocol';
 import { type Key } from '../core/i18n/i18n';
 import { PANE_KEYS, type PaneSize } from '../core/panel/panes';
 import { repoRowView, type RepoRowLead, type RepoRowStatusLine } from '../core/panel/repo-row';
-import { reposPaneView, type FolderGroupView, type ReposActions, type ReposBody } from '../core/panel/repos-pane';
+import {
+  reposPaneView,
+  type FolderGroupView,
+  type RepoNodeView,
+  type ReposActions,
+  type ReposBody,
+} from '../core/panel/repos-pane';
 
 import { noticeError } from './actions';
-import { type Child, type IconButton, h, iconBtn, rowBtn, pill, statusClass, viewToggle } from './dom';
+import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass, viewToggle } from './dom';
+import { searchBox } from './list-tools';
 import { refresh, select } from './loaders';
 import { viewPane } from './pane';
 import { saveView, setPref } from './persist';
 import { call } from './rpc';
 import { folderDisclosure } from './section';
-import { t, S, dispatch } from './state';
+import { t, S, dispatch, dispatchQuietly, renderNow } from './state';
 import { repoTrustButton } from './trust-menu';
 
 export const SKIP_KEYS: Record<SkippedRepo['reason'], Key> = {
@@ -33,6 +40,18 @@ const setHidden = (paths: readonly string[], hide: boolean): void => {
 
 const hideBtn = (paths: readonly string[], hidden: boolean, title: string): HTMLElement =>
   rowBtn({ icon: hidden ? 'eye' : 'eyeOff', title, onclick: () => setHidden(paths, !hidden) }, 'hide-btn');
+
+const repoBookmarkBtn = (path: string): HTMLElement => {
+  const on = S.repoBookmarks.has(path);
+  const toggle = (): void => {
+    dispatch({ type: 'repoBookmark', repo: path });
+    void orca.storage.set('repoBookmarks', [...S.repoBookmarks]);
+  };
+  const title = t(on ? 'tipUnbookmarkRepo' : 'tipBookmarkRepo');
+  const b = rowBtn({ icon: 'star', title, onclick: toggle }, on ? 'bm-on' : 'act-btn');
+  b.classList.add('repo-mark');
+  return b;
+};
 
 const repoLead = (lead: RepoRowLead): HTMLElement =>
   lead.type === 'spinner'
@@ -72,6 +91,7 @@ const repoRow = (r: RepoStatus, tree = false): HTMLElement => {
       h('span', { class: 'fname', title: v.name.title }, v.name.text),
       v.arrows && h('span', { class: 'arrows', title: v.arrows.upstream }, `↑${v.arrows.ahead} ↓${v.arrows.behind}`),
       repoTrustButton(r),
+      repoBookmarkBtn(r.path),
       hideBtn([r.path], v.hidden, t(v.hideTip)),
     ),
     repoStatusLine(v.statusLine),
@@ -85,16 +105,28 @@ const folderGroupNodes = (g: FolderGroupView): Node[] => [
       title: f.title,
       content: h('div', { class: 'tree' }, ...folderGroupNodes(f.folderGroup)),
       count: f.count,
+      countTitle: t('tipFolderRepoCount', { n: f.count, folder: f.hide.folder }),
+      // The hide button keeps its room while transparent, so it goes before both numbers, not between them.
       extra: [
-        f.dirty > 0 && pill(String(f.dirty), 'warn', t('sumDirty', { n: f.dirty })),
         hideBtn(f.hide.paths, f.hide.hidden, t(f.hide.tip, { n: f.hide.n, folder: f.hide.folder })),
+        f.dirty > 0 && pill(String(f.dirty), 'warn', t('sumDirty', { n: f.dirty })),
       ],
     }),
   ),
-  ...g.repos.map((r) => repoRow(r, true)),
+  ...g.repos.flatMap(repoNodes),
+];
+
+const repoNodes = ({ repo, nested }: RepoNodeView): Node[] => [
+  repoRow(repo, true),
+  ...(nested.repos.length + nested.folders.length === 0
+    ? []
+    : [h('div', { class: 'tree', 'data-key': `nested:${repo.path}` }, ...folderGroupNodes(nested))]),
 ];
 
 const viewRepos = (body: ReposBody): HTMLElement => {
+  if (body.type === 'no-match') return muted(t('noRepoMatch', { q: body.query }));
+  if (body.type === 'no-bookmarked')
+    return muted(t(body.changedOnly ? 'noChangedBookmarkedRepos' : 'noBookmarkedRepos'));
   if (body.type === 'empty')
     return h(
       'div',
@@ -172,24 +204,78 @@ const changesFilter = (active: boolean): HTMLElement =>
     onclick: () => setPref('onlyDirty', !S.onlyDirty),
   });
 
+const bookmarkedFilter = (active: boolean): HTMLElement =>
+  iconBtn({
+    icon: 'star',
+    title: t('tipBookmarkedOnly'),
+    active,
+    onclick: () => setPref('reposBookmarked', !S.reposBookmarked),
+  });
+
+const SEARCH_ID = 'q-repos';
+
+const openSearch = (): void => {
+  dispatch({ type: 'repoSearch', search: { type: 'open', query: '' } });
+  renderNow();
+  document.getElementById(SEARCH_ID)?.focus();
+};
+
+const closeSearch = (): void => {
+  dispatch({ type: 'repoSearch', search: { type: 'closed' } });
+  renderNow();
+  document.querySelector<HTMLElement>('.repo-search-btn')?.focus();
+};
+
+const searchToggle = (open: boolean): HTMLElement => {
+  const b = iconBtn({
+    icon: 'search',
+    title: t('tipRepoSearch'),
+    expanded: open,
+    onclick: open ? closeSearch : openSearch,
+  });
+  b.classList.add('repo-search-btn');
+  return b;
+};
+
+const repoSearchRow = (query: string): HTMLElement =>
+  h(
+    'div',
+    { class: 'hstack list-tools' },
+    searchBox({
+      id: SEARCH_ID,
+      query,
+      label: t('searchRepos'),
+      onQuery: (text, composing) => {
+        const change = { type: 'repoSearch', search: { type: 'open', query: text } } as const;
+        if (composing) dispatchQuietly(change);
+        else dispatch(change);
+      },
+      onDismiss: closeSearch,
+    }),
+  );
+
 const repoActions = (a: ReposActions | undefined): Child[] =>
   a === undefined
     ? []
     : [
+        searchToggle(a.searchOpen),
         a.skipped && skippedCounter(a.skipped),
         a.hidden && hiddenCounter(a.hidden),
         changesFilter(a.onlyDirty),
-        ...viewToggle(a.repoView, [t('tipRepoFlat'), t('tipRepoTree')], setRepoView),
+        bookmarkedFilter(a.reposBookmarked),
+        viewToggle(a.repoView, [t('tipRepoFlat'), t('tipRepoTree')], setRepoView),
       ];
 
 export const viewReposPane = (size: PaneSize): HTMLElement => {
   const v = reposPaneView(S, size.type === 'collapsed');
+  const { query } = v;
   return viewPane({
     id: 'repos',
     size,
     title: t('paneRepos'),
     count: v.count,
     actions: repoActions(v.actions),
+    ...(query !== undefined && { lead: () => [repoSearchRow(query)] }),
     body: () => viewRepos(v.body),
     scrollKey: 'repos',
   });

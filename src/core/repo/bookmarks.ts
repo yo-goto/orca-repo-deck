@@ -12,6 +12,32 @@ export type BookmarkView = {
   readonly files: readonly ExplorerFile[];
 };
 
+/** The folder bookmark of the repo's own folder: no relative path collides with it. */
+export const REPO_FOLDER_BOOKMARK = '/';
+
+export const isRepoFolderBookmarked = (list: readonly string[] | undefined): boolean =>
+  list?.includes(REPO_FOLDER_BOOKMARK) ?? false;
+
+/** A bookmarked folder ends with `/` and covers everything under it. */
+export const covers = (bookmark: string, path: string): boolean => {
+  if (bookmark === REPO_FOLDER_BOOKMARK) return true;
+  return bookmark.endsWith('/') ? path.startsWith(bookmark) : path === bookmark;
+};
+
+/** It stands in for the others of the repo, which stay saved, so that no file is listed twice. */
+export const listedBookmarks = (list: readonly string[]): readonly string[] =>
+  isRepoFolderBookmarked(list) ? [REPO_FOLDER_BOOKMARK] : list;
+
+type Change = { readonly path: string };
+
+/** The changed files the bookmarks of a repo cover: a file both staged and unstaged counts once. */
+export const bookmarkedChangeCount = (list: readonly string[], changes: readonly Change[]): number =>
+  new Set(changes.filter((c) => list.some((b) => covers(b, c.path))).map((c) => c.path)).size;
+
+/** What a content search under the bookmarks is limited to: nothing when the whole repo is bookmarked. */
+export const searchedPaths = (list: readonly string[] | undefined): readonly string[] | undefined =>
+  isRepoFolderBookmarked(list) ? undefined : list;
+
 export const toggleBookmark = (list: readonly string[], path: string): readonly string[] => {
   return list.includes(path) ? list.filter((p) => p !== path) : [...list, path].sort((a, b) => a.localeCompare(b));
 };
@@ -26,7 +52,7 @@ export const parseBookmarks = (v: unknown): Bookmarks => {
   );
 };
 
-/** The repos the all bookmarks view lists, in the order of `repos`: not hidden, with a bookmark. */
+/** The repos the Bookmarks pane lists, in the order of `repos`: not hidden, with a bookmark. */
 export const bookmarkedRepos = <T extends { readonly path: string }>(
   repos: readonly T[],
   hidden: ReadonlySet<string>,
@@ -40,16 +66,17 @@ export const bookmarkViews = (
   { files, dirs = [] }: BookmarkTree,
   onlyChanged: boolean,
 ): readonly BookmarkView[] => {
-  return list.flatMap((path) => {
+  return listedBookmarks(list).flatMap((path) => {
     const dir = path.endsWith('/');
-    const all = files.filter((f) => (dir ? f.path.startsWith(path) : f.path === path));
+    const all = files.filter((f) => covers(path, f.path));
     const statusLetter = all.reduce<string | undefined>(
       (c, f) => (f.statusLetter !== undefined ? stronger(c, f.statusLetter) : c),
       undefined,
     );
     const shown = onlyChanged ? all.filter((f) => f.statusLetter !== undefined) : all;
-    if (onlyChanged && !dir && all.length && !shown.length) return [];
-    const missing = all.length === 0 && !(dir && dirs.some((d) => d.startsWith(path)));
+    const whole = path === REPO_FOLDER_BOOKMARK;
+    if (onlyChanged && !shown.length && (whole || (!dir && all.length))) return [];
+    const missing = !whole && all.length === 0 && !(dir && dirs.some((d) => d.startsWith(path)));
     return [{ path, dir, missing, statusLetter, files: shown }];
   });
 };

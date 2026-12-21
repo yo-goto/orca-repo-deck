@@ -4,20 +4,36 @@ The name of each invariant and the test file that checks it, and nothing more. W
 
 The name of a property test (`tests/**/*-properties.test.ts`) starts with `invariant: <name>: <description>`. `tests/repo/invariants-ledger.test.ts` checks that these names and the rows below match exactly. When you add a property test, name it and add a row.
 
+Generate a [test guarantees report](test-guarantees.md) to read the descriptions, source links and recorded execution results together.
+
 | Invariant | Test file (under `tests/`) |
 |---|---|
+| submodule-exempts-only-own-worktree | core/safety-properties.test.ts |
 | all-bookmarks-keep-list-order | core/all-bookmarks-properties.test.ts |
+| bookmarked-change-count-bounded | core/all-bookmarks-properties.test.ts |
+| listed-files-and-their-folders | core/explorer-properties.test.ts |
+| repo-folder-bookmark-lists-each-file-once | core/all-bookmarks-properties.test.ts |
 | model-state-invariants-and-latest-answer-only | core/model-properties.test.ts |
 | model-content-search-follows-box | core/model-properties.test.ts |
 | model-single-repo-reread-equals-rescan | core/model-properties.test.ts |
+| model-reveal-leaves-file-in-sight | core/model-properties.test.ts |
 | model-responses-commute | core/model-properties.test.ts |
+| model-workspace-round-trip | core/model-properties.test.ts |
+| model-workspace-cached-switch | core/model-properties.test.ts |
 | listquery-path-search-equals-content-search | core/listquery-properties.test.ts |
 | listquery-hits-only-found-files | core/listquery-properties.test.ts |
 | stage-targets-each-change-in-one-list | core/stage-targets-properties.test.ts |
 | staged-state-matches-file-buttons | core/stage-targets-properties.test.ts |
+| diff-target-unstaged-first | core/stage-targets-properties.test.ts |
+| browser-tabs-parse-total | core/render-properties.test.ts |
+| row-menu-keeps-each-offered-action | core/rowmenu-properties.test.ts |
+| folds-set-only-their-own-state | core/folds-properties.test.ts |
+| bookmark-filter-hidden-staged | core/listquery-properties.test.ts |
+| bookmark-filter-subset | core/listquery-properties.test.ts |
+| branch-filter-subset | core/branch-filter-properties.test.ts |
 | filetree-every-file-once-in-its-folder | core/filetree-properties.test.ts |
 | filetree-extra-folder-adds-no-file | core/filetree-properties.test.ts |
-| filetree-child-dirs-sorted-merged-lossless | core/filetree-properties.test.ts |
+| filetree-child-dirs-sorted-lossless | core/filetree-properties.test.ts |
 | filetree-subtree-holds-files-below | core/filetree-properties.test.ts |
 | filetree-empty-dirs-have-no-listed-path-below | core/filetree-properties.test.ts |
 | summary-empty-is-zero | core/summary-properties.test.ts |
@@ -26,8 +42,10 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | summary-branch-groups-concatenate | core/summary-properties.test.ts |
 | present-routine-state-keeps-exception-chips | core/present-properties.test.ts |
 | tab-order-each-tab-once-idempotent | core/tab-order-properties.test.ts |
+| workspace-state-parse-total | core/prefs-properties.test.ts |
 | tab-order-move-preserves-others | core/tab-order-properties.test.ts |
 | tab-drop-marker-matches-move | core/tab-order-properties.test.ts |
+| tab-visible-only-pr-hidden | core/tab-order-properties.test.ts |
 | revocation-empty-list-explained-any-order | core/revocation-properties.test.ts |
 | revocation-subtree-covers-descendants-only | core/revocation-properties.test.ts |
 | revocation-worktree-does-not-propagate | core/revocation-properties.test.ts |
@@ -36,6 +54,9 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | revocation-rejects-invalid-rules | core/revocation-properties.test.ts |
 | revocation-restoration-identifies-same-rule | core/revocation-properties.test.ts |
 | repotree-holds-every-repo-once | core/repotree-properties.test.ts |
+| repotree-nests-inside-parents | core/repotree-properties.test.ts |
+| diff-match-equal-texts-only | core/diff-match-properties.test.ts |
+| diff-match-size-never-excludes | core/diff-match-properties.test.ts |
 | grep-words-only-as-e-values | core/grep-properties.test.ts |
 | grep-paths-after-double-dash | core/grep-properties.test.ts |
 | grep-parse-reads-back-git-output | core/grep-properties.test.ts |
@@ -48,6 +69,10 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | graph-lines-continuous-between-commits | core/graph-properties.test.ts |
 | graph-uncommitted-only-top-row-and-link | core/graph-properties.test.ts |
 | graph-first-parent-continues-straight | core/graph-properties.test.ts |
+| graph-focus-node-in-view | core/graph-focus-properties.test.ts |
+| graph-focus-stable | core/graph-focus-properties.test.ts |
+| graph-column-drag-bounds | core/column-properties.test.ts |
+| graph-column-within-graph | core/column-properties.test.ts |
 | graph-full-history-no-line-off-bottom | core/graph-properties.test.ts |
 | stage-discard-paths-after-double-dash | core/git-properties.test.ts |
 | stage-discard-accepts-plain-relative-paths | core/git-properties.test.ts |
@@ -76,6 +101,7 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | graph-scope-branch-never-option | core/worker-logic-properties.test.ts |
 | previews-to-prune-latest-within-cap | core/worker-logic-properties.test.ts |
 | preview-name-sharing-and-cleanup | core/worker-logic-properties.test.ts |
+| preview-names-are-prunable | core/worker-logic-properties.test.ts |
 | diff-tabs-parse-per-file-unless-single | core/worker-logic-properties.test.ts |
 | stale-tmp-only-old-preview | core/worker-logic-properties.test.ts |
 | ref-name-never-option-or-early-end | core/worker-logic-properties.test.ts |
@@ -110,12 +136,15 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | elapsed-floors-to-its-unit | core/elapsed-properties.test.ts |
 | elapsed-never-younger-with-age | core/elapsed-properties.test.ts |
 | pr-parse-total | core/pr-properties.test.ts |
+| pr-threads-parse-total | core/pr-properties.test.ts |
+| diff-threads-placed-once | core/pr-threads-properties.test.ts |
 | pr-parse-json-total | core/pr-properties.test.ts |
 | pr-parse-valid-always-ok | core/pr-properties.test.ts |
 | pr-checks-failure-dominates | core/pr-properties.test.ts |
 | pr-outcome-ok-only-when-gh-ran | core/pr-properties.test.ts |
 | pr-draft-preserves-terminal-state | core/pr-properties.test.ts |
 | pr-load-visible-only | core/selection-properties.test.ts |
+| pr-tab-hidden-never-shown | core/model-properties.test.ts |
 | pr-diff-file-isolation | core/pr-properties.test.ts |
 | pr-unpushed-count-roundtrip | core/pr-properties.test.ts |
 | pr-file-pages-order | core/pr-properties.test.ts |
@@ -135,3 +164,20 @@ The name of a property test (`tests/**/*-properties.test.ts`) starts with `invar
 | repos-pane-folder-counts | core/repos-pane-properties.test.ts |
 | repos-pane-trust-offer | core/repos-pane-properties.test.ts |
 | repos-pane-actions-follow-state | core/repos-pane-properties.test.ts |
+| repos-pane-search-only-narrows | core/repos-pane-properties.test.ts |
+| repos-pane-bookmarked-only-narrows | core/repos-pane-properties.test.ts |
+| rendered-blocks-complete | core/diff-blocks-properties.test.ts |
+| rendered-folds-keep-changes | core/diff-blocks-properties.test.ts |
+| rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
+| rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
+| diff-images-stay-inside | core/diff-images-properties.test.ts |
+| rendered-only-without-lines | core/diff-rendered-properties.test.ts |
+| one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
+| diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
+| html-marks-exactly-differences | core/diff-html-properties.test.ts |
+| html-unmarked-elements-correspond | core/diff-html-properties.test.ts |
+| html-marks-stay-on-elements | core/diff-html-properties.test.ts |
+| html-insertion-is-alone | core/diff-html-properties.test.ts |
+| html-keeps-the-most-siblings | core/diff-html-properties.test.ts |
+| on-disk | core/ondisk-properties.test.ts |
+| pr-local-late-answers | core/model-properties.test.ts |

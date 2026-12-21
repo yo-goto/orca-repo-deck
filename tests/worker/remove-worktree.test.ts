@@ -40,10 +40,8 @@ test('worktree.remove: removes a linked worktree and keeps its branch unless ask
     ],
   );
 
-  assert.deepEqual(await w.request('worktree.remove', { path: feat, deleteBranch: false }), {
-    ok: true,
-    branch: undefined,
-  });
+  // Strict equality also rejects `branch: undefined`, which Orca refuses as non-JSON.
+  assert.deepStrictEqual(await w.request('worktree.remove', { path: feat, deleteBranch: false }), { ok: true });
   assert.ok(!worktrees(main).includes(feat));
   assert.equal(existsSync(feat), false);
   assert.ok(branchExists(main, 'feat'));
@@ -86,10 +84,7 @@ test('worktree.remove: a detached worktree has no branch to delete', async () =>
   const w = await mount(main);
   await w.request('repos.list');
 
-  assert.deepEqual(await w.request('worktree.remove', { path: spike, deleteBranch: true }), {
-    ok: true,
-    branch: undefined,
-  });
+  assert.deepStrictEqual(await w.request('worktree.remove', { path: spike, deleteBranch: true }), { ok: true });
   assert.ok(branchExists(main, 'spike'));
 });
 

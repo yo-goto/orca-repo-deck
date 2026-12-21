@@ -6,6 +6,8 @@ import { parsePrefs, parseViewSettings, usesTree } from '../../src/core/panel/pr
 
 const defaults = {
   onlyDirty: false,
+  reposBookmarked: false,
+  repoBookmarks: [],
   hidden: [],
   skipSeen: [],
   repoView: 'tree',
@@ -15,10 +17,12 @@ const defaults = {
   graphRemotes: true,
   bookmarks: {},
   bookmarksChanged: false,
-  allBookmarks: false,
+  changesBookmarked: false,
   sort: DEFAULT_SORTS,
   reposR: 0.4,
+  bookmarksR: 0.3,
   paneR: 0.55,
+  graphLanesW: undefined,
   selected: undefined,
   scroll: undefined,
   reposScroll: undefined,
@@ -32,6 +36,8 @@ test('parsePrefs: nothing saved gives the defaults', () => {
 test('parsePrefs: restores what was saved', () => {
   const saved = {
     onlyDirty: true,
+    reposBookmarked: true,
+    repoBookmarks: ['/a'],
     hidden: ['/a'],
     skipSeen: ['k'],
     repoView: 'flat',
@@ -41,9 +47,11 @@ test('parsePrefs: restores what was saved', () => {
     graphRemotes: false,
     bookmarks: { '/b': ['src/'] },
     bookmarksChanged: true,
-    allBookmarks: true,
+    changesBookmarked: true,
     reposR: 0.2,
+    bookmarksR: 0.25,
     paneR: 0.3,
+    graphLanesW: 200,
     sort: { changes: 'status', explorer: 'name', bookmarks: 'ext' },
     view: { selected: '/b', scroll: 12, reposScroll: 7, closed: ['g:staged'] },
   };
@@ -55,12 +63,15 @@ test('parsePrefs: ignores values of the wrong shape', () => {
   const bad = {
     bookmarks: ['x'],
     bookmarksChanged: 'yes',
-    allBookmarks: 'yes',
+    changesBookmarked: 'yes',
     onlyDirty: 'yes',
+    reposBookmarked: 'yes',
+    repoBookmarks: '/a',
     hidden: [1],
     skipSeen: 'k',
     tab: 'nope',
     reposR: 0,
+    bookmarksR: 1,
     paneR: 5,
     view: { scroll: '1', closed: 'x' },
   };
@@ -69,19 +80,24 @@ test('parsePrefs: ignores values of the wrong shape', () => {
 
 test('parseViewSettings: unknown values fall back to the defaults', () => {
   assert.deepEqual(parseViewSettings({}), {
-    prEnabled: true,
+    prEnabled: false,
     changesLayout: 'vscode',
     clickOpens: false,
+    rendersHtml: false,
     fileIcons: false,
     bookmarkPathDisplay: 'start',
   });
-  assert.deepEqual(parseViewSettings({ changesLayout: 'split', changesClick: 'open', fileIcons: 'material' }), {
-    prEnabled: true,
-    changesLayout: 'split',
-    clickOpens: true,
-    fileIcons: true,
-    bookmarkPathDisplay: 'start',
-  });
+  assert.deepEqual(
+    parseViewSettings({ changesLayout: 'split', changesClick: 'open', htmlClick: 'render', fileIcons: 'material' }),
+    {
+      prEnabled: false,
+      changesLayout: 'split',
+      clickOpens: true,
+      rendersHtml: true,
+      fileIcons: true,
+      bookmarkPathDisplay: 'start',
+    },
+  );
 });
 
 test('parsePrefs: reopens the Bookmarks tab', () => {
@@ -104,6 +120,15 @@ test('the display of bookmark paths is one of the three offered, the front cut o
   assert.equal(parseViewSettings({ bookmarkPathDisplay: 'end' }).bookmarkPathDisplay, 'start');
 });
 
-test('parseViewSettings: PR support can be turned off', () => {
-  assert.equal(parseViewSettings({ pullRequests: 'off' }).prEnabled, false);
+test('parseViewSettings: PR support is on only when turned on', () => {
+  assert.equal(parseViewSettings({ pullRequests: 'on' }).prEnabled, true);
+  for (const value of [undefined, 'off', 'yes', true]) {
+    assert.equal(parseViewSettings({ pullRequests: value }).prEnabled, false);
+  }
+});
+
+test('prefs: the width of the lanes column is read, and an unusable one is left to the graph', () => {
+  assert.equal(parsePrefs({ graphLanesW: 200 }).graphLanesW, 200);
+  for (const bad of [undefined, '200', 10, Number.NaN, Infinity])
+    assert.equal(parsePrefs({ graphLanesW: bad }).graphLanesW, undefined);
 });

@@ -3,7 +3,7 @@
 [← README](../README.md)
 
 The panel has a header and up to three panes: **Repositories**, **Details** (the selected repository,
-with the Explorer, Bookmarks, Changes, Branches and Graph tabs) and **Commit** (the commit picked in the
+with the Explorer, Bookmarks, Changes, Branches, Graph and Pull request tabs) and **Commit** (the commit picked in the
 graph).
 
 
@@ -15,10 +15,14 @@ graph).
 - A row shows the number of stashes.
 - In the flat list, and within a folder group, the repositories with the most changes come first.
 - **Only with changes** hides the clean repositories.
+- A button in the Repositories header opens a search box, which lists the repositories whose name or branch matches.
+- The star on a repository row bookmarks the repository itself. It adds nothing to the Bookmarks lists. Worktrees are bookmarked separately.
+- **Only bookmarked** lists the repositories bookmarked with that star, in the same order and tree. It works with **Only with changes**, and is remembered.
 - Repositories are grouped by folder. A chain of folders with a single child is one group, such as `projects/app/.worktrees`.
+- In the tree, a repository inside another repository's folder is shown under that repository's row. The root repository is the exception.
 - A folder group shows how many of its repositories have changes.
 - A folder group can be collapsed.
-- A button switches between the folder tree and a flat list.
+- One button switches between the folder tree and a flat list.
 - The eye button of a repository hides it. The eye button of a folder hides the repositories in it.
 - A hidden repository is left out of the list, the header counts and Fetch.
 - A button with the number of hidden repositories shows them again, so they can be restored.
@@ -33,7 +37,9 @@ graph).
 - **Fetch** runs `git fetch` in every repository that is not hidden, without tags.
 - The result of Fetch has one line per repository. It goes away by itself only when every repository succeeded.
 - The panel scans again when the Orca workspaces change.
-- With `refreshSeconds` set, the panel also scans again at that interval.
+- With `refreshSeconds` set, the panel also scans again at that interval, while it is shown.
+- Orca keeps the panel while another sidebar tab is shown. Coming back shows it as it was left and scans again. Orca keeps
+  only a few hidden panels, so it may load from the start.
 - The Orca status bar shows how many repositories are unreadable, in conflict, changed or behind.
 - The status bar is updated every 120 seconds, also while the panel is closed.
 
@@ -49,6 +55,9 @@ graph).
 - **Alt+Left/Right** moves the focused tab.
 - The tab order is the same for every repository and survives panel reloads.
 - A list that fails to load shows the reason in its place.
+- Right-clicking a file or folder offers the actions that have no button on its row.
+- The context menu of a folder opens or closes many folders at once: **Expand All**, **Collapse All** and
+  **Collapse Sibling Folders**.
 
 ## Changes
 
@@ -64,6 +73,10 @@ graph).
 - Discard asks first, under the row, or at the top of the folder or section with the number of files.
 - Discarding an unstaged change brings back the staged (or committed) content.
 - Discarding an untracked file deletes it.
+- The star on a file or folder bookmarks it, as in the Explorer. The star of a bookmarked path stays visible.
+- **Only bookmarked**, next to the path search, lists the changes of bookmarked files and of files under bookmarked folders. It works with the path search, and is remembered.
+- While filtered, the folder and section buttons act on the listed files only.
+- When the filter hides staged files, a line under **Commit** says they are committed too.
 
 ## Commit
 
@@ -84,6 +97,17 @@ graph).
 - The diff shows the two versions side by side (split) or in one column (unified).
 - With `diffLayout` set to `auto`, it is split only when the tab is wide enough, and switches as the tab is resized.
 - The **Split** / **Unified** buttons in the tab header switch the open tab.
+- A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams and tables drawn and the changed blocks marked. **Split** / **Unified** also switch the rendered view, except for an added or deleted document, which has one side only.
+- Rendered keeps each changed block, one block around it and the heading above it, and folds the rest. **Show all** opens the whole document.
+- Of the HTML in the document, Rendered shows only tables (without attributes other than the spans) and images. It follows no link. A diff cut at 400 KB cannot be rendered. A pull request diff can be rendered when its commits are in the local repository and the diff of the whole file fits in 400 KB, or when the file is added or deleted; otherwise **Rendered** is disabled.
+- Rendered shows the images of the repository (`![]()` and `<img>`; PNG, JPEG, GIF, WebP, SVG), each version as the diff compares it, and marks a block whose image file alone was replaced. An image from `http` or `https` is never loaded. It stays as its alt text, as do images outside the repository, symbolic links, files over 1 MB, images past 4 MB in one diff or the first 50 of a version, and Git LFS content that is only a pointer. A pull request needs its commits in the local repository to show images. **Repo Deck Diff** beside Source shows fewer images: its diff and images together must fit in the 1 MiB that Orca accepts from a plugin, which leaves about 700 KB for images.
+- An HTML file (`.html`, `.htm`) has **Text** / **Rendered** buttons too. Rendered shows both versions as pages, each in its own scrolling frame, and outlines the elements that differ (red before, green after). Nothing is folded. An added or deleted file shows one page without outlines.
+- The pages get their `<style>`, `style` attributes, the repository stylesheets of `<link rel="stylesheet">` (256 KB a file, 1 MB and 20 files a version) and the repository images of `<img>` (limits as above), each version as the diff compares it. A line above the pages says when the styles differ. To see a changed stylesheet the HTML file needs changed lines of its own.
+- The pages run no script, follow no link and load nothing from `http` or `https`. `@import` and `url()` in a stylesheet file are not followed, `<base>` is ignored, and styles that select links by their address (`a:link`) do not apply. A diff cut at 400 KB and a pull request follow the same rules as for markdown.
+- A changed image file is shown as two pictures, before and after. When the diff has no lines to show, this is the only view.
+- Clicking a diagram or an image of the rendered view, or pressing **Enter** on it, enlarges it over the whole tab. The
+  enlarged view has two sizes and, for a picture both versions have, switches between before and after.
+- In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history
 
@@ -93,6 +117,7 @@ graph).
 ## Branches
 
 - Local branches and remote branches are listed. The remote ones start collapsed.
+- A box above the lists filters both by name, ignoring case. Every word typed must match, and the remote list opens while filtering. **Esc** clears the box.
 - Picking a branch asks before switching to it.
 - The button on a row opens the Graph tab with the history of that branch.
 - Switching is never forced: when git refuses, the panel shows why.
@@ -101,6 +126,7 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
+- The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.
 - With all branches shown, the **Remotes** checkbox includes or leaves out the remote ones.
@@ -108,6 +134,24 @@ graph).
 - **Load 300 more** extends the list.
 - Picking a commit opens the Commit pane with its author, date, message and files. The message after its first line opens on request.
 - Clicking a file of the commit opens its diff at that commit.
+
+## Pull request
+
+> [!WARNING]
+> **Experimental:** the Pull request tab is not finished yet. What it shows and how it works may change
+> between releases.
+
+- The tab is shown only with `pullRequests` set to `on`. It is off by default.
+- It shows the GitHub pull request of the branch checked out in the selected repository, through `gh`.
+- It is read when the tab is opened, and when you refresh.
+- The title, state and base and head branches stay at the top, with a button that opens the pull request on GitHub.
+- **Description**, **Checks**, **Commits**, **Comments** and **Files** are sections. **Checks** starts open when a check is failing or running.
+- **Open full text** opens the description in an editor tab.
+- Clicking a file opens its diff. It is built from the local commits when they are there, and read from GitHub otherwise.
+- **Comments** lists the review threads, read only. A row opens the comments, and **Show in diff** opens the diff at that line. Comments that are not on a line (the conversation and the text of a review) are not listed.
+- The diff of a file shows its threads under their lines, in the Text view. Resolved ones are folded to one line, and outdated ones are only in the list. A diff shows the threads of the last time the tab was read.
+- The box on a file marks it as **Viewed** on GitHub. A file that changed after you viewed it is marked **Updated**.
+- Commits that are not pushed yet are counted, as the pull request does not include them.
 
 ## Explorer
 
@@ -121,6 +165,7 @@ graph).
 - While the list is filtered by path, a folder button acts on the matching changes only.
 - Hovering a file offers **Send to agent**, which types the file's path into an agent terminal.
 - Hovering a file offers **Reveal in Orca's Explorer**.
+- **Reveal in Finder** in the context menu of a file, a folder or the empty area of the list (the repository) selects it in Finder. macOS only.
 - Dragging a file gives its path (an `@` mention inside the workspace).
 - A new file or folder can be created from the context menu or the add button of a folder. A name ending in `/` makes a folder.
 - **Delete** in the context menu asks first, then moves the file or folder to the Trash.
@@ -130,16 +175,19 @@ graph).
 
 - The star on a file or folder of the Explorer bookmarks it. Bookmarks are saved per repository.
 - A folder bookmark shows its files as a tree. A file bookmark shows the file with its folder.
+- **Bookmark the repo folder**, at the top of the Explorer (and, while on, of the Bookmarks tab), lists all of the repository's files directly in Bookmarks, including ones created later. While it is on, the other bookmarks of that repository are not listed; they stay saved and come back when it is turned off.
 - Status colors and letters, stage, unstage, the context menu and Show in Changes work as in the Explorer.
 - **Only with changes** keeps the changed files of each bookmark and hides clean file bookmarks.
 - A bookmark whose path no longer exists is struck through, and can be removed with its star.
 - A path that does not fit is shortened (see `bookmarkPathDisplay`). Hovering shows the full path.
 
-## All bookmarks
+## Bookmarks pane
 
-- The star in the header replaces the panes with the bookmarks of every repository that has one. Hidden and skipped repositories are left out.
+- The Bookmarks pane, under Repositories, lists the bookmarks of every repository that has one. Hidden and skipped repositories are left out.
+- Its header counts the bookmarks and the changed files they cover, also while the pane is collapsed.
 - Each repository is one collapsible line. Its rows work as in the Bookmarks tab.
-- The button on a repository line opens its Changes tab.
+- The button on a repository line opens its Changes tab in the Details pane.
+- **Show in Details**, in the menu of a file or folder of a bookmark list (the pane and the Bookmarks tab), selects its repository and shows it in the Explorer tab.
 - The search box has its own text, and searches the paths or the contents under each repository's bookmarks.
 - The sort order (within each repository) and **Only with changes** are shared with the Bookmarks tab.
 
@@ -155,6 +203,7 @@ graph).
 
 | Key | Meaning |
 | --- | --- |
+| `pullRequests` | The experimental Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |
@@ -162,6 +211,7 @@ graph).
 | `rootDir` | Absolute path of a folder searched for git repositories (fallback only, must be inside a trusted folder). |
 | `changesLayout` | Sections of the Changes tab: `vscode` (default, Staged and Changes, with untracked files under Changes as in VS Code) or `split` (Staged, Changes and Untracked). |
 | `changesClick` | What clicking a file in the Changes tab does: `diff` (default) or `open`. Deleted files always show the diff. |
+| `htmlClick` | How an `.html` / `.htm` file opens from Explorer, Bookmarks and Changes: `source` (default) or `render`, a browser tab of Orca where the scripts of the page run. The context menu offers the other way. |
 | `diffTabs` | Which tab a diff opens in: `per-file` (default, `<file name>.gitdiff`) or `single` (one shared `preview.gitdiff` tab, replaced on each click). Orca's native diff and opening a file are not affected. |
 | `diffLayout` | Layout of the Git Diff tab when it opens: `auto` (default, side by side when the tab is at least `diffSplitMinWidth` wide, one column otherwise), `split` or `unified`. The **Split** / **Unified** buttons in the tab header switch the open tab. |
 | `diffSplitMinWidth` | Narrowest tab width in pixels that still shows the split layout with `diffLayout` = `auto` (200-4000, default 800). |
@@ -172,7 +222,8 @@ graph).
 ## Known limitations
 
 - The interface is English only (`src/core/i18n/i18n.ts`).
-- A change of `changesLayout`, `changesClick`, `fileIcons` or `bookmarkPathDisplay` needs a panel reload.
+- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons` or `bookmarkPathDisplay` applies when the panel is shown again
+  (pick another sidebar tab and come back).
 - The active workspace is found by the id Orca reports. Without it (older Orca), workspaces with the same name and branch are ambiguous when mapping the active workspace to a folder.
 - Diffs larger than 400 KB are truncated.
 - The Changes tab lists at most 2000 changed files.

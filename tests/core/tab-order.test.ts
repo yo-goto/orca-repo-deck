@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { tabDropSide, moveTab, parsePrefs, parseTabOrder, TABS } from '../../src/core/panel/prefs';
+import { initialState, update } from '../../src/core/panel/model';
+import {
+  tabDropSide,
+  moveTab,
+  parsePrefs,
+  parseTabOrder,
+  parseViewSettings,
+  TABS,
+  visibleTabs,
+} from '../../src/core/panel/prefs';
 
 test('tab order: defaults preserve the existing order and saved order survives parsing', () => {
   assert.deepEqual(parsePrefs({}).tabOrder, ['explorer', 'bookmarks', 'changes', 'branches', 'graph', 'pr']);
@@ -42,4 +51,16 @@ test('tab drop marker: points to the insertion edge, with no marker for a no-op 
   assert.equal(tabDropSide([], 'graph', 'explorer'), undefined);
   assert.equal(tabDropSide(['graph'], 'graph', 'explorer'), undefined);
   assert.equal(tabDropSide(['explorer'], 'graph', 'explorer'), undefined);
+});
+
+test('tab order: the PR tab is left out while PR support is off', () => {
+  assert.deepEqual(visibleTabs(['pr', 'graph', 'changes'], false), ['graph', 'changes']);
+  assert.deepEqual(visibleTabs(['pr', 'graph', 'changes'], true), ['pr', 'graph', 'changes']);
+});
+
+test('update: the PR tab cannot be the shown tab until PR support is read as on', () => {
+  const off = update(initialState, { type: 'pref', values: { tab: 'pr' } });
+  assert.deepEqual([off.prEnabled, off.tab], [false, 'changes']);
+  const on = update(initialState, { type: 'viewSettings', values: parseViewSettings({ pullRequests: 'on' }) });
+  assert.equal(update(on, { type: 'pref', values: { tab: 'pr' } }).tab, 'pr');
 });

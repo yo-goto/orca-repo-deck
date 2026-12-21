@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
+import { filterBookmarked } from '../../src/core/panel/listquery';
 import {
+  bookmarkedChangeCount,
   bookmarkedRepos,
   bookmarkViews,
+  searchedPaths,
   parseBookmarks,
   toggleBookmark,
   toggleRepoBookmark,
@@ -79,4 +82,36 @@ test('bookmarkedRepos: the repos with a bookmark that are not hidden, in the ord
   const repos = [{ path: '/c' }, { path: '/a' }, { path: '/b' }, { path: '/d' }];
   const all = { '/a': ['x'], '/b': ['x'], '/c': ['x'], '/d': [], '/gone': ['x'] };
   assert.deepEqual(bookmarkedRepos(repos, new Set(['/b']), all), [{ path: '/c' }, { path: '/a' }]);
+});
+
+test('a repo folder bookmark covers every change', () => {
+  const changes = [{ path: 'README.md' }, { path: 'src/a.ts' }, { path: '.env.example' }];
+  assert.deepEqual(filterBookmarked(changes, ['/']), changes);
+});
+
+test('a repo folder bookmark lists every file once, in place of the other bookmarks', () => {
+  const files = [
+    { path: 'README.md', statusLetter: undefined },
+    { path: 'src/a.ts', statusLetter: 'M' },
+  ];
+  const paths = (onlyChanged: boolean) =>
+    bookmarkViews(['/', 'README.md', 'src/'], { files }, onlyChanged).map((v) => [v.path, v.files.map((f) => f.path)]);
+  assert.deepEqual(paths(false), [['/', ['README.md', 'src/a.ts']]]);
+  assert.deepEqual(paths(true), [['/', ['src/a.ts']]]);
+  assert.deepEqual(bookmarkViews(['/'], { files: [{ path: 'README.md', statusLetter: undefined }] }, true), []);
+  assert.equal(bookmarkViews(['/'], { files: [] }, false)[0]?.missing, false);
+});
+
+test('a content search under a repo folder bookmark is not limited to paths', () => {
+  assert.equal(searchedPaths(['/', 'src/']), undefined);
+  assert.deepEqual(searchedPaths(['src/']), ['src/']);
+});
+
+test('bookmarkViews: a folder holding only empty folders is not missing', () => {
+  assert.equal(bookmarkViews(['src/'], { files: [], dirs: ['src/old/'] }, false)[0]?.missing, false);
+});
+
+test('the changed count of bookmarks takes a file once, and only what they cover', () => {
+  const changes = [{ path: 'docs/a.md' }, { path: 'docs/a.md' }, { path: 'README.md' }, { path: 'src/x.ts' }];
+  assert.equal(bookmarkedChangeCount(['docs/', 'README.md'], changes), 2);
 });

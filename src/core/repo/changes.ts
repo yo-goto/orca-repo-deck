@@ -50,6 +50,11 @@ export const changeSections = (
   });
 };
 
+export const hiddenStaged = (files: readonly ChangedFile[], shown: readonly ChangedFile[]): number => {
+  const visible = new Set(shown);
+  return files.filter((f) => f.changeGroup === 'staged' && !visible.has(f)).length;
+};
+
 export const stageRequest = (
   list: readonly ChangedFile[],
 ): {
@@ -67,6 +72,12 @@ export const stageable = (files: readonly ChangedFile[]): readonly ChangedFile[]
 /** The changes of one path of the Explorer or Bookmarks: a folder ends with `/`. */
 export const changesUnder = (files: readonly ChangedFile[], path: string): readonly ChangedFile[] =>
   files.filter((f) => (path.endsWith('/') ? f.path.startsWith(path) : f.path === path));
+
+/** The change whose diff a file row opens: what is not staged yet wins over what is. */
+export const diffTarget = (files: readonly ChangedFile[], path: string): ChangedFile | undefined => {
+  const list = files.filter((f) => f.path === path);
+  return list.find((f) => f.changeGroup !== 'staged') ?? list[0];
+};
 
 export const stageTargets = (
   files: readonly ChangedFile[],

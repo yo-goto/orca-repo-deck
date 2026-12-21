@@ -26,7 +26,7 @@ const ALLOWED: Record<string, string[]> = {
   core: ['core', 'type:protocol'],
   protocol: ['protocol'],
   dom: ['dom', 'core', 'vendor', 'type:protocol'],
-  worker: ['worker', 'core', 'protocol', 'node', 'orca'],
+  worker: ['worker', 'core', 'protocol', 'vendor', 'node', 'orca'],
   panel: ['panel', 'core', 'dom', 'protocol', 'vendor', 'orca'],
   editor: ['editor', 'core', 'dom', 'protocol', 'vendor', 'orca'],
 };
@@ -64,7 +64,7 @@ const forbiddenImports = (file: string, text: string): string[] => {
   return broken;
 };
 
-const WHY = 'Why: docs/issues/dev/core-shell-restructure.md';
+const WHY = 'Why: ../docs/repo-deck/issues/dev/core-shell-restructure.md';
 
 const assertNoBroken = (broken: readonly string[], what: string): void =>
   assert.deepEqual(broken, [], `${what}\n${WHY}`);

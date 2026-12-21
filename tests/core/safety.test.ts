@@ -10,6 +10,7 @@ import {
   parseGitFile,
   parseTrustedDirs,
   parseWorktreesZ,
+  recursesSubmodules,
   riskyConfigKeys,
 } from '../../src/core/git/safety';
 
@@ -155,6 +156,13 @@ test('riskyConfigKeys: covered keys', () => {
     'protocol.ext.allow',
     'uploadpack.packobjectshook',
     'core.alternaterefscommand',
+    'gpg.ssh.defaultkeycommand',
+    'lfs.extension.x.clean',
+    'lfs.extension.x.smudge',
+    'lfs.customtransfer.x.path',
+    // A subsection name is any text, including a line separator.
+    'lfs.extension.ab\u2028c.clean',
+    'lfs.customtransfer.ab\u2028c.path',
   ];
   const entries = keys.map((key) => ({ scope: 'local', key, value: 'x' }));
   assert.deepEqual(riskyConfigKeys(entries), [...keys].sort());
@@ -194,6 +202,9 @@ test('riskyConfigKeys: keys that only resemble a risky key are allowed', () => {
     'remote.a.uploadpack',
     'protocol.allow',
     'uploadpack.packobjectshook',
+    'gpg.ssh.defaultkeycommand',
+    'lfs.extension.a.clean',
+    'lfs.customtransfer.a.path',
   ].flatMap((key) => [`x${key}`, `${key}x`]);
   const entries = keys.map((key) => ({ scope: 'local', key, value: 'x' }));
   assert.deepEqual(riskyConfigKeys(entries), []);
@@ -231,4 +242,14 @@ test('parseGitFile', () => {
   assert.equal(parseGitFile('gitdir: ../.git/worktrees/a'), '../.git/worktrees/a');
   assert.equal(parseGitFile('nonsense'), undefined);
   assert.equal(parseGitFile('not a gitdir: /x'), undefined);
+});
+
+const recurse = (value: string | undefined, scope = 'local') => ({ scope, key: 'submodule.recurse', value });
+
+test('recursesSubmodules: the last value outside the command line wins', () => {
+  assert.equal(recursesSubmodules([]), false);
+  for (const value of [undefined, 'true', 'yes', 'on', '1']) assert.equal(recursesSubmodules([recurse(value)]), true);
+  for (const value of ['', 'false', 'No', 'OFF', '0']) assert.equal(recursesSubmodules([recurse(value)]), false);
+  assert.equal(recursesSubmodules([recurse('true', 'global'), recurse('false')]), false);
+  assert.equal(recursesSubmodules([recurse('true'), recurse('false', 'command')]), true);
 });

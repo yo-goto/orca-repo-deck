@@ -1,6 +1,17 @@
+import type { ReviewThread } from '../protocol/protocol';
+
+import { diffControls, diffShape, type DiffControls, type DocView } from '../core/diff/controls';
 import { openableRepo, parseUnified, type DiffMode, type DiffPayload, type Row } from '../core/diff/diff';
 // Side-by-side/unified renderer, shared by the .gitdiff editor and the panel.
 import { t } from '../core/i18n/i18n';
+import { lineKey, placeThreads } from '../core/pr-threads';
+import { isHtml } from '../core/repo/render';
+
+import { IMAGE_CSS, imageDiff } from './image-diff';
+import { RENDERED_CSS, renderedDiff } from './rendered-diff';
+import { HTML_DIFF_CSS, renderedHtmlDiff } from './rendered-html';
+import { THREAD_CSS, threadList } from './threads';
+import { ZOOM_CSS } from './zoom';
 
 const FOLD_MIN = 14;
 const FOLD_KEEP = 3;
@@ -12,14 +23,14 @@ export const DIFF_CSS = `
   --diff-add-bg:rgba(63,185,80,.18); --diff-del-bg:rgba(248,81,73,.18); --diff-blank-bg:rgba(128,128,128,.10); --diff-fold-bg:rgba(128,128,128,.12); --diff-warn-bg:rgba(210,153,34,.2) }
 body { margin:0; font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   color:var(--orca-foreground); background:var(--orca-background); }
-header.dh { position:sticky; top:0; z-index:1; padding:8px 12px; display:flex; gap:12px; align-items:baseline;
+header.dh { position:sticky; top:0; z-index:1; padding:8px 12px; display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline;
   background:var(--orca-background); border-bottom:1px solid var(--diff-line); }
-header.dh b { font-weight:600 } header.dh span { opacity:.7 }
+header.dh b { font-weight:600; min-width:0; overflow-wrap:anywhere } header.dh span { opacity:.7 }
 .add-n { color:var(--diff-add) } .del-n { color:var(--diff-del) }
-header.dh .dr { margin-left:auto; display:flex; gap:8px; align-items:baseline }
-header.dh .dr button.open { font:inherit; font-size:11px; padding:1px 8px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; opacity:.7; cursor:pointer }
-header.dh .dr button.open:hover:enabled { opacity:1 }
-header.dh .dr button.open:disabled { opacity:.4; cursor:default }
+header.dh .dr { margin-left:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 8px; align-items:center; white-space:nowrap }
+header.dh .dr button.open, header.dh .dr button.explorer { display:inline-flex; align-items:center; height:20px; padding:0 5px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; opacity:.7; cursor:pointer }
+header.dh .dr button.open:hover:enabled, header.dh .dr button.explorer:hover:enabled { opacity:1 }
+header.dh .dr button.open:disabled, header.dh .dr button.explorer:disabled { opacity:.4; cursor:default }
 header.dh .dl { display:flex; border:1px solid var(--diff-line-strong); border-radius:4px; overflow:hidden }
 header.dh .dl button { font:inherit; font-size:11px; padding:1px 8px; border:0; color:inherit; background:none; opacity:.7; cursor:pointer }
 header.dh .dl button + button { border-left:1px solid var(--diff-line-strong) }
@@ -37,8 +48,15 @@ tr.del td.nw, tr.add td.o { background:var(--diff-blank-bg) }
 tr.fold td { text-align:center; padding:2px; cursor:pointer; opacity:.7; background:var(--diff-fold-bg) }
 tr.fold:hover td { opacity:1 }
 .msg { padding:16px; opacity:.7 }
+.pick { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:0 16px }
+.pick button { font:inherit; padding:2px 8px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; cursor:pointer; text-align:left }
 .msg.warn { opacity:1; padding:8px 16px; background:var(--diff-warn-bg) }
-`;
+header.dh .dl button:disabled { opacity:.4; cursor:default }
+${RENDERED_CSS}
+${HTML_DIFF_CSS}
+${IMAGE_CSS}
+${ZOOM_CSS}
+${THREAD_CSS}`;
 
 const cell = (cls: string, text: string): HTMLTableCellElement => {
   const td = document.createElement('td');
@@ -88,38 +106,174 @@ const rowEl = (r: Row): HTMLTableRowElement => {
 };
 
 export const markMode = (root: HTMLElement, mode: DiffMode): void => {
-  for (const b of root.querySelectorAll<HTMLButtonElement>('header.dh .dl button'))
+  for (const b of root.querySelectorAll<HTMLButtonElement>('header.dh .modes button'))
     b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
 };
 
-type DiffView = {
+export type ViewSwitch = {
+  readonly current: DocView;
+  readonly onView: (view: DocView) => void;
+};
+
+export type DiffView = {
+  /** The chosen view; without it the diff has no Text / Rendered buttons. */
+  readonly view?: ViewSwitch | undefined;
   readonly mode?: DiffMode;
   readonly onMode?: (mode: DiffMode) => void;
   /** Opens the file of the diff; resolves to the text to show when it could not be opened ('' when it was). */
   readonly onOpenFile?: (() => Promise<string>) | undefined;
+  /** Shows the file in the panel's Explorer; resolves to the text to show. */
+  readonly onShowInExplorer?: (() => Promise<string>) | undefined;
 };
 
-const openButton = (p: DiffPayload, onOpenFile: () => Promise<string>, notice: HTMLElement): HTMLButtonElement => {
+/** Line icons on a 24px grid: the header has no room for the labels in a narrow tab. */
+const BUTTON_ICONS = {
+  open: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4',
+  explorer: 'M12 2L2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
+} as const;
+
+const buttonIcon = (d: string): string =>
+  `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
+type FileButton = {
+  readonly cls: keyof typeof BUTTON_ICONS;
+  readonly label: string;
+  readonly run: () => Promise<string>;
+};
+
+/** A button about the file of the diff, disabled when that file is not there. */
+const fileButton = (p: DiffPayload, { cls, label, run }: FileButton, notice: HTMLElement): HTMLButtonElement => {
   const btn = document.createElement('button');
-  btn.className = 'open';
-  btn.textContent = t('diffOpenFile');
+  btn.className = cls;
+  btn.innerHTML = buttonIcon(BUTTON_ICONS[cls]);
+  btn.setAttribute('aria-label', label);
   const enabled = openableRepo(p) !== undefined;
   btn.disabled = !enabled;
-  if (!enabled) btn.title = t('diffOpenFileGone');
+  btn.title = enabled ? label : `${label}: ${t('diffOpenFileGone')}`;
   btn.addEventListener('click', () => {
     notice.textContent = '';
-    void onOpenFile().then((text) => {
+    void run().then((text) => {
       notice.textContent = text;
     });
   });
   return btn;
 };
 
+const VIEW_LABELS = { text: 'diffViewText', rendered: 'diffViewRendered' } as const satisfies Record<DocView, string>;
+
+type ViewButtons = {
+  readonly onView: (view: DocView) => void;
+  /** Why Rendered is disabled, where no warning above the lines says it. */
+  readonly reason: string | undefined;
+};
+
+const viewButtons = (controls: DiffControls, { onView, reason }: ViewButtons): HTMLElement => {
+  const current: DocView = controls.body === 'table' ? 'text' : 'rendered';
+  const buttons = document.createElement('div');
+  buttons.className = 'dl';
+  for (const view of ['text', 'rendered'] as const) {
+    const btn = document.createElement('button');
+    btn.textContent = t(VIEW_LABELS[view]);
+    btn.disabled = view === 'rendered' && controls.views === 'rendered-disabled';
+    if (btn.disabled && reason !== undefined) btn.title = reason;
+    btn.setAttribute('aria-pressed', String(view === current));
+    btn.addEventListener('click', () => onView(view));
+    buttons.append(btn);
+  }
+  return buttons;
+};
+
+type ModeShape = {
+  readonly label: 'diffSplit' | 'diffUnified';
+  readonly stacked: boolean;
+  /** Of the table of lines: which columns hold line numbers. */
+  readonly numbered: readonly boolean[];
+  readonly els: (r: Row) => HTMLTableRowElement[];
+};
+
+const MODES: Readonly<Record<DiffMode, ModeShape>> = {
+  split: { label: 'diffSplit', stacked: false, numbered: [true, false, true, false], els: (r) => [rowEl(r)] },
+  unified: { label: 'diffUnified', stacked: true, numbered: [true, true, false], els: unifiedEls },
+};
+
+export const isStacked = (mode: DiffMode): boolean => MODES[mode].stacked;
+
+/** The row under `r` that holds its threads, each in the half of its side. */
+const threadRows = (r: Row, mode: DiffMode, at: ThreadsAt): HTMLTableRowElement[] =>
+  (['old', 'new'] as const).flatMap((side) => {
+    const line = side === 'old' ? r.oldNo : r.newNo;
+    const threads = line === undefined ? undefined : at.get(lineKey(side, line));
+    if (!threads) return [];
+    const tr = document.createElement('tr');
+    tr.className = 'thread';
+    const cellOf = (span: number, ...children: Node[]) => {
+      const td = document.createElement('td');
+      td.colSpan = span;
+      td.append(...children);
+      return td;
+    };
+    const view = threadList(threads);
+    if (mode === 'unified') tr.append(cellOf(3, view));
+    else tr.append(...(side === 'old' ? [cellOf(2, view), cellOf(2)] : [cellOf(2), cellOf(2, view)]));
+    return [tr];
+  });
+
+type ThreadsAt = ReadonlyMap<string, readonly ReviewThread[]>;
+
+const lineTable = (rows: readonly Row[], mode: DiffMode, at: ThreadsAt): HTMLTableElement => {
+  const { els: lineEls, numbered: columns } = MODES[mode];
+  const els = (r: Row) => [...lineEls(r), ...threadRows(r, mode, at)];
+  // A line with a thread is never folded away.
+  const plain = (r: Row | undefined) => r?.kind === 'ctx' && threadRows(r, mode, at).length === 0;
+  const tbody = document.createElement('tbody');
+  const table = document.createElement('table');
+  const digits = rows.reduce((max, r) => Math.max(max, String(r.oldNo ?? '').length, String(r.newNo ?? '').length), 0);
+  const cols = document.createElement('colgroup');
+  for (const numbered of columns) {
+    const col = document.createElement('col');
+    if (numbered) col.style.width = `calc(${digits}ch + 14px)`;
+    cols.append(col);
+  }
+  table.append(cols, tbody);
+  let i = 0;
+  while (i < rows.length) {
+    const first = rows.at(i);
+    if (first && !plain(first)) {
+      tbody.append(...els(first));
+      i++;
+      continue;
+    }
+    let j = i;
+    while (plain(rows[j])) j++;
+    const run = rows.slice(i, j);
+    const atStart = i === 0;
+    const atEnd = j === rows.length;
+    if (run.length < FOLD_MIN) {
+      for (const r of run) tbody.append(...els(r));
+    } else {
+      const head = atStart ? 0 : FOLD_KEEP;
+      const tail = atEnd ? 0 : FOLD_KEEP;
+      for (const r of run.slice(0, head)) tbody.append(...els(r));
+      const hidden = run.slice(head, run.length - tail);
+      const fold = document.createElement('tr');
+      fold.className = 'fold';
+      const td = cell('', t('diffFold', { n: hidden.length }));
+      td.colSpan = columns.length;
+      fold.append(td);
+      fold.addEventListener('click', () => fold.replaceWith(...hidden.flatMap(els)));
+      tbody.append(fold);
+      for (const r of run.slice(run.length - tail)) tbody.append(...els(r));
+    }
+    i = j;
+  }
+  return table;
+};
+
 export const renderDiff = (
   root: HTMLElement,
   p: DiffPayload,
-  { mode = 'split', onMode, onOpenFile }: DiffView = {},
-): void => {
+  { mode = 'split', onMode, onOpenFile, onShowInExplorer, view }: DiffView = {},
+): DiffControls => {
   root.replaceChildren();
   const { rows, binary, added, deleted } = parseUnified(p.diff);
   const head = document.createElement('header');
@@ -138,80 +292,68 @@ export const renderDiff = (
   );
   const actions = document.createElement('div');
   actions.className = 'dr';
-  if (onOpenFile) {
+  if (onOpenFile || onShowInExplorer) {
     const notice = part('span', 'open-notice', '');
     notice.setAttribute('role', 'status');
-    actions.append(notice, openButton(p, onOpenFile, notice));
+    actions.append(notice);
+    if (onOpenFile) actions.append(fileButton(p, { cls: 'open', label: t('diffOpenFile'), run: onOpenFile }, notice));
+    if (onShowInExplorer)
+      actions.append(fileButton(p, { cls: 'explorer', label: t('diffShowInExplorer'), run: onShowInExplorer }, notice));
   }
   head.append(actions);
   root.append(head);
-  if (p.truncated === true) {
+  const truncated = p.truncated === true;
+  const controls = diffControls({ ...diffShape(p), view: view?.current ?? 'text', mode });
+  if (truncated) {
     const w = document.createElement('div');
     w.className = 'msg warn';
-    w.textContent = t('diffTruncated');
+    w.textContent =
+      view && controls.views === 'rendered-disabled'
+        ? `${t('diffTruncated')} ${t('diffRenderedTruncated')}`
+        : t('diffTruncated');
     root.append(w);
   }
-  if (binary || rows.length === 0) {
-    const m = document.createElement('div');
-    m.className = 'msg';
-    m.textContent = binary ? t('diffBinary') : t('diffNone');
-    root.append(m);
-    return;
+  if (view && controls.views !== 'none') {
+    const reason = truncated ? undefined : t('diffRenderedExcerpt');
+    actions.append(viewButtons(controls, { onView: view.onView, reason }));
   }
-  if (onMode) {
+  if (onMode && controls.layout !== 'fixed') {
     const dl = document.createElement('div');
-    dl.className = 'dl';
+    dl.className = 'dl modes';
     for (const m of ['split', 'unified'] as const) {
       const btn = document.createElement('button');
       btn.dataset.mode = m;
-      btn.textContent = t(m === 'split' ? 'diffSplit' : 'diffUnified');
+      btn.textContent = t(MODES[m].label);
       btn.addEventListener('click', () => onMode(m));
       dl.append(btn);
     }
     actions.append(dl);
     markMode(root, mode);
   }
-  const els = (r: Row): HTMLTableRowElement[] => (mode === 'split' ? [rowEl(r)] : unifiedEls(r));
-  const tbody = document.createElement('tbody');
-  const table = document.createElement('table');
-  const digits = rows.reduce((max, r) => Math.max(max, String(r.oldNo ?? '').length, String(r.newNo ?? '').length), 0);
-  const cols = document.createElement('colgroup');
-  for (const numbered of mode === 'split' ? [true, false, true, false] : [true, true, false]) {
-    const col = document.createElement('col');
-    if (numbered) col.style.width = `calc(${digits}ch + 14px)`;
-    cols.append(col);
+  const placed = placeThreads(p.threads ?? [], rows);
+  const at: ThreadsAt = new Map(placed.lines.map((l) => [lineKey(l.side, l.line), l.threads]));
+  // Threads belong to lines: the rendered views have none.
+  if ((controls.body === 'table' || controls.body === 'message') && placed.top.length > 0) {
+    const top = threadList(placed.top);
+    top.classList.add('thread-top');
+    root.append(top);
   }
-  table.append(cols, tbody);
-  let i = 0;
-  while (i < rows.length) {
-    const first = rows.at(i);
-    if (first && first.kind !== 'ctx') {
-      tbody.append(...els(first));
-      i++;
-      continue;
+  const bodyEl = (): HTMLElement => {
+    switch (controls.body) {
+      case 'message': {
+        const m = document.createElement('div');
+        m.className = 'msg';
+        m.textContent = binary ? t('diffBinary') : t('diffNone');
+        return m;
+      }
+      case 'table':
+        return lineTable(rows, mode, at);
+      case 'document':
+        return isHtml(p.file) ? renderedHtmlDiff(rows, p) : renderedDiff(rows, p.images);
+      case 'pictures':
+        return imageDiff(p, MODES[mode].stacked);
     }
-    let j = i;
-    while (rows[j]?.kind === 'ctx') j++;
-    const run = rows.slice(i, j);
-    const atStart = i === 0;
-    const atEnd = j === rows.length;
-    if (run.length < FOLD_MIN) {
-      for (const r of run) tbody.append(...els(r));
-    } else {
-      const head = atStart ? 0 : FOLD_KEEP;
-      const tail = atEnd ? 0 : FOLD_KEEP;
-      for (const r of run.slice(0, head)) tbody.append(...els(r));
-      const hidden = run.slice(head, run.length - tail);
-      const fold = document.createElement('tr');
-      fold.className = 'fold';
-      const td = cell('', t('diffFold', { n: hidden.length }));
-      td.colSpan = mode === 'split' ? 4 : 3;
-      fold.append(td);
-      fold.addEventListener('click', () => fold.replaceWith(...hidden.flatMap(els)));
-      tbody.append(fold);
-      for (const r of run.slice(run.length - tail)) tbody.append(...els(r));
-    }
-    i = j;
-  }
-  root.append(table);
+  };
+  root.append(bodyEl());
+  return controls;
 };

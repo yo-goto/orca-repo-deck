@@ -134,7 +134,7 @@ const parseCommit = (raw: unknown): PrCommit | undefined => {
   };
 };
 
-const allOf = <T>(list: readonly (T | undefined)[]): readonly T[] | undefined => {
+export const allOf = <T>(list: readonly (T | undefined)[]): readonly T[] | undefined => {
   const found = list.filter((v) => v !== undefined);
   return found.length === list.length ? found : undefined;
 };
@@ -274,25 +274,31 @@ export const prDescriptionMarkdown = (text: string, number: number): Result<stri
   }
 };
 
-/** Reads `gh api graphql --paginate --slurp` of the files of a pull request. */
-export const parsePrFilePages = (text: string): Result<readonly PrFile[], 'invalid-files'> => {
+/** The nodes of one connection of the pull request, over the pages of `gh api graphql --paginate --slurp`. */
+export const pageNodes = (text: string, connection: string): readonly unknown[] | undefined => {
   try {
     const pages: unknown = JSON.parse(text);
-    if (!Array.isArray(pages)) return err('invalid-files');
+    if (!Array.isArray(pages)) return;
     const lists = allOf(
       pages.map((page: unknown) => {
-        const nodes = ['data', 'repository', 'pullRequest', 'files', 'nodes'].reduce(
+        const nodes = ['data', 'repository', 'pullRequest', connection, 'nodes'].reduce(
           (value: unknown, key) => (isRecord(value) ? value[key] : undefined),
           page,
         );
         return Array.isArray(nodes) ? (nodes as readonly unknown[]) : undefined;
       }),
     );
-    const files = lists === undefined ? undefined : allOf(lists.flat().map(parseFile));
-    return files === undefined ? err('invalid-files') : ok(files);
+    return lists?.flat();
   } catch {
-    return err('invalid-files');
+    return;
   }
+};
+
+/** Reads `gh api graphql --paginate --slurp` of the files of a pull request. */
+export const parsePrFilePages = (text: string): Result<readonly PrFile[], 'invalid-files'> => {
+  const nodes = pageNodes(text, 'files');
+  const files = nodes === undefined ? undefined : allOf(nodes.map(parseFile));
+  return files === undefined ? err('invalid-files') : ok(files);
 };
 
 export type PrAddress = {

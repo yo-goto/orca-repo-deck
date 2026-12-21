@@ -1,0 +1,66 @@
+# Changelog
+
+## [0.11.1] - 2026-12-21
+
+### Fixed
+
+- Fit the Repo Deck Diff editor into Orca's catalog limit, so the plugin can be listed. It now
+  appears as two editors with the same name, each for a different set of files.
+
+## [0.11.0] - 2026-12-21
+
+### Added
+
+- Preserve panel state per workspace and show nested repositories under their parents.
+- Search repositories by path or branch and filter branches by name.
+- Open diffs from Explorer and Bookmarks, reveal paths in Finder, and preview HTML files.
+- Render Markdown, HTML, and image diffs with expanded previews.
+- Browse pull request review threads in the panel and diffs.
+- Compare pull requests with local changes, including uncommitted files.
+- Bookmark repositories and browse bookmarks across repositories.
+- Resize graph columns and navigate commit references from their menus.
+
+### Changed
+
+- **BREAKING**: The Pull request tab is now opt-in.
+- Move secondary row actions into context menus and keep file search above lists.
+
+### Fixed
+
+- Check SSH signing, git-lfs, and submodule configurations before repository operations.
+- Improve worktree removal, narrow diff layouts, line numbers, and bookmark actions.
+- Limit rendered diff previews to five files and remove stale previews.
+
+### Performance
+
+- Restore previously visited workspaces without waiting for another scan.
+
+## [0.10.0] - 2026-12-17
+
+### Added
+
+- **editor**: Add an Open file button to the diff tab
+- **graph**: Remove a linked worktree from the repository actions
+- **branches**: Show how long ago each branch's last commit was
+- **branches**: Show a branch in Graph from its row
+- **graph**: Switch to a branch from its ref label
+- **tree**: Show every folder of a file tree on its own line
+- **changes**: Bookmark from Changes and filter by bookmarks
+- **core**: Parse gh pr view output into a pull request
+- **worker**: Read the pull request of a branch with gh
+- **pr**: Add pull request tab and file diffs
+- **pr**: Show the title, description and checks of a pull request
+- **pr**: Show file status, line counts and commits of a pull request
+- **pr**: Sync the viewed state of pull request files with GitHub
+- **graph**: Put the load more button at the end of the graph
+
+### Fixed
+
+- Keep the continuation lines of a git error message
+- **explorer**: Hide the origin of a git add -N rename
+- **panel**: Preserve keyboard focus across redraws
+
+### Performance
+
+- **worker**: Skip the full rescan after repo.fetch
+- **pr**: Build the diff of a pull request file from the local commits

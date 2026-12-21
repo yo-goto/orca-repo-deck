@@ -17,6 +17,7 @@ import { assertRel, discardArgs, stageArgs } from '../args';
 import { fetchSlot, git } from '../git';
 import { fsIO } from '../operations';
 import { assertInside } from '../paths';
+import { recursionRefusal, submoduleRefusal } from '../submodules';
 import { system } from '../system';
 
 import type { HandlerContext } from './context';
@@ -54,15 +55,15 @@ export const registerWriting = ({ registry }: HandlerContext): void => {
       return { ok: false, error: gitErrorLine(errorMessage(e)) };
     }
     const { branch, others } = plan.value;
-    return {
-      ok: true,
-      branch: deleteBranch && branch !== undefined ? await deleteMergedBranch(branch, others) : undefined,
-    };
+    if (!deleteBranch || branch === undefined) return { ok: true };
+    return { ok: true, branch: await deleteMergedBranch(branch, others) };
   });
 
   registry.handle('repo.fetch', async ({ path }): Promise<WriteOutcome> => {
     const repo = await assertRepo(path);
     try {
+      const refusal = await submoduleRefusal(repo);
+      if (refusal !== undefined) return { ok: false, error: refusal };
       await git(repo, ['fetch', '--quiet', '--no-tags'], { timeout: 120_000, slot: fetchSlot, mode: 'write' });
     } catch (e) {
       return { ok: false, error: gitErrorLine(errorMessage(e)) };
@@ -94,6 +95,8 @@ export const registerWriting = ({ registry }: HandlerContext): void => {
     const args = discardArgs(changeGroup, files);
     if (changeGroup === 'untracked') await Promise.all(files.map((f) => assertInside(repo, dirname(f))));
     try {
+      const refusal = changeGroup === 'unstaged' ? await recursionRefusal(repo) : undefined;
+      if (refusal !== undefined) return { ok: false, error: refusal };
       await git(repo, args, { mode: 'write' });
     } catch (e) {
       return { ok: false, error: gitErrorLine(errorMessage(e)) };
@@ -174,6 +177,8 @@ export const registerWriting = ({ registry }: HandlerContext): void => {
     if (!isRefName(branch)) return { ok: false, message: t('switchFailed') };
     const args = switchArgs(branch, remote);
     try {
+      const refusal = await recursionRefusal(repo);
+      if (refusal !== undefined) return { ok: false, message: refusal };
       await git(repo, args, { mode: 'write' });
       return {
         ok: true,

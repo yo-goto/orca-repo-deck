@@ -5,7 +5,15 @@ import { test } from 'vitest';
 
 import type { ChangedFile, ChangeGroup } from '../../src/protocol/protocol';
 
-import { isStaleTmp, MAX_PREVIEWS, parseDiffTabs, previewName, previewsToPrune } from '../../src/core/diff/preview';
+import {
+  isPreviewName,
+  isStaleTmp,
+  MAX_PREVIEWS,
+  parseDiffTabs,
+  prDescriptionName,
+  previewName,
+  previewsToPrune,
+} from '../../src/core/diff/preview';
 import { graphScope, isRefName, switchArgs, switchedName } from '../../src/core/git/args';
 import { parseCommitShow, parseNameStatus } from '../../src/core/git/parse';
 import { agentTargetsOf, type ListedAgent } from '../../src/core/repo/agents';
@@ -139,6 +147,17 @@ test('invariant: diff-tabs-parse-per-file-unless-single: parseDiffTabs: anything
   assert.equal(parseDiffTabs('per-file'), 'per-file');
   assert.equal(parseDiffTabs(undefined), 'per-file');
   assert.equal(parseDiffTabs('tabs'), 'per-file');
+});
+
+test('invariant: preview-names-are-prunable: isPreviewName: every name the plugin writes, and only its md names', () => {
+  fc.assert(
+    fc.property(fc.string(), fc.constantFrom('per-file', 'single'), fc.nat(), (file, tabs, number) => {
+      assert.equal(isPreviewName(previewName(file, parseDiffTabs(tabs))), true);
+      assert.equal(isPreviewName(prDescriptionName(number)), true);
+      assert.equal(isPreviewName(`${file}${prDescriptionName(number)}`), file === '');
+      assert.equal(isPreviewName(`${prDescriptionName(number)}${file}`), file === '' || file.endsWith('.gitdiff'));
+    }),
+  );
 });
 
 test('invariant: stale-tmp-only-old-preview: isStaleTmp: only an old temporary file of a preview', () => {

@@ -104,12 +104,15 @@ export const prNameStatusArgs = ({ base, head }: PrRange): readonly GitArg[] => 
   head,
 ];
 
-type PrFilePatch = PrRange & { readonly paths: readonly RelPath[] };
+type PrFilePatch = PrRange & { readonly paths: readonly RelPath[]; readonly wholeFile?: boolean };
 
-/** git arguments for one file of a pull request, in the shape of GitHub's diff whatever the user's config says. */
-export const prPatchArgs = ({ base, head, paths }: PrFilePatch): readonly GitArg[] => [
+/**
+ * git arguments for one file of a pull request, in the shape of GitHub's diff whatever the user's config says.
+ * `wholeFile` keeps every line as context instead of GitHub's three.
+ */
+export const prPatchArgs = ({ base, head, paths, wholeFile = false }: PrFilePatch): readonly GitArg[] => [
   ...prDiffBase,
-  '--unified=3',
+  wholeFile ? '-U1000000' : '--unified=3',
   '--inter-hunk-context=0',
   '--src-prefix=a/',
   '--dst-prefix=b/',
@@ -155,3 +158,32 @@ export const graphScope = ({ branch, remotes }: GraphScope): readonly GitArg[] =
   // `--end-of-options`: a branch name never becomes an option.
   return branch !== undefined ? ['--end-of-options', branch] : ['--branches', '--tags', ...remoteRefs, 'HEAD'];
 };
+
+/** Where one version of a diffed file is read from. */
+// oxfmt-ignore
+export type FileVersion =
+  | { readonly type: 'worktree' }
+  | { readonly type: 'index' }
+  | { readonly type: 'tree'; readonly rev: 'HEAD' | Hash | `${Hash}^` }
+  | { readonly type: 'none' };
+
+export type FileVersions = { readonly before: FileVersion; readonly after: FileVersion };
+
+/** The two versions `diffArgs` compares. */
+export const diffVersions = (changeGroup: ChangeGroup): FileVersions => {
+  switch (changeGroup) {
+    case 'staged':
+      return { before: { type: 'tree', rev: 'HEAD' }, after: { type: 'index' } };
+    case 'untracked':
+    case 'conflict':
+      return { before: { type: 'none' }, after: { type: 'worktree' } };
+    case 'unstaged':
+      return { before: { type: 'index' }, after: { type: 'worktree' } };
+  }
+};
+
+/** The two versions `commitDiffArgs` compares. */
+export const commitVersions = (hash: Hash): FileVersions => ({
+  before: { type: 'tree', rev: `${hash}^` },
+  after: { type: 'tree', rev: hash },
+});

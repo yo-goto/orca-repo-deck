@@ -7,7 +7,7 @@ import { allFiles, buildTree, type TreeNode } from '../../core/repo/filetree';
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
 import { h } from '../dom';
 import { addEntryBtn, entryMenu } from '../entry-menu';
-import { bookmarkBtn, explorerRow } from '../explorer-row';
+import { bookmarkBtn, explorerRow, repoFolderBtn } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
 import { type DirLook, remoteView, treeNodes, treeCapped } from '../file-list';
 import { listTools, noMatch, searchScope } from '../list-tools';
@@ -28,7 +28,7 @@ const foundTree =
       open: true,
       title: letteredDirTitle(name, statusLetters.get(path.slice(0, -1))),
       count: allFiles(n).length,
-      menu: entryMenu(repo, path),
+      menu: (folds) => entryMenu(repo, path, { folds }),
     });
     const row = (f: ExplorerFile): Node[] => {
       const lines = below(f);
@@ -39,7 +39,12 @@ const foundTree =
 
 const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
   if (searchingContents('explorer'))
-    return h('div', { class: 'stack' }, listTools('explorer'), contentView('explorer', repo, foundTree(repo)));
+    return h(
+      'div',
+      { class: 'stack' },
+      listTools('explorer', repoFolderBtn(repo, true)),
+      contentView('explorer', repo, foundTree(repo)),
+    );
   const files = explorerFiles(tree.paths, changedFiles());
   const statusLetters = folderStatusLetters(files);
   const query = pathQuery('explorer');
@@ -54,13 +59,13 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
         ...pathStageBtns(repo, path, { cls: 'sum-btn', query }),
         bookmarkBtn(repo, path, 'sum-btn'),
       ],
-      menu: entryMenu(repo, path),
+      menu: (folds) => entryMenu(repo, path, { stageQuery: query, bookmark: true, folds }),
     };
   };
   return h(
     'div',
     { class: 'stack' },
-    listTools('explorer'),
+    listTools('explorer', repoFolderBtn(repo, true)),
     contentHint('explorer'),
     shown.length || dirs.length || !query.trim()
       ? h(

@@ -8,9 +8,13 @@ export type MountedPanel = FakeHost & {
   document: Document;
   requests: (name: string) => unknown[];
   click: (el: Element | null) => Promise<void>;
+  /** Right-clicks `el` and presses the menu item labeled `label`. */
+  fromMenu: (el: Element | null, label: string) => Promise<void>;
   type: (el: Element | null, text: string) => Promise<void>;
   choose: (el: Element | null, value: string) => Promise<void>;
   pick: (repo: string) => Promise<void>;
+  /** Reports the panel as hidden or shown, as an IntersectionObserver does in Orca. */
+  setShown: (shown: boolean) => Promise<void>;
   close: () => Promise<void>;
 };
 
@@ -50,6 +54,14 @@ export const mountPanel = async (
   const win = new Win({ url: 'https://panel.test/' });
   install(win);
   (globalThis as Record<string, unknown>).orca = host.orca;
+  // happy-dom lays nothing out, so its observer never reports.
+  const observers: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
+  (globalThis as Record<string, unknown>).IntersectionObserver = class {
+    constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+      observers.push(report);
+    }
+    observe(): void {}
+  };
   await import('../../src/panel/main');
   await settle();
   const document = win.document as unknown as Document;
@@ -63,6 +75,11 @@ export const mountPanel = async (
     document,
     requests: (n) => host.calls.filter((c) => c.name === n).map((c) => c.input),
     click,
+    fromMenu: async (el, label) => {
+      if (!el) throw new Error('fromMenu: element not found');
+      el.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }) as unknown as Event);
+      await click([...document.querySelectorAll('.menu-item')].find((b) => b.textContent === label) ?? null);
+    },
     type: async (el, text) => {
       if (!el) throw new Error('type: element not found');
       const input = el as HTMLTextAreaElement;
@@ -82,6 +99,10 @@ export const mountPanel = async (
         [...document.querySelectorAll('.row.repo')].find((r) => r.querySelector('.fname')?.textContent === repo) ??
           null,
       ),
+    setShown: async (shown) => {
+      for (const report of observers) report([{ isIntersecting: shown }]);
+      await settle();
+    },
     close: async () => {
       await win.happyDOM.close();
     },

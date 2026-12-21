@@ -11,12 +11,13 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 ## Principles
 
 - The words for the parts of the panel are in `GLOSSARY.md`
-- The panel is a fixed header over panes. All bookmarks is the one view that replaces the panes: it covers every repo, which no pane of the selected repo could. Each pane scrolls on its own, so that a long repo list never pushes the selected repo out of sight. Which panes there are and how tall they are is decided in `src/core/panel/panes.ts`
-- A pane header stays visible and collapses its pane. The Repositories and Details headers show their buttons only while the pane is open. The panel header's buttons have the same size, spacing and borderless look as the pane header's. Do not scroll the panel as a whole, and give every new scroll container a `data-scroll` key so that a render keeps its position
+- The panel is a fixed header over panes. The Bookmarks pane covers every repo, so it sits apart from the Repo pane of the selected one, and its header tells about changes while it is collapsed. Each pane scrolls on its own, so that a long repo list never pushes the selected repo out of sight. Which panes there are and how tall they are is decided in `src/core/panel/panes.ts`
+- A pane header stays visible and collapses its pane. The Repositories and Details headers show their buttons only while the pane is open. The panel header's buttons have the same size, spacing and borderless look as the pane header's. Do not scroll the panel as a whole, and give every new scroll container a `data-scroll` key so that a render keeps its position, both down and sideways
 - The Repo pane is labeled `Details:` followed by the selected repo's path relative to the root. Color the path with `--c-info`, keep it visible when collapsed, and preserve its end when space is short. Its tooltip shows the absolute path
 - The Commit pane is labeled `Commit:` followed by the first ten characters of the hash, in monospace and `--c-purple`. The tooltip shows the full hash, and the header stays the same when collapsed
 - Pack information densely. Choose text sizes from `--text-*` and corner radii from `--radius*` in `src/panel/style.ts` (stylelint rejects other `font-size` and `border-radius` values). Use `--radius-pill` for chips and badges. When none fits, add a token instead of writing the value inline
 - Choose colors by the meaning of the state: success `--c-ok`, warning `--c-warn`, info `--c-info`, danger `--c-danger`, conflict `--c-conflict`. Override the light values in `:root[data-theme='light']`
+- The star of a bookmarked repo is `--c-repo-mark`, apart from the `--c-warn` star of a bookmarked path: the two bookmarks do different things
 - Name the meaning of a state in `src/core/` with `SemanticStatus` (`src/core/status.ts`). Only the panel turns it into a class name, with `statusClass`
 - Build surfaces and lines from Orca's `--orca-background` and `--orca-foreground` with `color-mix` (`--surface`, `--line`, `--hover`, `--sel`, `--dim`). They follow the theme automatically. Orca's `--orca-card`, `--orca-border` and `--orca-muted-foreground` are not used, so that there is one way to build them
 - Make the background of a notice from its state color (`--bg-*`)
@@ -32,7 +33,18 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 - Build icon-only buttons with `iconBtn` (`rowBtn` inside a row). The same description goes into `title` and `aria-label`
 - Build a clickable row by passing `onclick` to `h`. It gets `role="button"`, `tabIndex`, and Enter and Space handling
 - During tab reordering, highlight the hovered tab and show a vertical Tab drop marker at the insertion edge. Keep the tabs still until drop so the target does not move under the pointer
-- Write tooltips with the `title` attribute. Orca's panels do not show the native `title`, so `src/panel/tooltip.ts` picks it up and displays it
+- Write tooltips with the `title` attribute. Orca's panels do not show the native `title`, so `src/dom/tooltip.ts` picks it up and displays it
+
+## Row buttons and context menus
+
+For the file and folder rows of the Explorer, Bookmarks and Changes tabs.
+
+- A new action on a file goes into the context menu. A button on the row is the exception
+- A row button is for an action pressed often (stage, unstage, diff, discard) or for showing a state (the star of a bookmarked path)
+- A file or folder row has at most four buttons (`tests/panel/row-button-limit.test.ts`). Move one into the menu before adding another
+- Every action of a row button is also in the menu of that row
+- The menu is separated into open, git, other, create and destroy, in that order (`src/core/panel/rowmenu.ts`). What cannot be undone comes last
+- An item that does not apply to the row is left out, not dimmed
 
 ## Do / Don't
 
@@ -50,6 +62,6 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 
 ## How to check
 
-- For the look, capture dark and light with `nu scripts/preview.nu <worktree name> --shots <dir>` and look at them
+- For the look, capture dark and light with `nu tools/dev/preview.nu --shots <dir>` and look at them
 - For a change that must not alter the look, confirm that `--styles` is identical before and after
 - For a change that uses Orca's theme variables, check the real Orca as well as the preview (the values in `tools/preview/theme.ts` match Orca's default theme only for the variables the panel uses)

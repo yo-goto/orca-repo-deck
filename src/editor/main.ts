@@ -3,11 +3,15 @@ import type { OpenOutcome } from '../protocol/protocol';
 import { parsePayload, type DiffPayload } from '../core/diff/diff';
 import { t } from '../core/i18n/i18n';
 import { openOutcomeNotice } from '../core/panel/present';
+import { readThreads } from '../core/pr-threads';
 
 // Read-only editor for the `.gitdiff` files the worker generates: side-by-side diff.
 // The file holds JSON { title, file, diff } with `diff` in unified format (full context).
 import { DIFF_CSS } from '../dom/diff';
 import { renderWithPierre } from '../dom/pierre';
+import { tip, TIP_CSS } from '../dom/tooltip';
+
+import { showInExplorer } from './show-in-explorer';
 
 declare const orca: {
   plugin: { request: <T>(name: string, input?: unknown) => Promise<T> };
@@ -35,14 +39,21 @@ const openFile = (p: DiffPayload) => async (): Promise<string> => {
 
 const show = (text: string): void => {
   const p = parse(text);
-  renderWithPierre(root, p, openFile(p));
+  renderWithPierre(
+    root,
+    { ...p, threads: readThreads(p.threads) },
+    {
+      onOpenFile: openFile(p),
+      onShowInExplorer: showInExplorer((input) => orca.plugin.request('explorer.show', input), p),
+    },
+  );
 };
 
 const style = document.createElement('style');
-style.textContent = DIFF_CSS;
+style.textContent = DIFF_CSS + TIP_CSS;
 document.head.append(style);
 const root = document.createElement('div');
-document.body.append(root);
+document.body.append(root, tip);
 
 if (!orca.document) throw new Error('document API unavailable');
 const doc = await orca.document.session<string>({ merge: (_base, outside) => outside });

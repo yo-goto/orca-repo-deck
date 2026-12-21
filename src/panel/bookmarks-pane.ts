@@ -1,25 +1,34 @@
 import { type RepoStatus } from '../protocol/protocol';
 
-import { bookmarkedRepos } from '../core/repo/bookmarks';
+import { type PaneSize } from '../core/panel/panes';
+import {
+  bookmarkedChangeCount,
+  bookmarkedRepos,
+  isRepoFolderBookmarked,
+  listedBookmarks,
+  REPO_FOLDER_BOOKMARK,
+} from '../core/repo/bookmarks';
 
 import { enterHint, hitRows, type HitRows } from './content-search';
 import { h, iconBtn, muted, rowBtn } from './dom';
+import { bookmarkBtn } from './explorer-row';
 import { remoteView, treeCapped } from './file-list';
 import { searchTools } from './list-tools';
-import { openFromAllBookmarks, searchAllBookmarks } from './loaders';
+import { openFromBookmarksPane, searchBookmarksPane } from './loaders';
+import { viewPane } from './pane';
 import { setPref } from './persist';
 import { folderDisclosure } from './section';
-import { t, S, dispatch, dispatchQuietly, activeRepos, type FileTree } from './state';
+import { t, S, dispatch, dispatchQuietly, activeRepos, repoChanges, type FileTree } from './state';
 import { bookmarkRows } from './tabs/bookmarks';
 
 const tools = (): HTMLElement => {
-  const on = S.allBookmarksSearchMode === 'content';
+  const on = S.bookmarksPaneSearchMode === 'content';
   return searchTools(
     {
-      id: 'q-all-bookmarks',
-      query: S.allBookmarksQuery,
+      id: 'q-bookmarks-pane',
+      query: S.bookmarksPaneQuery,
       onQuery: (text, composing) => {
-        const change = { type: 'allBookmarksQuery', text } as const;
+        const change = { type: 'bookmarksPaneQuery', text } as const;
         if (composing) dispatchQuietly(change);
         else dispatch(change);
       },
@@ -29,8 +38,8 @@ const tools = (): HTMLElement => {
       },
       contents: {
         on,
-        toggle: () => dispatch({ type: 'allBookmarksSearchMode', mode: on ? 'path' : 'content' }),
-        search: () => void searchAllBookmarks(),
+        toggle: () => dispatch({ type: 'bookmarksPaneSearchMode', mode: on ? 'path' : 'content' }),
+        search: () => void searchBookmarksPane(),
       },
     },
     iconBtn({
@@ -47,13 +56,13 @@ const tools = (): HTMLElement => {
 const openChanges = (repo: RepoStatus): void => {
   setPref('tab', 'changes');
   dispatch({ type: 'query', tab: 'changes', text: '' });
-  openFromAllBookmarks(repo.path);
+  openFromBookmarksPane(repo.path);
 };
 
 const searching = (): boolean => Object.keys(S.repoGreps).length > 0;
 
 /** The path search of the box: none while it searches the contents. */
-const pathQuery = (): string => (S.allBookmarksSearchMode === 'content' ? '' : S.allBookmarksQuery);
+const pathQuery = (): string => (S.bookmarksPaneSearchMode === 'content' ? '' : S.bookmarksPaneQuery);
 
 type RepoRows = { readonly repo: RepoStatus; readonly tree: FileTree; readonly hits: HitRows | undefined };
 
@@ -90,44 +99,46 @@ const repoBookmarks = (repo: RepoStatus): HTMLElement[] => {
   const filtered = searching() || pathQuery().trim() !== '';
   return [
     folderDisclosure({
-      key: `all:${repo.path}${filtered ? '?' : ''}`,
+      key: `bmpane:${repo.path}${filtered ? '?' : ''}`,
       title: repo.name,
       content: h('div', { class: 'tree' }, body),
-      count: S.bookmarks[repo.path]?.length,
-      extra: [rowBtn({ icon: 'diff', title: t('tipRepoChanges'), onclick: () => openChanges(repo) }, 'sum-btn')],
+      count: listedBookmarks(S.bookmarks[repo.path] ?? []).length,
+      extra: [
+        isRepoFolderBookmarked(S.bookmarks[repo.path]) && bookmarkBtn(repo, REPO_FOLDER_BOOKMARK, 'sum-btn'),
+        rowBtn({ icon: 'diff', title: t('tipRepoChanges'), onclick: () => openChanges(repo) }, 'sum-btn'),
+      ],
     }),
   ];
 };
 
 const emptyText = (): HTMLElement => {
-  const query = S.allBookmarksQuery.trim();
+  const query = S.bookmarksPaneQuery.trim();
   if (searching()) return muted(t('grepNoMatch', { q: Object.values(S.repoGreps)[0]?.query ?? query }));
   return muted(pathQuery().trim() ? t('noMatch', { q: query }) : t('noChangedBookmarks'));
 };
 
-export const viewAllBookmarks = (): HTMLElement => {
+export const viewBookmarksPane = (size: PaneSize): HTMLElement => {
   const repos = bookmarkedRepos(activeRepos(), S.hidden, S.bookmarks);
-  const count = repos.reduce((n, r) => n + (S.bookmarks[r.path]?.length ?? 0), 0);
-  const rows = repos.flatMap(repoBookmarks);
+  const count = repos.reduce((n, r) => n + listedBookmarks(S.bookmarks[r.path] ?? []).length, 0);
+  const changed = repos.reduce((n, r) => n + bookmarkedChangeCount(S.bookmarks[r.path] ?? [], repoChanges(r.path)), 0);
   const body = (): HTMLElement => {
     if (repos.length === 0) return muted(t('noBookmarks'));
+    const rows = repos.flatMap(repoBookmarks);
     return rows.length ? h('div', { class: 'list' }, ...rows) : emptyText();
   };
-  return h(
-    'div',
-    { class: 'all-bookmarks' },
-    h(
-      'div',
-      { class: 'all-bookmarks-lead' },
-      h(
-        'div',
-        { class: 'hstack' },
-        h('span', { class: 'pane-title' }, t('tabBookmarks')),
-        h('span', { class: 'cnt' }, String(count)),
-      ),
-      repos.length > 0 && tools(),
-      S.allBookmarksSearchMode === 'content' && enterHint(S.allBookmarksQuery, Object.values(S.repoGreps)[0]?.query),
-    ),
-    h('div', { class: 'all-bookmarks-body', 'data-scroll': 'all-bookmarks' }, body()),
-  );
+  return viewPane({
+    id: 'bookmarks',
+    size,
+    title: t('tabBookmarks'),
+    count,
+    aside: changed > 0 && h('span', { class: 'pane-changed' }, t('bookmarksChangedCount', { n: changed })),
+    lead: () =>
+      [
+        repos.length > 0 && tools(),
+        S.bookmarksPaneSearchMode === 'content' &&
+          enterHint(S.bookmarksPaneQuery, Object.values(S.repoGreps)[0]?.query),
+      ].filter((el) => el !== false),
+    body,
+    scrollKey: 'bookmarks',
+  });
 };

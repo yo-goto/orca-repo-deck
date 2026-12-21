@@ -1,5 +1,5 @@
 node_modules/
 .orca/
 tools/preview/out/
-# Mutation testing (scripts/mutate.nu)
+# Mutation testing (tools/dev/mutate.nu)
 .mutator/

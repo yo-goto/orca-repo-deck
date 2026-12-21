@@ -6,7 +6,7 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 
 let panel: MountedPanel;
 beforeAll(async () => {
-  panel = await mountPanel(Window, 'tab-order');
+  panel = await mountPanel(Window, 'tab-order', {}, { pullRequests: 'on' });
 });
 afterAll(() => panel.close());
 const tab = (id: string): HTMLButtonElement => {
@@ -134,4 +134,19 @@ test('tabs: dropping at the marker uses its insertion edge and removes drag feed
   assert.deepEqual(order(), ['graph', 'explorer', 'branches', 'bookmarks', 'changes', 'pr']);
   assert.equal(panel.document.querySelector('[data-drop-side]'), null);
   assert.equal(panel.document.querySelector('[data-dragging]'), null);
+});
+
+test('tabs: each tooltip is just the tab name', () => {
+  const titles = [...panel.document.querySelectorAll<HTMLButtonElement>('.tab')].map((el) => [
+    el.dataset.tab,
+    el.title,
+  ]);
+  assert.deepEqual(Object.fromEntries(titles), {
+    explorer: 'Explorer',
+    bookmarks: 'Bookmarks',
+    changes: 'Changes',
+    branches: 'Branches',
+    graph: 'Graph',
+    pr: 'Pull request',
+  });
 });

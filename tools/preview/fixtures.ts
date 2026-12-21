@@ -6,6 +6,7 @@ import type {
   GraphCommit,
   ReadableRepo,
   RepoStatus,
+  ReviewThread,
   SkippedRepo,
 } from '../../src/protocol/protocol';
 type Input<K extends keyof Requests> = Requests[K] extends { input: infer I } ? I : void;
@@ -159,7 +160,7 @@ export const commit = (
   refs: GraphCommit['refs'] = [],
 ): GraphCommit => ({ hash, parents, refs, author: 'Dev', at: NOW - hoursAgo * HOUR, subject });
 
-const GRAPH: GraphCommit[] = [
+export const GRAPH: GraphCommit[] = [
   commit('c9', ['c8'], 5, 'feat: refresh tokens before they expire', [
     { name: 'feat/auth-refresh', kind: 'head', current: true },
   ]),
@@ -175,6 +176,21 @@ const GRAPH: GraphCommit[] = [
   commit('c2', ['c1'], 90, 'chore: update dependencies'),
   commit('c1', [], 120, 'feat: initial commit'),
 ];
+
+const LONG_REF_GRAPH: GraphCommit[] = GRAPH.map((c) =>
+  c.hash === 'c9'
+    ? {
+        ...c,
+        subject: 'feat: refresh tokens before they expire, and retry once when the server rejects them',
+        refs: [
+          { name: 'feature/JIRA-1234-refresh-tokens-before-they-expire', kind: 'head', current: true },
+          { name: 'origin/feature/JIRA-1234-refresh-tokens-before-they-expire', kind: 'remote' },
+          { name: 'origin/main', kind: 'remote' },
+          { name: 'v2.0.0-rc.1', kind: 'tag' },
+        ],
+      }
+    : c,
+);
 
 export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = {}): Handlers => ({
   'repos.list': () => ({
@@ -196,6 +212,7 @@ export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = 
     const files = path.endsWith('/api') ? FILES : path.endsWith('/infra') ? CONFLICT_FILES : [];
     return { files, total: files.length };
   },
+  'explorer.take': () => ({}),
   'repo.tree': () => ({ paths: TREE, dirs: ['assets/', 'src/legacy/old/'], total: TREE.length }),
   'repo.grep': () => GREP,
   'repo.branches': () => ({ branches: BRANCHES }),
@@ -204,6 +221,17 @@ export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = 
   'file.log': () => ({ commits: [], truncated: false }),
   'agents.targets': () => ({ agents: [], chats: 0 }),
 });
+
+// One tip per topic branch, listed before any of their parents: each takes a lane of its own.
+export const WIDE_GRAPH: GraphCommit[] = [
+  ...Array.from({ length: 12 }, (_, i) =>
+    commit(`w${i}`, [`p${i}`], i + 1, `feat: topic ${i + 1} of a change with a long subject to scroll to`, [
+      { name: `topic/${i + 1}`, kind: 'head' },
+    ]),
+  ),
+  ...Array.from({ length: 12 }, (_, i) => commit(`p${i}`, ['base'], i + 20, `test: cover topic ${i + 1}`)),
+  commit('base', [], 100, 'chore: the common base'),
+];
 
 const pending = (): Promise<never> => new Promise(() => {});
 
@@ -246,9 +274,42 @@ const bookmarkPaths = (bookmarkPathDisplay: string): Scenario => ({
   handlers: { ...base(REPOS), 'repo.tree': () => ({ paths: DEEP_PATHS, dirs: [], total: DEEP_PATHS.length }) },
 });
 
+const BOOKMARKED_CHANGES = { [`${ROOT}/api`]: ['src/auth/session.ts', 'src/routes/'] };
+
+const THREAD = { resolved: false, outdated: false, omitted: 0 };
+const REVIEW_THREADS: readonly ReviewThread[] = [
+  {
+    ...THREAD,
+    id: 'PRRT_1',
+    path: 'src/auth/refresh.ts',
+    place: { type: 'lines', side: 'new', line: 42 },
+    url: 'https://github.com/acme/api/pull/42#discussion_r1',
+    comments: [
+      { author: 'alice', body: 'What happens when the token is null?', time: Date.parse('2026-12-15T08:00:00Z') },
+    ],
+  },
+  {
+    ...THREAD,
+    id: 'PRRT_2',
+    path: 'src/auth/clock.ts',
+    place: { type: 'lines', side: 'new', line: 8 },
+    resolved: true,
+    comments: [{ author: 'carol', body: 'Rename this to now().' }],
+  },
+  {
+    ...THREAD,
+    id: 'PRRT_3',
+    path: 'tests/auth/refresh.test.ts',
+    place: { type: 'none' },
+    outdated: true,
+    comments: [{ author: 'bob', body: 'The type here could be narrower.' }],
+  },
+];
+
 const PULL_REQUEST = {
   ok: true,
   unpushed: 2,
+  threads: { ok: true, threads: REVIEW_THREADS },
   pr: {
     id: 'PR_preview',
     number: 42,
@@ -315,6 +376,20 @@ export const SCENARIOS = {
     handlers: base(REPOS, { skipped: SKIPPED }),
     click: '.notice.warn button[aria-label="Dismiss"]',
   },
+  nestedRepos: {
+    title: 'Repos inside other repos',
+    storage: selected('api', 'changes', {
+      view: { selected: `${ROOT}/api`, scroll: 0, closed: ['pane:repo'] },
+    }),
+    settings: {},
+    handlers: base([
+      ...REPOS,
+      repo('api/lib', { unstaged: 1 }),
+      repo('api/lib/core'),
+      repo('api/.worktrees/topic', { branch: 'topic', linkedWorktree: true }),
+      repo('api/plugins/auth'),
+    ]),
+  },
   conflict: {
     title: 'Repo with conflicts, flat lists',
     storage: selected('infra', 'changes', { repoView: 'flat', fileView: 'flat' }),
@@ -326,6 +401,39 @@ export const SCENARIOS = {
     storage: selected('api', 'graph'),
     settings: {},
     handlers: base(REPOS),
+  },
+  'graph-wide': {
+    title: 'Commit graph with more lanes than the column shows',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-wide-focus': {
+    title: 'Commit graph scrolled to the node of the opened commit',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+    // The first row is the uncommitted changes: this is the tip in the last lane.
+    click: '.grow:nth-child(13)',
+  },
+  'graph-more': {
+    title: 'Commit graph with more history to load',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: GRAPH, head: 'c9', hasMore: true }) },
+  },
+  'graph-long-refs': {
+    title: 'Commit graph with long and several refs',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: LONG_REF_GRAPH, head: 'c9', hasMore: false }) },
+  },
+  'graph-more-refs': {
+    title: 'Commit graph with the menu of the other refs open',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: LONG_REF_GRAPH, head: 'c9', hasMore: false }) },
+    click: '.ref-more',
   },
   'graph-switch': {
     title: 'Commit graph asking before switching to a branch',
@@ -340,16 +448,50 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
+  'changes-bookmarked': {
+    title: 'Changes with bookmarks',
+    storage: selected('api', 'changes', { bookmarks: BOOKMARKED_CHANGES }),
+    settings: {},
+    handlers: base(REPOS),
+  },
+  'changes-bookmark-filter': {
+    title: 'Changes filtered by bookmarks, hiding staged files',
+    storage: selected('api', 'changes', { bookmarks: BOOKMARKED_CHANGES, changesBookmarked: true }),
+    settings: {},
+    handlers: base(REPOS),
+  },
+  'deep-tree': {
+    title: 'Changes many folders down',
+    storage: selected('api', 'changes'),
+    settings: {},
+    handlers: {
+      ...base(REPOS),
+      'repo.files': () => ({ files: [{ path: DEEP_FILE, statusLetter: 'M', changeGroup: 'unstaged' }], total: 1 }),
+    },
+  },
   pr: {
     title: 'Pull request',
     storage: selected('api', 'pr'),
-    settings: {},
+    settings: { pullRequests: 'on' },
     handlers: { ...base(REPOS), 'repo.pr': () => PULL_REQUEST },
+  },
+  prLocal: {
+    title: 'Local PR diff including uncommitted changes',
+    storage: selected('api', 'pr'),
+    settings: { pullRequests: 'on' },
+    handlers: {
+      ...base(REPOS),
+      'repo.pr': () => PULL_REQUEST,
+      'pr.local.files': () => ({
+        files: [{ path: 'src/local.ts', statusLetter: 'A', additions: 8, deletions: 0, viewed: 'unviewed' }],
+      }),
+    },
+    click: '[aria-label="Files"] button:last-child',
   },
   prFailing: {
     title: 'Pull request with failing checks and an open description',
     storage: selected('api', 'pr'),
-    settings: {},
+    settings: { pullRequests: 'on' },
     handlers: {
       ...base(REPOS),
       'repo.pr': () => ({
@@ -369,20 +511,20 @@ export const SCENARIOS = {
   prCommits: {
     title: 'Pull request with the commits open',
     storage: selected('api', 'pr'),
-    settings: {},
+    settings: { pullRequests: 'on' },
     handlers: { ...base(REPOS), 'repo.pr': () => PULL_REQUEST },
     click: '.pr-commits > summary',
   },
   prDisabled: {
-    title: 'PR support disabled',
+    title: 'PR support not turned on',
     storage: selected('api', 'pr'),
-    settings: { pullRequests: 'off' },
+    settings: {},
     handlers: base(REPOS),
   },
   prNone: {
     title: 'No pull request for the branch',
     storage: selected('api', 'pr'),
-    settings: {},
+    settings: { pullRequests: 'on' },
     handlers: { ...base(REPOS), 'repo.pr': () => ({ ok: false, reason: 'no-pull-request', error: '' }) },
   },
   explorer: {
@@ -434,10 +576,9 @@ export const SCENARIOS = {
   'bookmark-paths': bookmarkPaths('start'),
   'bookmark-paths-middle': bookmarkPaths('middle'),
   'bookmark-paths-initials': bookmarkPaths('initials'),
-  'all-bookmarks': {
-    title: 'Bookmarks of all repos',
+  'bookmarks-pane': {
+    title: 'Bookmarks pane',
     storage: selected('api', 'changes', {
-      allBookmarks: true,
       bookmarks: {
         [`${ROOT}/api`]: ['src/auth/', 'README.md'],
         [`${ROOT}/web`]: ['package.json'],
@@ -448,10 +589,36 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
-  'content-search-all-bookmarks': {
-    title: 'Bookmarks of all repos searching the contents',
+  'repo-bookmarks': {
+    title: 'The repo folder bookmarked',
+    storage: selected('api', 'bookmarks', { bookmarks: { [`${ROOT}/api`]: ['/'] } }),
+    settings: {},
+    handlers: base(REPOS),
+  },
+  'repo-folder-bookmark-button': {
+    title: 'Explorer with the repo folder bookmarked',
+    storage: selected('api', 'explorer', { bookmarks: { [`${ROOT}/api`]: ['/'] } }),
+    settings: {},
+    handlers: base(REPOS),
+  },
+  'repos-bookmarked': {
+    title: 'Repositories narrowed to the bookmarked repos',
     storage: selected('api', 'changes', {
-      allBookmarks: true,
+      reposBookmarked: true,
+      repoBookmarks: [`${ROOT}/api`, `${ROOT}/packages/ui`],
+    }),
+    settings: {},
+    handlers: base(REPOS),
+  },
+  'repos-bookmarked-none': {
+    title: 'Repositories with no bookmarked repo to show',
+    storage: selected('api', 'changes', { reposBookmarked: true }),
+    settings: {},
+    handlers: base(REPOS),
+  },
+  'content-search-bookmarks-pane': {
+    title: 'Bookmarks pane searching the contents',
+    storage: selected('api', 'changes', {
       bookmarks: {
         [`${ROOT}/api`]: ['src/auth/', 'README.md'],
         [`${ROOT}/web`]: ['package.json'],
@@ -463,6 +630,14 @@ export const SCENARIOS = {
     handlers: base(REPOS),
     click: 'button[aria-label="Search the contents of the files"]',
     search: 'token',
+  },
+  'repos-search': {
+    title: 'Repo search',
+    storage: {},
+    settings: {},
+    handlers: base(REPOS),
+    click: 'button[aria-label="Search repos"]',
+    search: 'feat',
   },
   'sort-explorer': {
     title: 'Explorer sorted by status',

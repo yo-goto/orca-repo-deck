@@ -53,3 +53,18 @@ test('panel: opening a branch in Graph replaces the branch the graph was showing
   assert.deepEqual(requestedBranches(), ['fix/login-redirect']);
   assert.equal(shownFilter(), 'fix/login-redirect');
 });
+
+const box = (): Element | null => panel.document.querySelector('input[aria-label="Filter by name"]');
+const listed = (): (string | null)[] => [...panel.document.querySelectorAll('.bname')].map((n) => n.textContent);
+
+test('panel: typing in the branch filter narrows both lists', async () => {
+  const before = listed();
+  await panel.type(box(), 'auth');
+  // The remote list opens so that its matches are in sight.
+  assert.deepEqual(listed(), ['feat/auth-refresh', 'origin/feat/auth-refresh']);
+  await panel.type(box(), 'no-such-branch');
+  assert.deepEqual(listed(), []);
+  assert.match(panel.document.body.textContent ?? '', /No branches match "no-such-branch"/);
+  await panel.type(box(), '');
+  assert.deepEqual(listed(), before);
+});

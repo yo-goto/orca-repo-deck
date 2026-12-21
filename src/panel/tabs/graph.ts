@@ -1,34 +1,42 @@
 import { type GraphCommit, type ReadableRepo } from '../../protocol/protocol';
 
+import { focusScroll } from '../../core/graph/focus';
 import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
 import {
   graphTabView,
+  rowRefs,
   switchTarget,
   type BranchOption,
   type GraphLine as GraphTabLine,
   type GraphTabView,
 } from '../../core/panel/graph-tab';
 import { PANE_KEYS } from '../../core/panel/panes';
+import { lanesColumn } from '../../core/panel/place';
 
 import { renderGraphSvg } from '../../dom/graph-svg';
 
 import { type Child, h, btn, muted, checkbox } from '../dom';
 import { fmtDate } from '../format';
 import { loadGraph } from '../loaders';
+import { openPopup } from '../menu';
 import { setPref } from '../persist';
 import { req } from '../rpc';
-import { t, GRAPH_PAGE, S, dispatch, knownBranches, msg } from '../state';
+import { columnSplitter } from '../splitter';
+import { t, GRAPH_PAGE, S, dispatch, knownBranches, msg, renderNow } from '../state';
 import { switchPrompt } from '../switch';
 
 import { refLabel } from './commit-detail';
-
-const GRAPH_MAX_WIDTH = 120;
 
 const GRAPH_ROW = 24;
 
 type ReadyView = Extract<GraphTabView, { readonly type: 'ready' }>;
 
-type LineOptions = { readonly cls: string; readonly onclick: () => void; readonly title: string };
+type LineOptions = {
+  readonly cls: string;
+  readonly hash: string | undefined;
+  readonly onclick: () => void;
+  readonly title: string;
+};
 
 /** SVG already built for the layout: reused until the layout changes. */
 let drawn: { readonly key: string; readonly layout: GraphLayout; readonly svg: SVGSVGElement } | undefined;
@@ -38,12 +46,28 @@ const selectCommit = async (repoPath: string, c: GraphCommit): Promise<void> => 
   if (session === undefined) return;
   dispatch({ type: 'commitOpen', hash: c.hash });
   dispatch({ type: 'section', key: PANE_KEYS.commit, closed: false });
+  // The commit pane takes height from the graph: draw it first, then scroll the commit into what is left.
+  renderNow();
+  focusCommit(c.hash);
   try {
     const detail = await req('commit.detail', { path: repoPath, hash: c.hash });
     dispatch({ type: 'commitLoaded', session, hash: c.hash, detail });
   } catch (e) {
     dispatch({ type: 'commitFailed', session, hash: c.hash, error: t('commitErr', { msg: msg(e) }) });
   }
+};
+
+const focusCommit = (hash: string): void => {
+  const scroller = document.querySelector<HTMLElement>('.gscroll');
+  const lanes = document.querySelector<HTMLElement>('.glanes');
+  const row = [...document.querySelectorAll<HTMLElement>('.glane')].findIndex((el) => el.dataset.hash === hash);
+  const node = drawn?.layout.nodes[row];
+  if (scroller === null || lanes === null || node === undefined) return;
+  const view = { width: lanes.clientWidth, height: scroller.clientHeight, top: scroller.scrollTop };
+  const to = focusScroll(node, view, GRAPH_ROW);
+  lanes.scrollLeft = to.left;
+  // Without a layout there is no height to fit the row into.
+  if (view.height > 0) scroller.scrollTop = to.top;
 };
 
 const branchOptionLabel = (label: BranchOption['label']): string => {
@@ -55,31 +79,27 @@ const branchOptionLabel = (label: BranchOption['label']): string => {
 const toolbar = (repo: ReadableRepo, v: ReadyView): HTMLElement =>
   h(
     'div',
-    { class: 'hstack between' },
+    { class: 'hstack gtools' },
     h(
       'span',
-      { class: 'hstack' },
+      { class: 'select' },
       h(
-        'span',
-        { class: 'select' },
-        h(
-          'select',
-          {
-            class: 'btn',
-            title: t('tipBranchSel'),
-            onchange: (e: Event) => {
-              if (e.target instanceof HTMLSelectElement) void loadGraph(repo.path, v.limit, e.target.value);
-            },
+        'select',
+        {
+          class: 'btn',
+          title: t('tipBranchSel'),
+          onchange: (e: Event) => {
+            if (e.target instanceof HTMLSelectElement) void loadGraph(repo.path, v.limit, e.target.value);
           },
-          ...v.branches.map((b) => h('option', { value: b.value, selected: b.selected }, branchOptionLabel(b.label))),
-        ),
+        },
+        ...v.branches.map((b) => h('option', { value: b.value, selected: b.selected }, branchOptionLabel(b.label))),
       ),
-      checkbox(t('remotesLabel'), v.remotes, (on) => {
-        setPref('graphRemotes', on);
-        void loadGraph(repo.path, v.limit);
-      }),
     ),
     v.loading && h('span', { class: 'muted' }, t('loading')),
+    checkbox(t('remotesLabel'), v.remotes, (on) => {
+      setPref('graphRemotes', on);
+      void loadGraph(repo.path, v.limit);
+    }),
   );
 
 const graphRef = (hash: string, ref: GraphCommit['refs'][number]): HTMLElement => {
@@ -102,48 +122,111 @@ const graphRef = (hash: string, ref: GraphCommit['refs'][number]): HTMLElement =
   );
 };
 
-const graphLine = (line: GraphTabLine, repo: ReadableRepo, gw: number): HTMLElement => {
+const openMoreRefs = (anchor: HTMLElement, refs: readonly GraphCommit['refs'][number][]): void => {
+  const { close } = openPopup(
+    { anchor },
+    t('moreRefs'),
+    refs.map((ref) => {
+      const target = switchTarget(ref, knownBranches());
+      if (target === undefined) return h('div', { class: 'menu-ref' }, refLabel(ref));
+      return h(
+        'button',
+        {
+          class: 'menu-item',
+          role: 'menuitem',
+          title: t('tipSwitchBranch', { name: ref.name }),
+          onclick: () => {
+            close();
+            dispatch({ type: 'target', branch: target });
+          },
+        },
+        refLabel(ref),
+        h('span', { class: 'desc' }, 'Switch'),
+      );
+    }),
+  );
+};
+
+const graphRefs = (c: GraphCommit): Child[] => {
+  const { shown, hidden } = rowRefs(c.refs);
+  if (shown === undefined) return [];
+  const names = hidden.map((ref) => ref.name).join(', ');
+  return [
+    graphRef(c.hash, shown),
+    hidden.length > 0 &&
+      h(
+        'button',
+        {
+          class: 'ref ref-switch ref-more',
+          title: names,
+          'aria-label': `${t('moreRefs')}: ${names}`,
+          'aria-haspopup': 'menu',
+          'data-key': `refs:${c.hash}`,
+          onclick: (e: Event) => {
+            e.stopPropagation();
+            if (e.currentTarget instanceof HTMLElement) openMoreRefs(e.currentTarget, hidden);
+          },
+        },
+        `+${hidden.length}`,
+      ),
+  ];
+};
+
+/** One line of the graph as its two halves, one in each column. */
+type LinePair = { readonly lane: HTMLElement; readonly text: HTMLElement };
+
+const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
   if (line.type === 'uncommitted')
-    return lineBox(
+    return linePair(
       [h('span', { class: 'gsub' }, t('uncommitted')), h('span', { class: 'gmeta' }, t('nFiles', { n: line.files }))],
       {
         cls: 'unc',
+        hash: undefined,
         onclick: () => {
           setPref('tab', 'changes');
         },
         title: t('tipOpenChanges'),
       },
-      gw,
     );
   const c = line.commit;
-  return lineBox(
+  return linePair(
     [
+      ...graphRefs(c),
       h('span', { class: 'gsub' }, c.subject),
-      ...c.refs.map((ref) => graphRef(c.hash, ref)),
       h('span', { class: 'gmeta' }, c.author),
       h('span', { class: 'gmeta' }, fmtDate(c.at)),
       h('span', { class: 'gmeta mono' }, c.hash.slice(0, 7)),
     ],
     {
       cls: line.current ? 'cur' : '',
+      hash: c.hash,
       onclick: () => void selectCommit(repo.path, c),
       title: `${c.hash.slice(0, 7)} · ${c.author} · ${fmtDate(c.at)}`,
     },
-    gw,
   );
 };
 
-const lineBox = (children: Child[], { cls, onclick, title }: LineOptions, gw: number): HTMLElement =>
-  h(
-    'div',
-    {
-      class: 'grow ' + cls,
-      style: `height:${GRAPH_ROW}px;padding-left:${gw + 8}px`,
-      title,
-      onclick,
-    },
-    ...children,
-  );
+const linePair = (children: Child[], { cls, hash, onclick, title }: LineOptions): LinePair => {
+  const style = `height:${GRAPH_ROW}px`;
+  const text = h('div', { class: 'grow ' + cls, style, title, onclick }, ...children);
+  // The lanes half is for the pointer only: the keyboard reaches the row through its text half.
+  const lane = h('div', {
+    class: 'glane ' + cls,
+    style,
+    title,
+    'aria-hidden': 'true',
+    ...(hash !== undefined && { 'data-hash': hash }),
+  });
+  lane.addEventListener('click', onclick);
+  const hover = (on: boolean): void => {
+    for (const el of [lane, text]) el.classList.toggle('hover', on);
+  };
+  for (const el of [lane, text]) {
+    el.addEventListener('mouseenter', () => hover(true));
+    el.addEventListener('mouseleave', () => hover(false));
+  }
+  return { lane, text };
+};
 
 export const viewGraph = (repo: ReadableRepo): HTMLElement => {
   const v = graphTabView({ graph: S.graph, repo, branches: knownBranches(), remotes: S.graphRemotes });
@@ -160,19 +243,52 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
     drawn = { key: v.layout.key, layout, svg: renderGraphSvg(layout) };
   }
   const { layout, svg } = drawn;
-  const gw = Math.min(layout.width, GRAPH_MAX_WIDTH);
-
-  const svgBox = h('div', { class: 'gsvg', style: `width:${gw}px;height:${layout.height}px` }, svg);
+  const lines = v.lines.map((line) => graphLine(line, repo));
+  // The svg is reused between draws, and its nodes are in the order of the lines.
+  for (const [i, node] of [...svg.querySelectorAll('circle')].entries()) {
+    const line = v.lines[i];
+    node.classList.toggle('sel', line?.type === 'commit' && line.current);
+  }
+  const more =
+    v.hasMore &&
+    h(
+      'div',
+      { class: 'gmore' },
+      btn({ label: t('loadMore', { n: GRAPH_PAGE }), onclick: () => void loadGraph(repo.path, v.limit + GRAPH_PAGE) }),
+    );
+  const column = lanesColumn(layout.width, S.graphLanesW);
+  const lanes = h(
+    'div',
+    {
+      class: 'glanes',
+      style: `width:${column.width}px`,
+      'data-scroll': `${v.scrollKey}:lanes`,
+    },
+    h(
+      'div',
+      { class: 'gtrack', style: `width:${layout.width}px` },
+      h('div', { class: 'gsvg', style: `height:${layout.height}px` }, svg),
+      ...lines.map((l) => l.lane),
+    ),
+  );
+  const texts = h(
+    'div',
+    { class: 'gsubjects', 'data-scroll': `${v.scrollKey}:subjects` },
+    h('div', { class: 'gtrack' }, ...lines.map((l) => l.text)),
+  );
   root.append(
     h(
       'div',
       { class: 'gscroll', 'data-scroll': v.scrollKey },
-      h('div', { class: 'ginner' }, svgBox, ...v.lines.map((line) => graphLine(line, repo, gw))),
+      h(
+        'div',
+        { class: 'ginner' },
+        lanes,
+        column.resizable ? columnSplitter(lanes, layout.width) : h('div', { class: 'gline' }),
+        texts,
+      ),
+      more,
     ),
   );
-  if (v.hasMore)
-    root.append(
-      btn({ label: t('loadMore', { n: GRAPH_PAGE }), onclick: () => void loadGraph(repo.path, v.limit + GRAPH_PAGE) }),
-    );
   return root;
 };
