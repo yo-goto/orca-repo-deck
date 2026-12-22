@@ -1,5 +1,8 @@
-// The scenarios of the store screenshots (tools/brand/shots.ts). Everything in them is made up.
 import type { ChangedFile, GraphCommit, RepoStatus } from '../../src/protocol/protocol';
+
+// The scenarios of the store screenshots (tools/brand/shots.ts). Everything in them is made up.
+import type { DocView } from '../../src/core/diff/controls';
+import type { DiffPayload } from '../../src/core/diff/diff';
 
 import { ROOT, base, commit, repo, selected, type Scenario } from './fixtures';
 
@@ -172,3 +175,85 @@ export const SHOT_DIFF = {
     '',
   ].join('\n'),
 };
+
+type Edit = readonly [kind: ' ' | '-' | '+', text: string];
+
+// A full-context diff of one file, from its lines with the mark of each: kept, removed or added.
+const unified = (file: string, edits: readonly Edit[]): string => {
+  const count = (marks: readonly string[]) => edits.filter(([kind]) => marks.includes(kind)).length;
+  return [
+    `diff --git a/${file} b/${file}`,
+    `--- a/${file}`,
+    `+++ b/${file}`,
+    `@@ -1,${count([' ', '-'])} +1,${count([' ', '+'])} @@`,
+    ...edits.map(([kind, text]) => kind + text),
+    '',
+  ].join('\n');
+};
+
+// A small chart of one limit: a bar as long as the limit, under its label.
+const limitChart = (limit: number, color: string): string =>
+  `data:image/svg+xml;base64,${btoa(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="72" viewBox="0 0 360 72" font-family="sans-serif">` +
+      `<rect width="360" height="72" rx="10" fill="#161b22"/>` +
+      `<text x="16" y="28" font-size="15" fill="#c9d1d9">Limit: ${limit} requests per minute</text>` +
+      `<rect x="16" y="40" width="${limit * 3}" height="16" rx="8" fill="${color}"/>` +
+      `</svg>`,
+  )}`;
+
+const LIMITS_IMAGE = 'limits.svg';
+
+export const SHOT_RENDERED: DiffPayload = {
+  title: 'api · docs/limits.md',
+  file: 'docs/limits.md',
+  diff: unified('docs/limits.md', [
+    [' ', '# Rate limits'],
+    [' ', ''],
+    ['-', 'Each client may send 100 requests per minute. Past that, the server answers 429.'],
+    ['+', 'Each client has a token bucket that refills at $r$ tokens per second.'],
+    [' ', ''],
+    ['-', '$$'],
+    ['-', 'r = \\frac{100}{60} \\approx 1.67'],
+    ['-', '$$'],
+    ['+', '$$'],
+    ['+', 'r = \\frac{60}{60} = 1'],
+    ['+', '$$'],
+    [' ', ''],
+    [' ', '| Route | Limit | Window |'],
+    [' ', '| --- | --- | --- |'],
+    [' ', '| `/login` | 10 | 1 min |'],
+    ['-', '| `/api/*` | 100 | 1 min |'],
+    ['+', '| `/api/*` | 60 | 1 min |'],
+    ['+', '| `/export` | 5 | 1 hour |'],
+    [' ', ''],
+    [' ', '```mermaid'],
+    [' ', 'flowchart LR'],
+    ['-', '  Request --> Count{Under limit?}'],
+    ['-', '  Count -- yes --> Handler'],
+    ['-', '  Count -- no --> Reject[429]'],
+    ['+', '  Request --> Bucket{Token left?}'],
+    ['+', '  Bucket -- yes --> Handler'],
+    ['+', '  Bucket -- no --> Wait[Set retry-after]'],
+    ['+', '  Wait --> Reject[429]'],
+    [' ', '```'],
+    [' ', ''],
+    [' ', `![Requests per minute](${LIMITS_IMAGE})`],
+  ]),
+  images: {
+    data: { old: limitChart(100, '#f85149'), new: limitChart(60, '#3fb950') },
+    before: { [LIMITS_IMAGE]: 'old' },
+    after: { [LIMITS_IMAGE]: 'new' },
+  },
+};
+
+type ShotEditor = {
+  readonly document: DiffPayload;
+  /** What the editor shows first; Rendered is chosen by pressing its button. */
+  readonly view: DocView;
+};
+
+// The documents the editor page opens, by scenario (tools/preview/fake-document.ts).
+export const SHOT_EDITORS = {
+  shotDiff: { document: SHOT_DIFF, view: 'text' },
+  shotRendered: { document: SHOT_RENDERED, view: 'rendered' },
+} satisfies Record<string, ShotEditor>;
