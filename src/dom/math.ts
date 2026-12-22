@@ -7,19 +7,40 @@ type Md = ReturnType<typeof MarkdownIt>;
 
 const DOLLAR = 0x24;
 const ESCAPE = 0x5c;
+const FENCE = '$$';
 
-// markdown-it's own rule for the same job in other plugins: no space inside the dollars, no digit after the
-// closing one, so "costs $5 and $6" stays text.
+type Search = {
+  readonly src: string;
+  readonly from: number;
+  readonly end: number;
+  readonly fence: string;
+};
+
+/** The `$` or `$$` at or after `from` that is not escaped, as long as it ends before `end`. */
+const closing = ({ src, from, end, fence }: Search): number | undefined => {
+  const at = src.indexOf(fence, from);
+  if (at === -1 || at + fence.length > end) return undefined;
+  return src.charCodeAt(at - 1) === ESCAPE ? closing({ src, from: at + 1, end, fence }) : at;
+};
+
+// `$…$` takes no space inside the dollars and no digit after the closing one, so "costs $5 and $6" stays
+// text. `$$…$$` inside a line is display math.
 const inlineMath: Parameters<Md['inline']['ruler']['before']>[2] = (state, silent) => {
-  const { src, pos } = state;
-  if (src.charCodeAt(pos) !== DOLLAR || src.charCodeAt(pos + 1) === DOLLAR) return false;
-  if (/\s/.test(src.charAt(pos + 1)) || pos + 1 >= state.posMax) return false;
-  const close = Array.from({ length: state.posMax - pos - 1 }, (_, i) => pos + 1 + i).find(
-    (at) => src.charCodeAt(at) === DOLLAR && src.charCodeAt(at - 1) !== ESCAPE,
-  );
-  if (close === undefined || /\s/.test(src.charAt(close - 1)) || /\d/.test(src.charAt(close + 1))) return false;
-  if (!silent) state.push('math_inline', '', 0).content = src.slice(pos + 1, close);
-  state.pos = close + 1;
+  const { src, pos, posMax } = state;
+  if (src.charCodeAt(pos) !== DOLLAR) return false;
+  const display = src.startsWith(FENCE, pos);
+  const fence = display ? FENCE : '$';
+  const open = pos + fence.length;
+  const close = closing({ src, from: open, end: posMax, fence });
+  if (close === undefined || close === open) return false;
+  if (!display && (/\s/.test(src.charAt(open)) || /\s/.test(src.charAt(close - 1)) || /\d/.test(src.charAt(close + 1))))
+    return false;
+  if (!silent) {
+    const token = state.push('math_inline', '', 0);
+    token.content = src.slice(open, close);
+    token.markup = fence;
+  }
+  state.pos = close + fence.length;
   return true;
 };
 
@@ -57,14 +78,22 @@ export const useMath = (md: Md): void => {
   md.block.ruler.before('fence', 'math_block', blockMath, {
     alt: ['paragraph', 'reference', 'blockquote', 'list'],
   });
-  md.renderer.rules['math_inline'] = (tokens, i) => mark(tokens[i]?.content ?? '', 'inline');
-  md.renderer.rules['math_block'] = (tokens, i) => mark(tokens[i]?.content ?? '', 'block');
+  md.renderer.rules['math_inline'] = (tokens, i) =>
+    mark({ tag: 'span', display: tokens[i]?.markup === FENCE, source: tokens[i]?.content ?? '' });
+  md.renderer.rules['math_block'] = (tokens, i) =>
+    mark({ tag: 'div', display: true, source: tokens[i]?.content ?? '' });
 };
 
-const mark = (source: string, display: 'inline' | 'block'): string => {
-  const el = document.createElement(display === 'block' ? 'div' : 'span');
+type Mark = {
+  readonly tag: 'span' | 'div';
+  readonly display: boolean;
+  readonly source: string;
+};
+
+const mark = ({ tag, display, source }: Mark): string => {
+  const el = document.createElement(tag);
   el.className = 'md-math';
-  el.dataset['display'] = display;
+  el.dataset['display'] = display ? 'block' : 'inline';
   el.textContent = source;
   return el.outerHTML;
 };
@@ -81,19 +110,19 @@ const clean = (root: ParentNode): void => {
   }
 };
 
-const math = (source: string, display: 'inline' | 'block'): Node => {
+const math = (source: string, display: boolean): Node => {
   try {
     const template = document.createElement('template');
     template.innerHTML = temml.renderToString(source, {
-      displayMode: display === 'block',
+      displayMode: display,
       throwOnError: true,
       trust: false,
-      strict: true,
+      strict: false,
     });
     clean(template.content);
     return template.content;
   } catch {
-    const code = document.createElement(display === 'block' ? 'pre' : 'code');
+    const code = document.createElement(display ? 'pre' : 'code');
     code.className = 'md-math-source';
     code.textContent = source;
     return code;
@@ -102,7 +131,7 @@ const math = (source: string, display: 'inline' | 'block'): Node => {
 
 /** Replaces each mark the rules left with the math it stands for. */
 export const drawMath = (content: DocumentFragment): void => {
-  for (const mark of content.querySelectorAll<HTMLElement>('.md-math')) {
-    mark.replaceWith(math(mark.textContent, mark.dataset['display'] === 'block' ? 'block' : 'inline'));
+  for (const el of content.querySelectorAll<HTMLElement>('.md-math')) {
+    el.replaceWith(math(el.textContent, el.dataset['display'] === 'block'));
   }
 };
