@@ -150,12 +150,12 @@ details:not(.dir) > .list { padding-left:12px }
 .gscroll { flex:1 1 0; overflow:auto; scrollbar-gutter:stable; min-height:80px; container-type:inline-size; border:1px solid var(--line); border-radius:var(--radius) }
 .ginner { display:flex; align-items:flex-start }
 .gmore { display:flex; flex-direction:column; padding:4px }
-.glanes { flex:none; min-width:32px; max-width:calc(100% - 85px); overflow-x:auto }
+.glanes { flex:none; min-width:32px; max-width:calc(100% - 85px); overflow:auto hidden }
 .gline { flex:none; align-self:stretch; width:1px; background:var(--line) }
 .gsplit { flex:none; align-self:stretch; width:5px; cursor:col-resize; background:var(--line); touch-action:none }
 .gsplit:hover { background:var(--accent) }
 .gsplit:focus-visible { outline:1px solid var(--ring); outline-offset:-1px }
-.gsubjects { flex:1; min-width:0; overflow-x:auto }
+.gsubjects { flex:1; min-width:0; overflow:auto hidden }
 .gtrack { position:relative; min-width:100% }
 .gsubjects .gtrack { width:max-content }
 .gsvg { position:absolute; left:0; top:0; z-index:1; pointer-events:none }

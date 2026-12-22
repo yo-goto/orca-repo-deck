@@ -70,3 +70,9 @@ test('every status the panel can show has a color for the place that shows it', 
     [],
   );
 });
+
+test('a box that scrolls on one axis sets the other axis too, so it does not grow a scrollbar there', () => {
+  const rules = STYLE.split('}').filter((rule) => /overflow-x\s*:\s*(auto|scroll)/.test(rule));
+  const unpaired = rules.filter((rule) => !/overflow-y\s*:/.test(rule));
+  assert.deepEqual(unpaired, []);
+});
