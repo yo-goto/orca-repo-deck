@@ -425,3 +425,44 @@ test('rendered diff: keeps the opened folds when the layout changes', () => {
   assert.deepEqual([stacked(), texts(sides('after'))], [true, ['H', 'p1', 'p2', 'p3', 'p4', 'new']]);
   button('Split')?.click();
 });
+
+const mathOf = (side: 'before' | 'after') => sides(side).flatMap((b) => [...b.querySelectorAll('math')]);
+
+test('rendered diff: renders inline and display math', () => {
+  rendered(['+Energy $E=mc^2$ here', '+', '+$$', '+\\frac{a}{b}', '+$$']);
+  const [inline, display] = mathOf('after');
+  assert.deepEqual(
+    [mathOf('after').length, inline?.getAttribute('display'), display?.getAttribute('display')],
+    [2, null, 'block'],
+  );
+  assert.equal(sides('after')[0]?.textContent?.includes('$'), false);
+});
+
+test('rendered diff: marks changed math blocks', () => {
+  rendered(['-$$', '-x^2', '-$$', '+$$', '+x^3', '+$$']);
+  const row = root.querySelector('.md-row');
+  assert.deepEqual(
+    [row?.getAttribute('data-change'), mathOf('before').length, mathOf('after').length],
+    ['changed', 1, 1],
+  );
+  assert.notEqual(mathOf('before')[0]?.textContent, mathOf('after')[0]?.textContent);
+});
+
+test('rendered diff: does not treat currency dollars as math', () => {
+  rendered(['+It costs $5 and then $6 more.']);
+  assert.deepEqual([mathOf('after').length, texts(sides('after'))], [0, ['It costs $5 and then $6 more.']]);
+});
+
+test('rendered diff: shows source for invalid math', () => {
+  rendered(['+Bad $\\frac{1$ here']);
+  assert.deepEqual(
+    [mathOf('after').length, sides('after')[0]?.querySelector('.md-math-source')?.textContent],
+    [0, '\\frac{1'],
+  );
+});
+
+test('rendered diff: never runs or loads anything from math', () => {
+  rendered(['+$\\href{javascript:alert(1)}{x}$ $\\includegraphics{https://e.test/a.png}$ $\\text{<script>}$']);
+  const html = sides('after')[0]?.innerHTML ?? '';
+  assert.deepEqual([/<script|href=|<img|onerror/i.test(html)], [false]);
+});
