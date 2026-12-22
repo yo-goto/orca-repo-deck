@@ -7,11 +7,14 @@ import { t } from '../core/i18n/i18n';
 // drawn only from the data the worker read from the repository; any other one is its alt text.
 import { MarkdownIt, renderDiagram } from '../../vendor/markdown.js';
 
+import { drawMath, useMath } from './math';
+
 export type MarkdownBlock = Block & {
   readonly draw: () => Node;
 };
 
 const md = MarkdownIt({ html: true });
+useMath(md);
 const { rules } = md.renderer;
 
 const escaped = md.utils.escapeHtml;
@@ -149,6 +152,7 @@ const html = (markup: string, image: ImageLookup): DocumentFragment => {
   const template = document.createElement('template');
   template.innerHTML = markup;
   drawImages(template.content, image);
+  drawMath(template.content);
   for (const fence of template.content.querySelectorAll('pre > code.language-mermaid'))
     fence.parentElement?.replaceWith(diagram(fence.textContent));
   return template.content;

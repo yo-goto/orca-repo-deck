@@ -8,11 +8,12 @@ https://github.com/pierrecomputer/pierre and their runtime dependencies.
 See vendor/pierre-licenses/THIRD_PARTY.txt for the package versions,
 license texts, and upstream notices included with this bundle.
 
-markdown-it and Pele
-====================
+markdown-it, Pele and Temml
+===========================
 
 vendor/markdown.js bundles markdown-it (https://github.com/markdown-it/markdown-it),
-Pele (https://github.com/obsidianmd/pele) and their runtime dependencies.
+Pele (https://github.com/obsidianmd/pele), Temml (https://github.com/ronkok/Temml)
+and their runtime dependencies.
 See vendor/markdown-licenses/THIRD_PARTY.txt for the package versions,
 license texts, and upstream notices included with this bundle.
 
