@@ -12,6 +12,7 @@ import { renderWithPierre } from '../dom/pierre';
 import { tip, TIP_CSS } from '../dom/tooltip';
 
 import { showInExplorer } from './show-in-explorer';
+import { stepBack } from './step-back';
 
 declare const orca: {
   plugin: { request: <T>(name: string, input?: unknown) => Promise<T> };
@@ -45,6 +46,7 @@ const show = (text: string): void => {
     {
       onOpenFile: openFile(p),
       onShowInExplorer: showInExplorer((input) => orca.plugin.request('explorer.show', input), p),
+      onStepBack: stepBack(orca.plugin.request, p),
     },
   );
 };

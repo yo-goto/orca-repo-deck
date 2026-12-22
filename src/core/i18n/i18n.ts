@@ -384,6 +384,8 @@ const en = {
   zoomClose: 'Close',
   diffHtmlOmitted: 'HTML (not shown)',
   diffOpenFile: 'Open file',
+  diffOlderRevision: 'Older revision',
+  diffNoOlderRevision: 'No older revision of the file.',
   diffOpenFileGone: 'The file is not in the working tree.',
   diffShowInExplorer: 'Show in Repo Deck',
   diffShownInExplorer: 'Sent to Repo Deck. Open its panel if it is hidden.',

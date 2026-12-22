@@ -80,7 +80,7 @@ _Avoid_: hidden, blocked
 An explicit rule that prevents the plugin from using a repo, its nested repos, or all worktrees sharing its Git common directory. It overrides trusted folders and automatic workspace trust until explicitly restored.
 
 **Previous revision**:
-The commit that last changed a file, shown as its diff against the parent. Reached from the context menu of a file of the Explorer or Bookmarks, also when the file has no changes now. A rename is followed.
+The commit that last changed a file, shown as its diff against the parent. Reached from the context menu of a file of the Explorer or Bookmarks, also when the file has no changes now. A rename is followed. The **Older revision** button of that diff steps to the next older commit of the file.
 
 ## Screen
 

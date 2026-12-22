@@ -68,7 +68,7 @@ const focusThread = (root: HTMLElement, p: DiffPayload): void => {
 
 type Annotated = { readonly metadata: string };
 
-type FileActions = Pick<DiffView, 'onOpenFile' | 'onShowInExplorer'>;
+type FileActions = Pick<DiffView, 'onOpenFile' | 'onShowInExplorer' | 'onStepBack'>;
 
 export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: FileActions = {}): void => {
   disposeDiff();
