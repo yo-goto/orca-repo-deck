@@ -46,6 +46,22 @@ test('shot fixture: the rendered scenario draws a diagram on both sides', () => 
     );
 });
 
+test('shot fixture: the rendered scenario draws a display formula that differs in each version', () => {
+  const display = (name: 'before' | 'after') =>
+    side(name).flatMap((b) => [...b.querySelectorAll('math[display="block"]')]);
+  assert.equal(display('before').length, 1);
+  assert.equal(display('after').length, 1);
+  assert.notEqual(display('before')[0]?.textContent, display('after')[0]?.textContent);
+  assert.equal(display('after')[0]?.closest('.md-row')?.getAttribute('data-change'), 'changed');
+});
+
+test('shot fixture: the rendered scenario draws an inline formula in the new text', () => {
+  assert.equal(
+    side('after').some((b) => b.querySelector('p math:not([display="block"])') !== null),
+    true,
+  );
+});
+
 test('shot fixture: the rendered scenario draws a table with a changed row', () => {
   const tables = side('after').filter((b) => b.querySelector('table') !== null);
   assert.equal(tables.length, 1);
