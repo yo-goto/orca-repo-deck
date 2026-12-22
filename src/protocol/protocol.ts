@@ -230,6 +230,18 @@ export type FileCommit = Commit & {
   readonly path: string;
 };
 
+/** A commit that changed a file, and the file as it was named (`origFile`: before a rename) in it. */
+export type FileRevision = {
+  readonly hash: string;
+  readonly file: string;
+  readonly origFile?: string;
+};
+
+// oxfmt-ignore
+export type RevisionOutcome =
+  | ({ readonly ok: true } & FileRevision)
+  | { readonly ok: false; readonly reason: 'no-history' };
+
 export type GraphRef = {
   readonly name: string;
   readonly kind: 'head' | 'remote' | 'tag';

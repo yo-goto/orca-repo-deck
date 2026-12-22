@@ -116,6 +116,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | parse-status-counts-match-entries | core/parse-properties.test.ts |
 | parse-branches-all-but-remote-head | core/parse-properties.test.ts |
 | parse-file-log-reads-back | core/parse-properties.test.ts |
+| parse-revision-reads-back | core/parse-properties.test.ts |
 | parse-graph-log-reads-back | core/parse-properties.test.ts |
 | parse-name-status-reads-back | core/parse-properties.test.ts |
 | git-error-line-one-trimmed | core/parse-properties.test.ts |

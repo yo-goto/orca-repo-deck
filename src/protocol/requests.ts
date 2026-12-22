@@ -15,6 +15,7 @@ import type {
   PrFile,
   RemoveWorktreeOutcome,
   RepoStatus,
+  RevisionOutcome,
   RevokeOutcome,
   SkippedRepo,
   TextDigest,
@@ -186,6 +187,11 @@ declare module 'orca' {
     'file.log': {
       input: { path: string; file: string };
       output: { commits: readonly FileCommit[]; truncated: boolean };
+    };
+    // `file` is the path before `before` (the path at HEAD without it); the answer is the next older commit of the file.
+    'file.revision': {
+      input: { path: string; file: string; before?: string };
+      output: RevisionOutcome;
     };
     'repo.graph': {
       input: { path: string; limit: number; remotes: boolean; branch?: string };
