@@ -164,6 +164,7 @@ graph).
 - Clicking a file opens it.
 - Hovering a file or folder offers stage (`+`) and unstage (`-`) for the changes in it, deletions included and conflicts left out.
 - While the list is filtered by path, a folder button acts on the matching changes only.
+- **Open Previous Revision**, in the context menu of a file of the Explorer or of Bookmarks, opens the diff of the commit that last changed the file, against its parent. A rename is followed. A file that was never committed says so and opens nothing.
 - Hovering a file offers **Send to agent**, which types the file's path into an agent terminal.
 - Hovering a file offers **Reveal in Orca's Explorer**.
 - **Reveal in Finder** in the context menu of a file, a folder or the empty area of the list (the repository) selects it in Finder. macOS only.

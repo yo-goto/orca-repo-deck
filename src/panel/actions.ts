@@ -33,6 +33,22 @@ export const previewDiff = async (repo: RepoStatus, input: DiffTarget): Promise<
   }
 };
 
+/** Opens the diff of the commit that last changed the file, or says that the file has no history. */
+export const previewPrevious = async (repo: RepoStatus, f: FileRef): Promise<void> => {
+  const r = await call('file.revision', { path: repo.path, file: f.path }, { label: t('lblDiff') });
+  if (!r) return;
+  if (!r.ok) {
+    dispatch({ type: 'notice', notice: t('noEarlierRevision', { path: f.path }) });
+    return;
+  }
+  await previewDiff(repo, {
+    file: r.file,
+    changeGroup: 'unstaged',
+    hash: r.hash,
+    ...(r.origFile === undefined ? {} : { origFile: r.origFile }),
+  });
+};
+
 export const openDiff = async (repo: RepoStatus, input: DiffTarget, engine: 'native' | 'plugin'): Promise<void> => {
   const r = await call('file.diff.open', { path: repo.path, engine, ...input }, { label: t('lblDiff') });
   if (r) {

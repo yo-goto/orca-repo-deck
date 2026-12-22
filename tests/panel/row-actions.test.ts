@@ -125,6 +125,7 @@ test('panel: the context menu lists only the actions that apply to the row', asy
   await openExplorer();
   await rightClick(row('README.md'));
   assert.deepEqual(menu(), [
+    'Open Previous Revision',
     'Reveal in Explorer',
     'Reveal in Finder',
     '-',
@@ -159,6 +160,7 @@ test('panel: the context menu separates the actions in order', async () => {
   assert.deepEqual(menu(), [
     'Open Diff',
     'Open Native Diff',
+    'Open Previous Revision',
     'Reveal in Explorer',
     'Reveal in Finder',
     '-',

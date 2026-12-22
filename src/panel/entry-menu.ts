@@ -11,6 +11,7 @@ import {
   openDiff,
   openFile,
   previewDiff,
+  previewPrevious,
   renderFile,
   revealFile,
   revealInFinder,
@@ -153,6 +154,7 @@ export const otherWayAction = (repo: RepoStatus, path: string): MenuAction | und
 
 const fileOnlyActions = (repo: RepoStatus, path: string, row: HTMLElement | undefined): RowActions => ({
   'open-other': otherWayAction(repo, path),
+  previous: closing({ label: t('menuPrevious'), title: t('tipPrevious') }, () => void previewPrevious(repo, { path })),
   reveal: closing({ label: t('menuReveal'), title: t('tipReveal') }, () => void revealFile(repo, { path })),
   'send-to-agent':
     row &&
