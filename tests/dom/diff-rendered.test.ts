@@ -538,3 +538,93 @@ test('rendered diff: does not turn math into links, images or scripts', () => {
     [0, 0, 0, 0],
   );
 });
+
+const anchors = (side: 'before' | 'after') => sides(side).flatMap((b) => [...b.querySelectorAll('a')]);
+
+test('rendered diff: draws links without a target', () => {
+  rendered([
+    '+[site](https://example.com) [bad](javascript:alert(1)) <https://example.org>',
+    '+',
+    '+[ref][r] and **[bold](x.md)**',
+    '+',
+    '+[r]: https://example.net',
+  ]);
+  const links = anchors('after');
+  assert.deepEqual(
+    links.map((a) => a.textContent),
+    ['site', 'https://example.org', 'ref', 'bold'],
+  );
+  assert.equal(
+    links.some((a) => a.attributes.length > 0),
+    false,
+  );
+  assert.equal(root.querySelector('.md-doc [href], .md-doc [src]') === null, true);
+});
+
+test('rendered diff: draws wikilinks as their label', () => {
+  rendered([
+    '+[[Note]] [[Note|Shown]] [[Note#Head]] [[#Head]] [[Note#Head|Shown2]] [[Note#^abc]]',
+    '+',
+    '+`[[Code]]` and ![[Embed]]',
+    '+',
+    '+```',
+    '+[[Fence]]',
+    '+```',
+  ]);
+  assert.deepEqual(
+    anchors('after').map((a) => a.textContent),
+    ['Note', 'Shown', 'Note > Head', 'Head', 'Shown2', 'Note'],
+  );
+  assert.equal(
+    anchors('after').some((a) => a.attributes.length > 0),
+    false,
+  );
+  const [, code, fence] = sides('after');
+  assert.deepEqual(
+    [code?.querySelector('code')?.textContent, code?.textContent?.includes('![[Embed]]'), fence?.textContent?.trim()],
+    ['[[Code]]', true, '[[Fence]]'],
+  );
+});
+
+const boxes = (side: 'before' | 'after') =>
+  sides(side).flatMap((b) =>
+    [...b.querySelectorAll('input')].map((i) => [
+      i.getAttribute('type'),
+      i.hasAttribute('checked'),
+      i.hasAttribute('disabled'),
+    ]),
+  );
+
+test('rendered diff: draws task list checkboxes', () => {
+  rendered([
+    '+- [ ] open',
+    '+- [x] done',
+    '+- [X] DONE',
+    '+1. [x] numbered',
+    '+- not [ ] a task',
+    '+- [ ]no space',
+    '+- [xx] no',
+  ]);
+  assert.deepEqual(boxes('after'), [
+    ['checkbox', false, true],
+    ['checkbox', true, true],
+    ['checkbox', true, true],
+    ['checkbox', true, true],
+  ]);
+  const text = texts(sides('after')).join(' ');
+  assert.equal(text.includes('open') && text.includes('not [ ] a task') && text.includes('[ ]no space'), true);
+  assert.equal(text.includes('[x] done') || text.includes('[ ] open'), false);
+});
+
+test('rendered diff: marks a block whose checkbox changed', () => {
+  rendered([' # T', ' ', ' - a', '-- [ ] b', '+- [x] b', ' ', ' tail']);
+  const rows = [...root.querySelectorAll('.md-row')].map((r) => r.getAttribute('data-change'));
+  assert.deepEqual(rows, ['same', 'changed', 'same']);
+  assert.deepEqual([boxes('before'), boxes('after')], [[['checkbox', false, true]], [['checkbox', true, true]]]);
+});
+
+test('rendered diff: still drops anchors and inputs of raw HTML', () => {
+  rendered(['+<a href="https://example.com">raw</a> <input type="checkbox" checked>', '+', '+<input type="checkbox">']);
+  const doc = root.querySelector('.md-doc');
+  assert.equal(doc?.querySelector('a, input') === null, true);
+});
