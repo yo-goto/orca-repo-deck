@@ -765,8 +765,15 @@ const withOrcaCli = async (answer: unknown, run: (calls: () => string[]) => Prom
 const preview = (
   ws: string,
   name: string,
-): { title: string; file: string; diff: string; truncated: boolean; repoPath: string; missing: boolean } =>
-  JSON.parse(readFileSync(join(ws, '.repo-deck', `${name}.gitdiff`), 'utf8'));
+): {
+  title: string;
+  file: string;
+  diff: string;
+  truncated: boolean;
+  repoPath: string;
+  missing: boolean;
+  revision?: { hash: string; origFile?: string };
+} => JSON.parse(readFileSync(join(ws, '.repo-deck', `${name}.gitdiff`), 'utf8'));
 
 test('repo.files: lists conflicts first, then staged, unstaged and untracked files', async () => {
   const ws = repo(join(folder(), 'ws'));
@@ -881,6 +888,25 @@ test('file.diff.open: with a commit, previews the change of that commit', async 
   assert.equal(shown.title, hash.slice(0, 10));
   assert.match(shown.diff, /^\+second$/m);
   assert.doesNotMatch(shown.diff, /dirty/);
+});
+
+test('file.diff.open: the preview of a commit names the full hash and the name the file had before a rename', async () => {
+  const ws = repo(join(folder(), 'ws'));
+  git(ws, 'mv', 'a.txt', 'renamed.txt');
+  const hash = commit(ws, 'rename');
+  const w = await mount(ws);
+
+  await w.request('file.diff.open', {
+    path: ws,
+    file: 'renamed.txt',
+    changeGroup: 'unstaged',
+    hash,
+    origFile: 'a.txt',
+  });
+  assert.deepEqual(preview(ws, 'renamed.txt').revision, { hash, origFile: 'a.txt' });
+
+  await w.request('file.diff.open', { path: ws, file: 'renamed.txt', changeGroup: 'unstaged' });
+  assert.equal(preview(ws, 'renamed.txt').revision, undefined);
 });
 
 test('file.diff.open: the preview names the repository and whether the file is still there', async () => {
