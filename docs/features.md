@@ -93,6 +93,7 @@ graph).
 ## Diff
 
 - A diff opens in an editor tab named after the file (`<file name>.gitdiff`), for working-tree changes, commits and file history.
+- The diff of a commit has an **Older revision** button in its header. It opens the diff of the next older commit that changed the file, in the same tab (a renamed file gets the tab of its old name). It is disabled when the file has no older commit.
 - Opening the same file name again reuses the tab. With `diffTabs` set to `single`, every diff reuses `preview.gitdiff`.
 - The diff shows the two versions side by side (split) or in one column (unified).
 - With `diffLayout` set to `auto`, it is split only when the tab is wide enough, and switches as the tab is resized.
@@ -165,6 +166,7 @@ graph).
 - Clicking a file opens it.
 - Hovering a file or folder offers stage (`+`) and unstage (`-`) for the changes in it, deletions included and conflicts left out.
 - While the list is filtered by path, a folder button acts on the matching changes only.
+- **Open Previous Revision**, in the context menu of a file of the Explorer or of Bookmarks, opens the diff of the commit that last changed the file, against its parent. A rename is followed. A file that was never committed says so and opens nothing.
 - Hovering a file offers **Send to agent**, which types the file's path into an agent terminal.
 - Hovering a file offers **Reveal in Orca's Explorer**.
 - **Reveal in Finder** in the context menu of a file, a folder or the empty area of the list (the repository) selects it in Finder. macOS only.

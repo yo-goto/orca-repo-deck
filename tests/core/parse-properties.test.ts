@@ -13,6 +13,7 @@ import {
   parseFiles,
   parseGraphLog,
   parseNameStatus,
+  parseRevision,
   parseStatus,
 } from '../../src/core/git/parse';
 
@@ -259,6 +260,23 @@ test('invariant: parse-file-log-reads-back: parseFileLog: reads back each commit
       }));
       assert.deepEqual(parseFileLog(out), want);
     }),
+  );
+});
+
+test('invariant: parse-revision-reads-back: parseRevision: reads back the commit and the names the file had in it', () => {
+  fc.assert(
+    fc.property(
+      fc.record({ hash: hex(40), file: path, before: fc.option(path, { nil: undefined }) }),
+      ({ hash, file, before }) => {
+        // `git log --follow -n1 --name-status --format=%x01%H`
+        const line = before === undefined ? `M\t${gitPath(file)}` : `R090\t${gitPath(before)}\t${gitPath(file)}`;
+        assert.deepEqual(parseRevision(`\x01${hash}\n\n${line}\n`), {
+          hash,
+          file,
+          ...(before === undefined ? {} : { origFile: before }),
+        });
+      },
+    ),
   );
 });
 

@@ -40,3 +40,10 @@ test('the fold items form their own block, before the create items', () => {
     ['new-file'],
   ]);
 });
+
+test('menu blocks put the previous revision after the diffs and before the file history', () => {
+  assert.deepEqual(
+    menuBlocks(['reveal-in-finder', 'reveal', 'history', 'previous', 'native-diff', 'diff', 'open-other', 'open-file']),
+    [['open-file', 'open-other', 'diff', 'native-diff', 'previous', 'history', 'reveal', 'reveal-in-finder']],
+  );
+});

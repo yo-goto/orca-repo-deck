@@ -3,6 +3,7 @@ import type {
   ChangedFile,
   FileCommit,
   FileEntry,
+  FileRevision,
   GraphCommit,
   GraphRef,
   ReadableRepo,
@@ -204,6 +205,15 @@ export const parseNameStatus = (out: string): readonly FileEntry[] => {
       const base = { statusLetter: st.charAt(0) };
       return [b ? { path: b, origPath: a, ...base } : { path: a, ...base }];
     });
+};
+
+/** Output of `git log --follow -n1 --name-status --format=%x01%H`: the commit and the file as it was named in it. */
+export const parseRevision = (out: string): FileRevision | undefined => {
+  const [first, ...rest] = out.replace('\x01', '').split('\n');
+  const hash = nonEmpty(first);
+  const [entry] = parseNameStatus(rest.join('\n'));
+  if (hash === undefined || entry === undefined) return undefined;
+  return { hash, file: entry.path, ...(entry.origPath === undefined ? {} : { origFile: entry.origPath }) };
 };
 
 /** Output of `git show --name-status --format=%x01%B%x01`: the message of the commit, then its files. */

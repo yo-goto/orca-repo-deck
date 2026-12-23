@@ -47,3 +47,17 @@ test('parsePayload: repoPath and missing are optional but must have the right ty
   assert.equal(parsePayload(JSON.stringify({ ...base, repoPath: 1 })), undefined);
   assert.equal(parsePayload(JSON.stringify({ ...base, missing: 'no' })), undefined);
 });
+
+test('parsePayload: revision is optional but needs a hash, and origFile a string', () => {
+  const base = { title: 't', file: 'x', diff: '' };
+  const revision = { hash: 'abc', origFile: 'old' };
+  assert.deepEqual(parsePayload(JSON.stringify({ ...base, revision })), { ...base, revision });
+  assert.deepEqual(parsePayload(JSON.stringify({ ...base, revision: { hash: 'abc' } })), {
+    ...base,
+    revision: { hash: 'abc' },
+  });
+  assert.equal(parsePayload(JSON.stringify({ ...base, revision: {} })), undefined);
+  assert.equal(parsePayload(JSON.stringify({ ...base, revision: { hash: 1 } })), undefined);
+  assert.equal(parsePayload(JSON.stringify({ ...base, revision: { hash: 'abc', origFile: 1 } })), undefined);
+  assert.equal(parsePayload(JSON.stringify({ ...base, revision: 'abc' })), undefined);
+});
