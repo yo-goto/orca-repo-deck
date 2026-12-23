@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 
 type Manifest = {
+  screenshots: { alt: string }[];
   contributes: {
     settings: { key: string }[];
     customEditors: { id: string; icon?: string; priority?: string; extensions: string[]; filenames?: string[] }[];
@@ -29,6 +30,12 @@ test('manifest: the file list of a custom editor fits the catalog summary', () =
   for (const { id, extensions, filenames = [] } of manifest.contributes.customEditors) {
     assert.ok([...extensions, ...filenames].join(', ').length <= 160, id);
   }
+});
+
+// Orca refuses to load the whole plugin over this limit.
+test('manifest: the alt text of a screenshot is at most 160 characters', () => {
+  for (const [i, { alt }] of manifest.screenshots.entries())
+    assert.ok(alt.length <= 160, `screenshots[${i}]: ${alt.length}`);
 });
 
 test('the diff view of a source file is only offered beside Source', () => {

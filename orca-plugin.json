@@ -35,7 +35,7 @@
     },
     {
       "path": "assets/screenshot-rendered.png",
-      "alt": "A markdown diff in the Rendered view: the old and new versions side by side, with a formula, a table, a Mermaid flowchart and an image drawn and the changed blocks marked in red and green",
+      "alt": "A markdown diff in the Rendered view: old and new side by side, with a formula, a table, a flowchart and an image drawn, the changed blocks marked",
       "caption": "See Mermaid diagrams, math, tables and images of a markdown diff drawn, before and after"
     }
   ],
