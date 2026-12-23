@@ -7,6 +7,7 @@ import {
   gitErrorLine,
   parseBranches,
   parseFileLog,
+  parseRevision,
   parseFiles,
   parseGraphLog,
   parseNameStatus,
@@ -94,6 +95,18 @@ test('parseFileLog: takes the path of the file in the commit (renames)', () => {
     c.map((x) => x.path),
     ['old/name.ts', 'name.ts'],
   );
+});
+
+test('parseRevision: nothing for an empty log, the old name for a rename', () => {
+  assert.equal(parseRevision(''), undefined);
+  assert.deepEqual(parseRevision('\x01abc\n\nR100\told.ts\tnew.ts\n'), {
+    hash: 'abc',
+    file: 'new.ts',
+    origFile: 'old.ts',
+  });
+  assert.equal(parseRevision('\x01\n\nM\ta.ts\n'), undefined);
+  assert.equal(parseRevision('\x01abc\n\n'), undefined);
+  assert.equal(parseRevision('\x01abc\n\nM\ta.ts\nM\tb.ts\n')?.file, 'a.ts');
 });
 
 test('parseNameStatus: a rename with two paths', () => {

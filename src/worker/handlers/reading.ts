@@ -1,6 +1,15 @@
+import type { RevisionOutcome } from '../../protocol/protocol';
+
 import { clampLimit, diffVersions, graphScope, MAX_FILES } from '../../core/git/args';
 import { parseGrep, searchTerms } from '../../core/git/grep';
-import { parseBranches, parseCommitShow, parseFileLog, parseFiles, parseGraphLog } from '../../core/git/parse';
+import {
+  parseBranches,
+  parseCommitShow,
+  parseFileLog,
+  parseFiles,
+  parseGraphLog,
+  parseRevision,
+} from '../../core/git/parse';
 import type { GitArg } from '../../core/git/types';
 import { capChanges } from '../../core/repo/changes';
 import { emptyDirs } from '../../core/repo/filetree';
@@ -97,6 +106,29 @@ export const registerReading = ({ registry }: HandlerContext): void => {
     );
     const all = parseFileLog(out);
     return { commits: all.slice(0, LOG_LIMIT), truncated: all.length > LOG_LIMIT };
+  });
+
+  registry.handle('file.revision', async ({ path, file, before }): Promise<RevisionOutcome> => {
+    const repo = await assertRepo(path);
+    const rel = assertRel(file);
+    const parent = before === undefined || before === '' ? undefined : assertHash(before);
+    const start = parent === undefined ? 'HEAD' : (`${parent}^` as const);
+    // Without commits, or before the first commit, there is no revision to start from.
+    const out = await git(repo, [
+      '--literal-pathspecs',
+      '-c',
+      'core.quotepath=false',
+      'log',
+      '--follow',
+      '-n1',
+      '--name-status',
+      '--format=%x01%H',
+      start,
+      '--',
+      rel,
+    ]).catch(() => '');
+    const revision = parseRevision(out);
+    return revision ? { ok: true, ...revision } : { ok: false, reason: 'no-history' };
   });
 
   registry.handle('repo.graph', async ({ path, limit: rawLimit, remotes, branch }) => {

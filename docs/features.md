@@ -93,13 +93,16 @@ graph).
 ## Diff
 
 - A diff opens in an editor tab named after the file (`<file name>.gitdiff`), for working-tree changes, commits and file history.
+- The diff of a commit has an **Older revision** button in its header. It opens the diff of the next older commit that changed the file, in the same tab (a renamed file gets the tab of its old name). It is disabled when the file has no older commit.
 - Opening the same file name again reuses the tab. With `diffTabs` set to `single`, every diff reuses `preview.gitdiff`.
 - The diff shows the two versions side by side (split) or in one column (unified).
 - With `diffLayout` set to `auto`, it is split only when the tab is wide enough, and switches as the tab is resized.
 - The **Split** / **Unified** buttons in the tab header switch the open tab.
-- A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams and tables drawn and the changed blocks marked. **Split** / **Unified** also switch the rendered view, except for an added or deleted document, which has one side only.
+- A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams, math, tables and images drawn and the changed blocks marked. **Split** / **Unified** also switch the rendered view, except for an added or deleted document, which has one side only.
 - Rendered keeps each changed block, one block around it and the heading above it, and folds the rest. **Show all** opens the whole document.
+- Rendered draws math written as `$…$` inside a line and as `$$` around a block (or `$$…$$` inside a line, which is displayed as a block). `$…$` takes no space inside the dollars and no digit after the closing one, so "costs $5 and $6" stays text, and so does an escaped `\$`. Math inside a code fence or code span is left as written. Math that cannot be drawn is shown as its source. Nothing in it can run a script or load a file.
 - Of the HTML in the document, Rendered shows only tables (without attributes other than the spans) and images. It follows no link. A diff cut at 400 KB cannot be rendered. A pull request diff can be rendered when its commits are in the local repository and the diff of the whole file fits in 400 KB, or when the file is added or deleted; otherwise **Rendered** is disabled.
+- Rendered draws links (`[text](url)`, `<url>`) and wikilinks (`[[Note]]`, `[[Note|label]]`, `[[Note#Heading]]`) as underlined text that does nothing when clicked; a wikilink shows its label, or `Note > Heading`, and is not looked up. `![[…]]` stays text. A task list box (`- [ ]`, `- [x]`) at the start of a list item is drawn as a checkbox that cannot be changed; a changed box marks its list as changed.
 - Rendered shows the images of the repository (`![]()` and `<img>`; PNG, JPEG, GIF, WebP, SVG), each version as the diff compares it, and marks a block whose image file alone was replaced. An image from `http` or `https` is never loaded. It stays as its alt text, as do images outside the repository, symbolic links, files over 1 MB, images past 4 MB in one diff or the first 50 of a version, and Git LFS content that is only a pointer. A pull request needs its commits in the local repository to show images. **Repo Deck Diff** beside Source shows fewer images: its diff and images together must fit in the 1 MiB that Orca accepts from a plugin, which leaves about 700 KB for images.
 - An HTML file (`.html`, `.htm`) has **Text** / **Rendered** buttons too. Rendered shows both versions as pages, each in its own scrolling frame, and outlines the elements that differ (red before, green after). Nothing is folded. An added or deleted file shows one page without outlines.
 - The pages get their `<style>`, `style` attributes, the repository stylesheets of `<link rel="stylesheet">` (256 KB a file, 1 MB and 20 files a version) and the repository images of `<img>` (limits as above), each version as the diff compares it. A line above the pages says when the styles differ. To see a changed stylesheet the HTML file needs changed lines of its own.
@@ -163,6 +166,7 @@ graph).
 - Clicking a file opens it.
 - Hovering a file or folder offers stage (`+`) and unstage (`-`) for the changes in it, deletions included and conflicts left out.
 - While the list is filtered by path, a folder button acts on the matching changes only.
+- **Open Previous Revision**, in the context menu of a file of the Explorer or of Bookmarks, opens the diff of the commit that last changed the file, against its parent. A rename is followed. A file that was never committed says so and opens nothing.
 - Hovering a file offers **Send to agent**, which types the file's path into an agent terminal.
 - Hovering a file offers **Reveal in Orca's Explorer**.
 - **Reveal in Finder** in the context menu of a file, a folder or the empty area of the list (the repository) selects it in Finder. macOS only.

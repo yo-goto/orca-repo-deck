@@ -3,7 +3,7 @@ import { test } from 'vitest';
 
 import type { GrepResult, RepoStatus } from '../../src/protocol/protocol';
 
-import { initialState, repoChanges, update, type Msg, type PanelState } from '../../src/core/panel/model';
+import { initialState, repoChanges, update, viewedKey, type Msg, type PanelState } from '../../src/core/panel/model';
 
 const repo = (path: string): RepoStatus => ({
   name: path,
@@ -442,4 +442,14 @@ test('update: revealing a folder opens it and the folders above it', () => {
   const next = update(initialState, { type: 'reveal', repo: '/w/a', file: 'src/auth/' });
   assert.deepEqual([...next.closed].sort(), ['t:/w/a:explorer:src/', 't:/w/a:explorer:src/auth/']);
   assert.equal(next.tab, 'explorer');
+});
+
+test('update: answering one viewed mark leaves the other marks waiting for their answers', () => {
+  const sent = [
+    { type: 'prViewing', id: 'PR_1', file: 'a.ts', viewed: true },
+    { type: 'prViewing', id: 'PR_1', file: 'b.ts', viewed: false },
+  ] satisfies Msg[];
+  const both = sent.reduce(update, initialState);
+  const next = update(both, { type: 'prViewed', id: 'PR_1', file: 'a.ts', ok: true });
+  assert.deepEqual([...next.prViewing], [[viewedKey('PR_1', 'b.ts'), false]]);
 });

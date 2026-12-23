@@ -130,7 +130,13 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
         return showPreview(orca, {
           path: repo,
           m: ws,
-          payload: { title: hash.slice(0, 10), file, ...capped, ...assets },
+          payload: {
+            title: hash.slice(0, 10),
+            file,
+            revision: { hash, ...(origFile !== undefined && origFile !== '' && origFile !== file ? { origFile } : {}) },
+            ...capped,
+            ...assets,
+          },
         });
       }
       if (engine === 'native' && (await nativeDiff(path, file, changeGroup)) === 'ok') return { opened: true };

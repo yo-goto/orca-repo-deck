@@ -133,8 +133,8 @@ Repo Deck is licensed under the [MIT License](LICENSE). Bundled components keep 
 
 - [Pierre Diffs](https://github.com/pierrecomputer/pierre) and Highlights, which render the diffs, are
   under Apache-2.0. [Their third-party licenses](vendor/pierre-licenses/THIRD_PARTY.txt) have the full texts.
-- [markdown-it](https://github.com/markdown-it/markdown-it) and [Pele](https://github.com/obsidianmd/pele),
-  which render markdown diffs and their diagrams, are under MIT; one of their dependencies is under
+- [markdown-it](https://github.com/markdown-it/markdown-it), [Pele](https://github.com/obsidianmd/pele) and
+  [Temml](https://github.com/ronkok/Temml), which render markdown diffs, their diagrams and their math, are under MIT; one of their dependencies is under
   BSD-2-Clause.
   [Their third-party licenses](vendor/markdown-licenses/THIRD_PARTY.txt) have the full texts.
 - The optional file icons are copied from

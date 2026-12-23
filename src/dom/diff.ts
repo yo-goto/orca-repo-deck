@@ -28,9 +28,9 @@ header.dh { position:sticky; top:0; z-index:1; padding:8px 12px; display:flex; f
 header.dh b { font-weight:600; min-width:0; overflow-wrap:anywhere } header.dh span { opacity:.7 }
 .add-n { color:var(--diff-add) } .del-n { color:var(--diff-del) }
 header.dh .dr { margin-left:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 8px; align-items:center; white-space:nowrap }
-header.dh .dr button.open, header.dh .dr button.explorer { display:inline-flex; align-items:center; height:20px; padding:0 5px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; opacity:.7; cursor:pointer }
-header.dh .dr button.open:hover:enabled, header.dh .dr button.explorer:hover:enabled { opacity:1 }
-header.dh .dr button.open:disabled, header.dh .dr button.explorer:disabled { opacity:.4; cursor:default }
+header.dh .dr button.open, header.dh .dr button.explorer, header.dh .dr button.older { display:inline-flex; align-items:center; height:20px; padding:0 5px; border:1px solid var(--diff-line-strong); border-radius:4px; color:inherit; background:none; opacity:.7; cursor:pointer }
+header.dh .dr button.open:hover:enabled, header.dh .dr button.explorer:hover:enabled, header.dh .dr button.older:hover:enabled { opacity:1 }
+header.dh .dr button.open:disabled, header.dh .dr button.explorer:disabled, header.dh .dr button.older:disabled { opacity:.4; cursor:default }
 header.dh .dl { display:flex; border:1px solid var(--diff-line-strong); border-radius:4px; overflow:hidden }
 header.dh .dl button { font:inherit; font-size:11px; padding:1px 8px; border:0; color:inherit; background:none; opacity:.7; cursor:pointer }
 header.dh .dl button + button { border-left:1px solid var(--diff-line-strong) }
@@ -115,6 +115,13 @@ export type ViewSwitch = {
   readonly onView: (view: DocView) => void;
 };
 
+/** The step to the next older commit of the file: the button is enabled when `available` resolves to true. */
+export type StepBack = {
+  readonly available: Promise<boolean>;
+  /** Resolves to the text to show when it could not open ('' when it did). */
+  readonly run: () => Promise<string>;
+};
+
 export type DiffView = {
   /** The chosen view; without it the diff has no Text / Rendered buttons. */
   readonly view?: ViewSwitch | undefined;
@@ -122,6 +129,8 @@ export type DiffView = {
   readonly onMode?: (mode: DiffMode) => void;
   /** Opens the file of the diff; resolves to the text to show when it could not be opened ('' when it was). */
   readonly onOpenFile?: (() => Promise<string>) | undefined;
+  /** Of the diff of a commit: opens the diff of the next older commit of the file. */
+  readonly onStepBack?: StepBack | undefined;
   /** Shows the file in the panel's Explorer; resolves to the text to show. */
   readonly onShowInExplorer?: (() => Promise<string>) | undefined;
 };
@@ -129,6 +138,7 @@ export type DiffView = {
 /** Line icons on a 24px grid: the header has no room for the labels in a narrow tab. */
 const BUTTON_ICONS = {
   open: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4',
+  older: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l4 2',
   explorer: 'M12 2L2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
 } as const;
 
@@ -150,6 +160,28 @@ const fileButton = (p: DiffPayload, { cls, label, run }: FileButton, notice: HTM
   const enabled = openableRepo(p) !== undefined;
   btn.disabled = !enabled;
   btn.title = enabled ? label : `${label}: ${t('diffOpenFileGone')}`;
+  btn.addEventListener('click', () => {
+    notice.textContent = '';
+    void run().then((text) => {
+      notice.textContent = text;
+    });
+  });
+  return btn;
+};
+
+/** Disabled until the worker has found an older commit of the file. */
+const stepBackButton = ({ available, run }: StepBack, notice: HTMLElement): HTMLButtonElement => {
+  const label = t('diffOlderRevision');
+  const btn = document.createElement('button');
+  btn.className = 'older';
+  btn.innerHTML = buttonIcon(BUTTON_ICONS.older);
+  btn.setAttribute('aria-label', label);
+  btn.disabled = true;
+  btn.title = label;
+  void available.then((yes) => {
+    btn.disabled = !yes;
+    btn.title = yes ? label : `${label}: ${t('diffNoOlderRevision')}`;
+  });
   btn.addEventListener('click', () => {
     notice.textContent = '';
     void run().then((text) => {
@@ -272,7 +304,7 @@ const lineTable = (rows: readonly Row[], mode: DiffMode, at: ThreadsAt): HTMLTab
 export const renderDiff = (
   root: HTMLElement,
   p: DiffPayload,
-  { mode = 'split', onMode, onOpenFile, onShowInExplorer, view }: DiffView = {},
+  { mode = 'split', onMode, onOpenFile, onShowInExplorer, onStepBack, view }: DiffView = {},
 ): DiffControls => {
   root.replaceChildren();
   const { rows, binary, added, deleted } = parseUnified(p.diff);
@@ -292,10 +324,11 @@ export const renderDiff = (
   );
   const actions = document.createElement('div');
   actions.className = 'dr';
-  if (onOpenFile || onShowInExplorer) {
+  if (onOpenFile || onShowInExplorer || onStepBack) {
     const notice = part('span', 'open-notice', '');
     notice.setAttribute('role', 'status');
     actions.append(notice);
+    if (onStepBack) actions.append(stepBackButton(onStepBack, notice));
     if (onOpenFile) actions.append(fileButton(p, { cls: 'open', label: t('diffOpenFile'), run: onOpenFile }, notice));
     if (onShowInExplorer)
       actions.append(fileButton(p, { cls: 'explorer', label: t('diffShowInExplorer'), run: onShowInExplorer }, notice));

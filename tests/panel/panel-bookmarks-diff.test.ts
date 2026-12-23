@@ -33,6 +33,7 @@ beforeAll(async () => {
     'repo.tree': () => ({ paths: PATHS, dirs: [], total: PATHS.length }),
     'file.diff.open': () => ({ opened: true }),
     'file.open': () => ({ opened: true }),
+    'file.revision': () => ({ ok: true, hash: 'abc1234', file: 'src/auth/user.ts' }),
   });
 });
 beforeEach(async () => {
@@ -73,6 +74,14 @@ test('bookmarks: a file with both staged and unstaged changes opens the unstaged
 test('bookmarks: an unchanged file has no diff button', () => {
   assert.equal(hasDiffButton(row('user.ts')), false);
   assert.equal(hasDiffButton(row('README.md')), false);
+});
+
+test('bookmarks: an unchanged file opens the diff of the commit that last changed it', async () => {
+  await panel.fromMenu(row('user.ts'), 'Open Previous Revision');
+  assert.deepEqual(panel.requests('file.revision'), [{ path: `${ROOT}/api`, file: 'src/auth/user.ts' }]);
+  assert.deepEqual(panel.requests('file.diff.open'), [
+    { ...request('api', 'src/auth/user.ts', 'unstaged'), hash: 'abc1234' },
+  ]);
 });
 
 test('explorer: the diff button opens the diff of a changed file', async () => {

@@ -425,3 +425,206 @@ test('rendered diff: keeps the opened folds when the layout changes', () => {
   assert.deepEqual([stacked(), texts(sides('after'))], [true, ['H', 'p1', 'p2', 'p3', 'p4', 'new']]);
   button('Split')?.click();
 });
+
+const mathOf = (side: 'before' | 'after') => sides(side).flatMap((b) => [...b.querySelectorAll('math')]);
+const mathSource = (side: 'before' | 'after') => sides(side).flatMap((b) => [...b.querySelectorAll('.md-math-source')]);
+
+test('rendered diff: renders inline and display math', () => {
+  rendered(['+Energy $E=mc^2$ here', '+', '+$$', '+\\frac{a}{b}', '+$$', '+', '+$$x^2$$']);
+  const [inline, display, oneLine] = mathOf('after');
+  assert.deepEqual(
+    [
+      mathOf('after').length,
+      inline?.getAttribute('display'),
+      display?.getAttribute('display'),
+      oneLine?.getAttribute('display'),
+    ],
+    [3, null, 'block', 'block'],
+  );
+  assert.equal(
+    texts(sides('after')).some((text) => text?.includes('$')),
+    false,
+  );
+});
+
+test('rendered diff: renders display math in the middle of a paragraph', () => {
+  rendered(['+Before $$x^2$$ after']);
+  assert.deepEqual(
+    [
+      mathOf('after').length,
+      mathOf('after')[0]?.getAttribute('display'),
+      sides('after').length,
+      root.querySelectorAll('.md-block.after > p').length,
+    ],
+    [1, 'block', 1, 1],
+  );
+  assert.equal(sides('after')[0]?.textContent?.includes('$'), false);
+});
+
+test('rendered diff: renders math in a list item and a quote', () => {
+  rendered(['+- item $a_1$', '+', '+> quote $b_2$']);
+  assert.equal(mathOf('after').length, 2);
+});
+
+test('rendered diff: marks changed math blocks', () => {
+  rendered(['-$$', '-x^2', '-$$', '+$$', '+x^3', '+$$']);
+  const row = root.querySelector('.md-row');
+  assert.deepEqual(
+    [row?.getAttribute('data-change'), mathOf('before').length, mathOf('after').length],
+    ['changed', 1, 1],
+  );
+  assert.notEqual(mathOf('before')[0]?.textContent, mathOf('after')[0]?.textContent);
+});
+
+test('rendered diff: marks a paragraph whose inline math changed', () => {
+  rendered([' # H', ' ', '-Energy $E=mc^2$', '+Energy $E=mc^3$']);
+  assert.deepEqual(
+    [...root.querySelectorAll('.md-row')].map((row) => row.getAttribute('data-change')),
+    ['same', 'changed'],
+  );
+});
+
+test('rendered diff: keeps unchanged math unmarked', () => {
+  rendered([' $$', ' x^2', ' $$', ' ', '-old', '+new']);
+  assert.deepEqual(
+    [...root.querySelectorAll('.md-row')].map((row) => row.getAttribute('data-change')),
+    ['same', 'changed'],
+  );
+});
+
+test('rendered diff: does not treat currency dollars as math', () => {
+  rendered(['+It costs $5 and then $6 more.', '+', '+Pay \\$a and \\$b.']);
+  assert.deepEqual(
+    [mathOf('after').length, texts(sides('after'))],
+    [0, ['It costs $5 and then $6 more.', 'Pay $a and $b.']],
+  );
+});
+
+test('rendered diff: leaves a lone dollar and a dollar fence without its closing line as text', () => {
+  rendered(['+Only $ one', '+', '+$$', '+never closed']);
+  assert.deepEqual(mathOf('after').length, 0);
+  assert.equal(texts(sides('after')).join(' ').includes('never closed'), true);
+});
+
+test('rendered diff: keeps the math of a fence apart from the code around it', () => {
+  rendered(['+```', '+$x$', '+```', '+', '+`$y$`']);
+  assert.deepEqual(mathOf('after').length, 0);
+});
+
+test('rendered diff: renders text in any language inside math', () => {
+  rendered(['+$x = 日本語$ and $\\text{é}$']);
+  assert.deepEqual([mathOf('after').length, mathSource('after').length], [2, 0]);
+});
+
+test('rendered diff: shows source for invalid math', () => {
+  rendered(['+Bad $\\frac{1$ here', '+', '+$$', '+\\frac{1', '+$$']);
+  assert.deepEqual(
+    [mathOf('after').length, mathSource('after').map((el) => [el.localName, el.textContent])],
+    [
+      0,
+      [
+        ['code', '\\frac{1'],
+        ['pre', '\\frac{1'],
+      ],
+    ],
+  );
+});
+
+test('rendered diff: does not turn math into links, images or scripts', () => {
+  rendered(['+$\\href{javascript:alert(1)}{x}$ $\\includegraphics{https://e.test/a.png}$ $\\text{<script>}$']);
+  const [block] = sides('after');
+  assert.deepEqual(
+    ['a, [href]', 'img', 'script', '[onclick], [onerror]'].map((selector) => block?.querySelectorAll(selector).length),
+    [0, 0, 0, 0],
+  );
+});
+
+const anchors = (side: 'before' | 'after') => sides(side).flatMap((b) => [...b.querySelectorAll('a')]);
+
+test('rendered diff: draws links without a target', () => {
+  rendered([
+    '+[site](https://example.com) [bad](javascript:alert(1)) <https://example.org>',
+    '+',
+    '+[ref][r] and **[bold](x.md)**',
+    '+',
+    '+[r]: https://example.net',
+  ]);
+  const links = anchors('after');
+  assert.deepEqual(
+    links.map((a) => a.textContent),
+    ['site', 'https://example.org', 'ref', 'bold'],
+  );
+  assert.equal(
+    links.some((a) => a.attributes.length > 0),
+    false,
+  );
+  assert.equal(root.querySelector('.md-doc [href], .md-doc [src]') === null, true);
+});
+
+test('rendered diff: draws wikilinks as their label', () => {
+  rendered([
+    '+[[Note]] [[Note|Shown]] [[Note#Head]] [[#Head]] [[Note#Head|Shown2]] [[Note#^abc]]',
+    '+',
+    '+`[[Code]]` and ![[Embed]]',
+    '+',
+    '+```',
+    '+[[Fence]]',
+    '+```',
+  ]);
+  assert.deepEqual(
+    anchors('after').map((a) => a.textContent),
+    ['Note', 'Shown', 'Note > Head', 'Head', 'Shown2', 'Note'],
+  );
+  assert.equal(
+    anchors('after').some((a) => a.attributes.length > 0),
+    false,
+  );
+  const [, code, fence] = sides('after');
+  assert.deepEqual(
+    [code?.querySelector('code')?.textContent, code?.textContent?.includes('![[Embed]]'), fence?.textContent?.trim()],
+    ['[[Code]]', true, '[[Fence]]'],
+  );
+});
+
+const boxes = (side: 'before' | 'after') =>
+  sides(side).flatMap((b) =>
+    [...b.querySelectorAll('input')].map((i) => [
+      i.getAttribute('type'),
+      i.hasAttribute('checked'),
+      i.hasAttribute('disabled'),
+    ]),
+  );
+
+test('rendered diff: draws task list checkboxes', () => {
+  rendered([
+    '+- [ ] open',
+    '+- [x] done',
+    '+- [X] DONE',
+    '+1. [x] numbered',
+    '+- not [ ] a task',
+    '+- [ ]no space',
+    '+- [xx] no',
+  ]);
+  assert.deepEqual(boxes('after'), [
+    ['checkbox', false, true],
+    ['checkbox', true, true],
+    ['checkbox', true, true],
+    ['checkbox', true, true],
+  ]);
+  const text = texts(sides('after')).join(' ');
+  assert.equal(text.includes('open') && text.includes('not [ ] a task') && text.includes('[ ]no space'), true);
+  assert.equal(text.includes('[x] done') || text.includes('[ ] open'), false);
+});
+
+test('rendered diff: marks a block whose checkbox changed', () => {
+  rendered([' # T', ' ', ' - a', '-- [ ] b', '+- [x] b', ' ', ' tail']);
+  const rows = [...root.querySelectorAll('.md-row')].map((r) => r.getAttribute('data-change'));
+  assert.deepEqual(rows, ['same', 'changed', 'same']);
+  assert.deepEqual([boxes('before'), boxes('after')], [[['checkbox', false, true]], [['checkbox', true, true]]]);
+});
+
+test('rendered diff: still drops anchors and inputs of raw HTML', () => {
+  rendered(['+<a href="https://example.com">raw</a> <input type="checkbox" checked>', '+', '+<input type="checkbox">']);
+  const doc = root.querySelector('.md-doc');
+  assert.equal(doc?.querySelector('a, input') === null, true);
+});

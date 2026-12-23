@@ -116,6 +116,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | parse-status-counts-match-entries | core/parse-properties.test.ts |
 | parse-branches-all-but-remote-head | core/parse-properties.test.ts |
 | parse-file-log-reads-back | core/parse-properties.test.ts |
+| parse-revision-reads-back | core/parse-properties.test.ts |
 | parse-graph-log-reads-back | core/parse-properties.test.ts |
 | parse-name-status-reads-back | core/parse-properties.test.ts |
 | git-error-line-one-trimmed | core/parse-properties.test.ts |
@@ -152,6 +153,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | pr-description-markdown | core/pr-properties.test.ts |
 | pr-line-totals-split | core/pr-properties.test.ts |
 | pr-viewed-answer | core/pr-viewed-properties.test.ts |
+| pr-viewed-outlives-load | core/pr-viewed-properties.test.ts |
 | graph-tab-lines-match-layout-rows | core/graph-tab-properties.test.ts |
 | graph-tab-commit-lines-keep-order | core/graph-tab-properties.test.ts |
 | graph-tab-uncommitted-line | core/graph-tab-properties.test.ts |

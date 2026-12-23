@@ -1,10 +1,18 @@
 // Unified-diff parser, shared by the .gitdiff editor and the panel.
+/** The commit a diff shows: the full hash and, after a rename, the name the file had before it. */
+export type PayloadRevision = {
+  readonly hash: string;
+  readonly origFile?: string;
+};
+
 export type DiffPayload = {
   readonly title: string;
   readonly file: string;
   readonly diff: string;
   /** Absolute path of the repository: where `file` can be opened from. Absent in files written by older versions. */
   readonly repoPath?: string;
+  /** Of a commit's diff: the commit, to step back to the older ones of the file. */
+  readonly revision?: PayloadRevision;
   /** The file is missing from the working tree (checked by the worker, e.g. for a commit diff). */
   readonly missing?: boolean;
   /** The worker cut the diff at the limit (400 KB): the user must be told. */
@@ -23,12 +31,16 @@ export type DiffPayload = {
   readonly splitMinWidth?: number;
 };
 
+const isRevision = (v: unknown): v is PayloadRevision =>
+  isRecord(v) && typeof v.hash === 'string' && (v.origFile === undefined || typeof v.origFile === 'string');
+
 const isPayload = (v: unknown): v is DiffPayload =>
   isRecord(v) &&
   typeof v.title === 'string' &&
   typeof v.file === 'string' &&
   typeof v.diff === 'string' &&
   (v.repoPath === undefined || typeof v.repoPath === 'string') &&
+  (v.revision === undefined || isRevision(v.revision)) &&
   (v.missing === undefined || typeof v.missing === 'boolean');
 
 export const parsePayload = (text: string): DiffPayload | undefined => {

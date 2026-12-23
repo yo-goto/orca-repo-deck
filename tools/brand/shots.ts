@@ -77,6 +77,17 @@ export const SHOTS: readonly Shot[] = [
     scale: 1.35,
     expect: '<diffs-container',
   },
+  {
+    path: 'assets/screenshot-rendered.png',
+    page: 'editor',
+    scenario: 'shotRendered',
+    layout: 'top',
+    headline: ['Rendered diffs'],
+    subline: ['Mermaid, math, tables and images, drawn before and after.'],
+    view: { width: 1120, height: 560 },
+    scale: 1.25,
+    expect: 'pele-flowchart',
+  },
 ];
 
 export const shotSrc = ({ page, scenario }: Shot): string => `${page}.html?s=${scenario}&theme=dark`;

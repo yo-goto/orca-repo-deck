@@ -117,6 +117,8 @@ export type PanelState = {
   readonly prLocalLoad: number;
   /** Viewed marks sent to GitHub and not answered yet, by `viewedKey`. */
   readonly prViewing: ReadonlyMap<string, boolean>;
+  /** Marks GitHub accepted since the latest load of the pull request began: its answer may predate them. */
+  readonly prAccepted: ReadonlyMap<string, boolean>;
   readonly target: Branch | undefined;
   readonly switchNotice: { readonly ok: boolean; readonly message: string } | undefined;
   readonly graph: GraphView | undefined;
@@ -175,15 +177,25 @@ export const viewedKey = (id: string, file: string): string => `${id}\n${file}`;
 
 type ViewedAnswer = { readonly id: string; readonly file: string; readonly ok: boolean };
 
+const withViewed = (outcome: PrOutcome, marks: ReadonlyMap<string, boolean>): PrOutcome => {
+  if (!outcome.ok) return outcome;
+  const { pr } = outcome;
+  const files = pr.files.map((f): PrFile => {
+    const viewed = marks.get(viewedKey(pr.id, f.path));
+    return viewed === undefined ? f : { ...f, viewed: viewed ? 'viewed' : 'unviewed' };
+  });
+  return { ...outcome, pr: { ...pr, files } };
+};
+
 const answerViewed = (s: PanelState, { id, file, ok }: ViewedAnswer): PanelState => {
   const key = viewedKey(id, file);
   const viewed = s.prViewing.get(key);
   if (viewed === undefined) return s;
   const next = { ...s, prViewing: new Map([...s.prViewing].filter(([k]) => k !== key)) };
-  if (!ok || next.pr.type !== 'ready' || !next.pr.value.ok || next.pr.value.pr.id !== id) return next;
-  const { pr } = next.pr.value;
-  const files = pr.files.map((f): PrFile => (f.path === file ? { ...f, viewed: viewed ? 'viewed' : 'unviewed' } : f));
-  return { ...next, pr: { ...next.pr, value: { ...next.pr.value, pr: { ...pr, files } } } };
+  if (!ok) return next;
+  const accepted = { ...next, prAccepted: new Map([...next.prAccepted, [key, viewed]]) };
+  if (accepted.pr.type !== 'ready') return accepted;
+  return { ...accepted, pr: { ...accepted.pr, value: withViewed(accepted.pr.value, new Map([[key, viewed]])) } };
 };
 
 export const initialState: PanelState = {
@@ -220,6 +232,7 @@ export const initialState: PanelState = {
   prLocal: undefined,
   prLocalLoad: 0,
   prViewing: new Map(),
+  prAccepted: new Map(),
   target: undefined,
   switchNotice: undefined,
   graph: undefined,
@@ -765,9 +778,18 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
     case 'prViewed':
       return answerViewed(s, msg);
     case 'prLoading':
-      return { ...s, prLocal: undefined, pr: reloading(s.pr), prLoad: s.lastId + 1, lastId: s.lastId + 1 };
+      return {
+        ...s,
+        prLocal: undefined,
+        pr: reloading(s.pr),
+        prAccepted: new Map(),
+        prLoad: s.lastId + 1,
+        lastId: s.lastId + 1,
+      };
     case 'prLoaded':
-      return s.selected === msg.path && s.prLoad === msg.load ? { ...s, pr: loaded(msg.outcome) } : s;
+      return s.selected === msg.path && s.prLoad === msg.load
+        ? { ...s, pr: loaded(withViewed(msg.outcome, s.prAccepted)) }
+        : s;
     case 'prFailed': {
       if (s.selected !== msg.path || s.prLoad !== msg.load) return s;
       const [failure, pr] = failedLoad(s, s.pr, msg);

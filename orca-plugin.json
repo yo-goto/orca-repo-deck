@@ -32,9 +32,14 @@
       "path": "assets/screenshot-diff.png",
       "alt": "A diff of one TypeScript file, the old and new versions side by side with syntax colors",
       "caption": "Read a diff side by side or in one column, in its own tab"
+    },
+    {
+      "path": "assets/screenshot-rendered.png",
+      "alt": "A markdown diff in the Rendered view: old and new side by side, with a formula, a table, a flowchart and an image drawn, the changed blocks marked",
+      "caption": "See Mermaid diagrams, math, tables and images of a markdown diff drawn, before and after"
     }
   ],
-  "version": "0.11.1",
+  "version": "0.12.0",
   "license": "MIT",
   "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",

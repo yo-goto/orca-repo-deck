@@ -1,7 +1,7 @@
 {
   "name": "orca-repo-deck",
   "private": true,
-  "version": "0.11.1",
+  "version": "0.12.0",
   "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "scripts": {
     "types": "orca plugin types .",
@@ -30,6 +30,7 @@
     "rolldown": "1.4.0",
     "stylelint": "^18.2.0",
     "stylelint-config-standard": "^41.1.0",
+    "temml": "0.14.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vite": "8.4.2",
