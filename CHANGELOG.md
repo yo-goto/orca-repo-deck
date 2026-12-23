@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0] - 2026-12-23
+
+### Added
+
+- Render math in Markdown diffs, and draw links, wikilinks, and task list boxes in the rendered view.
+- Open the previous revision of a file from the Explorer menu, and step back to an older revision
+  from a commit diff.
+
+### Fixed
+
+- Keep viewed marks on pull request files accepted while the pull request reloads.
+- Close the vertical axis of the graph lanes and subjects.
+
 ## [0.11.1] - 2026-12-21
 
 ### Fixed
