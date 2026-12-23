@@ -29,7 +29,8 @@ export const RENDERED_CSS = `
 .md-block blockquote { margin-left:0; padding-left:10px; border-left:2px solid var(--diff-line-strong) }
 .md-block svg { display:block }
 .md-block img { max-width:100%; height:auto; vertical-align:middle }
-.md-block a { text-decoration:underline }
+.md-block a { color:var(--orca-primary, LinkText); text-decoration:underline }
+.md-block input[type=checkbox] { margin:0 4px 0 0; vertical-align:middle }
 .md-alt, .md-omitted { opacity:.7; font-style:italic }
 .md-fold, .md-all { font:inherit; font-size:11px; color:inherit; cursor:pointer; border:0; opacity:.7; background:var(--diff-fold-bg) }
 .md-fold { display:block; width:100%; margin:4px 0; padding:2px }
