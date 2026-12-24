@@ -111,6 +111,14 @@
         "default": ""
       },
       {
+        "key": "openApps",
+        "title": "Open in apps",
+        "description": "JSON list of applications offered in the repository actions menu, e.g. [{\"name\": \"Zed\", \"app\": \"Zed\"}, {\"name\": \"Vault\", \"app\": \"Obsidian\", \"when\": \".obsidian\"}]. 'app' is the application name macOS 'open -a' takes; 'when' is a file name the repository must contain, and such apps are listed first. Empty means the built-in presets.",
+        "type": "string",
+        "multiline": true,
+        "default": ""
+      },
+      {
         "key": "changesLayout",
         "title": "Changes layout",
         "description": "How the Changes tab groups files. Split lists untracked files in their own section; VS Code style lists them under Changes, as VS Code's Source Control does.",

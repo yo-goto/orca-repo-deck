@@ -6,6 +6,7 @@ import type { Key } from '../core/i18n/i18n';
 import { h, rowBtn } from './dom';
 import { refresh, trustChanged } from './loaders';
 import { openPopup, type Popup } from './menu';
+import { addOpenInApps } from './open-in-app';
 import { req } from './rpc';
 import { msg, t } from './state';
 import { confirmRemoveWorktree } from './worktree-menu';
@@ -110,6 +111,7 @@ export const repoTrustButton = (repo: RepoStatus): HTMLElement => {
         );
         popup.reposition();
         popup.menu.querySelector('button')?.focus();
+        if (repo.error === undefined) void addOpenInApps(repo, popup);
       },
     },
     'trust-menu-btn',

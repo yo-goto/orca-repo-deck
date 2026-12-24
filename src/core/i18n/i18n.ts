@@ -21,6 +21,8 @@ const en = {
   trustAgain: 'Trust again…',
   repoActions: 'Repository actions',
   removeWorktree: 'Remove worktree…',
+  openInApp: 'Open in {name}',
+  openInMore: 'Open in…',
   removeWorktreeTitle: 'Remove worktree',
   removeWorktreeConfirm: 'Remove',
   removeWorktreeBranch: 'Also delete branch {branch} (only if merged)',
