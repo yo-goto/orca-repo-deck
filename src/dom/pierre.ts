@@ -14,7 +14,7 @@ let drawn: FileDiff<string> | undefined;
 let observer: ResizeObserver | undefined;
 let chosen: DiffMode | undefined;
 // Kept like the chosen mode: it stays for the next document of the tab.
-let chosenView: DocView = 'text';
+let chosenView: DocView | undefined;
 
 const isDark = (): boolean => {
   const rgb = getComputedStyle(document.body).backgroundColor.match(/\d+(\.\d+)?/g);
@@ -92,7 +92,7 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     chosenView = next;
     renderWithPierre(root, p, actions);
   };
-  const view = { current: chosenView, onView };
+  const view = { current: chosenView ?? p.view ?? 'rendered', onView };
   const draw = (next: DiffMode) => renderDiff(root, p, { mode: next, onMode: choose, ...actions, view });
   let apply: (next: DiffMode) => void = draw;
   const update = (): void => {

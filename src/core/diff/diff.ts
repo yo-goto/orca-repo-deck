@@ -30,6 +30,8 @@ export type DiffPayload = {
   /** Of an HTML file, for the rendered diff. */
   readonly styles?: DiffStyles;
   readonly layout?: DiffLayout;
+  /** The view a document opens in, until the user picks one. */
+  readonly view?: DocView;
   readonly splitMinWidth?: number;
 };
 
@@ -64,10 +66,13 @@ export type ThreadFocus = {
 
 export type DiffMode = 'split' | 'unified';
 export type DiffLayout = 'auto' | DiffMode;
+export type DocView = 'text' | 'rendered';
 
 export const SPLIT_MIN_WIDTH = 800;
 
 export const parseLayout = (v: unknown): DiffLayout => (v === 'split' || v === 'unified' ? v : 'auto');
+
+export const parseDocView = (v: unknown): DocView => (v === 'text' ? 'text' : 'rendered');
 
 export const parseSplitMinWidth = (v: unknown): number => {
   const n = v === null || v === undefined || v === '' ? NaN : Number(v);
