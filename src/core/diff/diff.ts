@@ -23,6 +23,8 @@ export type DiffPayload = {
   readonly images?: DiffImages;
   /** Of a pull request: the review threads of the file. Read with `readThreads`. */
   readonly threads?: readonly ReviewThread[];
+  /** The diff is the one GitHub has of a pull request: lines of it can be commented on. */
+  readonly reviewable?: boolean;
   /** The thread to scroll to; `at` tells one request from the next. */
   readonly focus?: ThreadFocus;
   /** Of an HTML file, for the rendered diff. */

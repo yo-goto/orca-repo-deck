@@ -153,6 +153,7 @@ graph).
 - Clicking a file opens its diff. It is built from the local commits when they are there, and read from GitHub otherwise.
 - **Comments** lists the review threads, read only. A row opens the comments, and **Show in diff** opens the diff at that line. Comments that are not on a line (the conversation and the text of a review) are not listed.
 - The diff of a file shows its threads under their lines, in the Text view. Resolved ones are folded to one line, and outdated ones are only in the list. A diff shows the threads of the last time the tab was read.
+- In the diff of a pull request, pressing a line number selects that line, and Shift or a drag widens the selection. The **+** that shows on the line under the pointer selects lines the same way. A **comment draft** box opens under the last selected line and keeps what was typed while the selection moves or the layout changes. Nothing is sent to GitHub yet. A selection must stay on one side of the diff (before or after the change). A diff drawn as a plain table (too large, or without highlighting) cannot select lines and says so. The Changes tab has no selection.
 - The box on a file marks it as **Viewed** on GitHub. A file that changed after you viewed it is marked **Updated**.
 - Commits that are not pushed yet are counted, as the pull request does not include them.
 

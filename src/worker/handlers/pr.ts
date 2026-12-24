@@ -150,6 +150,7 @@ export const registerPr = ({ orca, registry }: HandlerContext): void => {
       file,
       ...capped,
       ...(excerpt ? { excerpt } : {}),
+      reviewable: true,
       ...(threads.length > 0 ? { threads } : {}),
       ...(thread === undefined ? {} : { focus: { thread, at: Date.now() } }),
       ...assets,

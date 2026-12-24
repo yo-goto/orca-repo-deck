@@ -8,6 +8,11 @@ export const shotEditor = SHOT_EDITORS[(params.get('s') ?? 'shotDiff') as keyof 
 
 Object.assign(globalThis, {
   orca: {
+    plugin: {
+      request: async () => {
+        throw new Error('The preview has no worker');
+      },
+    },
     document: {
       session: async () => ({ value: JSON.stringify(shotEditor.document), readOnly: true, onReplace: () => {} }),
     },

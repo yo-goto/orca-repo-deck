@@ -10,6 +10,9 @@ The GitHub request associated with the selected local branch, fetched through `g
 **Review thread**:
 A comment on a line or a file of a pull request with its replies. It is resolved or not, and outdated once GitHub cannot map it to the current diff.
 
+**Comment draft**:
+The empty box that opens under the lines of a pull request diff the reader has selected for a comment, on one side of the diff. Nothing is sent from it yet.
+
 **Check**:
 One CI result on the head of a pull request: a GitHub check run or commit status.
 
