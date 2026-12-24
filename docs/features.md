@@ -153,6 +153,7 @@ graph).
 - Clicking a file opens its diff. It is built from the local commits when they are there, and read from GitHub otherwise.
 - **Comments** lists the review threads, read only. A row opens the comments, and **Show in diff** opens the diff at that line. Comments that are not on a line (the conversation and the text of a review) are not listed.
 - The diff of a file shows its threads under their lines, in the Text view. Resolved ones are folded to one line, and outdated ones are only in the list. A diff shows the threads of the last time the tab was read.
+- In the diff of a pull request, pressing a line number selects that line, and Shift or a drag widens the selection. The **+** that shows on the line under the pointer selects lines the same way. A **comment draft** box opens under the last selected line and keeps what was typed while the selection moves or the layout changes. Nothing is sent to GitHub yet. A selection must stay on one side of the diff (before or after the change). A diff drawn as a plain table (too large, or without highlighting) cannot select lines and says so. The Changes tab has no selection.
 - The box on a file marks it as **Viewed** on GitHub. A file that changed after you viewed it is marked **Updated**.
 - Commits that are not pushed yet are counted, as the pull request does not include them.
 
@@ -218,6 +219,7 @@ graph).
 | `htmlClick` | How an `.html` / `.htm` file opens from Explorer, Bookmarks and Changes: `source` (default) or `render`, a browser tab of Orca where the scripts of the page run. The context menu offers the other way. |
 | `diffTabs` | Which tab a diff opens in: `per-file` (default, `<file name>.gitdiff`) or `single` (one shared `preview.gitdiff` tab, replaced on each click). Orca's native diff and opening a file are not affected. |
 | `diffLayout` | Layout of the Git Diff tab when it opens: `auto` (default, side by side when the tab is at least `diffSplitMinWidth` wide, one column otherwise), `split` or `unified`. The **Split** / **Unified** buttons in the tab header switch the open tab. |
+| `diffView` | View of a Markdown, HTML or image diff when the Git Diff tab opens: `rendered` (default) or `text`. A diff that cannot be rendered (cut at the size limit, or only the lines around the changes) opens as text. The **Text** / **Rendered** buttons switch the open tab. |
 | `diffSplitMinWidth` | Narrowest tab width in pixels that still shows the split layout with `diffLayout` = `auto` (200-4000, default 800). |
 | `fileIcons` | Icons of the file lists (Changes, Explorer and commit files): `off` (default, the generic file icon) or `material` (the file and folder icons of Orca's Material Icons theme, with its light variant on light themes). The icons are bundled with the plugin, so they do not follow the icon theme chosen in Orca. |
 | `bookmarkPathDisplay` | How a bookmark path that does not fit is shortened: `start` (default, `…/components/table`), `middle` (`packages/…/table`) or `initials` (`p/w/s/table`). Folders that tell two listed paths apart stay. Hovering shows the full path. |

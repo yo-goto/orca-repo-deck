@@ -56,12 +56,12 @@ const marked = (side: 'before' | 'after') =>
   ]);
 const messages = () => [...root.querySelectorAll('.msg')].map((m) => m.textContent);
 
-test('rendered html diff: offers the toggle and starts in text', () => {
+test('rendered html diff: offers the toggle and starts rendered', () => {
   show([' <p>a</p>', '-<p>b</p>', '+<p>c</p>']);
-  assert.equal(button('Text')?.getAttribute('aria-pressed'), 'true');
-  assert.equal(root.querySelector('iframe') === null, true);
-  button('Rendered')?.click();
+  assert.equal(button('Rendered')?.getAttribute('aria-pressed'), 'true');
   assert.equal(root.querySelectorAll('iframe').length, 2);
+  button('Text')?.click();
+  assert.equal(root.querySelector('iframe') === null, true);
 });
 
 test('rendered html diff: shows both pages with the changed elements marked', () => {
