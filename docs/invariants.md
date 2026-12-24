@@ -138,6 +138,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | elapsed-never-younger-with-age | core/elapsed-properties.test.ts |
 | pr-parse-total | core/pr-properties.test.ts |
 | pr-threads-parse-total | core/pr-properties.test.ts |
+| comment-target-total | core/pr-comment-target-properties.test.ts |
 | diff-threads-placed-once | core/pr-threads-properties.test.ts |
 | pr-parse-json-total | core/pr-properties.test.ts |
 | pr-parse-valid-always-ok | core/pr-properties.test.ts |
