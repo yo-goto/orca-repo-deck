@@ -156,6 +156,15 @@
         "default": "auto"
       },
       {
+        "key": "diffView",
+        "title": "Diff view",
+        "description": "Which view a Markdown, HTML or image diff opens in. A diff that cannot be rendered opens as text. Applies to diffs opened after the change.",
+        "type": "string",
+        "enum": ["rendered", "text"],
+        "enumLabels": ["Rendered", "Text"],
+        "default": "rendered"
+      },
+      {
         "key": "diffSplitMinWidth",
         "title": "Split diff minimum width (px)",
         "description": "With Diff layout set to Auto, the narrowest Git Diff tab that still shows the split layout; narrower tabs show the unified layout. Applies to diffs opened after the change.",

@@ -105,7 +105,12 @@ declare module 'orca' {
     /** The changed files of the focused workspace with this text, and how to lay out their diff. */
     'file.diff.find': {
       input: TextDigest;
-      output: { candidates: readonly DiffCandidate[]; layout: 'auto' | 'split' | 'unified'; splitMinWidth: number };
+      output: {
+        candidates: readonly DiffCandidate[];
+        layout: 'auto' | 'split' | 'unified';
+        view: 'text' | 'rendered';
+        splitMinWidth: number;
+      };
     };
     /**
      * Writes `.repo-deck/<file-name>.gitdiff` (excluded via `.git/info/exclude`; same file name = tab reused) and opens it in the center tab.

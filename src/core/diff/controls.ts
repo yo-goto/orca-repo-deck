@@ -1,12 +1,12 @@
 // Which controls the diff view offers, and what the Split / Unified choice arranges.
 import { diffSides } from './blocks';
-import { parseUnified, type DiffMode, type DiffPayload } from './diff';
+import { parseUnified, type DiffMode, type DiffPayload, type DocView } from './diff';
 import { isPictureDiff, renderedKind } from './rendered';
 
 export type DiffFile = 'text' | 'document' | 'picture-with-lines' | 'picture-only' | 'no-lines';
 /** Whether the diff has lines of both versions of the file. */
 export type DiffSides = 'both' | 'one';
-export type DocView = 'text' | 'rendered';
+export type { DocView };
 
 export type DiffShape = {
   readonly file: DiffFile;
