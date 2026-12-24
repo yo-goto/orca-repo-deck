@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { parseLayout, parseSplitMinWidth, parseUnified, resolveMode } from '../../src/core/diff/diff';
+import { parseDocView, parseLayout, parseSplitMinWidth, parseUnified, resolveMode } from '../../src/core/diff/diff';
 import { layoutGraph } from '../../src/core/graph/layout';
 
 const c = (hash: string, ...parents: string[]) => ({ hash, parents });
@@ -71,4 +71,11 @@ test('parseSplitMinWidth: clamps integers, falls back to the default', () => {
   assert.equal(parseSplitMinWidth(undefined), 800);
   assert.equal(parseSplitMinWidth(''), 800);
   assert.equal(parseSplitMinWidth(12.5), 800);
+});
+
+test('settings: an unknown diffView falls back to rendered', () => {
+  assert.equal(parseDocView('text'), 'text');
+  assert.equal(parseDocView('rendered'), 'rendered');
+  assert.equal(parseDocView(undefined), 'rendered');
+  assert.equal(parseDocView('wide'), 'rendered');
 });
