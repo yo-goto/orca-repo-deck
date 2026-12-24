@@ -39,7 +39,7 @@
       "caption": "See Mermaid diagrams, math, tables and images of a markdown diff drawn, before and after"
     }
   ],
-  "version": "0.12.0",
+  "version": "0.13.0",
   "license": "MIT",
   "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",

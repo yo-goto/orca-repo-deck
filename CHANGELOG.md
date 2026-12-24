@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.13.0] - 2026-12-25
+
+### Added
+
+- Open a repository in another app from its actions menu. The apps come from the new `openApps` setting, or from built-in presets when it is empty.
+- Select lines of a pull request diff and open a comment draft for them.
+- Open Markdown, HTML, and image diffs rendered by default. The new `diffView` setting switches the default to text.
+
+### Fixed
+
+- Draw inline code in the rendered Markdown diff in a bordered monospace chip, readable on the changed-block tints in both themes.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added
