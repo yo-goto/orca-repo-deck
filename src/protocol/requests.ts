@@ -164,6 +164,16 @@ declare module 'orca' {
       input: { path: string; file: string };
       output: WriteOutcome;
     };
+    /** The apps (from the `openApps` setting) the repository can be opened with, the ones whose marker exists first. */
+    'app.list': {
+      input: { path: string };
+      output: { apps: readonly { name: string }[] };
+    };
+    /** Opens the repository with a configured app (`open -a`, nothing else is ever run): only on an explicit user action. */
+    'app.open': {
+      input: { path: string; name: string };
+      output: WriteOutcome;
+    };
     /** Moves a file or a folder to the system Trash, never deleting it for good: only on an explicit user action. */
     'file.trash': {
       input: { path: string; file: string };

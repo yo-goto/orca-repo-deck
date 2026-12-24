@@ -8,6 +8,10 @@ export const system = {
     if (process.platform !== 'darwin') throw new Error(t('finderUnavailable'));
     await run('/usr/bin/open', ['-R', path], { timeout: 60_000 });
   },
+  openWith: async (app: string, path: string): Promise<void> => {
+    if (process.platform !== 'darwin') throw new Error(t('finderUnavailable'));
+    await run('/usr/bin/open', ['-a', app, path], { timeout: 60_000 });
+  },
   trash: async (path: string): Promise<void> => {
     await run('/usr/bin/trash', [path], { timeout: 60_000 });
   },
