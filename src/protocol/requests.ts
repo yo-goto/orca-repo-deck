@@ -105,7 +105,12 @@ declare module 'orca' {
     /** The changed files of the focused workspace with this text, and how to lay out their diff. */
     'file.diff.find': {
       input: TextDigest;
-      output: { candidates: readonly DiffCandidate[]; layout: 'auto' | 'split' | 'unified'; splitMinWidth: number };
+      output: {
+        candidates: readonly DiffCandidate[];
+        layout: 'auto' | 'split' | 'unified';
+        view: 'text' | 'rendered';
+        splitMinWidth: number;
+      };
     };
     /**
      * Writes `.repo-deck/<file-name>.gitdiff` (excluded via `.git/info/exclude`; same file name = tab reused) and opens it in the center tab.
@@ -162,6 +167,16 @@ declare module 'orca' {
     /** Selects a file, a folder or (empty `file`) the repository in its parent folder in Finder. macOS only. */
     'file.revealInFinder': {
       input: { path: string; file: string };
+      output: WriteOutcome;
+    };
+    /** The apps (from the `openApps` setting) the repository can be opened with, the ones whose marker exists first. */
+    'app.list': {
+      input: { path: string };
+      output: { apps: readonly { name: string }[] };
+    };
+    /** Opens the repository with a configured app (`open -a`, nothing else is ever run): only on an explicit user action. */
+    'app.open': {
+      input: { path: string; name: string };
       output: WriteOutcome;
     };
     /** Moves a file or a folder to the system Trash, never deleting it for good: only on an explicit user action. */

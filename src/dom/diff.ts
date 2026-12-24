@@ -7,6 +7,7 @@ import { t } from '../core/i18n/i18n';
 import { lineKey, placeThreads } from '../core/pr-threads';
 import { isHtml } from '../core/repo/render';
 
+import { COMMENT_DRAFT_CSS } from './comment-draft';
 import { IMAGE_CSS, imageDiff } from './image-diff';
 import { RENDERED_CSS, renderedDiff } from './rendered-diff';
 import { HTML_DIFF_CSS, renderedHtmlDiff } from './rendered-html';
@@ -56,7 +57,8 @@ ${RENDERED_CSS}
 ${HTML_DIFF_CSS}
 ${IMAGE_CSS}
 ${ZOOM_CSS}
-${THREAD_CSS}`;
+${THREAD_CSS}
+${COMMENT_DRAFT_CSS}`;
 
 const cell = (cls: string, text: string): HTMLTableCellElement => {
   const td = document.createElement('td');

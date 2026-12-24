@@ -4,7 +4,7 @@ import type { OrcaWorkerApi } from 'orca/worker';
 
 import type { DiffCandidate, TextDigest } from '../../protocol/protocol';
 
-import { parseLayout, parseSplitMinWidth } from '../../core/diff/diff';
+import { parseDocView, parseLayout, parseSplitMinWidth } from '../../core/diff/diff';
 import { sameDigest, sizeCanMatch, textDigest } from '../../core/diff/match';
 import { MAX_FILES } from '../../core/git/args';
 import { parseFiles } from '../../core/git/parse';
@@ -77,6 +77,7 @@ export const registerFinding = ({ orca, registry }: HandlerContext): void => {
     return {
       candidates,
       layout: parseLayout(await orca.settings.get('diffLayout')),
+      view: parseDocView(await orca.settings.get('diffView')),
       splitMinWidth: parseSplitMinWidth(await orca.settings.get('diffSplitMinWidth')),
     };
   });

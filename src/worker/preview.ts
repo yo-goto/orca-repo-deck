@@ -4,7 +4,7 @@ import type { OrcaWorkerApi } from 'orca/worker';
 
 import type { OpenOutcome } from '../protocol/protocol';
 
-import { parseLayout, parseSplitMinWidth, type DiffPayload } from '../core/diff/diff';
+import { parseDocView, parseLayout, parseSplitMinWidth, type DiffPayload } from '../core/diff/diff';
 import { isPreviewName, isStaleTmp, parseDiffTabs, previewName, previewsToPrune } from '../core/diff/preview';
 import type { RepoDir } from '../core/git/types';
 
@@ -90,15 +90,16 @@ export const openPreviewFile = async (
 type Preview = {
   readonly path: RepoDir;
   readonly m: WsMatch;
-  readonly payload: Omit<DiffPayload, 'layout' | 'splitMinWidth' | 'repoPath' | 'missing'>;
+  readonly payload: Omit<DiffPayload, 'layout' | 'view' | 'splitMinWidth' | 'repoPath' | 'missing'>;
 };
 
 /** Writes the diff to the preview file and opens it. */
 export const showPreview = async (orca: OrcaWorkerApi, { path, m, payload }: Preview): Promise<OpenOutcome> => {
   const name = previewName(basename(payload.file), parseDiffTabs(await orca.settings.get('diffTabs')));
   const layout = parseLayout(await orca.settings.get('diffLayout'));
+  const view = parseDocView(await orca.settings.get('diffView'));
   const splitMinWidth = parseSplitMinWidth(await orca.settings.get('diffSplitMinWidth'));
   const missing = (await fsIO(() => lstat(join(path, payload.file))).catch(() => undefined)) === undefined;
-  const content = JSON.stringify({ ...payload, repoPath: path, missing, layout, splitMinWidth });
+  const content = JSON.stringify({ ...payload, repoPath: path, missing, layout, view, splitMinWidth });
   return openPreviewFile(orca, { path, m, name, content });
 };

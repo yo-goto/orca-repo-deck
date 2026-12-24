@@ -39,7 +39,7 @@
       "caption": "See Mermaid diagrams, math, tables and images of a markdown diff drawn, before and after"
     }
   ],
-  "version": "0.12.0",
+  "version": "0.13.0",
   "license": "MIT",
   "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
@@ -111,6 +111,14 @@
         "default": ""
       },
       {
+        "key": "openApps",
+        "title": "Open in apps",
+        "description": "JSON list of applications offered in the repository actions menu, e.g. [{\"name\": \"Zed\", \"app\": \"Zed\"}, {\"name\": \"Vault\", \"app\": \"Obsidian\", \"when\": \".obsidian\"}]. 'app' is the application name macOS 'open -a' takes; 'when' is a file name the repository must contain, and such apps are listed first. Empty means the built-in presets.",
+        "type": "string",
+        "multiline": true,
+        "default": ""
+      },
+      {
         "key": "changesLayout",
         "title": "Changes layout",
         "description": "How the Changes tab groups files. Split lists untracked files in their own section; VS Code style lists them under Changes, as VS Code's Source Control does.",
@@ -154,6 +162,15 @@
         "enum": ["auto", "split", "unified"],
         "enumLabels": ["Auto (by tab width)", "Split (side by side)", "Unified (one column)"],
         "default": "auto"
+      },
+      {
+        "key": "diffView",
+        "title": "Diff view",
+        "description": "Which view a Markdown, HTML or image diff opens in. A diff that cannot be rendered opens as text. Applies to diffs opened after the change.",
+        "type": "string",
+        "enum": ["rendered", "text"],
+        "enumLabels": ["Rendered", "Text"],
+        "default": "rendered"
       },
       {
         "key": "diffSplitMinWidth",

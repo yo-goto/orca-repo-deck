@@ -23,6 +23,7 @@ g.ResizeObserver = class {
 };
 
 const { renderWithPierre } = await import('../../src/dom/pierre');
+const { RENDERED_CSS } = await import('../../src/dom/rendered-diff');
 
 /** A full-context diff, one entry per line, each starting with ' ', '-' or '+'. */
 const diffOf = (lines: readonly string[]): string => ['@@ -1 +1 @@', ...lines].join('\n');
@@ -30,13 +31,21 @@ const diffOf = (lines: readonly string[]): string => ['@@ -1 +1 @@', ...lines].j
 type Shown = {
   readonly file?: string;
   readonly truncated?: boolean;
+  readonly view?: 'text' | 'rendered';
 };
 
 const root = document.createElement('div');
 document.body.append(root);
 
-const show = (lines: readonly string[], { file = 'doc.md', truncated = false }: Shown = {}): void =>
-  renderWithPierre(root, { title: 'unstaged', file, diff: diffOf(lines), truncated, layout: 'split' });
+const show = (lines: readonly string[], { file = 'doc.md', truncated = false, view }: Shown = {}): void =>
+  renderWithPierre(root, {
+    title: 'unstaged',
+    file,
+    diff: diffOf(lines),
+    truncated,
+    layout: 'split',
+    ...(view && { view }),
+  });
 
 const button = (name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === name);
 const rendered = (lines: readonly string[], options: Shown = {}): void => {
@@ -47,12 +56,22 @@ const rendered = (lines: readonly string[], options: Shown = {}): void => {
 const sides = (side: 'before' | 'after') => [...root.querySelectorAll(`.md-block.${side}`)];
 const texts = (els: readonly Element[]) => els.map((e) => e.textContent?.trim());
 
-test('rendered diff: offers the toggle for markdown only and starts in text', () => {
+test('rendered diff: offers the toggle for markdown only', () => {
   show([' a', '-b', '+c'], { file: 'a.ts' });
   assert.equal(button('Rendered') === undefined, true);
   show([' a', '-b', '+c']);
+  assert.equal(button('Rendered') === undefined, false);
+});
+
+test('rendered diff: opens a markdown diff rendered by default', () => {
+  show([' a', '-b', '+c']);
+  assert.equal(button('Rendered')?.getAttribute('aria-pressed'), 'true');
+  assert.equal(root.querySelector('.md-doc') === null, false);
+});
+
+test('rendered diff: opens a markdown diff in text when the setting is text', () => {
+  show([' a', '-b', '+c'], { view: 'text' });
   assert.equal(button('Text')?.getAttribute('aria-pressed'), 'true');
-  assert.equal(button('Rendered')?.getAttribute('aria-pressed'), 'false');
   assert.equal(root.querySelector('.md-doc') === null, true);
 });
 
@@ -627,4 +646,36 @@ test('rendered diff: still drops anchors and inputs of raw HTML', () => {
   rendered(['+<a href="https://example.com">raw</a> <input type="checkbox" checked>', '+', '+<input type="checkbox">']);
   const doc = root.querySelector('.md-doc');
   assert.equal(doc?.querySelector('a, input') === null, true);
+});
+
+const styled = (lines: readonly string[]) => {
+  rendered(lines);
+  const sheet = document.createElement('style');
+  sheet.textContent = RENDERED_CSS;
+  root.append(sheet);
+  return sheet;
+};
+
+test('rendered diff: renders inline code as a code element', () => {
+  rendered([' Use `git status` here', '-old', '+new']);
+  const [code] = sides('after')[0]?.querySelectorAll('code') ?? [];
+  assert.deepEqual([code?.textContent, code?.closest('pre') === null], ['git status', true]);
+});
+
+test('rendered diff: draws inline code in a monospace font apart from the text', () => {
+  const sheet = styled([' Use `git status` here', '-old', '+new']);
+  const code = sides('after')[0]?.querySelector('code');
+  assert.ok(code);
+  const style = window.getComputedStyle(code);
+  assert.deepEqual([style.fontFamily.includes('monospace'), style.paddingLeft !== ''], [true, true]);
+  sheet.remove();
+});
+
+test('rendered diff: keeps fenced code out of inline code styling', () => {
+  const sheet = styled([' ```', ' let a', ' ```', '-old', '+new']);
+  const code = sides('after')[0]?.querySelector('pre > code');
+  assert.ok(code);
+  const style = window.getComputedStyle(code);
+  assert.deepEqual([style.paddingLeft, style.borderRadius], ['', '']);
+  sheet.remove();
 });

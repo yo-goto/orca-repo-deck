@@ -509,6 +509,25 @@ test('pr.diff.open: puts the threads of the file in the diff without calling gh'
   assert.doesNotMatch(readFileSync(gh.marker, 'utf8'), /graphql/);
 });
 
+test('pr.diff.open: marks the diff of the pull request as one to comment on, with or without threads', async () => {
+  const diff = 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+remote\n';
+  fakeGh({ stdout: diff, code: 0 });
+  const dir = repo(join(folder(), 'r'));
+  const w = await mount(dir);
+  await w.request('pr.diff.open', { path: dir, number: 7, ...ABSENT, file: 'a.txt' });
+  const payload = payloadOf(dir, 'a.txt');
+  assert.equal(payload.threads, undefined);
+  assert.equal(payload.reviewable, true);
+});
+
+test('pr.local.diff.open: does not mark the diff as one to comment on, since GitHub has not seen it', async () => {
+  fakeGh({ stdout: '', code: 0 });
+  const { dir, base } = branchedRepo();
+  const w = await mount(dir);
+  await w.request('pr.local.diff.open', { path: dir, base, number: 7, file: 'new name.txt' });
+  assert.equal(payloadOf(dir, 'new name.txt').reviewable, undefined);
+});
+
 test('pr.local.files: includes commits, index, working tree and untracked files without ignored files or base-only changes', async () => {
   const { dir, base } = branchedRepo();
   write(dir, 'committed.txt', 'unpushed\n');

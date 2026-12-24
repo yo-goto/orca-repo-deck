@@ -1,9 +1,12 @@
 import type { DocView } from '../core/diff/controls';
 import { hasNoSkippedLines, parseUnified, resolveMode, type DiffMode, type DiffPayload } from '../core/diff/diff';
+import { t } from '../core/i18n/i18n';
+import { commentTarget, sameTarget, type CommentTarget, type SelectedLines } from '../core/pr-comment-target';
 import { isThreadFolded, lineKey, placeThreads } from '../core/pr-threads';
 
 import { FileDiff, canUseWASM, parsePatchFiles } from '../../vendor/pierre-diffs.js';
 
+import { commentDraft } from './comment-draft';
 import { isStacked, markMode, renderDiff, type DiffView } from './diff';
 import { threadList } from './threads';
 
@@ -11,7 +14,7 @@ let drawn: FileDiff<string> | undefined;
 let observer: ResizeObserver | undefined;
 let chosen: DiffMode | undefined;
 // Kept like the chosen mode: it stays for the next document of the tab.
-let chosenView: DocView = 'text';
+let chosenView: DocView | undefined;
 
 const isDark = (): boolean => {
   const rgb = getComputedStyle(document.body).backgroundColor.match(/\d+(\.\d+)?/g);
@@ -68,6 +71,17 @@ const focusThread = (root: HTMLElement, p: DiffPayload): void => {
 
 type Annotated = { readonly metadata: string };
 
+const DRAFT = 'draft';
+
+/** Says why a table, which cannot select lines, lets the reader comment on none. */
+const noticeNoComment = (root: HTMLElement, p: DiffPayload): void => {
+  if (p.reviewable !== true) return;
+  const notice = document.createElement('div');
+  notice.className = 'msg';
+  notice.textContent = t('commentUnavailable');
+  root.querySelector('header.dh')?.after(notice);
+};
+
 type FileActions = Pick<DiffView, 'onOpenFile' | 'onShowInExplorer' | 'onStepBack'>;
 
 export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: FileActions = {}): void => {
@@ -78,7 +92,7 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     chosenView = next;
     renderWithPierre(root, p, actions);
   };
-  const view = { current: chosenView, onView };
+  const view = { current: chosenView ?? p.view ?? 'rendered', onView };
   const draw = (next: DiffMode) => renderDiff(root, p, { mode: next, onMode: choose, ...actions, view });
   let apply: (next: DiffMode) => void = draw;
   const update = (): void => {
@@ -105,11 +119,10 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
   }
   // Without Pierre the table stays, so it is scrolled to now; with Pierre, after its last drawing.
   focusThread(root, p);
-  if (!canUseWASM()) return;
   const table = root.querySelector('table');
   if (controls.body !== 'table' || !table) return;
-  const source = sources(p);
-  if (!source) return;
+  const source = canUseWASM() ? sources(p) : undefined;
+  if (!source) return noticeNoComment(root, p);
   table.remove();
   const { rows } = parseUnified(p.diff);
   const placed = placeThreads(p.threads ?? [], rows);
@@ -120,6 +133,30 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
   }));
   // The same element on every drawing, so that an opened thread stays open.
   const views = new Map(placed.lines.map((l) => [lineKey(l.side, l.line), threadList(l.threads)]));
+  const draft = commentDraft();
+  const annotations = (at: CommentTarget | undefined) =>
+    at === undefined
+      ? lineAnnotations
+      : [
+          ...lineAnnotations,
+          {
+            side: at.side === 'old' ? ('deletions' as const) : ('additions' as const),
+            lineNumber: at.line,
+            metadata: DRAFT,
+          },
+        ];
+  let shown: CommentTarget | undefined;
+  const select = (range: SelectedLines | null): void => {
+    const next = draft.move(range === null ? undefined : commentTarget(range));
+    if (sameTarget(next, shown)) return;
+    shown = next;
+    instance.setLineAnnotations(annotations(shown));
+    instance.rerender();
+  };
+  const review =
+    p.reviewable === true
+      ? { enableLineSelection: true, enableGutterUtility: true, onLineSelected: select, onGutterUtilityClick: select }
+      : {};
   const host = document.createElement('div');
   root.append(host);
   let colored = false;
@@ -131,7 +168,8 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     overflow: 'wrap',
     lineDiffType: 'word-alt',
     disableFileHeader: true,
-    renderAnnotation: ({ metadata }: Annotated) => views.get(metadata),
+    renderAnnotation: ({ metadata }: Annotated) => (metadata === DRAFT ? draft.view : views.get(metadata)),
+    ...review,
     expandUnchanged: isThreadFolded(placed.lines, rows),
     onPostRender: () => {
       if (colored) return;
@@ -139,7 +177,7 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
       requestAnimationFrame(() =>
         setTimeout(() => {
           if (drawn !== instance) return;
-          instance.render({ ...source.colored, lineAnnotations });
+          instance.render({ ...source.colored, lineAnnotations: annotations(shown) });
           focusThread(root, p);
         }),
       );

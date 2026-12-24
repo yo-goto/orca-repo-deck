@@ -59,8 +59,8 @@ const showDiff = async (found: Found, c: DiffCandidate): Promise<void> => {
   try {
     const answer = await orca.plugin.request('file.diff', { path: repoPath, file, changeGroup });
     if (ticket !== latest) return;
-    const { layout, splitMinWidth } = found;
-    const p = { ...answer, title: `${repoName} · ${changeGroup}`, file, repoPath, layout, splitMinWidth };
+    const { layout, view, splitMinWidth } = found;
+    const p = { ...answer, title: `${repoName} · ${changeGroup}`, file, repoPath, layout, view, splitMinWidth };
     renderWithPierre(root, p, {
       onShowInExplorer: showInExplorer((input) => orca.plugin.request('explorer.show', input), p),
     });

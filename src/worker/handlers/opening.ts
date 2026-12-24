@@ -7,6 +7,7 @@ import { commitVersions, diffVersions } from '../../core/git/args';
 import { t } from '../../core/i18n/i18n';
 import { agentRef } from '../../core/repo/explorer';
 import { newEntryPath } from '../../core/repo/newentry';
+import { appMarkers, appsFor, parseOpenApps, type OpenApp } from '../../core/repo/open-apps';
 import { isHtml } from '../../core/repo/render';
 import { errorMessage } from '../../core/unknown';
 
@@ -25,6 +26,31 @@ import type { HandlerContext } from './context';
 
 export const registerOpening = ({ orca, registry }: HandlerContext): void => {
   const { assertRepo } = registry;
+
+  const appsOffered = async (repo: string): Promise<readonly OpenApp[]> => {
+    const apps = parseOpenApps(await orca.settings.get('openApps'));
+    const present = new Set<string>();
+    for (const marker of appMarkers(apps))
+      if (await fsIO(() => lstat(join(repo, marker))).catch(() => undefined)) present.add(marker);
+    return appsFor(apps, present);
+  };
+
+  registry.handle('app.list', async ({ path }) => {
+    const repo = await assertRepo(path);
+    return { apps: (await appsOffered(repo)).map(({ name }) => ({ name })) };
+  });
+
+  registry.handle('app.open', async ({ path, name }): Promise<WriteOutcome> => {
+    const repo = await assertRepo(path);
+    const app = (await appsOffered(repo)).find((a) => a.name === name);
+    if (app === undefined) throw new Error('unknown app');
+    try {
+      await system.openWith(app.app, repo);
+    } catch (e) {
+      return { ok: false, error: errorMessage(e) };
+    }
+    return { ok: true };
+  });
 
   registry.handle('file.open', async ({ repoPath, file }): Promise<OpenOutcome> => {
     await assertRepo(repoPath);

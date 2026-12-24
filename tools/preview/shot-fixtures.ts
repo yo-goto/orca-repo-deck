@@ -252,8 +252,27 @@ type ShotEditor = {
   readonly view: DocView;
 };
 
+// The diff of a pull request: its lines can be selected for a comment, and one already has a thread.
+const PR_REVIEW_DIFF: DiffPayload = {
+  ...SHOT_DIFF,
+  title: 'PR #42',
+  reviewable: true,
+  threads: [
+    {
+      id: 'PRRT_shot',
+      path: SHOT_DIFF.file,
+      place: { type: 'lines', side: 'new', line: 4 },
+      resolved: false,
+      outdated: false,
+      comments: [{ author: 'alice', body: 'Is 60 enough for the mobile clients?' }],
+      omitted: 0,
+    },
+  ],
+};
+
 // The documents the editor page opens, by scenario (tools/preview/fake-document.ts).
 export const SHOT_EDITORS = {
   shotDiff: { document: SHOT_DIFF, view: 'text' },
+  prReview: { document: PR_REVIEW_DIFF, view: 'text' },
   shotRendered: { document: SHOT_RENDERED, view: 'rendered' },
 } satisfies Record<string, ShotEditor>;
