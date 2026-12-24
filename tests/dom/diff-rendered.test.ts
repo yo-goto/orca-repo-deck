@@ -23,6 +23,7 @@ g.ResizeObserver = class {
 };
 
 const { renderWithPierre } = await import('../../src/dom/pierre');
+const { RENDERED_CSS } = await import('../../src/dom/rendered-diff');
 
 /** A full-context diff, one entry per line, each starting with ' ', '-' or '+'. */
 const diffOf = (lines: readonly string[]): string => ['@@ -1 +1 @@', ...lines].join('\n');
@@ -645,4 +646,36 @@ test('rendered diff: still drops anchors and inputs of raw HTML', () => {
   rendered(['+<a href="https://example.com">raw</a> <input type="checkbox" checked>', '+', '+<input type="checkbox">']);
   const doc = root.querySelector('.md-doc');
   assert.equal(doc?.querySelector('a, input') === null, true);
+});
+
+const styled = (lines: readonly string[]) => {
+  rendered(lines);
+  const sheet = document.createElement('style');
+  sheet.textContent = RENDERED_CSS;
+  root.append(sheet);
+  return sheet;
+};
+
+test('rendered diff: renders inline code as a code element', () => {
+  rendered([' Use `git status` here', '-old', '+new']);
+  const [code] = sides('after')[0]?.querySelectorAll('code') ?? [];
+  assert.deepEqual([code?.textContent, code?.closest('pre') === null], ['git status', true]);
+});
+
+test('rendered diff: draws inline code in a monospace font apart from the text', () => {
+  const sheet = styled([' Use `git status` here', '-old', '+new']);
+  const code = sides('after')[0]?.querySelector('code');
+  assert.ok(code);
+  const style = window.getComputedStyle(code);
+  assert.deepEqual([style.fontFamily.includes('monospace'), style.paddingLeft !== ''], [true, true]);
+  sheet.remove();
+});
+
+test('rendered diff: keeps fenced code out of inline code styling', () => {
+  const sheet = styled([' ```', ' let a', ' ```', '-old', '+new']);
+  const code = sides('after')[0]?.querySelector('pre > code');
+  assert.ok(code);
+  const style = window.getComputedStyle(code);
+  assert.deepEqual([style.paddingLeft, style.borderRadius], ['', '']);
+  sheet.remove();
 });

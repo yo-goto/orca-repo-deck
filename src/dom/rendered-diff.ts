@@ -24,6 +24,7 @@ export const RENDERED_CSS = `
 .md-row:not([data-change=same]) .after:not(:empty) { border-left-color:var(--diff-add); background:var(--diff-add-bg) }
 .md-block > * { margin:6px 0 }
 .md-block pre { font:12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre-wrap; padding:6px 8px; background:var(--diff-fold-bg) }
+.md-block :not(pre) > code { font:0.92em ui-monospace, SFMono-Regular, Menlo, monospace; padding:1px 4px; border-radius:3px; background:var(--diff-fold-bg) }
 .md-block table { width:auto; table-layout:auto; border-collapse:collapse }
 .md-block th, .md-block td { border:1px solid var(--diff-line-strong); padding:2px 8px; white-space:normal }
 .md-block blockquote { margin-left:0; padding-left:10px; border-left:2px solid var(--diff-line-strong) }
