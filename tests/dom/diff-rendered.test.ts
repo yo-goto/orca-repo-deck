@@ -717,3 +717,43 @@ test('rendered diff: shows the target of a changed link', () => {
   );
   assert.equal(root.querySelector('.md-doc [href]') === null, true);
 });
+
+const marked = (side: 'before' | 'after', selector = '.md-word') =>
+  [...sides(side)[0]!.querySelectorAll(selector)].map((m) => m.textContent);
+
+test('rendered diff: highlights the changed words of a paragraph', () => {
+  rendered(['-The quick brown fox jumps', '+The quick red fox jumps']);
+  assert.deepEqual(marked('before'), ['brown']);
+  assert.deepEqual(marked('after'), ['red']);
+});
+
+test('rendered diff: highlights changed words in Japanese', () => {
+  rendered(['-今日は東京で会議があります', '+今日は大阪で会議があります']);
+  assert.deepEqual(marked('before'), ['東京']);
+  assert.deepEqual(marked('after'), ['大阪']);
+});
+
+test('rendered diff: highlights the changed cells of a table', () => {
+  const table = (cell: string) => [`| a | b |`, `| - | - |`, `| 1 | 2 |`, `| 3 | ${cell} |`];
+  rendered([...table('4').map((l) => `-${l}`), ...table('5').map((l) => `+${l}`)]);
+  assert.deepEqual(marked('before', '.md-cell-changed'), ['4']);
+  assert.deepEqual(marked('after', '.md-cell-changed'), ['5']);
+  assert.equal(sides('after')[0]!.querySelectorAll('tr').length, 3);
+});
+
+test('rendered diff: skips word highlighting for a very long block', () => {
+  const long = 'word '.repeat(500);
+  rendered([`-${long}old`, `+${long}new`]);
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: marks words beside a formula or a diagram but never inside them', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new']);
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  assert.equal(root.querySelector('math mark, svg mark') === null, true);
+  assert.equal(sides('after')[0]!.querySelector('math') === null, false);
+  rendered(['-```mermaid', '-graph TD; A-->B', '-```', '+```mermaid', '+graph TD; A-->C', '+```']);
+  assert.equal(root.querySelector('svg mark') === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
