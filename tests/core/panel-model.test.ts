@@ -453,3 +453,43 @@ test('update: answering one viewed mark leaves the other marks waiting for their
   const next = update(both, { type: 'prViewed', id: 'PR_1', file: 'a.ts', ok: true });
   assert.deepEqual([...next.prViewing], [[viewedKey('PR_1', 'b.ts'), false]]);
 });
+
+test('update: folderScanned replaces only the repos inside the folder and keeps the selection of one outside', () => {
+  const s = run(
+    initialState,
+    { type: 'scanned', scan: scan('/w/a/x', '/w/b/y') },
+    { type: 'select', path: '/w/b/y' },
+    { type: 'folderScanned', folder: '/w/a', repos: [repo('/w/a/n')], skipped: [] },
+  );
+  assert.deepEqual(s.repos.map((r) => r.path).sort(), ['/w/a/n', '/w/b/y']);
+  assert.equal(s.selected, '/w/b/y');
+});
+
+test('update: folderScanned drops the selection when the selected repo vanished from the folder', () => {
+  const s = run(
+    initialState,
+    { type: 'scanned', scan: scan('/w/a/x', '/w/b/y') },
+    { type: 'select', path: '/w/a/x' },
+    { type: 'folderScanned', folder: '/w/a', repos: [], skipped: [] },
+  );
+  assert.equal(s.selected, undefined);
+  assert.deepEqual(
+    s.repos.map((r) => r.path),
+    ['/w/b/y'],
+  );
+});
+
+test('update: folderScanned replaces the skipped repos of the folder alone', () => {
+  const skip = (path: string) => ({ name: path, path, reason: 'outside-trusted' as const, detail: '' });
+  const first = update(initialState, {
+    type: 'scanned',
+    scan: { ...scan('/w/a/x'), skipped: [skip('/w/a/s'), skip('/w/b/s')] },
+  });
+  const s = update(first, {
+    type: 'folderScanned',
+    folder: '/w/a',
+    repos: [repo('/w/a/x')],
+    skipped: [skip('/w/a/t')],
+  });
+  assert.deepEqual(s.skipped.map((k) => k.path).sort(), ['/w/a/t', '/w/b/s']);
+});

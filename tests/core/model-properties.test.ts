@@ -77,6 +77,9 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     .map((values): Msg => ({ type: 'viewSettings', values })),
   readRepo.map((r): Msg => ({ type: 'repoRead', repo: r })),
   fc
+    .tuple(fc.constantFrom('/w', '/x'), fc.subarray(PATHS))
+    .map(([folder, paths]): Msg => ({ type: 'folderScanned', folder, repos: paths.map(repo), skipped: [] })),
+  fc
     .tuple(fc.subarray(PATHS, { minLength: 1 }), fc.constantFrom(undefined, 'a', 'b'))
     .map(([paths, workspaceId]): Msg => ({
       type: 'scanned',
@@ -472,6 +475,17 @@ const checkAnswer = (prev: PanelState, next: PanelState, r: Requests, msg: Msg) 
     assert.equal(started, prev.selected !== undefined && prev.searchMode[msg.tab] === 'content' && isSearchable(q));
     if (started) assert.deepEqual([next.grep[msg.tab]?.query, next.grep[msg.tab]?.load], [q, prev.lastId + 1]);
   }
+  if (msg.type === 'folderScanned') {
+    const outside = (r: { path: string }): boolean => r.path !== msg.folder && !r.path.startsWith(`${msg.folder}/`);
+    const foundAgain = new Set(msg.repos.map((r) => r.path));
+    const stays = prev.repos.filter((r) => outside(r) && !foundAgain.has(r.path));
+    assert.deepEqual(
+      next.repos.filter((r) => stays.includes(r)),
+      stays,
+    );
+    assert.ok(msg.repos.every((r) => next.repos.includes(r)));
+    assert.equal(next.selected === undefined || next.repos.some((r) => r.path === next.selected), true);
+  }
   if (msg.type === 'repoRead')
     assert.deepEqual(next, { ...prev, repos: prev.repos.map((x) => (x.path === msg.repo.path ? msg.repo : x)) });
   if (msg.type === 'select') {
@@ -647,6 +661,7 @@ const DATA: Partial<Record<Msg['type'], string>> = {
   grepLoaded: 'grep',
   grepFailed: 'grep',
   repoRead: 'repos',
+  folderScanned: 'repos',
 };
 
 const dataOf = (st: Step) => DATA[st.kind === 'msg' ? st.msg.type : st.kind];
