@@ -72,7 +72,10 @@ const observedBy = (names) => {
     if (typeof entry.file !== 'string' || typeof entry.test !== 'string' || !Array.isArray(entry.requests)) {
       throw new Error(`Invalid call record at line ${index + 1}`);
     }
-    for (const name of new Set(entry.requests)) {
+    if (!entry.requests.every((r) => typeof r === 'object' && r !== null && typeof r.name === 'string')) {
+      throw new Error(`Invalid call record at line ${index + 1}: requests must be {name, path?, outcome?} objects`);
+    }
+    for (const name of new Set(entry.requests.map((r) => r.name))) {
       if (wanted.has(name)) tests.set(name, [...(tests.get(name) ?? []), { file: entry.file, test: entry.test }]);
     }
   }
@@ -96,10 +99,12 @@ const order = { unverified: 0, referenced: 1, observed: 2 };
 rows.sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
 const count = (status) => rows.filter((row) => row.status === status).length;
 
+const summary = `Requests in \`PluginRequests\`: ${rows.length}. Observed: ${count('observed')}. Referenced only: ${count('referenced')}. Unverified: ${count('unverified')}.`;
+
 const lines = [
   '# Protocol coverage report',
   '',
-  `Requests in \`PluginRequests\`: ${rows.length}. Observed: ${count('observed')}. Referenced only: ${count('referenced')}. Unverified: ${count('unverified')}.`,
+  summary,
   '',
   '- `observed`: a panel test sent the request, according to the recorded calls. This is not a check of the result.',
   '- `referenced`: no panel test sent it, but a worker test names it as a string. Nothing says it ran.',
@@ -120,3 +125,4 @@ const lines = [
   '',
 ];
 writeFileSync(output, lines.join('\n'));
+console.log(summary);
