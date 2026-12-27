@@ -58,6 +58,11 @@ declare module 'orca' {
       input: { path: string };
       output: RepoStatus;
     };
+    /** The worktrees of one repo found again: those new to the list, those gone from disk, those not trusted. */
+    'repo.worktrees': {
+      input: { path: string };
+      output: { added: readonly RepoStatus[]; removed: readonly string[]; skipped: readonly SkippedRepo[] };
+    };
     'repo.files': {
       input: { path: string };
       output: { files: readonly ChangedFile[]; total: number };

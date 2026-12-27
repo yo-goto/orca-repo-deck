@@ -39,6 +39,13 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
     return status;
   });
 
+  registry.handle('repo.worktrees', async ({ path }) => {
+    const repo = await assertRepo(path);
+    const { added, removed, skipped, all } = await registry.rereadWorktrees(repo);
+    void updateStatusBar(all);
+    return { added, removed, skipped };
+  });
+
   registry.handle('trust.add', async ({ path, restore }): Promise<WriteOutcome> => {
     try {
       return await registry.mutate(async () => {
