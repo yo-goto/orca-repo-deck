@@ -169,6 +169,11 @@ declare module 'orca' {
       input: { path: string; file: string };
       output: WriteOutcome;
     };
+    /** Puts the absolute path, or the path from the repository root (`.` for the root), on the clipboard. macOS only. */
+    'file.copyPath': {
+      input: { path: string; file: string; form: 'absolute' | 'relative' };
+      output: WriteOutcome;
+    };
     /** The apps (from the `openApps` setting) the repository can be opened with, the ones whose marker exists first. */
     'app.list': {
       input: { path: string };
