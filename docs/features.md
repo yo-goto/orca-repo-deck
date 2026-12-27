@@ -55,6 +55,8 @@ graph).
 - The splitter between two panes resizes them, by dragging or with the arrow keys.
 - The panel reopens with the same repository, tab, pane sizes and collapsed sections.
 - **Refresh this repo** in the Details header reads only the selected repository.
+- **Refresh this folder** on a folder heading of the Repositories pane (tree view) finds the repositories and worktrees in
+  that folder again, and leaves the rest of the list as it is. It lists a worktree made in the folder since the last scan.
 - A button in the Details header opens the repository's workspace in Orca.
 - On a narrow panel the tabs show only their icons. Hovering one shows its name.
 - A tab can be dragged onto another to reorder them. A vertical marker shows where it will land.

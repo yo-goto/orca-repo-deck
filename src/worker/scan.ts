@@ -214,12 +214,13 @@ const isBare = async (repo: RepoDir): Promise<boolean> => {
   return out.trim() === 'true';
 };
 
-type CollectTrust = Trust & VetPolicy & { readonly trusted: string[] };
+type CollectTrust = Trust & VetPolicy & { readonly trusted: string[]; readonly labelRoot?: string };
 
+/** Names are relative to `labelRoot`, which is `root` unless a folder of the workspace is collected alone. */
 export const collectRepos = async (
   root: string,
   depth: number,
-  { trusted, auto, revocations }: CollectTrust,
+  { trusted, auto, revocations, labelRoot = root }: CollectTrust,
 ): Promise<{ repos: Repo[]; skipped: SkippedRepo[] }> => {
   const found = await vetAll(
     [
@@ -247,7 +248,7 @@ export const collectRepos = async (
   for (const c of found.repos)
     for (const w of await worktreeCandidates(c.path).catch(() => [])) if (await fresh(w)) extra.push(w);
   const more = await vetAll(extra, trusted, { auto, revocations });
-  const roots = [root, await fsIO(() => realpath(root)).catch(() => root)];
+  const roots = [labelRoot, await fsIO(() => realpath(labelRoot)).catch(() => labelRoot)];
   const label = <T extends Candidate>(c: T): T => ({ ...c, name: repoLabel(roots, c.path) });
   return {
     repos: [...repos, ...more.repos].map(label),
@@ -265,7 +266,14 @@ export type Discovery = {
   skipped: SkippedRepo[];
 };
 
-export const discover = async (orca: OrcaWorkerApi): Promise<Discovery> => {
+/** How many folders `folder` lies below `root`; `undefined` when it does not lie inside it. */
+const depthBelow = (root: string, folder: string): number | undefined => {
+  if (!isAbsolute(folder) || !isInside(folder, root)) return undefined;
+  return relative(root, folder).split(/[\\/]/).filter(Boolean).length;
+};
+
+/** With `folder`, only what lies in that folder of the workspace is collected, as deep as a full scan would look. */
+export const discover = async (orca: OrcaWorkerApi, folder?: string): Promise<Discovery> => {
   const revocations = await readRevocations(orca);
   const trusted = await trustedRoots(orca);
   const autoDepth = parseAutoTrust(await orca.settings.get('autoTrustWorkspace'));
@@ -299,12 +307,19 @@ export const discover = async (orca: OrcaWorkerApi): Promise<Discovery> => {
   if (trusted.length === 0 && !auto) return { ...none, blocked: 'no-trusted-dirs' };
   if (!root) return { ...none, blocked: '' };
   if (realRoot === undefined || !(auto || insideAny(realRoot, trusted))) return { ...none, blocked: 'root-untrusted' };
+  const below = folder === undefined ? 0 : depthBelow(root, folder);
+  if (folder !== undefined && below === undefined) throw new Error('invalid folder');
   return {
     root,
     source,
     ...active,
     blocked: '',
-    ...(await collectRepos(root, depth, { trusted, auto, revocations })),
+    ...(await collectRepos(folder ?? root, Math.max(0, depth - (below ?? 0)), {
+      trusted,
+      auto,
+      revocations,
+      labelRoot: root,
+    })),
   };
 };
 

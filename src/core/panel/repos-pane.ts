@@ -33,6 +33,8 @@ export type ReposPaneState = SkippedNotice & {
 export type FolderView = {
   readonly key: string;
   readonly title: string;
+  /** The folder below the root of the workspace, as repos are named. */
+  readonly path: string;
   /** Repos in the folder and below, hidden or not. */
   readonly count: number;
   /** Repos in the folder and below that are shown and have changes. */
@@ -109,6 +111,7 @@ const folderGroupView = (g: FolderGroup, ctx: FolderContext): FolderGroupView =>
     return {
       key: ctx.keyPrefix + sub.path,
       title: sub.name,
+      path: sub.path,
       count: all.length,
       dirty: all.filter((r) => !ctx.hidden.has(r.path) && dirtyCount(r) > 0).length,
       hide: {

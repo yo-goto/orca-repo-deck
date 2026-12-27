@@ -79,7 +79,7 @@ test('panel: one button switches between the list and the tree', async () => {
 test('panel: the hide button of a folder heading does not sit between its counts', () => {
   const summary = folderGroup('packages').querySelector(':scope > summary')!;
   const parts = [...summary.children].map((e) => (e.classList.item(0) === 'btn' ? 'hide' : e.classList.item(0)));
-  assert.deepEqual(parts, ['stitle', 'hide', 'pill', 'cnt']);
+  assert.deepEqual(parts, ['stitle', 'hide', 'hide', 'pill', 'cnt']);
 });
 
 test('panel: the repo count of a folder heading says what it counts', () => {

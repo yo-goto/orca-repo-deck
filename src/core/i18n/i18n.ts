@@ -84,6 +84,7 @@ const en = {
   tipRepoTree: 'Repos grouped by folder (collapsible)',
   tipRefresh: 'Refresh all repos',
   tipRefreshRepo: 'Refresh this repo',
+  tipRefreshFolder: 'Refresh this folder',
   tipFetch: 'Fetch every repo in {root} ({n}): git fetch, writes remote refs',
   tipOpenWorkspace: 'Open the repo workspace',
   // actions and messages

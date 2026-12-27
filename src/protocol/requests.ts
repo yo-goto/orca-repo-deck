@@ -44,6 +44,11 @@ declare module 'orca' {
         tookMs: number;
       };
     };
+    /** The repos and the skipped ones inside one folder of the workspace, found again without scanning the rest. */
+    'repos.rescan': {
+      input: { folder: string };
+      output: { repos: readonly RepoStatus[]; skipped: readonly SkippedRepo[] };
+    };
     /** The active workspace alone, without scanning its repos. */
     'workspace.active': {
       output: { workspaceId?: string };
