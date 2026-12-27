@@ -170,6 +170,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | repos-pane-bookmarked-only-narrows | core/repos-pane-properties.test.ts |
 | rendered-blocks-complete | core/diff-blocks-properties.test.ts |
 | rendered-folds-keep-changes | core/diff-blocks-properties.test.ts |
+| block-key | core/diff-blocks-properties.test.ts |
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | diff-images-stay-inside | core/diff-images-properties.test.ts |

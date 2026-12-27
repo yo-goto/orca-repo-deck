@@ -29,7 +29,7 @@ const wikilink: Parameters<Md['inline']['ruler']['before']>[2] = (state, silent)
   const label = wikilinkLabel(content);
   if (label === '') return false;
   if (!silent) {
-    state.push('link_open', 'a', 1);
+    state.push('link_open', 'a', 1).attrs = [['wikilink', content.trim()]];
     state.push('text', '', 0).content = label;
     state.push('link_close', 'a', -1);
   }

@@ -87,3 +87,23 @@ test('invariant: rendered-frontmatter-is-closed: a length is 0 or ends on the cl
     }),
   );
 });
+
+const keys = fc.constantFrom('x', 'y', 'z');
+
+test('invariant: block-key: blocks pair as unchanged exactly when their keys match', () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.record({ key: keys, source }), { maxLength: 8 }),
+      fc.array(fc.record({ key: keys, source }), { maxLength: 8 }),
+      (old, next) => {
+        const make = (list: readonly { key: string; source: string }[]): Block[] =>
+          list.map((b, i) => ({ line: i + 1, kind: 'paragraph', source: b.source, key: b.key }));
+        const rows = pairBlocks({ before: make(old), after: make(next) }, []);
+        for (const r of rows) {
+          if (r.type === 'same') assert.equal(r.before.key, r.after.key);
+          if (r.type === 'changed') assert.notEqual(r.before.key, r.after.key);
+        }
+      },
+    ),
+  );
+});
