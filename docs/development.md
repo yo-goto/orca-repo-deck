@@ -15,7 +15,7 @@ pnpm run format             # Oxfmt (format:check only reports)
 
 The scripts in `tools/dev/` work on the worktree they are in. They need [Nushell](https://www.nushell.sh/), pnpm
 and the Orca app in `/Applications` (the tests use its test kit). The changelog script also needs
-[git-cliff](https://git-cliff.org/).
+[git-cliff](https://git-cliff.org/). `mise.toml` adds optional shortcuts for them (see below).
 
 ```sh
 nu tools/dev/check.nu                      # install from the lockfile, then every check; run before committing
@@ -31,6 +31,20 @@ nu tools/dev/dev-plugin.nu                 # load a copy of this worktree into O
 settings changed. It also records the requests the panel tests send and checks them against the write-then-read
 model (`trace` step, `tools/testing/trace-check.mjs`): a forbidden write fails the step; requests that no test sends or
 names only warn. Reports: `.test-cost/trace-check.md` and `.test-cost/protocol-coverage.md`. `dev-plugin.nu` copies the worktree to `.dev-plugin/` in the main worktree and loads that copy.
+
+With [mise](https://mise.jdx.dev/) (optional; the scripts run without it) you can list the tasks and run them
+from any directory of the worktree. Extra arguments and flags go to the script as they are. Each task is
+`nu tools/dev/<name>.nu`; `mise.toml` has no logic of its own.
+
+```sh
+mise tasks                                  # list the tasks
+mise run check --tests a.test.ts            # = nu tools/dev/check.nu --tests a.test.ts
+mise run mutate src/core/<file>.ts --since dev
+mise run dev-plugin                         # and `mise run dev-plugin:unload`
+```
+
+A new worktree needs `mise trust` once. Do not name a worktree `mise-tasks`: mise reads that directory name as a
+folder of task files.
 
 ## Releases
 
