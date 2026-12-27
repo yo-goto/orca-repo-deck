@@ -26,6 +26,25 @@ def script-tests [] {
   }
 }
 
+# Checks the requests the panel tests sent (recorded by tests/panel/panel-harness.ts) against the write-then-read model.
+# A forbidden write fails the step; unverified requests only warn.
+def trace-step [calls: path, directory: string] {
+  if (open --raw $calls | is-empty) {
+    print "skipped: no panel test ran, so no requests were recorded"
+    return
+  }
+  mkdir $directory
+  "*\n" | save --force ($directory | path join .gitignore)
+  let coverage = ^node tools/testing/protocol-coverage.mjs $calls ($directory | path join protocol-coverage.md)
+  print $coverage
+  let unverified = $coverage | parse --regex 'Unverified: (?<n>\d+)' | get n.0 | into int
+  if $unverified > 0 {
+    print $"(ansi yellow)Warning: ($unverified) requests have no test that sends or names them. See ($directory)/protocol-coverage.md(ansi reset)"
+  }
+  print $"Report: ($directory)/trace-check.md"
+  ^node tools/testing/trace-check.mjs $calls ($directory | path join trace-check.md)
+}
+
 def main [
   --fix                       # rewrite files with the formatter (default: check only)
   --tests: string             # comma-separated test files to run (default: all)
@@ -51,19 +70,22 @@ def main [
   let cost_input = mktemp --tmpdir test-cost.XXXXXX
   let cost_args = [--reporter=default --reporter=json $"--outputFile.json=($cost_input)"]
 
+  let calls_file = mktemp --tmpdir protocol-calls.XXXXXX
+
   let results = [
     (step typecheck { ^($bin | path join tsc) -p tsconfig.json })
     (step typecheck-core { ^($bin | path join tsc) -p src/core/tsconfig.json })
     (step format { ^($bin | path join oxfmt) ...(if $fix { [] } else { [--check] }) ...$fmt_args })
     (step lint { ^($bin | path join oxlint) ...$lint_args })
     (step functional { ^($bin | path join eslint) ...$functional_args })
-    (step test { with-env {TEST_FILE_TIMEOUT: $file_timeout} { ^($bin | path join vitest) run ...$coverage_args ...$cost_args ...$selected } })
+    (step test { with-env {TEST_FILE_TIMEOUT: $file_timeout PROTOCOL_CALLS_OUT: $calls_file} { ^($bin | path join vitest) run ...$coverage_args ...$cost_args ...$selected } })
+    (step trace { trace-step $calls_file .test-cost })
     (step scripts { script-tests })
   ]
   try {
     ^node tools/dev/test-cost-report.ts $cost_input .test-cost ($selected | sort | str join ",") ($coverage | into string) ($file_timeout | into string)
   } catch { print "Test cost report unavailable" }
-  rm $cost_input
+  rm $cost_input $calls_file
 
   print ""
   print ($results | update ok {|r| if $r.ok { "ok" } else { "FAIL" } })
