@@ -16,6 +16,9 @@ for (const [index, line] of readFileSync(input, 'utf8').split('\n').entries()) {
   if (typeof entry.file !== 'string' || typeof entry.test !== 'string' || !Array.isArray(entry.requests)) {
     throw new Error(`Invalid call record at line ${index + 1}`);
   }
+  if (!entry.requests.every((r) => typeof r === 'object' && r !== null && typeof r.name === 'string')) {
+    throw new Error(`Invalid call record at line ${index + 1}: requests must be {name, path?, outcome?} objects`);
+  }
   entries.push(entry);
 }
 
@@ -23,6 +26,8 @@ const checked = entries.map((entry) => ({ entry, verdicts: checkTrace(entry.requ
 const all = checked.flatMap(({ verdicts }) => verdicts);
 const count = (type) => all.filter((verdict) => verdict.type === type).length;
 const escape = (text) => text.replaceAll('|', '\\|');
+const label = ({ name, path, outcome }) =>
+  `${name}${path === undefined ? '' : `(${path})`}${outcome === undefined || outcome === 'ok' ? '' : `[${outcome}]`}`;
 const byText = (a, b) => a.localeCompare(b);
 
 const perWrite = RULES.map(({ write }) => {
@@ -46,9 +51,9 @@ const lines = [
   '',
   `Traces: ${entries.length}. Writes checked: ${all.length}. Allowed: ${count('allowed')}. Forbidden: ${count('forbidden')}. Undetermined: ${count('undetermined')}.`,
   '',
-  '- `allowed`: a read the panel makes after that write appears later in the trace.',
-  '- `forbidden`: the panel reads after that write whatever the outcome, and no such read follows.',
-  '- `undetermined`: the panel reads only after a success, and no such read follows. The outcome is not recorded, so the write may have failed.',
+  '- `allowed`: a read the panel makes after that write appears later in the trace (of the same repository, when both have a path), or the write was refused and the panel does not read after that.',
+  '- `forbidden`: the panel reads after that write (after its outcome, or whatever the outcome when none is recorded), and no such read of the same repository follows.',
+  '- `undetermined`: the write has no recorded outcome (the test ended first), the panel reads after only some outcomes, and no such read follows.',
   '- `allowed` does not mean the read belongs to that write: one later read satisfies every earlier write. The model is derived from the code in `src/panel/`, so this checks the tests against it, not the code against a specification.',
   '',
   '| Write | Seen | Allowed | Forbidden | Undetermined |',
@@ -64,7 +69,7 @@ const lines = [
         '|---|---|---|---|---|',
         ...problems.map(
           ({ entry, verdict }) =>
-            `| ${verdict.type} | \`${verdict.write}\` | \`${verdict.expected}\` | ${escape(entry.file)} › ${escape(entry.test)} | ${escape(entry.requests.join(' → '))} |`,
+            `| ${verdict.type} | \`${verdict.write}\` | \`${verdict.expected}\` | ${escape(entry.file)} › ${escape(entry.test)} | ${escape(entry.requests.map(label).join(' → '))} |`,
         ),
       ]),
   '',

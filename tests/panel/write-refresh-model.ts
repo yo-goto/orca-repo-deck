@@ -1,23 +1,28 @@
+import type { CallRecord, Outcome } from './call-log';
+
 export type Rule = {
   readonly write: string;
   readonly read: string;
-  // Whether the panel reads again after a failed write too, or only after a success
-  readonly readsAfter: 'any-outcome' | 'success';
+  // The outcomes after which the panel reads again
+  readonly readsAfter: readonly Outcome[];
 };
+
+const ANY_OUTCOME: readonly Outcome[] = ['ok', 'refused', 'threw'];
+const SUCCESS: readonly Outcome[] = ['ok'];
 
 // Derived from the code in src/panel/ (stage.ts, tabs/changes.ts, tabs/commit-box.ts, entry-menu.ts,
 // switch.ts, worktree-menu.ts: refreshRepo reads `repo.status`, refresh reads `repos.list`), not from recorded traces.
-// A refused worktree.remove (`ok: false`) returns without reading; an error thrown by the request reads, which this model does not tell apart.
+// worktree.remove also reads after a thrown error: the worktree may be gone although the answer failed.
 // repo.fetch, trust.add and trust.revoke are not modelled yet.
 export const RULES: readonly Rule[] = [
-  { write: 'file.stage', read: 'repo.status', readsAfter: 'any-outcome' },
-  { write: 'file.discard', read: 'repo.status', readsAfter: 'any-outcome' },
-  { write: 'repo.commit', read: 'repo.status', readsAfter: 'any-outcome' },
-  { write: 'repo.undoCommit', read: 'repo.status', readsAfter: 'any-outcome' },
-  { write: 'worktree.remove', read: 'repos.list', readsAfter: 'success' },
-  { write: 'repo.switch', read: 'repos.list', readsAfter: 'success' },
-  { write: 'file.create', read: 'repos.list', readsAfter: 'success' },
-  { write: 'file.trash', read: 'repos.list', readsAfter: 'success' },
+  { write: 'file.stage', read: 'repo.status', readsAfter: ANY_OUTCOME },
+  { write: 'file.discard', read: 'repo.status', readsAfter: ANY_OUTCOME },
+  { write: 'repo.commit', read: 'repo.status', readsAfter: ANY_OUTCOME },
+  { write: 'repo.undoCommit', read: 'repo.status', readsAfter: ANY_OUTCOME },
+  { write: 'worktree.remove', read: 'repos.list', readsAfter: ['ok', 'threw'] },
+  { write: 'repo.switch', read: 'repos.list', readsAfter: SUCCESS },
+  { write: 'file.create', read: 'repos.list', readsAfter: SUCCESS },
+  { write: 'file.trash', read: 'repos.list', readsAfter: SUCCESS },
 ];
 
 // oxfmt-ignore
@@ -26,13 +31,24 @@ export type Verdict =
   | { readonly type: 'forbidden'; readonly write: string; readonly at: number; readonly expected: string }
   | { readonly type: 'undetermined'; readonly write: string; readonly at: number; readonly expected: string };
 
-// The outcome is not recorded, so a missing read after a write that the panel
-// reads after only on success may be a failed write: it is undetermined, not forbidden.
-export const checkTrace = (requests: readonly string[]): readonly Verdict[] =>
-  requests.flatMap((name, at): readonly Verdict[] => {
-    const rule = RULES.find((r) => r.write === name);
+const normalize = (path: string): string => path.replace(/\/+$/, '');
+
+// A read without a path (the list of all repos) covers every repository.
+const samePlace = (write: CallRecord, read: CallRecord): boolean =>
+  write.path === undefined || read.path === undefined || normalize(write.path) === normalize(read.path);
+
+// An unfinished write (no outcome) is undetermined only when the panel reads after some outcomes and not others.
+export const checkTrace = (requests: readonly CallRecord[]): readonly Verdict[] =>
+  requests.flatMap((call, at): readonly Verdict[] => {
+    const rule = RULES.find((r) => r.write === call.name);
     if (rule === undefined) return [];
-    if (requests.slice(at + 1).includes(rule.read)) return [{ type: 'allowed', write: name, at }];
-    const type = rule.readsAfter === 'any-outcome' ? 'forbidden' : 'undetermined';
-    return [{ type, write: name, at, expected: rule.read }];
+    const read = requests.slice(at + 1).some((later) => later.name === rule.read && samePlace(call, later));
+    if (read) return [{ type: 'allowed', write: call.name, at }];
+    const base = { write: call.name, at, expected: rule.read };
+    if (call.outcome !== undefined) {
+      return rule.readsAfter.includes(call.outcome)
+        ? [{ type: 'forbidden', ...base }]
+        : [{ type: 'allowed', write: call.name, at }];
+    }
+    return [{ type: rule.readsAfter.length === ANY_OUTCOME.length ? 'forbidden' : 'undetermined', ...base }];
   });

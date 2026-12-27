@@ -72,7 +72,10 @@ const observedBy = (names) => {
     if (typeof entry.file !== 'string' || typeof entry.test !== 'string' || !Array.isArray(entry.requests)) {
       throw new Error(`Invalid call record at line ${index + 1}`);
     }
-    for (const name of new Set(entry.requests)) {
+    if (!entry.requests.every((r) => typeof r === 'object' && r !== null && typeof r.name === 'string')) {
+      throw new Error(`Invalid call record at line ${index + 1}: requests must be {name, path?, outcome?} objects`);
+    }
+    for (const name of new Set(entry.requests.map((r) => r.name))) {
       if (wanted.has(name)) tests.set(name, [...(tests.get(name) ?? []), { file: entry.file, test: entry.test }]);
     }
   }

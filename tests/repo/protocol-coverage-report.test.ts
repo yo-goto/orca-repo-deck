@@ -65,8 +65,12 @@ test('protocol coverage: every request in PluginRequests has a row', () => {
 test('protocol coverage: observed requests come from recorded calls only', () => {
   const { markdown } = report({
     calls: [
-      { file: 'tests/panel/a.test.ts', test: 'stages', requests: ['file.stage', 'shell.openExternal'] },
-      { file: 'tests/panel/b.test.ts', test: 'stages again', requests: ['file.stage'] },
+      {
+        file: 'tests/panel/a.test.ts',
+        test: 'stages',
+        requests: [{ name: 'file.stage' }, { name: 'shell.openExternal' }],
+      },
+      { file: 'tests/panel/b.test.ts', test: 'stages again', requests: [{ name: 'file.stage' }] },
     ],
     workerTests: { 'x.test.ts': "test('t', () => { request('file.discard'); });" },
   });
@@ -79,8 +83,8 @@ test('protocol coverage: observed requests come from recorded calls only', () =>
 
 test('protocol coverage: many observing files are cut to the first three and a count', () => {
   const calls = ['a', 'b', 'c', 'd', 'e'].flatMap((letter) => [
-    { file: `tests/panel/${letter}.test.ts`, test: 'one', requests: ['repo.files'] },
-    { file: `tests/panel/${letter}.test.ts`, test: 'two', requests: ['repo.files'] },
+    { file: `tests/panel/${letter}.test.ts`, test: 'one', requests: [{ name: 'repo.files' }] },
+    { file: `tests/panel/${letter}.test.ts`, test: 'two', requests: [{ name: 'repo.files' }] },
   ]);
   const cell = row(report({ calls }).markdown, 'repo.files')?.[3];
   assert.equal(
@@ -101,7 +105,7 @@ test('protocol coverage: a request only named in a worker test is referenced, no
 
 test('protocol coverage: a request with no test is unverified', () => {
   const { markdown } = report({
-    calls: [{ file: 'tests/panel/a.test.ts', test: 'stages', requests: ['file.stage'] }],
+    calls: [{ file: 'tests/panel/a.test.ts', test: 'stages', requests: [{ name: 'file.stage' }] }],
     workerTests: { 'x.test.ts': "test('t', () => { request('file.discard'); });" },
   });
   assert.equal(row(markdown, 'repo.files')?.[2], 'unverified');
@@ -110,20 +114,30 @@ test('protocol coverage: a request with no test is unverified', () => {
 });
 
 test('protocol coverage: removing the recorded call turns the row back to unverified', () => {
-  const calls = [{ file: 'tests/panel/a.test.ts', test: 'stages', requests: ['repo.files'] }];
+  const calls = [{ file: 'tests/panel/a.test.ts', test: 'stages', requests: [{ name: 'repo.files' }] }];
   assert.equal(row(report({ calls }).markdown, 'repo.files')?.[2], 'observed');
   assert.equal(row(report({}).markdown, 'repo.files')?.[2], 'unverified');
 });
 
 test('protocol coverage: a request sent twice by one test counts that test once', () => {
   const calls = [
-    { file: 'tests/panel/a.test.ts', test: 'twice', requests: ['repo.files', 'file.stage', 'repo.files'] },
+    {
+      file: 'tests/panel/a.test.ts',
+      test: 'twice',
+      requests: [{ name: 'repo.files' }, { name: 'file.stage' }, { name: 'repo.files' }],
+    },
   ];
   assert.equal(row(report({ calls }).markdown, 'repo.files')?.[3], '1 test in 1 file: tests/panel/a.test.ts');
 });
 
 test('protocol coverage: a malformed call record is rejected', () => {
   const { status, stderr } = report({ calls: [{ file: 'a.test.ts' }] });
+  assert.notEqual(status, 0);
+  assert.match(stderr, /Invalid call record at line 1/);
+});
+
+test('protocol coverage: the old record of request names is rejected', () => {
+  const { status, stderr } = report({ calls: [{ file: 'a.test.ts', test: 't', requests: ['file.stage'] }] });
   assert.notEqual(status, 0);
   assert.match(stderr, /Invalid call record at line 1/);
 });
