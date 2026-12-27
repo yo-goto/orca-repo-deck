@@ -20,14 +20,20 @@ const report = (lines: readonly string[]) => {
   }
 };
 
-const record = (test: string, requests: readonly string[]) =>
-  JSON.stringify({ file: 'tests/panel/a.test.ts', test, requests });
+type Request = { readonly name: string; readonly path?: string; readonly outcome?: 'ok' | 'refused' | 'threw' };
+
+const record = (test: string, requests: readonly (string | Request)[]) =>
+  JSON.stringify({
+    file: 'tests/panel/a.test.ts',
+    test,
+    requests: requests.map((r) => (typeof r === 'string' ? { name: r } : r)),
+  });
 
 test('trace check: the summary counts allowed, forbidden and undetermined writes', () => {
   const { status, markdown } = report([
     record('stages', ['file.stage', 'repo.status']),
     record('forgets to read', ['repo.commit']),
-    record('refused switch', ['repo.switch']),
+    record('unanswered switch', ['repo.switch']),
   ]);
   assert.equal(status, 0);
   assert.match(markdown, /Traces: 3\. Writes checked: 3\. Allowed: 1\. Forbidden: 1\. Undetermined: 1\./);
@@ -49,6 +55,26 @@ test('trace check: traces without writes produce no problem rows', () => {
 
 test('trace check: a malformed call record is rejected', () => {
   const { status, stderr } = report(['{"file":"a.test.ts"}']);
+  assert.notEqual(status, 0);
+  assert.match(stderr, /Invalid call record at line 1/);
+});
+
+test('trace check: the outcome and the repository decide the verdict', () => {
+  const { markdown } = report([
+    record('refused switch', [{ name: 'repo.switch', path: '/r/a', outcome: 'refused' }]),
+    record('switch without a list', [{ name: 'repo.switch', path: '/r/a', outcome: 'ok' }]),
+    record('stage then another repo', [
+      { name: 'file.stage', path: '/r/a', outcome: 'ok' },
+      { name: 'repo.status', path: '/r/b' },
+    ]),
+  ]);
+  assert.match(markdown, /Writes checked: 3\. Allowed: 1\. Forbidden: 2\. Undetermined: 0\./);
+  assert.match(markdown, /switch without a list \| repo\.switch\(\/r\/a\) \|/);
+  assert.match(markdown, /file\.stage\(\/r\/a\) → repo\.status\(\/r\/b\)/);
+});
+
+test('trace check: the old record of request names is rejected', () => {
+  const { status, stderr } = report([JSON.stringify({ file: 'a.test.ts', test: 't', requests: ['file.stage'] })]);
   assert.notEqual(status, 0);
   assert.match(stderr, /Invalid call record at line 1/);
 });
