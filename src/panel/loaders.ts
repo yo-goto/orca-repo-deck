@@ -175,8 +175,18 @@ export const refreshFolder = async (folder: string): Promise<void> => {
   }
 };
 
+/** Reads the worktrees of one repo again, to list a new one and drop a removed one without scanning every repo. */
+const refreshWorktrees = async (path: string): Promise<void> => {
+  try {
+    dispatch({ type: 'worktreesRead', ...(await req('repo.worktrees', { path })) });
+  } catch {
+    await refresh();
+  }
+};
+
 export const refreshRepoManually = async (path: string): Promise<void> => {
   await refreshRepo(path);
+  await refreshWorktrees(path);
   if (S.selected === path && S.tab === 'pr') await loadPr(path);
 };
 
