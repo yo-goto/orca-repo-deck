@@ -837,6 +837,16 @@ export const SCENARIOS = {
     },
     click: ['button[aria-label^="Untrusted"]', '.untrusted-row:last-child summary'],
   },
+  untrustedListFailed: {
+    title: 'The Untrusted list says why the revocation rules cannot be read',
+    storage: selected('api', 'changes'),
+    settings: {},
+    handlers: {
+      ...base(REPOS),
+      'trust.revocations': () => ({ ok: false, error: 'invalid revoked trust setting' }),
+    },
+    click: ['button[aria-label^="Untrusted"]'],
+  },
   blocked: {
     title: 'No trusted folders',
     storage: {},
