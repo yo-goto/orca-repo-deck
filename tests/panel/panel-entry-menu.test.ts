@@ -107,13 +107,16 @@ test('explorer: right-clicking the blank area below the tree opens the create me
 test('explorer: the create menu opens from the blank area when the search finds nothing', async () => {
   await tab('Explorer');
   await panel.type(body().querySelector('input.search'), 'zzz-no-such-file');
-  await settle();
-  assert.equal(body().querySelector('.list') === null, true);
-  const blank = body().querySelector('.list-rest');
-  assert.equal(blank === null, false);
-  await rightClick(blank!);
-  assert.equal(menu()?.querySelector('.menu-head')?.textContent, 'api/');
-  await panel.type(body().querySelector('input.search'), '');
+  try {
+    await settle();
+    assert.equal(body().querySelector('.list') === null, true);
+    const blank = body().querySelector('.list-rest');
+    assert.equal(blank === null, false);
+    await rightClick(blank!);
+    assert.equal(menu()?.querySelector('.menu-head')?.textContent, 'api/');
+  } finally {
+    await panel.type(body().querySelector('input.search'), '');
+  }
 });
 
 test('explorer: right-clicking the toolbar does not open the create menu', async () => {
