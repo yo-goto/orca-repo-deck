@@ -43,6 +43,11 @@ graph).
   only a few hidden panels, so it may load from the start.
 - The Orca status bar shows how many repositories are unreadable, in conflict, changed or behind.
 - The status bar is updated every 120 seconds, also while the panel is closed.
+- While a trust revocation rule is stored, a header button with the number of rules shows the Untrusted list in place of the
+  panes, and pressing it again brings the panes back. Each row is one rule (This repo only, This repo and nested repos, or
+  All worktrees of this repository), with its **Trust again…** button. An All worktrees row also lists its git directory
+  and the worktrees stored with it. The list reads the stored rules, so it shows a rule whose repository the scan no longer
+  finds. If the rules cannot be read, the button shows a mark and the list gives the reason.
 
 ## Panes and tabs
 

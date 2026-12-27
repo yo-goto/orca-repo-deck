@@ -16,6 +16,7 @@ import type {
   RemoveWorktreeOutcome,
   RepoStatus,
   RevisionOutcome,
+  RevocationsOutcome,
   RevokeOutcome,
   SkippedRepo,
   TextDigest,
@@ -131,6 +132,10 @@ declare module 'orca' {
     'trust.add': {
       input: { path: string; restore?: Revocation };
       output: WriteOutcome;
+    };
+    /** The stored revocation rules (the revokedTrust setting), whether or not the scan finds their targets. */
+    'trust.revocations': {
+      output: RevocationsOutcome;
     };
     'trust.revoke': {
       input: { path: string; scope: TrustScope };

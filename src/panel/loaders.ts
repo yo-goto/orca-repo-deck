@@ -67,6 +67,24 @@ export const openFromBookmarksPane = (path: string): void => {
   else void select(path);
 };
 
+let revocationsAsked = 0;
+
+/** Reads the stored revocation rules; only the last answer counts. */
+export const loadRevocations = async (): Promise<void> => {
+  const mine = ++revocationsAsked;
+  try {
+    const outcome = await req('trust.revocations');
+    if (mine !== revocationsAsked) return;
+    dispatch(
+      outcome.ok
+        ? { type: 'revocationsLoaded', rules: outcome.rules }
+        : { type: 'revocationsFailed', message: outcome.error },
+    );
+  } catch (e) {
+    if (mine === revocationsAsked) dispatch({ type: 'revocationsFailed', message: msg(e) });
+  }
+};
+
 export const refresh = coalesce(() => refreshOnce());
 
 export const refreshManually = async (): Promise<void> => {
@@ -110,6 +128,7 @@ export const showActiveWorkspace = async (hint: string | undefined): Promise<voi
 
 const refreshOnce = async (): Promise<void> => {
   const asked = switches;
+  void loadRevocations();
   try {
     const scan = await req('repos.list');
     if (asked !== switches && scan.workspaceId !== S.workspaceId) {

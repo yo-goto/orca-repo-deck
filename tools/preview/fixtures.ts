@@ -213,6 +213,7 @@ export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = 
     return { files, total: files.length };
   },
   'explorer.take': () => ({}),
+  'trust.revocations': () => ({ ok: true, rules: [] }),
   'repo.tree': () => ({ paths: TREE, dirs: ['assets/', 'src/legacy/old/'], total: TREE.length }),
   'repo.grep': () => GREP,
   'repo.branches': () => ({ branches: BRANCHES }),
@@ -813,6 +814,28 @@ export const SCENARIOS = {
         },
       ],
     }),
+  },
+  untrustedList: {
+    title: 'The Untrusted list shows each revocation rule and its restore button',
+    storage: selected('api', 'changes'),
+    settings: {},
+    handlers: {
+      ...base(REPOS),
+      'trust.revocations': () => ({
+        ok: true,
+        rules: [
+          { scope: 'repo', path: ROOT + '/old-experiment' },
+          { scope: 'tree', path: ROOT + '/vendor' },
+          {
+            scope: 'repository',
+            path: ROOT + '/sample-app',
+            commonDir: ROOT + '/sample-app/.git',
+            worktrees: [ROOT + '/sample-app', ROOT + '/sample-app-feat-x', '/tmp/sample-app-hotfix'],
+          },
+        ],
+      }),
+    },
+    click: ['button[aria-label^="Untrusted"]', '.untrusted-row:last-child summary'],
   },
   blocked: {
     title: 'No trusted folders',

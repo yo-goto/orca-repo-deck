@@ -79,6 +79,9 @@ _Avoid_: ignored, skipped
 A repo the panel does not read because doing so is not safe.
 _Avoid_: hidden, blocked
 
+**Untrusted list**:
+The list of the stored revoked trust rules, one row per rule with its scope, target and **Trust again…** button. A header button, shown while a rule exists, puts it in place of the panes. It reads the rules themselves, so it also lists a rule whose repo the scan does not find.
+
 **Revoked trust**:
 An explicit rule that prevents the plugin from using a repo, its nested repos, or all worktrees sharing its Git common directory. It overrides trusted folders and automatic workspace trust until explicitly restored.
 

@@ -57,6 +57,9 @@ summary.cur { background:var(--sel) }
 .pane-changed { flex:none; color:var(--c-warn); font-size:var(--text-sm) }
 .gfill { height:100%; min-height:140px }
 .hstack { display:flex; gap:6px; align-items:center } .between { justify-content:space-between }
+.untrusted-row { padding:5px 0; border-top:1px solid var(--line) } .untrusted-row:first-child { border-top:0 }
+.untrusted-path { overflow-wrap:anywhere } .pane-untrusted .pane-title { padding:3px var(--pane-pad) }
+.untrusted-row .git-paths { display:flex; flex-direction:column; gap:2px; padding:2px 0 2px 16px; overflow-wrap:anywhere }
 .fill { flex:1; min-width:0 } .trust-btn { flex:none; padding:1px 6px; font-size:var(--text-2xs) }
 .stack { display:flex; flex-direction:column; gap:8px }
 .stack-fill { min-height:100% } .list-rest { flex:1; min-height:8px }
@@ -74,7 +77,7 @@ hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0 }
 .header-actions { display:flex; flex:none; gap:4px }
 .pane-head .btn, .header-actions .btn { flex:none; width:var(--pane-action); height:var(--pane-action); padding:0; border-color:transparent }
 .pane-head .btn.primary { background:var(--sel); color:inherit }
-.pane-head .btn.count-btn { gap:3px; width:auto; padding:0 4px }
+.pane-head .btn.count-btn, .header-actions .btn.count-btn { gap:3px; width:auto; padding:0 4px }
 .pane-head .btn.skip-btn { color:var(--c-warn) }
 .commit-box { gap:6px } .commit-actions { align-items:stretch } .commit-actions .primary { flex:1 } .commit-actions .ico-btn { flex:none; aspect-ratio:1 }
 .commit-msg { font:inherit; font-size:var(--text-sm); padding:4px 6px; border-radius:var(--radius); resize:vertical; color:inherit; background:transparent; border:1px solid var(--line) }
@@ -123,6 +126,7 @@ summary::before { content:'›'; flex:none; width:10px; font-size:var(--text-lg)
 details[open] > summary::before { transform:rotate(90deg) }
 .stitle { flex:1; min-width:0; font-size:var(--text-2xs); font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .cnt { flex:none; min-width:14px; text-align:right; font-size:var(--text-2xs); font-weight:600; color:var(--dim) }
+.btn.primary .cnt { color:inherit }
 details.dir > summary .stitle { text-transform:none; letter-spacing:0; font-size:var(--text-md); font-weight:500 }
 details.pr-thread > summary .stitle { flex:none; max-width:55%; text-transform:none; letter-spacing:0 }
 details:not(.dir) > .list { padding-left:12px }

@@ -188,3 +188,5 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | html-keeps-the-most-siblings | core/diff-html-properties.test.ts |
 | on-disk | core/ondisk-properties.test.ts |
 | pr-local-late-answers | core/model-properties.test.ts |
+| untrusted-rows-one-per-rule-in-order | core/untrusted-rows-properties.test.ts |
+| untrusted-list-open-only-with-button | core/untrusted-state-properties.test.ts |
