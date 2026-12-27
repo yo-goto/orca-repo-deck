@@ -16,6 +16,7 @@ pnpm run format             # Oxfmt (format:check only reports)
 The scripts in `tools/dev/` work on the worktree they are in. They need [Nushell](https://www.nushell.sh/), pnpm
 and the Orca app in `/Applications` (the tests use its test kit). The changelog script also needs
 [git-cliff](https://git-cliff.org/). `mise.toml` adds optional shortcuts for them (see below).
+The versions are not pinned; the scripts were last checked with Nushell 0.118.0 and git-cliff 2.14.2.
 
 ```sh
 nu tools/dev/check.nu                      # install from the lockfile, then every check; run before committing
