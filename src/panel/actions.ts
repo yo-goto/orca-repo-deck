@@ -82,6 +82,12 @@ export const revealInFinder = async (repo: RepoStatus, path: string): Promise<vo
   if (r && !r.ok) noticeError('lblRevealInFinder', r.error);
 };
 
+export const copyPath = async (repo: RepoStatus, path: string, form: 'absolute' | 'relative'): Promise<void> => {
+  const file = path.replace(/\/$/, '');
+  const r = await call('file.copyPath', { path: repo.path, file, form }, { label: t('lblCopyPath') });
+  if (r && !r.ok) noticeError('lblCopyPath', r.error);
+};
+
 export const openRepo = (repo: RepoStatus): Promise<void> =>
   reportOpen(call('repo.open', { path: repo.path }, { label: t('lblOpenWorkspace') }), repo.path);
 

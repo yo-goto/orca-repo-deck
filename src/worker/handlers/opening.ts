@@ -137,6 +137,22 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
     return { ok: true };
   });
 
+  registry.handle('file.copyPath', async ({ path, file, form }): Promise<WriteOutcome> => {
+    const repo = await assertRepo(path);
+    let relative = '.';
+    if (file !== '') {
+      const target = newEntryPath('', assertRel(file));
+      if (!target.ok) throw new Error('invalid path');
+      relative = target.value;
+    }
+    try {
+      await system.copy(form === 'relative' ? relative : join(repo, relative));
+    } catch (e) {
+      return { ok: false, error: errorMessage(e) };
+    }
+    return { ok: true };
+  });
+
   registry.handle('repo.open', async ({ path }): Promise<OpenOutcome> => {
     await assertRepo(path);
     return (await showWorkspace(orca, path)) ? { opened: true } : { opened: false, reason: 'no-workspace' };

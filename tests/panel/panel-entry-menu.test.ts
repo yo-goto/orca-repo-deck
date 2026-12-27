@@ -193,7 +193,13 @@ test('explorer: a refused delete is shown in the menu', async () => {
 test('explorer: the repository root cannot be deleted', async () => {
   await tab('Explorer');
   await rightClick(body().querySelector('.list')!);
-  assert.deepEqual(labels(), ['Reveal in Finder', 'New File…', 'New Folder…']);
+  assert.deepEqual(labels(), [
+    'Reveal in Finder',
+    'Copy Absolute Path',
+    'Copy Relative Path',
+    'New File…',
+    'New Folder…',
+  ]);
 });
 
 test('bookmarks: a bookmarked folder can be deleted', async () => {
