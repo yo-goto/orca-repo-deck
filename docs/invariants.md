@@ -174,6 +174,10 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | diff-images-stay-inside | core/diff-images-properties.test.ts |
+| word-highlight | dom/diff-rendered-properties.test.ts |
+| word-marks-identical-text | core/diff-words-properties.test.ts |
+| word-marks-leave-the-rest | core/diff-words-properties.test.ts |
+| cell-marks-identical-grid | core/diff-words-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
 | diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
