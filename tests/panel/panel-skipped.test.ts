@@ -26,6 +26,17 @@ const dismiss = (): Element | null => panel.document.querySelector('.notice.warn
 const rescan = (): Promise<void> => panel.click(panel.document.querySelector('button[aria-label="Refresh all repos"]'));
 const trustButtons = (): HTMLElement[] => [...panel.document.querySelectorAll<HTMLElement>('.trust-btn')];
 
+test('panel: a skipped repository line wraps instead of being cut with an ellipsis', () => {
+  const lines = [...panel.document.querySelectorAll<HTMLElement>('.notice.warn .skip-text')];
+  assert.equal(lines.length, 2);
+  for (const line of lines) {
+    const style = panel.document.defaultView!.getComputedStyle(line);
+    assert.notEqual(style.whiteSpace, 'nowrap');
+    assert.notEqual(style.textOverflow, 'ellipsis');
+    assert.equal(style.overflowWrap, 'anywhere');
+  }
+});
+
 test('panel: dismissing the skipped notice leaves a counter, and a rescan keeps it dismissed', async () => {
   assert.match(notice()?.textContent ?? '', /Skipped 2 repositories/);
   await panel.click(dismiss());

@@ -139,6 +139,7 @@ details:not(.dir) > .list { padding-left:12px }
 .tab[data-drop-side='after']::after { right:-1px }
 .tab.on { color:var(--orca-foreground); border-bottom-color:var(--orca-foreground) }
 .notice { padding:6px 8px; border-radius:var(--radius); font-size:var(--text-sm); white-space:pre-wrap }
+.skip-text { overflow-wrap:anywhere }
 .notice.err { background:var(--bg-err) } .notice.warn { background:var(--bg-warn) } .notice.ok { background:var(--bg-ok) }
 .confirm { padding:6px 8px; border-radius:var(--radius); background:var(--hover) }
 .diffbox { display:flex; flex-direction:column; gap:6px; margin-top:4px }
