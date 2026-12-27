@@ -574,7 +574,7 @@ test('rendered diff: draws links without a target', () => {
     ['site', 'https://example.org', 'ref', 'bold'],
   );
   assert.equal(
-    links.some((a) => a.attributes.length > 0),
+    links.some((a) => a.getAttributeNames().some((name) => name !== 'title')),
     false,
   );
   assert.equal(root.querySelector('.md-doc [href], .md-doc [src]') === null, true);
@@ -595,7 +595,7 @@ test('rendered diff: draws wikilinks as their label', () => {
     ['Note', 'Shown', 'Note > Head', 'Head', 'Shown2', 'Note'],
   );
   assert.equal(
-    anchors('after').some((a) => a.attributes.length > 0),
+    anchors('after').some((a) => a.getAttributeNames().some((name) => name !== 'title')),
     false,
   );
   const [, code, fence] = sides('after');
@@ -678,4 +678,42 @@ test('rendered diff: keeps fenced code out of inline code styling', () => {
   const style = window.getComputedStyle(code);
   assert.deepEqual([style.paddingLeft, style.borderRadius], ['', '']);
   sheet.remove();
+});
+
+// A heading and a changed block around the one under test, so that it stays unfolded and its row is the second.
+const markedRows = (target: readonly string[]): (string | null)[] => {
+  rendered([' # H', ' ', ...target, ' ', '-old', '+new']);
+  return [...root.querySelectorAll('.md-row')].map((row) => row.getAttribute('data-change'));
+};
+
+test('rendered diff: treats emphasis markers that render the same as unchanged', () => {
+  assert.deepEqual(markedRows(['-**a** and *b*', '+__a__ and _b_']), ['same', 'same', 'changed']);
+});
+
+test('rendered diff: treats a reflowed paragraph as unchanged', () => {
+  assert.deepEqual(markedRows(['-aaa bbb', '-ccc', '+aaa', '+bbb ccc']), ['same', 'same', 'changed']);
+});
+
+test('rendered diff: marks a block whose link target alone changed', () => {
+  assert.deepEqual(markedRows(['-[site](https://a.example)', '+[site](https://b.example)']), [
+    'same',
+    'changed',
+    'changed',
+  ]);
+  assert.deepEqual(markedRows(['-[[One|x]]', '+[[Two|x]]']), ['same', 'changed', 'changed']);
+});
+
+test('rendered diff: marks a block whose checkbox, math fence or code language changed', () => {
+  assert.deepEqual(markedRows(['-- [ ] a', '+- [x] a']), ['same', 'changed', 'changed']);
+  assert.deepEqual(markedRows(['-x $a$ y', '+x $$a$$ y']), ['same', 'changed', 'changed']);
+  assert.deepEqual(markedRows(['-```js', '-a', '-```', '+```ts', '+a', '+```']), ['same', 'changed', 'changed']);
+});
+
+test('rendered diff: shows the target of a changed link', () => {
+  rendered([' # H', ' ', '-[site](https://a.example)', '+[site](https://b.example)', ' ', '-old', '+new']);
+  assert.deepEqual(
+    [anchors('before'), anchors('after')].map((links) => links.map((a) => a.getAttribute('title'))),
+    [['https://a.example'], ['https://b.example']],
+  );
+  assert.equal(root.querySelector('.md-doc [href]') === null, true);
 });
