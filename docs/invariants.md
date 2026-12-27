@@ -20,6 +20,8 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | model-responses-commute | core/model-properties.test.ts |
 | model-workspace-round-trip | core/model-properties.test.ts |
 | model-workspace-cached-switch | core/model-properties.test.ts |
+| folder-rescan-keeps-the-rest | core/rescan-properties.test.ts |
+| folder-rescan-idempotent | core/rescan-properties.test.ts |
 | listquery-path-search-equals-content-search | core/listquery-properties.test.ts |
 | listquery-hits-only-found-files | core/listquery-properties.test.ts |
 | stage-targets-each-change-in-one-list | core/stage-targets-properties.test.ts |
@@ -170,9 +172,15 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | repos-pane-bookmarked-only-narrows | core/repos-pane-properties.test.ts |
 | rendered-blocks-complete | core/diff-blocks-properties.test.ts |
 | rendered-folds-keep-changes | core/diff-blocks-properties.test.ts |
+| block-key | core/diff-blocks-properties.test.ts |
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | diff-images-stay-inside | core/diff-images-properties.test.ts |
+| word-highlight | dom/diff-rendered-properties.test.ts |
+| word-highlight-table-cells | dom/diff-rendered-properties.test.ts |
+| word-marks-identical-text | core/diff-words-properties.test.ts |
+| word-marks-leave-the-rest | core/diff-words-properties.test.ts |
+| cell-marks-identical-grid | core/diff-words-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
 | diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
@@ -183,3 +191,5 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | html-keeps-the-most-siblings | core/diff-html-properties.test.ts |
 | on-disk | core/ondisk-properties.test.ts |
 | pr-local-late-answers | core/model-properties.test.ts |
+| untrusted-rows-one-per-rule-in-order | core/untrusted-rows-properties.test.ts |
+| untrusted-list-open-only-with-button | core/untrusted-state-properties.test.ts |

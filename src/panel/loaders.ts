@@ -67,6 +67,24 @@ export const openFromBookmarksPane = (path: string): void => {
   else void select(path);
 };
 
+let revocationsAsked = 0;
+
+/** Reads the stored revocation rules; only the last answer counts. */
+export const loadRevocations = async (): Promise<void> => {
+  const mine = ++revocationsAsked;
+  try {
+    const outcome = await req('trust.revocations');
+    if (mine !== revocationsAsked) return;
+    dispatch(
+      outcome.ok
+        ? { type: 'revocationsLoaded', rules: outcome.rules }
+        : { type: 'revocationsFailed', message: outcome.error },
+    );
+  } catch (e) {
+    if (mine === revocationsAsked) dispatch({ type: 'revocationsFailed', message: msg(e) });
+  }
+};
+
 export const refresh = coalesce(() => refreshOnce());
 
 export const refreshManually = async (): Promise<void> => {
@@ -110,6 +128,7 @@ export const showActiveWorkspace = async (hint: string | undefined): Promise<voi
 
 const refreshOnce = async (): Promise<void> => {
   const asked = switches;
+  void loadRevocations();
   try {
     const scan = await req('repos.list');
     if (asked !== switches && scan.workspaceId !== S.workspaceId) {
@@ -146,8 +165,28 @@ export const refreshRepo = async (path: string): Promise<void> => {
   }
 };
 
+/** Reads one folder of the workspace again, to list a worktree made in it without scanning every repo. */
+export const refreshFolder = async (folder: string): Promise<void> => {
+  try {
+    const { repos, skipped } = await req('repos.rescan', { folder });
+    dispatch({ type: 'folderScanned', folder, repos, skipped });
+  } catch {
+    await refresh();
+  }
+};
+
+/** Reads the worktrees of one repo again, to list a new one and drop a removed one without scanning every repo. */
+const refreshWorktrees = async (path: string): Promise<void> => {
+  try {
+    dispatch({ type: 'worktreesRead', ...(await req('repo.worktrees', { path })) });
+  } catch {
+    await refresh();
+  }
+};
+
 export const refreshRepoManually = async (path: string): Promise<void> => {
   await refreshRepo(path);
+  await refreshWorktrees(path);
   if (S.selected === path && S.tab === 'pr') await loadPr(path);
 };
 

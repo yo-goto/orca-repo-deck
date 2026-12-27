@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.14.0] - 2026-12-27
+
+### Added
+
+- Open the create menu from the blank area below the Explorer tree, and below the content search results.
+- Copy the absolute or relative path of a file from the Explorer row menu.
+- Pair edited blocks of the rendered Markdown diff by similarity, and highlight the changed words and table cells inside them.
+- Show the Untrusted list, the repositories with stored revocation rules, from a button in the header.
+- Refresh a single folder from its heading to find its repositories again.
+- Pressing Refresh in Details also reads the repository's worktrees again, so removed worktrees drop out of the list.
+
+### Fixed
+
+- Wrap the lines of the skipped repositories notice instead of cutting them.
+- Leave formulas and diagrams unmarked inside edited blocks of the rendered diff.
+
 ## [0.13.0] - 2026-12-25
 
 ### Added

@@ -2,6 +2,7 @@ import { type FetchResult, type RepoStatus } from '../protocol/protocol';
 
 import { sourceText, summaryChips } from '../core/panel/present';
 import { noticeOpen } from '../core/panel/skipped';
+import { untrustedShown } from '../core/panel/untrusted';
 import { lastSegment } from '../core/repo/repotree';
 import { fetchReport, summarize } from '../core/repo/summary';
 
@@ -53,6 +54,20 @@ const fetchAll = async (): Promise<void> => {
   await refresh();
 };
 
+const untrustedButton = (): HTMLElement => {
+  const { revocations } = S;
+  const count = revocations.type === 'ready' ? revocations.value.length : undefined;
+  const button = iconBtn({
+    icon: 'shieldOff',
+    title: count === undefined ? t('tipUntrustedFailed') : t('tipUntrusted', { n: count }),
+    onclick: () => dispatch({ type: 'untrustedToggle' }),
+    active: S.untrustedOpen,
+  });
+  button.classList.add('count-btn');
+  button.append(h('span', { class: 'cnt' }, count === undefined ? '!' : String(count)));
+  return button;
+};
+
 export const viewHeader = (): Child[] => {
   const skippedOpen = noticeOpen(S);
   return [
@@ -73,6 +88,7 @@ export const viewHeader = (): Child[] => {
       h(
         'span',
         { class: 'header-actions' },
+        untrustedShown(S) && untrustedButton(),
         iconBtn({ icon: 'refresh', title: t('tipRefresh'), onclick: () => void refreshManually() }),
         iconBtn({
           icon: 'download',
@@ -101,7 +117,7 @@ export const viewHeader = (): Child[] => {
             { class: 'hstack' },
             h(
               'span',
-              { class: 'trunc fill', title: r.path },
+              { class: 'skip-text fill', title: r.path },
               `${r.name}: ${t(SKIP_KEYS[r.reason], { detail: r.detail })}`,
             ),
             r.revocation !== undefined && restoreTrustButton(r.path, r.revocation),

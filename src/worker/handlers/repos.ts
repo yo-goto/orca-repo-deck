@@ -1,11 +1,11 @@
 import { delimiter } from 'node:path';
 
-import type { WriteOutcome, RevokeOutcome } from '../../protocol/protocol';
+import type { WriteOutcome, RevocationsOutcome, RevokeOutcome } from '../../protocol/protocol';
 
 import { appendTrustedDir, insideAny } from '../../core/git/safety';
 import { errorMessage } from '../../core/unknown';
 
-import { trustedRoots, trustTarget } from '../scan';
+import { readRevocations, trustedRoots, trustTarget } from '../scan';
 import { pickActive } from '../workspace';
 
 import type { HandlerContext } from './context';
@@ -21,6 +21,12 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
     return { root, source, workspacePath, ...id, blocked, repos, skipped, tookMs: Date.now() - t0 };
   });
 
+  registry.handle('repos.rescan', async ({ folder }) => {
+    const { repos, skipped, all } = await registry.rescan(folder);
+    void updateStatusBar(all);
+    return { repos, skipped };
+  });
+
   registry.handle('workspace.active', async () => {
     const pick = await pickActive(orca);
     return pick.kind === 'found' ? { workspaceId: pick.ws.id } : {};
@@ -31,6 +37,13 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
     const { status, repos } = await registry.reread(repo);
     void updateStatusBar(repos);
     return status;
+  });
+
+  registry.handle('repo.worktrees', async ({ path }) => {
+    const repo = await assertRepo(path);
+    const { added, removed, skipped, all } = await registry.rereadWorktrees(repo);
+    void updateStatusBar(all);
+    return { added, removed, skipped };
   });
 
   registry.handle('trust.add', async ({ path, restore }): Promise<WriteOutcome> => {
@@ -48,6 +61,14 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
         }
         return { ok: true };
       });
+    } catch (e) {
+      return { ok: false, error: errorMessage(e) };
+    }
+  });
+
+  registry.handle('trust.revocations', async (): Promise<RevocationsOutcome> => {
+    try {
+      return { ok: true, rules: await readRevocations(orca) };
     } catch (e) {
       return { ok: false, error: errorMessage(e) };
     }

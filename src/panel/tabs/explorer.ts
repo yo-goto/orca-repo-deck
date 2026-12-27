@@ -37,13 +37,17 @@ const foundTree =
     return h('div', { class: 'list' }, ...treeNodes(buildTree(files), { scope: `${repo.path}:explorer?`, row, look }));
   };
 
+const listRest = (repo: RepoStatus): HTMLElement =>
+  h('div', { class: 'list-rest', oncontextmenu: entryMenu(repo, '') });
+
 const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
   if (searchingContents('explorer'))
     return h(
       'div',
-      { class: 'stack' },
+      { class: 'stack stack-fill' },
       listTools('explorer', repoFolderBtn(repo, true)),
       contentView('explorer', repo, foundTree(repo)),
+      listRest(repo),
     );
   const files = explorerFiles(tree.paths, changedFiles());
   const statusLetters = folderStatusLetters(files);
@@ -64,7 +68,7 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
   };
   return h(
     'div',
-    { class: 'stack' },
+    { class: 'stack stack-fill' },
     listTools('explorer', repoFolderBtn(repo, true)),
     contentHint('explorer'),
     shown.length || dirs.length || !query.trim()
@@ -79,5 +83,6 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
         )
       : noMatch('explorer'),
     treeCapped(tree),
+    listRest(repo),
   );
 };

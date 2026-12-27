@@ -1,0 +1,29 @@
+# Entry points to tools/dev/*.nu. Extra arguments and flags go to the script as they are (e.g. `mise run check --fix`).
+
+[tasks.check]
+description = "Install deps, then typecheck, format, lint, test and run the script tests"
+run = "nu tools/dev/check.nu"
+
+[tasks.preview]
+description = "Draw the panel with fake data (--shots, --styles, --only, --store, --anatomy)"
+run = "nu tools/dev/preview.nu"
+
+[tasks.preview-diff]
+description = "Compare computed styles with a base worktree: mise run preview-diff <base>"
+run = "nu tools/dev/preview-diff.nu"
+
+[tasks.mutate]
+description = "Mutation testing of src/core files: mise run mutate <file>... [--since <ref>]"
+run = "nu tools/dev/mutate.nu"
+
+[tasks.changelog]
+description = "Draft a release section: mise run changelog <version> [--write]"
+run = "nu tools/dev/changelog.nu"
+
+[tasks.dev-plugin]
+description = "Copy this worktree and load it into Orca as a dev version"
+run = "nu tools/dev/dev-plugin.nu"
+
+[tasks."dev-plugin:unload"]
+description = "Remove the loaded dev version from Orca"
+run = "nu tools/dev/dev-plugin.nu unload"

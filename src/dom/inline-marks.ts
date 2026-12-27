@@ -1,0 +1,77 @@
+import { changedCells, changedWords, editedCells, type Range } from '../core/diff/words';
+
+// Marks inside the two drawings of a block that was edited: the changed words, or the changed cells of a table.
+
+export const INLINE_MARKS_CSS = `
+.md-word { color:inherit; background:var(--diff-del-mark); border-radius:2px }
+.md-block.after .md-word { background:var(--diff-add-mark) }
+.md-cell-changed { background:var(--diff-del-cell) }
+.md-block.after .md-cell-changed { background:var(--diff-add-cell) }
+`;
+
+// Text inside a diagram or a formula is not marked: a mark cannot sit in an SVG or in MathML.
+const textNodes = (node: Node): readonly Text[] => {
+  if (node instanceof Text) return [node];
+  if (node instanceof Element && (node.localName === 'svg' || node.localName === 'math')) return [];
+  return Array.from(node.childNodes).flatMap(textNodes);
+};
+
+// The text nodes are told apart by a line break, so that the last word of one item does not join the first of the next.
+const SEPARATOR = '\n';
+
+const wrapRanges = (nodes: readonly Text[], ranges: readonly Range[]): void => {
+  nodes.reduce((offset, node) => {
+    const end = offset + node.data.length;
+    const inside = ranges
+      .filter(([from, to]) => from < end && to > offset)
+      .map(([from, to]): Range => [Math.max(from, offset) - offset, Math.min(to, end) - offset]);
+    if (inside.length > 0) {
+      const parts = inside.flatMap(([from, to], i) => {
+        const mark = document.createElement('mark');
+        mark.className = 'md-word';
+        mark.textContent = node.data.slice(from, to);
+        const gap = node.data.slice(inside[i - 1]?.[1] ?? 0, from);
+        return [document.createTextNode(gap), mark];
+      });
+      const last = inside[inside.length - 1];
+      node.replaceWith(...parts, document.createTextNode(node.data.slice(last?.[1] ?? 0)));
+    }
+    return end + SEPARATOR.length;
+  }, 0);
+};
+
+const markWords = (before: Element, after: Element): void => {
+  const nodes = [textNodes(before), textNodes(after)];
+  const [b, a] = nodes.map((list) => list.map((n) => n.data).join(SEPARATOR));
+  const marks = changedWords(b ?? '', a ?? '');
+  if (!marks) return;
+  wrapRanges(nodes[0] ?? [], marks.before);
+  wrapRanges(nodes[1] ?? [], marks.after);
+};
+
+const rowsOf = (el: Element): readonly Element[] => Array.from(el.querySelectorAll('tr'));
+
+const gridOf = (rows: readonly Element[]): readonly (readonly string[])[] =>
+  rows.map((row) => Array.from(row.children).map((cell) => cell.textContent.trim()));
+
+const markCells = (before: Element, after: Element): void => {
+  const [rb, ra] = [rowsOf(before), rowsOf(after)];
+  const grids = [gridOf(rb), gridOf(ra)] as const;
+  const marks = changedCells(grids[0], grids[1]);
+  if (!marks) return;
+  for (const [rows, cells] of [
+    [rb, marks.before],
+    [ra, marks.after],
+  ] as const)
+    for (const { row, col } of cells) rows[row]?.children[col]?.classList.add('md-cell-changed');
+  for (const { before: b, after: a } of editedCells(grids[0], grids[1])) {
+    const [cb, ca] = [rb[b.row]?.children[b.col], ra[a.row]?.children[a.col]];
+    if (cb && ca) markWords(cb, ca);
+  }
+};
+
+/** Marks what differs between the drawings of a block and its edited version, in the drawings themselves. */
+export const markChanges = (kind: string, before: Element, after: Element): void => {
+  if (kind === 'table') markCells(before, after);
+  else markWords(before, after);
+};

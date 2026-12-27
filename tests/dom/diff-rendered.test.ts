@@ -4,6 +4,8 @@ import { test } from 'vitest';
 
 import type { DiffImages } from '../../src/protocol/protocol';
 
+import { MAX_HIGHLIGHT_LENGTH, MAX_HIGHLIGHT_ROWS, MIN_CELL_WORDS_LENGTH } from '../../src/core/diff/words';
+
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
 for (const k of Object.getOwnPropertyNames(win)) {
@@ -92,11 +94,11 @@ test('rendered diff: pairs and marks changed blocks', () => {
 
 test('rendered diff: folds unchanged blocks and expands them all', () => {
   const same = ['p1', 'p2', 'p3', 'p4'].flatMap((p) => [` ${p}`, ' ']);
-  rendered([' # H', ' ', ...same, '-old', '+new']);
-  assert.deepEqual(texts(sides('after')), ['H', 'p4', 'new']);
+  rendered([' # H', ' ', ...same, '-old text', '+new text']);
+  assert.deepEqual(texts(sides('after')), ['H', 'p4', 'new text']);
   assert.match(root.textContent ?? '', /3 unchanged blocks/);
   button('Show all')?.click();
-  assert.deepEqual(texts(sides('after')), ['H', 'p1', 'p2', 'p3', 'p4', 'new']);
+  assert.deepEqual(texts(sides('after')), ['H', 'p1', 'p2', 'p3', 'p4', 'new text']);
 });
 
 test('rendered diff: shows one side for added and deleted files', () => {
@@ -209,7 +211,7 @@ test('rendered diff: shows the images of the repository in each version', () => 
 
 test('rendered diff: marks a block whose image alone was replaced', () => {
   const same = ['p1', 'p2', 'p3'].flatMap((p) => [` ${p}`, ' ']);
-  const lines = [' ![a](a.png)', ' ', ...same, ' ![b](b.png)', ' ', ...same, '-old', '+new'];
+  const lines = [' ![a](a.png)', ' ', ...same, ' ![b](b.png)', ' ', ...same, '-old text', '+new text'];
   withImages(lines, {
     data: { one: OLD, two: PNG },
     before: { 'a.png': 'one', 'b.png': 'one' },
@@ -414,7 +416,7 @@ const switchesLayout = (): void => {
 };
 
 test('rendered diff: switches between side by side and stacked', () => {
-  rendered([' # Title', ' ', '-old', '+new']);
+  rendered([' # Title', ' ', '-old text', '+new text']);
   switchesLayout();
 });
 
@@ -438,10 +440,10 @@ test('rendered diff: offers no layout buttons for a one-sided document', () => {
 
 test('rendered diff: keeps the opened folds when the layout changes', () => {
   const same = ['p1', 'p2', 'p3', 'p4'].flatMap((p) => [` ${p}`, ' ']);
-  rendered([' # H', ' ', ...same, '-old', '+new']);
+  rendered([' # H', ' ', ...same, '-old text', '+new text']);
   button('Show all')?.click();
   button('Unified')?.click();
-  assert.deepEqual([stacked(), texts(sides('after'))], [true, ['H', 'p1', 'p2', 'p3', 'p4', 'new']]);
+  assert.deepEqual([stacked(), texts(sides('after'))], [true, ['H', 'p1', 'p2', 'p3', 'p4', 'new text']]);
   button('Split')?.click();
 });
 
@@ -504,7 +506,7 @@ test('rendered diff: marks a paragraph whose inline math changed', () => {
 });
 
 test('rendered diff: keeps unchanged math unmarked', () => {
-  rendered([' $$', ' x^2', ' $$', ' ', '-old', '+new']);
+  rendered([' $$', ' x^2', ' $$', ' ', '-old text', '+new text']);
   assert.deepEqual(
     [...root.querySelectorAll('.md-row')].map((row) => row.getAttribute('data-change')),
     ['same', 'changed'],
@@ -574,7 +576,7 @@ test('rendered diff: draws links without a target', () => {
     ['site', 'https://example.org', 'ref', 'bold'],
   );
   assert.equal(
-    links.some((a) => a.attributes.length > 0),
+    links.some((a) => a.getAttributeNames().some((name) => name !== 'title')),
     false,
   );
   assert.equal(root.querySelector('.md-doc [href], .md-doc [src]') === null, true);
@@ -595,7 +597,7 @@ test('rendered diff: draws wikilinks as their label', () => {
     ['Note', 'Shown', 'Note > Head', 'Head', 'Shown2', 'Note'],
   );
   assert.equal(
-    anchors('after').some((a) => a.attributes.length > 0),
+    anchors('after').some((a) => a.getAttributeNames().some((name) => name !== 'title')),
     false,
   );
   const [, code, fence] = sides('after');
@@ -657,13 +659,13 @@ const styled = (lines: readonly string[]) => {
 };
 
 test('rendered diff: renders inline code as a code element', () => {
-  rendered([' Use `git status` here', '-old', '+new']);
+  rendered([' Use `git status` here', '-old text', '+new text']);
   const [code] = sides('after')[0]?.querySelectorAll('code') ?? [];
   assert.deepEqual([code?.textContent, code?.closest('pre') === null], ['git status', true]);
 });
 
 test('rendered diff: draws inline code in a monospace font apart from the text', () => {
-  const sheet = styled([' Use `git status` here', '-old', '+new']);
+  const sheet = styled([' Use `git status` here', '-old text', '+new text']);
   const code = sides('after')[0]?.querySelector('code');
   assert.ok(code);
   const style = window.getComputedStyle(code);
@@ -672,10 +674,152 @@ test('rendered diff: draws inline code in a monospace font apart from the text',
 });
 
 test('rendered diff: keeps fenced code out of inline code styling', () => {
-  const sheet = styled([' ```', ' let a', ' ```', '-old', '+new']);
+  const sheet = styled([' ```', ' let a', ' ```', '-old text', '+new text']);
   const code = sides('after')[0]?.querySelector('pre > code');
   assert.ok(code);
   const style = window.getComputedStyle(code);
   assert.deepEqual([style.paddingLeft, style.borderRadius], ['', '']);
   sheet.remove();
+});
+
+// A heading and a changed block around the one under test, so that it stays unfolded and its row is the second.
+const markedRows = (target: readonly string[]): (string | null)[] => {
+  rendered([' # H', ' ', ...target, ' ', '-old text', '+new text']);
+  return [...root.querySelectorAll('.md-row')].map((row) => row.getAttribute('data-change'));
+};
+
+test('rendered diff: treats emphasis markers that render the same as unchanged', () => {
+  assert.deepEqual(markedRows(['-**a** and *b*', '+__a__ and _b_']), ['same', 'same', 'changed']);
+});
+
+test('rendered diff: treats a reflowed paragraph as unchanged', () => {
+  assert.deepEqual(markedRows(['-aaa bbb', '-ccc', '+aaa', '+bbb ccc']), ['same', 'same', 'changed']);
+});
+
+test('rendered diff: marks a block whose link target alone changed', () => {
+  assert.deepEqual(markedRows(['-[site](https://a.example)', '+[site](https://b.example)']), [
+    'same',
+    'changed',
+    'changed',
+  ]);
+  assert.deepEqual(markedRows(['-[[One|x]]', '+[[Two|x]]']), ['same', 'changed', 'changed']);
+});
+
+test('rendered diff: marks a block whose checkbox, math fence or code language changed', () => {
+  assert.deepEqual(markedRows(['-- [ ] a', '+- [x] a']), ['same', 'changed', 'changed']);
+  assert.deepEqual(markedRows(['-x $a$ y', '+x $$a$$ y']), ['same', 'changed', 'changed']);
+  assert.deepEqual(markedRows(['-```js', '-a', '-```', '+```ts', '+a', '+```']), ['same', 'changed', 'changed']);
+});
+
+test('rendered diff: shows the target of a changed link', () => {
+  rendered([' # H', ' ', '-[site](https://a.example)', '+[site](https://b.example)', ' ', '-old text', '+new text']);
+  assert.deepEqual(
+    [anchors('before'), anchors('after')].map((links) => links.map((a) => a.getAttribute('title'))),
+    [['https://a.example'], ['https://b.example']],
+  );
+  assert.equal(root.querySelector('.md-doc [href]') === null, true);
+});
+
+const marked = (side: 'before' | 'after', selector = '.md-word') =>
+  [...sides(side)[0]!.querySelectorAll(selector)].map((m) => m.textContent);
+
+test('rendered diff: highlights the changed words of a paragraph', () => {
+  rendered(['-The quick brown fox jumps', '+The quick red fox jumps']);
+  assert.deepEqual(marked('before'), ['brown']);
+  assert.deepEqual(marked('after'), ['red']);
+});
+
+test('rendered diff: highlights changed words in Japanese', () => {
+  rendered(['-今日は東京で会議があります', '+今日は大阪で会議があります']);
+  assert.deepEqual(marked('before'), ['東京']);
+  assert.deepEqual(marked('after'), ['大阪']);
+});
+
+test('rendered diff: highlights the changed cells of a table', () => {
+  const table = (cell: string) => [`| a | b |`, `| - | - |`, `| 1 | 2 |`, `| 3 | ${cell} |`];
+  rendered([...table('4').map((l) => `-${l}`), ...table('5').map((l) => `+${l}`)]);
+  assert.deepEqual(marked('before', '.md-cell-changed'), ['4']);
+  assert.deepEqual(marked('after', '.md-cell-changed'), ['5']);
+  assert.equal(sides('after')[0]!.querySelectorAll('tr').length, 3);
+});
+
+// Measured on a development machine: the whole render of the worst table; generous so that a slow machine does not fail it.
+const RENDER_BUDGET_MS = 5000;
+const tableDiff = (before: readonly string[], after: readonly string[]): void =>
+  rendered([...before.map((l) => `-${l}`), ...after.map((l) => `+${l}`)]);
+const oneCell = (cell: string): string[] => ['| a | b |', '| - | - |', `| 1 | ${cell} |`];
+// A cell of exactly `length` characters whose last word is `word`.
+const padded = (word: string, length: number): string => `${'x'.repeat(length - word.length - 1)} ${word}`;
+
+test('rendered diff: highlights the changed words inside a long table cell', () => {
+  tableDiff(
+    oneCell('The quick brown fox jumps over the lazy dog'),
+    oneCell('The quick red fox jumps over the lazy dog'),
+  );
+  assert.deepEqual(marked('before'), ['brown']);
+  assert.deepEqual(marked('after'), ['red']);
+  assert.deepEqual(marked('before', '.md-cell-changed'), ['The quick brown fox jumps over the lazy dog']);
+  assert.deepEqual(marked('after', '.md-cell-changed'), ['The quick red fox jumps over the lazy dog']);
+});
+
+test('rendered diff: marks a short changed cell as a whole without word marks', () => {
+  tableDiff(oneCell('four'), oneCell('five'));
+  assert.deepEqual(marked('before', '.md-cell-changed'), ['four']);
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+});
+
+test('rendered diff: marks words in a cell of exactly the minimum length, and not in one char shorter', () => {
+  tableDiff(oneCell(padded('old', MIN_CELL_WORDS_LENGTH)), oneCell(padded('new', MIN_CELL_WORDS_LENGTH)));
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  tableDiff(oneCell(padded('old', MIN_CELL_WORDS_LENGTH - 1)), oneCell(padded('new', MIN_CELL_WORDS_LENGTH - 1)));
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+});
+
+test('rendered diff: does not mark words in cells that have no counterpart', () => {
+  const long = 'The quick brown fox jumps over the lazy dog';
+  tableDiff(['| a |', '| - |', '| same |'], ['| a | b |', '| - | - |', `| same | ${long} |`]);
+  assert.deepEqual(marked('after'), []);
+  assert.deepEqual(marked('after', '.md-cell-changed'), ['b', long]);
+});
+
+test('rendered diff: skips word marks in a table cell over the length limit', () => {
+  tableDiff(oneCell(padded('old', MAX_HIGHLIGHT_LENGTH)), oneCell(padded('new', MAX_HIGHLIGHT_LENGTH)));
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  tableDiff(oneCell(padded('old', MAX_HIGHLIGHT_LENGTH + 1)), oneCell(padded('new', MAX_HIGHLIGHT_LENGTH + 1)));
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+  assert.equal(marked('before', '.md-cell-changed').length, 1);
+});
+
+test('rendered diff: marks a large table of long cells within the time budget', () => {
+  const cell = (seed: string) =>
+    Array.from({ length: 700 }, (_, i) => `${seed}${(i * 7919) % 97}`)
+      .join(' ')
+      .slice(0, MAX_HIGHLIGHT_LENGTH);
+  const table = (seed: string) => [
+    '| a | b | c |',
+    '| - | - | - |',
+    ...Array.from({ length: MAX_HIGHLIGHT_ROWS - 1 }, () => `| ${cell(seed)} | ${cell(seed)} | ${cell(seed)} |`),
+  ];
+  const start = performance.now();
+  tableDiff(table('p'), table('q'));
+  const elapsed = performance.now() - start;
+  assert.equal(marked('after').length > 0, true);
+  assert.equal(elapsed < RENDER_BUDGET_MS, true, `took ${Math.round(elapsed)} ms`);
+});
+
+test('rendered diff: skips word highlighting for a very long block', () => {
+  const long = 'word '.repeat(500);
+  rendered([`-${long}old`, `+${long}new`]);
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: marks words beside a formula or a diagram but never inside them', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new']);
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  assert.equal(root.querySelector('math mark, svg mark') === null, true);
+  assert.equal(sides('after')[0]!.querySelector('math') === null, false);
+  rendered(['-```mermaid', '-graph TD; A-->B', '-```', '+```mermaid', '+graph TD; A-->C', '+```']);
+  assert.equal(root.querySelector('svg mark') === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
 });

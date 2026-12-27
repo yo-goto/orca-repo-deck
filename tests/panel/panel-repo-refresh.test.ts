@@ -22,6 +22,7 @@ test('panel: Refresh in the Details header reads only the selected repo', async 
   const [path] = paths('repo.status');
   assert.match(String(path), /api$/);
   assert.deepEqual(paths('repo.status'), [path]);
+  assert.deepEqual(paths('repo.worktrees'), [path]);
   assert.deepEqual(paths('repo.files'), [path]);
   assert.deepEqual(paths('repo.branches'), [path]);
   assert.equal(panel.requests('repos.list').length, 0);

@@ -21,6 +21,8 @@ export const DIFF_CSS = `
 :root { color-scheme: light dark;
   --diff-add:#3fb950; --diff-del:#f85149;
   --diff-line:rgba(128,128,128,.3); --diff-line-strong:rgba(128,128,128,.4); --diff-pressed:rgba(128,128,128,.25);
+  --diff-add-mark:rgba(63,185,80,.45); --diff-del-mark:rgba(248,81,73,.45);
+  --diff-add-cell:rgba(63,185,80,.15); --diff-del-cell:rgba(248,81,73,.15);
   --diff-add-bg:rgba(63,185,80,.18); --diff-del-bg:rgba(248,81,73,.18); --diff-blank-bg:rgba(128,128,128,.10); --diff-fold-bg:rgba(128,128,128,.12); --diff-warn-bg:rgba(210,153,34,.2) }
 body { margin:0; font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   color:var(--orca-foreground); background:var(--orca-background); }

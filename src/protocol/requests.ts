@@ -16,6 +16,7 @@ import type {
   RemoveWorktreeOutcome,
   RepoStatus,
   RevisionOutcome,
+  RevocationsOutcome,
   RevokeOutcome,
   SkippedRepo,
   TextDigest,
@@ -43,6 +44,11 @@ declare module 'orca' {
         tookMs: number;
       };
     };
+    /** The repos and the skipped ones inside one folder of the workspace, found again without scanning the rest. */
+    'repos.rescan': {
+      input: { folder: string };
+      output: { repos: readonly RepoStatus[]; skipped: readonly SkippedRepo[] };
+    };
     /** The active workspace alone, without scanning its repos. */
     'workspace.active': {
       output: { workspaceId?: string };
@@ -51,6 +57,11 @@ declare module 'orca' {
     'repo.status': {
       input: { path: string };
       output: RepoStatus;
+    };
+    /** The worktrees of one repo found again: those new to the list, those gone from disk, those not trusted. */
+    'repo.worktrees': {
+      input: { path: string };
+      output: { added: readonly RepoStatus[]; removed: readonly string[]; skipped: readonly SkippedRepo[] };
     };
     'repo.files': {
       input: { path: string };
@@ -132,6 +143,10 @@ declare module 'orca' {
       input: { path: string; restore?: Revocation };
       output: WriteOutcome;
     };
+    /** The stored revocation rules (the revokedTrust setting), whether or not the scan finds their targets. */
+    'trust.revocations': {
+      output: RevocationsOutcome;
+    };
     'trust.revoke': {
       input: { path: string; scope: TrustScope };
       output: RevokeOutcome;
@@ -167,6 +182,11 @@ declare module 'orca' {
     /** Selects a file, a folder or (empty `file`) the repository in its parent folder in Finder. macOS only. */
     'file.revealInFinder': {
       input: { path: string; file: string };
+      output: WriteOutcome;
+    };
+    /** Puts the absolute path, or the path from the repository root (`.` for the root), on the clipboard. macOS only. */
+    'file.copyPath': {
+      input: { path: string; file: string; form: 'absolute' | 'relative' };
       output: WriteOutcome;
     };
     /** The apps (from the `openApps` setting) the repository can be opened with, the ones whose marker exists first. */

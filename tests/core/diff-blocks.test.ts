@@ -109,3 +109,82 @@ test('rendered blocks: a block whose images changed is changed, though it reads 
   assert.deepEqual(types('2'), ['changed']);
   assert.deepEqual(types('1'), ['same']);
 });
+
+const keyed = (key: string, source: string): Block => ({ line: 1, kind: 'paragraph', source, key });
+
+test('rendered blocks: blocks with the same key are unchanged however their source reads', () => {
+  const rows = pairBlocks({ before: [keyed('k', '**a**')], after: [keyed('k', '__a__')] }, lines(['-**a**', '+__a__']));
+  assert.deepEqual(
+    rows.map((r) => r.type),
+    ['same'],
+  );
+});
+
+test('rendered blocks: blocks with different keys are changed even when their source reads the same', () => {
+  const rows = pairBlocks({ before: [keyed('k', 'a')], after: [keyed('l', 'a')] }, lines(['-a', '+a']));
+  assert.deepEqual(
+    rows.map((r) => r.type),
+    ['changed'],
+  );
+});
+
+const paragraphs = (...sources: string[]): Block[] =>
+  sources.map((source, i) => ({ line: i + 1, kind: 'paragraph', source }));
+
+test('blocks: pairs an edited block with its own version, not with the first one of its kind', () => {
+  const p1 = 'The quick brown fox jumps over the lazy dog.';
+  const p2 = 'Pack my box with five dozen liquor jugs.';
+  const rows = pairBlocks(
+    { before: paragraphs(p1, p2), after: paragraphs('Pack my box with six dozen liquor jugs.') },
+    [],
+  );
+  assert.deepEqual(rows.map(label), [`-${p1}`, `${p2}>Pack my box with six dozen liquor jugs.`]);
+});
+
+test('blocks: does not pair blocks that share nothing', () => {
+  const rows = pairBlocks({ before: paragraphs('alpha beta gamma'), after: paragraphs('zzz qqq www') }, []);
+  assert.deepEqual(rows.map(label), ['-alpha beta gamma', '+zzz qqq www']);
+});
+
+test('blocks: pairs edited Japanese paragraphs', () => {
+  const unrelated = 'この文書の目的は、設定の手順を説明することです。';
+  const old = '今日は天気がよいので、公園まで散歩に行きました。';
+  const edited = '今日は天気がよかったので、公園まで散歩に行きました。';
+  const rows = pairBlocks({ before: paragraphs(unrelated, old), after: paragraphs(edited) }, []);
+  assert.deepEqual(rows.map(label), [`-${unrelated}`, `${old}>${edited}`]);
+});
+
+test('blocks: a gap too long to compare still keeps every block once and in order', () => {
+  const side = (prefix: string): Block[] => paragraphs(...Array.from({ length: 300 }, (_, i) => `${prefix} ${i}`));
+  const before = side('old');
+  const after = side('new');
+  const rows = pairBlocks({ before, after }, []);
+  assert.deepEqual(
+    rows.flatMap((r) => (r.type === 'added' ? [] : [r.before])),
+    before,
+  );
+  assert.deepEqual(
+    rows.flatMap((r) => (r.type === 'removed' ? [] : [r.after])),
+    after,
+  );
+});
+
+test('blocks: capitals, spacing and full-width forms do not keep an edited block from pairing', () => {
+  const rows = pairBlocks({ before: paragraphs('Ｈｅｌｌｏ   World'), after: paragraphs('hello world!') }, []);
+  assert.deepEqual(rows.map(label), ['Ｈｅｌｌｏ   World>hello world!']);
+});
+
+test('blocks: a block pairs with the closer of two candidates, and the other is added', () => {
+  const near = 'install the plugin with the command line';
+  const rows = pairBlocks(
+    {
+      before: paragraphs(near),
+      after: paragraphs('a loosely related note about the plugin', 'install the plugin with a command line'),
+    },
+    [],
+  );
+  assert.deepEqual(rows.map(label), [
+    '+a loosely related note about the plugin',
+    `${near}>install the plugin with a command line`,
+  ]);
+});

@@ -1,11 +1,12 @@
 {
   "name": "orca-repo-deck",
   "private": true,
-  "version": "0.13.0",
+  "type": "module",
+  "version": "0.14.0",
   "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "scripts": {
     "types": "orca plugin types .",
-    "typecheck": "pnpm run types && tsc -p tsconfig.json && tsc -p core/tsconfig.json",
+    "typecheck": "pnpm run types && tsc -p tsconfig.json && tsc -p src/core/tsconfig.json",
     "test": "vitest run",
     "validate": "orca plugin validate .",
     "lint": "oxlint --type-aware --deny-warnings",
@@ -16,7 +17,7 @@
   "devDependencies": {
     "@mizchi/mutator": "0.5.8",
     "@pierre/diffs": "1.7.2",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10.16.0",
     "eslint-plugin-functional": "^10.0.1",
@@ -36,5 +37,8 @@
     "vite": "8.4.2",
     "vitest": "5.1.2"
   },
-  "packageManager": "pnpm@12.24.0"
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "packageManager": "pnpm@12.30.1"
 }

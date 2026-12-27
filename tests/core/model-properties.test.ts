@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { test } from 'vitest';
 
 import type { ChangedFile, ReadableRepo, RepoStatus } from '../../src/protocol/protocol';
+import type { Revocation } from '../../src/protocol/trust';
 
 import { isSearchable } from '../../src/core/git/grep';
 import { initialState, update, type Msg, type PanelState } from '../../src/core/panel/model';
@@ -58,6 +59,13 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     .map((tabOrder): Msg => ({ type: 'pref', values: { tabOrder } })),
   fc.subarray(PATHS).map((paths): Msg => ({ type: 'trustRevoked', paths })),
   fc
+    .array(fc.constantFrom<Revocation>({ scope: 'repo', path: '/w/a' }, { scope: 'tree', path: '/w/b' }), {
+      maxLength: 2,
+    })
+    .map((rules): Msg => ({ type: 'revocationsLoaded', rules })),
+  fc.constantFrom('invalid', 'denied').map((message): Msg => ({ type: 'revocationsFailed', message })),
+  fc.constant<Msg>({ type: 'untrustedToggle' }),
+  fc
     .record({
       prEnabled: fc.boolean(),
       changesLayout: fc.constantFrom('vscode' as const, 'split' as const),
@@ -68,6 +76,9 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     })
     .map((values): Msg => ({ type: 'viewSettings', values })),
   readRepo.map((r): Msg => ({ type: 'repoRead', repo: r })),
+  fc
+    .tuple(fc.constantFrom('/w', '/x'), fc.subarray(PATHS))
+    .map(([folder, paths]): Msg => ({ type: 'folderScanned', folder, repos: paths.map(repo), skipped: [] })),
   fc
     .tuple(fc.subarray(PATHS, { minLength: 1 }), fc.constantFrom(undefined, 'a', 'b'))
     .map(([paths, workspaceId]): Msg => ({
@@ -464,6 +475,17 @@ const checkAnswer = (prev: PanelState, next: PanelState, r: Requests, msg: Msg) 
     assert.equal(started, prev.selected !== undefined && prev.searchMode[msg.tab] === 'content' && isSearchable(q));
     if (started) assert.deepEqual([next.grep[msg.tab]?.query, next.grep[msg.tab]?.load], [q, prev.lastId + 1]);
   }
+  if (msg.type === 'folderScanned') {
+    const outside = (r: { path: string }): boolean => r.path !== msg.folder && !r.path.startsWith(`${msg.folder}/`);
+    const foundAgain = new Set(msg.repos.map((r) => r.path));
+    const stays = prev.repos.filter((r) => outside(r) && !foundAgain.has(r.path));
+    assert.deepEqual(
+      next.repos.filter((r) => stays.includes(r)),
+      stays,
+    );
+    assert.ok(msg.repos.every((r) => next.repos.includes(r)));
+    assert.equal(next.selected === undefined || next.repos.some((r) => r.path === next.selected), true);
+  }
   if (msg.type === 'repoRead')
     assert.deepEqual(next, { ...prev, repos: prev.repos.map((x) => (x.path === msg.repo.path ? msg.repo : x)) });
   if (msg.type === 'select') {
@@ -639,6 +661,7 @@ const DATA: Partial<Record<Msg['type'], string>> = {
   grepLoaded: 'grep',
   grepFailed: 'grep',
   repoRead: 'repos',
+  folderScanned: 'repos',
 };
 
 const dataOf = (st: Step) => DATA[st.kind === 'msg' ? st.msg.type : st.kind];

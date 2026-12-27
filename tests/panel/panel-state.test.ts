@@ -38,7 +38,8 @@ const refresh = () => panel.click($('button[aria-label="Refresh all repos"]'));
 const tab = (label: string) => panel.click($(`button.tab[aria-label="${label}"]`));
 const row = (subject: string): Element | null =>
   [...panel.document.querySelectorAll('.grow')].find((r) => r.querySelector('.gsub')?.textContent === subject) ?? null;
-const names = () => panel.calls.map((c) => c.name);
+// The stored trust rules are read on each refresh too: not what these tests are about.
+const names = () => panel.calls.map((c) => c.name).filter((name) => name !== 'trust.revocations');
 
 test('panel: rescan reloads the files and the graph at its current size', async () => {
   await panel.click([...panel.document.querySelectorAll('button')].find((b) => /more/i.test(b.textContent)) ?? null);
