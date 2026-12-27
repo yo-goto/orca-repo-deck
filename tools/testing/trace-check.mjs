@@ -46,10 +46,12 @@ const problems = checked
   )
   .sort(compareProblems);
 
+const summary = `Traces: ${entries.length}. Writes checked: ${all.length}. Allowed: ${count('allowed')}. Forbidden: ${count('forbidden')}. Undetermined: ${count('undetermined')}.`;
+
 const lines = [
   '# Write-then-read trace check',
   '',
-  `Traces: ${entries.length}. Writes checked: ${all.length}. Allowed: ${count('allowed')}. Forbidden: ${count('forbidden')}. Undetermined: ${count('undetermined')}.`,
+  summary,
   '',
   '- `allowed`: a read the panel makes after that write appears later in the trace (of the same repository, when both have a path), or the write was refused and the panel does not read after that.',
   '- `forbidden`: the panel reads after that write (after its outcome, or whatever the outcome when none is recorded), and no such read of the same repository follows.',
@@ -75,3 +77,7 @@ const lines = [
   '',
 ];
 writeFileSync(output, lines.join('\n'));
+
+console.log(summary);
+// Undetermined writes do not fail: with no recorded outcome, they may be correct.
+if (count('forbidden') > 0) process.exitCode = 1;
