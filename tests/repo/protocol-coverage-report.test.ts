@@ -72,9 +72,21 @@ test('protocol coverage: observed requests come from recorded calls only', () =>
   });
   const stage = row(markdown, 'file.stage');
   assert.equal(stage?.[2], 'observed');
-  assert.match(stage?.[3] ?? '', /^2 \(tests\/panel\/a\.test\.ts, tests\/panel\/b\.test\.ts\)$/);
+  assert.equal(stage?.[3], '2 tests in 2 files: tests/panel/a.test.ts, tests/panel/b.test.ts');
   assert.notEqual(row(markdown, 'file.discard')?.[2], 'observed');
   assert.equal(row(markdown, 'shell.openExternal'), undefined);
+});
+
+test('protocol coverage: many observing files are cut to the first three and a count', () => {
+  const calls = ['a', 'b', 'c', 'd', 'e'].flatMap((letter) => [
+    { file: `tests/panel/${letter}.test.ts`, test: 'one', requests: ['repo.files'] },
+    { file: `tests/panel/${letter}.test.ts`, test: 'two', requests: ['repo.files'] },
+  ]);
+  const cell = row(report({ calls }).markdown, 'repo.files')?.[3];
+  assert.equal(
+    cell,
+    '10 tests in 5 files: tests/panel/a.test.ts, tests/panel/b.test.ts, tests/panel/c.test.ts, +2 more',
+  );
 });
 
 test('protocol coverage: a request only named in a worker test is referenced, not observed', () => {

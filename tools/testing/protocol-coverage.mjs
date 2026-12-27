@@ -79,6 +79,7 @@ const observedBy = (names) => {
   return tests;
 };
 
+const SHOWN_FILES = 3;
 const byText = (a, b) => a.localeCompare(b);
 const escape = (text) => text.replaceAll('|', '\\|');
 const names = requestNames();
@@ -108,7 +109,12 @@ const lines = [
   '|---|---|---|---|',
   ...rows.map((row) => {
     const files = [...new Set(row.seen.map((entry) => entry.file))].sort(byText);
-    const panel = row.seen.length === 0 ? '' : `${row.seen.length} (${files.map(escape).join(', ')})`;
+    const shown = files.slice(0, SHOWN_FILES).map(escape);
+    const more = files.length > SHOWN_FILES ? [`+${files.length - SHOWN_FILES} more`] : [];
+    const panel =
+      row.seen.length === 0
+        ? ''
+        : `${row.seen.length} ${row.seen.length === 1 ? 'test' : 'tests'} in ${files.length} ${files.length === 1 ? 'file' : 'files'}: ${[...shown, ...more].join(', ')}`;
     return `| \`${row.name}\` | ${row.status} | ${panel} | ${row.named.map(escape).join(', ')} |`;
   }),
   '',
