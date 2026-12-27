@@ -11,7 +11,7 @@ import { req } from './rpc';
 import { msg, t } from './state';
 import { confirmRemoveWorktree } from './worktree-menu';
 
-const SCOPE: Readonly<Record<TrustScope, Key>> = {
+export const SCOPE: Readonly<Record<TrustScope, Key>> = {
   repo: 'untrustRepo',
   tree: 'untrustTree',
   repository: 'untrustRepository',
