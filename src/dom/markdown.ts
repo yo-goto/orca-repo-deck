@@ -7,6 +7,7 @@ import { t } from '../core/i18n/i18n';
 // drawn only from the data the worker read from the repository; any other one is its alt text.
 import { MarkdownIt, renderDiagram } from '../../vendor/markdown.js';
 
+import { blockKey } from './block-key';
 import { useLinks } from './links';
 import { drawMath, useMath } from './math';
 
@@ -112,8 +113,12 @@ rules['image'] = (tokens, i) => {
   const src = String(tokens[i]?.attrGet('src') ?? '');
   return imageText({ src, alt: md.renderer.renderInlineAsText(tokens[i]?.children ?? [], md.options, {}) }).outerHTML;
 };
-// A link without a target: following one would navigate the editor's frame away.
-rules['link_open'] = () => '<a>';
+// A link without an href, which would navigate the editor's frame away; its target is only shown as a tooltip.
+rules['link_open'] = (tokens, i) => {
+  const token = tokens[i];
+  const target = token?.attrGet('href') ?? token?.attrGet('wikilink');
+  return target === null || target === undefined ? '<a>' : `<a title="${escaped(String(target))}">`;
+};
 
 const code = (source: string): HTMLPreElement => {
   const pre = document.createElement('pre');
@@ -179,7 +184,9 @@ export const markdownBlocks = (text: string, image: ImageLookup): readonly Markd
     const images = imageSources(own)
       .map((src) => image(src)?.id ?? '')
       .join(' ');
-    return [{ line: skip + from + 1, kind: first.type.replace(/_open$/, ''), source, images, draw }];
+    return [
+      { line: skip + from + 1, kind: first.type.replace(/_open$/, ''), source, key: blockKey(own), images, draw },
+    ];
   });
   if (skip === 0) return blocks;
   const source = lines.slice(0, skip).join('\n');
