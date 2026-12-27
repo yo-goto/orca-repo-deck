@@ -61,7 +61,7 @@ def main [
     (step scripts { script-tests })
   ]
   try {
-    ^node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/dev/test-cost-report.ts $cost_input .test-cost ($selected | sort | str join ",") ($coverage | into string) ($file_timeout | into string)
+    ^node tools/dev/test-cost-report.ts $cost_input .test-cost ($selected | sort | str join ",") ($coverage | into string) ($file_timeout | into string)
   } catch { print "Test cost report unavailable" }
   rm $cost_input
 

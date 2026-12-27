@@ -64,3 +64,10 @@ test('manifest: the panel is kept while hidden, on an Orca that can keep it', ()
   );
   assert.equal(raw.engines.orca, '>=1.4.291');
 });
+
+// Orca runs the TypeScript entries directly. Without "type": "module" Node warns about the
+// package type on every load, and the plugin settings screen shows it in the error log.
+test('package.json: declares "type": "module" so Node does not warn about the module type', () => {
+  const pkg: { type?: string } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.type, 'module');
+});

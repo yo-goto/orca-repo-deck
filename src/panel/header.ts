@@ -101,7 +101,7 @@ export const viewHeader = (): Child[] => {
             { class: 'hstack' },
             h(
               'span',
-              { class: 'trunc fill', title: r.path },
+              { class: 'skip-text fill', title: r.path },
               `${r.name}: ${t(SKIP_KEYS[r.reason], { detail: r.detail })}`,
             ),
             r.revocation !== undefined && restoreTrustButton(r.path, r.revocation),

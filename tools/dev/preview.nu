@@ -25,12 +25,11 @@ def main [
   let styles = if $styles != null { $styles | path expand }
 
   cd $src
-  let node = [node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON]
   # screenshots.mjs and anatomy.mjs build on their own
-  if $store { ^$node.0 $node.1 tools/brand/screenshots.mjs }
-  if $anatomy { ^$node.0 $node.1 tools/preview/anatomy.mjs }
-  if not ($store or $anatomy) { ^$node.0 $node.1 tools/preview/build.mjs }
+  if $store { ^node tools/brand/screenshots.mjs }
+  if $anatomy { ^node tools/preview/anatomy.mjs }
+  if not ($store or $anatomy) { ^node tools/preview/build.mjs }
   let pick = if $only != null { [--only $only] } else { [] }
-  if $shots != null { ^$node.0 $node.1 tools/preview/capture.mjs --out $shots --width $width ...$pick }
-  if $styles != null { ^$node.0 $node.1 tools/preview/capture.mjs --styles --out $styles --width $width ...$pick }
+  if $shots != null { ^node tools/preview/capture.mjs --out $shots --width $width ...$pick }
+  if $styles != null { ^node tools/preview/capture.mjs --styles --out $styles --width $width ...$pick }
 }
