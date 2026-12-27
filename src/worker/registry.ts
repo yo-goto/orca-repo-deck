@@ -4,11 +4,12 @@ import type { PluginRequests } from 'orca';
 import type { PluginRequestInput, PluginRequestOutput } from 'orca/host';
 import type { OrcaWorkerApi, PanelRequestContext } from 'orca/worker';
 
-import type { RepoStatus } from '../protocol/protocol';
+import type { RepoStatus, SkippedRepo } from '../protocol/protocol';
 import { TRUST_SCOPES } from '../protocol/trust';
 
 import { matchingRevocation, sameRevocation, type Revocation, type TrustScope } from '../core/git/revocation';
 import type { RepoDir } from '../core/git/types';
+import { replaceInFolder } from '../core/repo/rescan';
 import { isRecord } from '../core/unknown';
 
 import { bindOperation, checkOperation, createOperations, io } from './operations';
@@ -32,9 +33,13 @@ type Handle = <K extends keyof PluginRequests>(
   ) => PluginRequestOutput<K> | Promise<PluginRequestOutput<K>>,
 ) => void;
 
+/** What a folder holds, and the list of the whole workspace with it put in. */
+export type FolderRescan = { repos: RepoStatus[]; skipped: SkippedRepo[]; all: RepoStatus[] };
+
 export type Registry = {
   readonly assertRepo: (path: string) => Promise<RepoDir>;
   readonly scan: () => Promise<Scan>;
+  readonly rescan: (folder: string) => Promise<FolderRescan>;
   readonly reread: (path: RepoDir) => Promise<{ status: RepoStatus; repos: RepoStatus[] }>;
   readonly handle: Handle;
   readonly mutate: <T>(action: () => Promise<T>) => Promise<T>;
@@ -87,6 +92,19 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
       remember(d.repos);
       lastScan = repos;
       return { ...d, repos };
+    });
+  };
+
+  const rescan = async (folder: string): Promise<FolderRescan> => {
+    await changes.catch(() => undefined);
+    checkOperation();
+    return operations.run(undefined, async () => {
+      const d = await discover(orca, folder);
+      const repos = await Promise.all(d.repos.map(repoStatus));
+      checkOperation();
+      for (const r of d.repos) known.set(r.path, r.path);
+      lastScan = [...replaceInFolder(lastScan, folder, repos)];
+      return { repos, skipped: d.skipped, all: lastScan };
     });
   };
 
@@ -150,5 +168,5 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
     await saveRules(rules.filter((r) => !sameRevocation(r, rule)));
   };
 
-  return { assertRepo, scan, reread, handle, mutate, revoke, restore };
+  return { assertRepo, scan, rescan, reread, handle, mutate, revoke, restore };
 };
