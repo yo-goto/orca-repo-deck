@@ -6,6 +6,7 @@ import type { Row } from '../core/diff/diff';
 import { versionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
+import { INLINE_MARKS_CSS, markChanges } from './inline-marks';
 import { markdownBlocks, type MarkdownBlock } from './markdown';
 import { markZoomable, zoomOnActivate } from './zoom';
 
@@ -37,7 +38,7 @@ export const RENDERED_CSS = `
 .md-fold { display:block; width:100%; margin:4px 0; padding:2px }
 .md-all { padding:1px 8px; border-radius:4px; margin-bottom:6px }
 .md-fold:hover, .md-all:hover { opacity:1 }
-`;
+${INLINE_MARKS_CSS}`;
 
 const cell = (side: 'before' | 'after', block: MarkdownBlock | undefined): HTMLDivElement => {
   const el = document.createElement('div');
@@ -58,6 +59,8 @@ const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions): HTMLDivElement => {
   el.dataset['change'] = row.type;
   if (has.before) el.append(cell('before', row.type === 'added' ? undefined : row.before));
   if (has.after) el.append(cell('after', row.type === 'removed' ? undefined : row.after));
+  const [before, after] = Array.from(el.children);
+  if (row.type === 'changed' && before && after) markChanges(row.after.kind, before, after);
   return el;
 };
 
