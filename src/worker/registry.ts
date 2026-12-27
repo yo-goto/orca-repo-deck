@@ -99,7 +99,8 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
 
   const handle: Handle = (name, handler) => {
     orca.panels.handle(name, async (input, context) => {
-      if (name === 'trust.revoke' || name === 'trust.add') return handler(input, context);
+      if (name === 'trust.revoke' || name === 'trust.add' || name === 'trust.revocations')
+        return handler(input, context);
       await changes.catch(() => undefined);
       const path = isRecord(input)
         ? typeof input.path === 'string'

@@ -59,6 +59,11 @@ export type RevokeOutcome =
   | { readonly ok: true; readonly paths: readonly string[] }
   | { readonly ok: false; readonly error: string };
 
+// oxfmt-ignore
+export type RevocationsOutcome =
+  | { readonly ok: true; readonly rules: readonly Revocation[] }
+  | { readonly ok: false; readonly error: string };
+
 /** Outcome of the fetch of one repo. */
 export type FetchResult = {
   readonly name: string;
