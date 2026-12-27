@@ -1,12 +1,12 @@
-import { changedCells, changedWords, type Range } from '../core/diff/words';
+import { changedCells, changedWords, editedCells, type Range } from '../core/diff/words';
 
 // Marks inside the two drawings of a block that was edited: the changed words, or the changed cells of a table.
 
 export const INLINE_MARKS_CSS = `
 .md-word { color:inherit; background:var(--diff-del-mark); border-radius:2px }
 .md-block.after .md-word { background:var(--diff-add-mark) }
-.md-cell-changed { background:var(--diff-del-mark) }
-.md-block.after .md-cell-changed { background:var(--diff-add-mark) }
+.md-cell-changed { background:var(--diff-del-cell) }
+.md-block.after .md-cell-changed { background:var(--diff-add-cell) }
 `;
 
 // Text inside a diagram or a formula is not marked: a mark cannot sit in an SVG or in MathML.
@@ -56,13 +56,18 @@ const gridOf = (rows: readonly Element[]): readonly (readonly string[])[] =>
 
 const markCells = (before: Element, after: Element): void => {
   const [rb, ra] = [rowsOf(before), rowsOf(after)];
-  const marks = changedCells(gridOf(rb), gridOf(ra));
+  const grids = [gridOf(rb), gridOf(ra)] as const;
+  const marks = changedCells(grids[0], grids[1]);
   if (!marks) return;
   for (const [rows, cells] of [
     [rb, marks.before],
     [ra, marks.after],
   ] as const)
     for (const { row, col } of cells) rows[row]?.children[col]?.classList.add('md-cell-changed');
+  for (const { before: b, after: a } of editedCells(grids[0], grids[1])) {
+    const [cb, ca] = [rb[b.row]?.children[b.col], ra[a.row]?.children[a.col]];
+    if (cb && ca) markWords(cb, ca);
+  }
 };
 
 /** Marks what differs between the drawings of a block and its edited version, in the drawings themselves. */
