@@ -1,11 +1,11 @@
 import { delimiter } from 'node:path';
 
-import type { WriteOutcome, RevokeOutcome } from '../../protocol/protocol';
+import type { WriteOutcome, RevocationsOutcome, RevokeOutcome } from '../../protocol/protocol';
 
 import { appendTrustedDir, insideAny } from '../../core/git/safety';
 import { errorMessage } from '../../core/unknown';
 
-import { trustedRoots, trustTarget } from '../scan';
+import { readRevocations, trustedRoots, trustTarget } from '../scan';
 import { pickActive } from '../workspace';
 
 import type { HandlerContext } from './context';
@@ -48,6 +48,14 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
         }
         return { ok: true };
       });
+    } catch (e) {
+      return { ok: false, error: errorMessage(e) };
+    }
+  });
+
+  registry.handle('trust.revocations', async (): Promise<RevocationsOutcome> => {
+    try {
+      return { ok: true, rules: await readRevocations(orca) };
     } catch (e) {
       return { ok: false, error: errorMessage(e) };
     }

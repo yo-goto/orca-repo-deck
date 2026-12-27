@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { test } from 'vitest';
 
 import type { ChangedFile, ReadableRepo, RepoStatus } from '../../src/protocol/protocol';
+import type { Revocation } from '../../src/protocol/trust';
 
 import { isSearchable } from '../../src/core/git/grep';
 import { initialState, update, type Msg, type PanelState } from '../../src/core/panel/model';
@@ -57,6 +58,13 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     .shuffledSubarray([...TABS], { minLength: TABS.length })
     .map((tabOrder): Msg => ({ type: 'pref', values: { tabOrder } })),
   fc.subarray(PATHS).map((paths): Msg => ({ type: 'trustRevoked', paths })),
+  fc
+    .array(fc.constantFrom<Revocation>({ scope: 'repo', path: '/w/a' }, { scope: 'tree', path: '/w/b' }), {
+      maxLength: 2,
+    })
+    .map((rules): Msg => ({ type: 'revocationsLoaded', rules })),
+  fc.constantFrom('invalid', 'denied').map((message): Msg => ({ type: 'revocationsFailed', message })),
+  fc.constant<Msg>({ type: 'untrustedToggle' }),
   fc
     .record({
       prEnabled: fc.boolean(),

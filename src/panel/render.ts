@@ -1,5 +1,6 @@
 import { paneLayout, type PaneLayout } from '../core/panel/panes';
 import { themeOf, themeOfClasses } from '../core/panel/place';
+import { untrustedShown } from '../core/panel/untrusted';
 import { folderKey } from '../core/repo/folds';
 import { isReadable } from '../core/repo/summary';
 
@@ -14,6 +15,7 @@ import { viewCommitPane, viewRepoPane } from './repo-pane';
 import { isShown } from './shown';
 import { splitter } from './splitter';
 import { t, S, dispatchQuietly, activeRepos, selectedRepo } from './state';
+import { viewUntrustedList } from './untrusted-list';
 
 export const probe = h('div', { style: 'display:none' });
 
@@ -137,7 +139,7 @@ export const draw = (): void => {
           end: isTextField(focused) ? (focused.selectionEnd ?? undefined) : undefined,
         }
       : undefined;
-  app.replaceChildren(header, viewPanes());
+  app.replaceChildren(header, S.untrustedOpen && untrustedShown(S) ? viewUntrustedList() : viewPanes());
   for (const el of app.querySelectorAll<HTMLElement>('[data-scroll]')) {
     const at = scrolls.get(el.dataset.scroll);
     el.scrollTop = at?.top ?? 0;

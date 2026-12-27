@@ -10,6 +10,7 @@ import type {
   RepoStatus,
   SkippedRepo,
 } from '../../protocol/protocol';
+import type { Revocation } from '../../protocol/trust';
 
 import { isSearchable } from '../git/grep';
 import {
@@ -37,6 +38,7 @@ import { TABS, type ListView, type Tab, type ViewSettings } from './prefs';
 import type { RepoSearch } from './repos-pane';
 import { afterScan } from './selection';
 import { skipKey } from './skipped';
+import { untrustedShown } from './untrusted';
 import {
   putWorkspace,
   type FileTree,
@@ -92,6 +94,10 @@ export type PanelState = {
   readonly skipSeen: ReadonlySet<string>;
   /** The dismissed notice was opened again from its counter. */
   readonly skippedOpen: boolean;
+  /** The stored revocation rules, which the Untrusted list shows. */
+  readonly revocations: Remote<readonly Revocation[]>;
+  /** The Untrusted list stands in for the panes. */
+  readonly untrustedOpen: boolean;
   readonly tookMs: number;
   readonly failure: string | undefined;
   readonly notice: string;
@@ -209,6 +215,8 @@ export const initialState: PanelState = {
   skipped: [],
   skipSeen: new Set(),
   skippedOpen: false,
+  revocations: LOADING,
+  untrustedOpen: false,
   tookMs: 0,
   failure: undefined,
   notice: '',
@@ -375,6 +383,9 @@ export type Msg =
   | { readonly type: 'repoSearch'; readonly search: RepoSearch }
   | { readonly type: 'skippedOpen' }
   | { readonly type: 'skippedClose' }
+  | { readonly type: 'revocationsLoaded'; readonly rules: readonly Revocation[] }
+  | { readonly type: 'revocationsFailed'; readonly message: string }
+  | { readonly type: 'untrustedToggle' }
   | { readonly type: 'section'; readonly key: string; readonly closed: boolean }
   | { readonly type: 'folds'; readonly folds: readonly Fold[]; readonly open: boolean }
   | { readonly type: 'restoreScroll'; readonly scroll: number | undefined }
@@ -841,6 +852,12 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
     }
     case 'repoSearch':
       return { ...s, repoSearch: msg.search, closed: new Set([...s.closed].filter((key) => !key.startsWith('rs:'))) };
+    case 'revocationsLoaded':
+      return { ...s, revocations: loaded(msg.rules), untrustedOpen: s.untrustedOpen && msg.rules.length > 0 };
+    case 'revocationsFailed':
+      return { ...s, revocations: failed(s.revocations, msg.message) };
+    case 'untrustedToggle':
+      return untrustedShown(s) ? { ...s, untrustedOpen: !s.untrustedOpen } : s;
     case 'skippedOpen':
       return { ...s, skippedOpen: true };
     case 'skippedClose':
