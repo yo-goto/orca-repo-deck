@@ -64,7 +64,7 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
   };
   return h(
     'div',
-    { class: 'stack' },
+    { class: 'stack stack-fill' },
     listTools('explorer', repoFolderBtn(repo, true)),
     contentHint('explorer'),
     shown.length || dirs.length || !query.trim()
@@ -79,5 +79,6 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
         )
       : noMatch('explorer'),
     treeCapped(tree),
+    h('div', { class: 'list-rest', oncontextmenu: entryMenu(repo, '') }),
   );
 };
