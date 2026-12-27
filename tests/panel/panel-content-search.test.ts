@@ -222,3 +222,17 @@ test('bookmarks: the content mode is kept apart from the Explorer one', async ()
   await panel.click(tab('Bookmarks'));
   assert.equal(search()?.getAttribute('aria-label'), 'Search file contents (Enter)');
 });
+
+test('explorer: the blank area below the content search result opens the create menu for the repository root', async () => {
+  await open('Explorer');
+  await panel.type(search(), 'token');
+  await press('Enter');
+  assert.equal(hitTexts().length > 0, true, 'the result is shown');
+  const blank = body()?.querySelector('.list-rest');
+  assert.equal(blank === null || blank === undefined, false);
+  const MouseEvent = panel.document.defaultView!.MouseEvent;
+  blank!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }));
+  await settle();
+  assert.equal(doc().querySelector('.menu .menu-head')?.textContent, 'api/');
+  panel.document.dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape' }));
+});
