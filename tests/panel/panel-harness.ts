@@ -1,8 +1,23 @@
 import type { Window } from 'happy-dom';
-import { vi } from 'vitest';
+import { appendFileSync } from 'node:fs';
+import { relative } from 'node:path';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 import { SCENARIOS } from '../../tools/preview/fixtures';
 import { fakeOrca, type FakeHost } from '../../tools/preview/host';
+
+import { callLog } from './call-log';
+
+// Set PROTOCOL_CALLS_OUT to a file to record, per test, the requests the panel sent
+// (read by tools/testing/protocol-coverage.mjs).
+const callsOut = process.env.PROTOCOL_CALLS_OUT;
+if (callsOut !== undefined && callsOut !== '') {
+  beforeEach(() => callLog.discard());
+  afterEach(({ task }) => {
+    const entry = callLog.take({ file: relative(process.cwd(), task.file.filepath), test: task.name });
+    if (entry.requests.length > 0) appendFileSync(callsOut, `${JSON.stringify(entry)}\n`);
+  });
+}
 
 export type MountedPanel = FakeHost & {
   document: Document;
@@ -51,6 +66,14 @@ export const mountPanel = async (
   if (mounted) vi.resetModules();
   mounted = true;
   const host = fakeOrca(SCENARIOS[name], extra, settings);
+  // Tests empty `calls` midway, so record at the source. Not enumerable: tests compare `calls` with deepEqual.
+  const push = host.calls.push.bind(host.calls);
+  Object.defineProperty(host.calls, 'push', {
+    value: (...added: typeof host.calls): number => {
+      callLog.record(added.map((call) => call.name));
+      return push(...added);
+    },
+  });
   const win = new Win({ url: 'https://panel.test/' });
   install(win);
   (globalThis as Record<string, unknown>).orca = host.orca;
