@@ -60,6 +60,8 @@ def main [
   let fmt_args = $scripts.format | split row ' ' | skip 1
   let lint_args = $scripts.lint | split row ' ' | skip 1
   let functional_args = $scripts.lint:functional | split row ' ' | skip 1
+  # The projects come from the typecheck script, so check.nu and `pnpm run typecheck` cannot drift apart.
+  let projects = $scripts.typecheck | split row '&&' | each { str trim } | where {|c| $c starts-with 'tsc -p ' } | each { split row ' ' | last }
   let selected = if $tests != null { $tests | split row ',' } else { [] }
 
   # Vitest also lists files that were never loaded, at 0%
@@ -73,8 +75,7 @@ def main [
   let calls_file = mktemp --tmpdir protocol-calls.XXXXXX
 
   let results = [
-    (step typecheck { ^($bin | path join tsc) -p tsconfig.json })
-    (step typecheck-core { ^($bin | path join tsc) -p src/core/tsconfig.json })
+    ...($projects | each {|project| step $"typecheck ($project)" { ^($bin | path join tsc) -p $project } })
     (step format { ^($bin | path join oxfmt) ...(if $fix { [] } else { [--check] }) ...$fmt_args })
     (step lint { ^($bin | path join oxlint) ...$lint_args })
     (step functional { ^($bin | path join eslint) ...$functional_args })
