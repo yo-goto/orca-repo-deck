@@ -30,6 +30,13 @@ nu tools/dev/dev-plugin.nu                 # load a copy of this worktree into O
 `check.nu` writes the time each test file took to `.test-cost/latest.md`, and warns when lint, type or test
 settings changed. `dev-plugin.nu` copies the worktree to `.dev-plugin/` in the main worktree and loads that copy.
 
+## Releases
+
+Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which creates the GitHub Release with the
+`CHANGELOG.md` section of that version as its body (`tools/ci/release-notes.sh`). The workflow fails, and
+publishes nothing, when the section is missing, so write the section before tagging. It uses only `gh` and
+`git` from the runner and has the `contents: write` permission.
+
 ## Generated files
 
 `src/core/fileicon/data.ts` is generated. To update the icons, run the generator on a checkout of
