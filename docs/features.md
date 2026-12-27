@@ -29,6 +29,7 @@ graph).
 - Hidden repositories stay hidden after the panel reloads.
 - The list of skipped repositories can be dismissed. A warning button with their number opens it again,
   and it comes back by itself when a repository is skipped that you have not dismissed, or for a new reason.
+  A long path or reason wraps onto the next line instead of being cut with an ellipsis.
 
 ## Header and status bar
 
