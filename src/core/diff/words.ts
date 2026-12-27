@@ -11,6 +11,12 @@ export type TextMarks = {
 /** Past this many characters on either side the words are not compared: the block is marked whole. */
 export const MAX_HIGHLIGHT_LENGTH = 2000;
 
+/** A changed table cell shorter than this is marked whole; a longer one also gets its changed words marked. */
+export const MIN_CELL_WORDS_LENGTH = 40;
+
+/** The words of a table are compared in cells, in reading order, until their lengths add up to this; the cells after are marked whole. */
+export const MAX_TABLE_WORDS_LENGTH = 20000;
+
 /** Past this many rows on either side the cells are not compared. */
 export const MAX_HIGHLIGHT_ROWS = 400;
 
@@ -153,16 +159,32 @@ const editedRow = (grid: readonly [Grid, Grid], rows: readonly [number, number])
   };
 };
 
-/** The changed cells of each side of a table, from the text of its cells; `undefined` when it is too large. */
-export const changedCells = (before: Grid, after: Grid): CellMarks | undefined => {
-  if (before.length > MAX_HIGHLIGHT_ROWS || after.length > MAX_HIGHLIGHT_ROWS) return undefined;
+type Gap = {
+  readonly removed: readonly number[];
+  readonly added: readonly number[];
+};
+
+// The rows between the rows that both sides share: the ones only the before side has, and the ones only the after side has.
+const rowGaps = (before: Grid, after: Grid): readonly Gap[] => {
   const key = (row: readonly string[]): string => row.join('\u0001');
   const same = commonPairs(before.map(key), after.map(key));
   const ends: readonly Pair[] = [...same, [before.length, after.length]];
-  const gaps = ends.map((end, i): CellMarks => {
+  return ends.map((end, i): Gap => {
     const from = same[i - 1] ?? [-1, -1];
-    const removed = Array.from({ length: end[0] - from[0] - 1 }, (_, n) => from[0] + 1 + n);
-    const added = Array.from({ length: end[1] - from[1] - 1 }, (_, n) => from[1] + 1 + n);
+    return {
+      removed: Array.from({ length: end[0] - from[0] - 1 }, (_, n) => from[0] + 1 + n),
+      added: Array.from({ length: end[1] - from[1] - 1 }, (_, n) => from[1] + 1 + n),
+    };
+  });
+};
+
+const tooLarge = (before: Grid, after: Grid): boolean =>
+  before.length > MAX_HIGHLIGHT_ROWS || after.length > MAX_HIGHLIGHT_ROWS;
+
+/** The changed cells of each side of a table, from the text of its cells; `undefined` when it is too large. */
+export const changedCells = (before: Grid, after: Grid): CellMarks | undefined => {
+  if (tooLarge(before, after)) return undefined;
+  const gaps = rowGaps(before, after).map(({ removed, added }): CellMarks => {
     const paired = Array.from({ length: Math.min(removed.length, added.length) }, (_, n): CellMarks => {
       return editedRow([before, after], [removed[n] ?? 0, added[n] ?? 0]);
     });
@@ -172,4 +194,40 @@ export const changedCells = (before: Grid, after: Grid): CellMarks | undefined =
     };
   });
   return { before: gaps.flatMap((g) => g.before), after: gaps.flatMap((g) => g.after) };
+};
+
+export type CellPair = {
+  readonly before: Cell;
+  readonly after: Cell;
+};
+
+/**
+ * The changed cells whose words are worth comparing: they stand on both sides, are long enough, and fit in the budget of the table.
+ * Empty when the table is too large.
+ */
+export const editedCells = (before: Grid, after: Grid): readonly CellPair[] => {
+  if (tooLarge(before, after)) return [];
+  const candidates = rowGaps(before, after).flatMap(({ removed, added }) =>
+    Array.from(
+      { length: Math.min(removed.length, added.length) },
+      (_, n) => [removed[n] ?? 0, added[n] ?? 0] as const,
+    ).flatMap(([rb, ra]) => {
+      const [b, a] = [before[rb] ?? [], after[ra] ?? []];
+      return Array.from({ length: Math.min(b.length, a.length) }, (_, col) => col)
+        .filter((col) => b[col] !== a[col])
+        .map((col) => ({
+          pair: { before: { row: rb, col }, after: { row: ra, col } } satisfies CellPair,
+          length: Math.max(b[col]?.length ?? 0, a[col]?.length ?? 0),
+        }));
+    }),
+  );
+  return candidates
+    .filter(({ length }) => length >= MIN_CELL_WORDS_LENGTH && length <= MAX_HIGHLIGHT_LENGTH)
+    .reduce<{ readonly used: number; readonly pairs: readonly CellPair[] }>(
+      (taken, { pair, length }) =>
+        taken.used + length > MAX_TABLE_WORDS_LENGTH
+          ? taken
+          : { used: taken.used + length, pairs: [...taken.pairs, pair] },
+      { used: 0, pairs: [] },
+    ).pairs;
 };

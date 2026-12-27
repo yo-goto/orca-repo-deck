@@ -4,6 +4,8 @@ import { test } from 'vitest';
 
 import type { DiffImages } from '../../src/protocol/protocol';
 
+import { MAX_HIGHLIGHT_LENGTH, MAX_HIGHLIGHT_ROWS, MIN_CELL_WORDS_LENGTH } from '../../src/core/diff/words';
+
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
 for (const k of Object.getOwnPropertyNames(win)) {
@@ -739,6 +741,70 @@ test('rendered diff: highlights the changed cells of a table', () => {
   assert.deepEqual(marked('before', '.md-cell-changed'), ['4']);
   assert.deepEqual(marked('after', '.md-cell-changed'), ['5']);
   assert.equal(sides('after')[0]!.querySelectorAll('tr').length, 3);
+});
+
+// Measured on a development machine: the whole render of the worst table; generous so that a slow machine does not fail it.
+const RENDER_BUDGET_MS = 5000;
+const tableDiff = (before: readonly string[], after: readonly string[]): void =>
+  rendered([...before.map((l) => `-${l}`), ...after.map((l) => `+${l}`)]);
+const oneCell = (cell: string): string[] => ['| a | b |', '| - | - |', `| 1 | ${cell} |`];
+// A cell of exactly `length` characters whose last word is `word`.
+const padded = (word: string, length: number): string => `${'x'.repeat(length - word.length - 1)} ${word}`;
+
+test('rendered diff: highlights the changed words inside a long table cell', () => {
+  tableDiff(
+    oneCell('The quick brown fox jumps over the lazy dog'),
+    oneCell('The quick red fox jumps over the lazy dog'),
+  );
+  assert.deepEqual(marked('before'), ['brown']);
+  assert.deepEqual(marked('after'), ['red']);
+  assert.deepEqual(marked('before', '.md-cell-changed'), ['The quick brown fox jumps over the lazy dog']);
+  assert.deepEqual(marked('after', '.md-cell-changed'), ['The quick red fox jumps over the lazy dog']);
+});
+
+test('rendered diff: marks a short changed cell as a whole without word marks', () => {
+  tableDiff(oneCell('four'), oneCell('five'));
+  assert.deepEqual(marked('before', '.md-cell-changed'), ['four']);
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+});
+
+test('rendered diff: marks words in a cell of exactly the minimum length, and not in one char shorter', () => {
+  tableDiff(oneCell(padded('old', MIN_CELL_WORDS_LENGTH)), oneCell(padded('new', MIN_CELL_WORDS_LENGTH)));
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  tableDiff(oneCell(padded('old', MIN_CELL_WORDS_LENGTH - 1)), oneCell(padded('new', MIN_CELL_WORDS_LENGTH - 1)));
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+});
+
+test('rendered diff: does not mark words in cells that have no counterpart', () => {
+  const long = 'The quick brown fox jumps over the lazy dog';
+  tableDiff(['| a |', '| - |', '| same |'], ['| a | b |', '| - | - |', `| same | ${long} |`]);
+  assert.deepEqual(marked('after'), []);
+  assert.deepEqual(marked('after', '.md-cell-changed'), ['b', long]);
+});
+
+test('rendered diff: skips word marks in a table cell over the length limit', () => {
+  tableDiff(oneCell(padded('old', MAX_HIGHLIGHT_LENGTH)), oneCell(padded('new', MAX_HIGHLIGHT_LENGTH)));
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  tableDiff(oneCell(padded('old', MAX_HIGHLIGHT_LENGTH + 1)), oneCell(padded('new', MAX_HIGHLIGHT_LENGTH + 1)));
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+  assert.equal(marked('before', '.md-cell-changed').length, 1);
+});
+
+test('rendered diff: marks a large table of long cells within the time budget', () => {
+  const cell = (seed: string) =>
+    Array.from({ length: 700 }, (_, i) => `${seed}${(i * 7919) % 97}`)
+      .join(' ')
+      .slice(0, MAX_HIGHLIGHT_LENGTH);
+  const table = (seed: string) => [
+    '| a | b | c |',
+    '| - | - | - |',
+    ...Array.from({ length: MAX_HIGHLIGHT_ROWS - 1 }, () => `| ${cell(seed)} | ${cell(seed)} | ${cell(seed)} |`),
+  ];
+  const start = performance.now();
+  tableDiff(table('p'), table('q'));
+  const elapsed = performance.now() - start;
+  assert.equal(marked('after').length > 0, true);
+  assert.equal(elapsed < RENDER_BUDGET_MS, true, `took ${Math.round(elapsed)} ms`);
 });
 
 test('rendered diff: skips word highlighting for a very long block', () => {

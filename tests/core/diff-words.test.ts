@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { changedCells, changedWords, MAX_HIGHLIGHT_LENGTH, MAX_HIGHLIGHT_ROWS } from '../../src/core/diff/words';
+import {
+  changedCells,
+  changedWords,
+  editedCells,
+  MAX_HIGHLIGHT_LENGTH,
+  MAX_HIGHLIGHT_ROWS,
+  MAX_TABLE_WORDS_LENGTH,
+  MIN_CELL_WORDS_LENGTH,
+} from '../../src/core/diff/words';
 
 const sliced = (source: string, ranges: readonly (readonly [number, number])[]): string[] =>
   ranges.map(([from, to]) => source.slice(from, to));
@@ -103,4 +111,52 @@ test('changedWords: a word moved to the other end is marked on both sides', () =
   const marks = changedWords('alpha beta gamma', 'gamma alpha beta');
   assert.deepEqual(sliced('alpha beta gamma', marks?.before ?? []), ['gamma']);
   assert.deepEqual(sliced('gamma alpha beta', marks?.after ?? []), ['gamma']);
+});
+
+const long = (tag: string, length = MIN_CELL_WORDS_LENGTH): string => `${'x'.repeat(length - tag.length - 1)} ${tag}`;
+
+test('editedCells: joins the changed cells that stand on both sides, and leaves out the ones that do not', () => {
+  const [b, a] = [long('old'), long('new')];
+  assert.deepEqual(editedCells([['k', b, 'c']], [['k', a]]), [
+    { before: { row: 0, col: 1 }, after: { row: 0, col: 1 } },
+  ]);
+  assert.deepEqual(editedCells([[b]], [[b], [a]]), []);
+  assert.deepEqual(
+    editedCells(
+      Array.from({ length: MAX_HIGHLIGHT_ROWS + 1 }, () => [b]),
+      [[a]],
+    ),
+    [],
+  );
+});
+
+test('editedCells: leaves out unchanged cells and cells beyond the narrower row, and measures a pair by its longer side', () => {
+  const [kept, b, a] = [long('same'), long('old'), long('new')];
+  assert.deepEqual(editedCells([[kept, b, long('tail')]], [[kept, a]]), [
+    { before: { row: 0, col: 1 }, after: { row: 0, col: 1 } },
+  ]);
+  assert.equal(editedCells([['short']], [[b]]).length, 1);
+  assert.equal(editedCells([[b]], [['short']]).length, 1);
+});
+
+test('editedCells: leaves out cells shorter than the minimum, and cells over the length limit', () => {
+  assert.equal(
+    editedCells([[long('old', MIN_CELL_WORDS_LENGTH - 1)]], [[long('new', MIN_CELL_WORDS_LENGTH - 1)]]).length,
+    0,
+  );
+  assert.equal(editedCells([[long('old', MIN_CELL_WORDS_LENGTH)]], [[long('new', MIN_CELL_WORDS_LENGTH)]]).length, 1);
+  assert.equal(
+    editedCells([[long('old', MAX_HIGHLIGHT_LENGTH + 1)]], [[long('new', MAX_HIGHLIGHT_LENGTH + 1)]]).length,
+    0,
+  );
+});
+
+test('editedCells: stops taking cells, in reading order, when their lengths would pass the table budget', () => {
+  const rows = (tag: string) => Array.from({ length: 12 }, (_, i) => [long(`${tag}${i}`, MAX_HIGHLIGHT_LENGTH)]);
+  const taken = editedCells(rows('o'), rows('n'));
+  assert.equal(taken.length, Math.floor(MAX_TABLE_WORDS_LENGTH / MAX_HIGHLIGHT_LENGTH));
+  assert.deepEqual(
+    taken.map((p) => p.before.row),
+    Array.from({ length: taken.length }, (_, i) => i),
+  );
 });
