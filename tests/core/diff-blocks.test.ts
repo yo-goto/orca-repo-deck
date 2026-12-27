@@ -109,3 +109,21 @@ test('rendered blocks: a block whose images changed is changed, though it reads 
   assert.deepEqual(types('2'), ['changed']);
   assert.deepEqual(types('1'), ['same']);
 });
+
+const keyed = (key: string, source: string): Block => ({ line: 1, kind: 'paragraph', source, key });
+
+test('rendered blocks: blocks with the same key are unchanged however their source reads', () => {
+  const rows = pairBlocks({ before: [keyed('k', '**a**')], after: [keyed('k', '__a__')] }, lines(['-**a**', '+__a__']));
+  assert.deepEqual(
+    rows.map((r) => r.type),
+    ['same'],
+  );
+});
+
+test('rendered blocks: blocks with different keys are changed even when their source reads the same', () => {
+  const rows = pairBlocks({ before: [keyed('k', 'a')], after: [keyed('l', 'a')] }, lines(['-a', '+a']));
+  assert.deepEqual(
+    rows.map((r) => r.type),
+    ['changed'],
+  );
+});

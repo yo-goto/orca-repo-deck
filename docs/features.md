@@ -29,6 +29,7 @@ graph).
 - Hidden repositories stay hidden after the panel reloads.
 - The list of skipped repositories can be dismissed. A warning button with their number opens it again,
   and it comes back by itself when a repository is skipped that you have not dismissed, or for a new reason.
+  A long path or reason wraps onto the next line instead of being cut with an ellipsis.
 
 ## Header and status bar
 
@@ -56,6 +57,7 @@ graph).
 - The tab order is the same for every repository and survives panel reloads.
 - A list that fails to load shows the reason in its place.
 - Right-clicking a file or folder offers the actions that have no button on its row.
+- Right-clicking the blank area below the file tree offers New File and New Folder at the repository root.
 - The context menu of a folder opens or closes many folders at once: **Expand All**, **Collapse All** and
   **Collapse Sibling Folders**.
 
@@ -103,7 +105,7 @@ graph).
 - Rendered draws a code span (`` `code` ``) in a monospace font on a bordered, shaded background, apart from the text around it. A code fence keeps its own block style.
 - Rendered draws math written as `$…$` inside a line and as `$$` around a block (or `$$…$$` inside a line, which is displayed as a block). `$…$` takes no space inside the dollars and no digit after the closing one, so "costs $5 and $6" stays text, and so does an escaped `\$`. Math inside a code fence or code span is left as written. Math that cannot be drawn is shown as its source. Nothing in it can run a script or load a file.
 - Of the HTML in the document, Rendered shows only tables (without attributes other than the spans) and images. It follows no link. A diff cut at 400 KB cannot be rendered. A pull request diff can be rendered when its commits are in the local repository and the diff of the whole file fits in 400 KB, or when the file is added or deleted; otherwise **Rendered** is disabled.
-- Rendered draws links (`[text](url)`, `<url>`) and wikilinks (`[[Note]]`, `[[Note|label]]`, `[[Note#Heading]]`) as underlined text that does nothing when clicked; a wikilink shows its label, or `Note > Heading`, and is not looked up. `![[…]]` stays text. A task list box (`- [ ]`, `- [x]`) at the start of a list item is drawn as a checkbox that cannot be changed; a changed box marks its list as changed.
+- Rendered draws links (`[text](url)`, `<url>`) and wikilinks (`[[Note]]`, `[[Note|label]]`, `[[Note#Heading]]`) as underlined text that does nothing when clicked; hovering a link shows its target, and a block whose link target alone changed is marked as changed. A block that only writes the same content differently (`**a**` and `__a__`, a paragraph reflowed) is not marked. A wikilink shows its label, or `Note > Heading`, and is not looked up. `![[…]]` stays text. A task list box (`- [ ]`, `- [x]`) at the start of a list item is drawn as a checkbox that cannot be changed; a changed box marks its list as changed.
 - Rendered shows the images of the repository (`![]()` and `<img>`; PNG, JPEG, GIF, WebP, SVG), each version as the diff compares it, and marks a block whose image file alone was replaced. An image from `http` or `https` is never loaded. It stays as its alt text, as do images outside the repository, symbolic links, files over 1 MB, images past 4 MB in one diff or the first 50 of a version, and Git LFS content that is only a pointer. A pull request needs its commits in the local repository to show images. **Repo Deck Diff** beside Source shows fewer images: its diff and images together must fit in the 1 MiB that Orca accepts from a plugin, which leaves about 700 KB for images.
 - An HTML file (`.html`, `.htm`) has **Text** / **Rendered** buttons too. Rendered shows both versions as pages, each in its own scrolling frame, and outlines the elements that differ (red before, green after). Nothing is folded. An added or deleted file shows one page without outlines.
 - The pages get their `<style>`, `style` attributes, the repository stylesheets of `<link rel="stylesheet">` (256 KB a file, 1 MB and 20 files a version) and the repository images of `<img>` (limits as above), each version as the diff compares it. A line above the pages says when the styles differ. To see a changed stylesheet the HTML file needs changed lines of its own.

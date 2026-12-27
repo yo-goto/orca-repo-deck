@@ -1,0 +1,22 @@
+name: release
+on:
+  push:
+    tags:
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      # gh and git ship with the runner, so no third-party action runs with the write permission
+      - name: Clone the tag
+        run: gh repo clone "$GITHUB_REPOSITORY" . -- --depth 1 --branch "$TAG"
+      # Fails, and publishes nothing, when CHANGELOG.md has no section for the version
+      - name: Create the release from CHANGELOG.md
+        run: |
+          sh tools/ci/release-notes.sh "${TAG#v}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

@@ -29,6 +29,8 @@ export type Block = {
   readonly line: number;
   readonly kind: string;
   readonly source: string;
+  /** What the block shows, apart from how it is written: two blocks with the same key are unchanged. Defaults to `source`. */
+  readonly key?: string;
   /** Identifies the content of the images the block shows: a replaced file changes the block. */
   readonly images?: string;
 };
@@ -45,7 +47,9 @@ export type Segment<B extends Block> = {
   readonly rows: readonly BlockRow<B>[];
 };
 
-const reads = (a: Block, b: Block): boolean => a.source === b.source && a.images === b.images;
+const keyOf = (block: Block): string => block.key ?? block.source;
+
+const reads = (a: Block, b: Block): boolean => keyOf(a) === keyOf(b) && a.images === b.images;
 
 type Versions<B extends Block> = {
   readonly before: readonly B[];

@@ -7,6 +7,7 @@ import { entryKind, newEntryPath, targetDir, type NameProblem, type NewKind } fr
 import { isHtml } from '../core/repo/render';
 
 import {
+  copyPath,
   isBookmarked,
   openDiff,
   openFile,
@@ -141,6 +142,11 @@ const stageActions = (repo: RepoStatus, path: string, query: string): RowActions
 export const finderAction = (repo: RepoStatus, path: string): MenuAction =>
   closing({ label: t('menuRevealInFinder') }, () => void revealInFinder(repo, path));
 
+const copyActions = (repo: RepoStatus, path: string): RowActions => ({
+  'copy-path': closing({ label: t('menuCopyPath') }, () => void copyPath(repo, path, 'absolute')),
+  'copy-relative-path': closing({ label: t('menuCopyRelativePath') }, () => void copyPath(repo, path, 'relative')),
+});
+
 export const bookmarkAction = (repo: RepoStatus, path: string): MenuAction =>
   closing({ label: t(isBookmarked(repo, path) ? 'menuUnbookmark' : 'menuBookmark') }, () => toggleBookmark(repo, path));
 
@@ -204,6 +210,7 @@ export const entryMenu = (repo: RepoStatus, path: string, folder: FolderActions 
       ...(isFile ? { ...diffActions(repo, path), ...fileOnlyActions(repo, path, row) } : {}),
       ...(stageQuery === undefined ? {} : stageActions(repo, path, stageQuery)),
       'reveal-in-finder': finderAction(repo, path),
+      ...copyActions(repo, path),
       'show-in-changes': showChangesAction(repo, path),
       'show-in-details': folder.bookmarkList === true ? showInExplorerAction(repo, path) : undefined,
       bookmark: isFile || folder.bookmark === true ? bookmarkAction(repo, path) : undefined,

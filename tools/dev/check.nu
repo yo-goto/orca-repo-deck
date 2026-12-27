@@ -17,7 +17,7 @@ def step [name: string, cmd: closure] {
 }
 
 def script-tests [] {
-  for test in [changelog mutate protected] {
+  for test in [changelog mutate protected release-notes] {
     if $test == "changelog" and (which git-cliff | is-empty) {
       print "skipped changelog: git-cliff is not installed"
     } else {

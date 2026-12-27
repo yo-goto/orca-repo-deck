@@ -59,6 +59,7 @@ summary.cur { background:var(--sel) }
 .hstack { display:flex; gap:6px; align-items:center } .between { justify-content:space-between }
 .fill { flex:1; min-width:0 } .trust-btn { flex:none; padding:1px 6px; font-size:var(--text-2xs) }
 .stack { display:flex; flex-direction:column; gap:8px }
+.stack-fill { min-height:100% } .list-rest { flex:1; min-height:8px }
 :root[data-theme='light'] { --c-conflict:#b45309; --c-warn:#8a5a00; --c-danger:#b42318; --c-info:#0b5cad; --c-ok:#1a7f37; --c-purple:#6f42c1; --shadow-popup:0 2px 8px rgb(0 0 0 / 16%) }
 [role='button']:focus-visible { outline:1px solid var(--ring); outline-offset:-1px }
 .muted { color:var(--dim); font-size:var(--text-sm) } .dim { color:var(--dim) } .trunc { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -138,6 +139,7 @@ details:not(.dir) > .list { padding-left:12px }
 .tab[data-drop-side='after']::after { right:-1px }
 .tab.on { color:var(--orca-foreground); border-bottom-color:var(--orca-foreground) }
 .notice { padding:6px 8px; border-radius:var(--radius); font-size:var(--text-sm); white-space:pre-wrap }
+.skip-text { overflow-wrap:anywhere }
 .notice.err { background:var(--bg-err) } .notice.warn { background:var(--bg-warn) } .notice.ok { background:var(--bg-ok) }
 .confirm { padding:6px 8px; border-radius:var(--radius); background:var(--hover) }
 .diffbox { display:flex; flex-direction:column; gap:6px; margin-top:4px }

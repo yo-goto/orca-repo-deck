@@ -32,6 +32,8 @@ beforeAll(async () => {
     'file.diff.open': () => ({ opened: true }),
     'file.open': () => ({ opened: true }),
     'file.log': () => ({ commits: [], truncated: false }),
+    'file.copyPath': (input) =>
+      (input as { file: string }).file === 'README.md' ? { ok: false, error: 'no clipboard' } : { ok: true },
     'file.revealInFinder': (input) =>
       (input as { file: string }).file === 'README.md' ? { ok: false, error: 'no Finder' } : { ok: true },
   });
@@ -129,6 +131,9 @@ test('panel: the context menu lists only the actions that apply to the row', asy
     'Reveal in Explorer',
     'Reveal in Finder',
     '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
+    '-',
     'Send to Agent',
     'Remove Bookmark',
     '-',
@@ -163,6 +168,9 @@ test('panel: the context menu separates the actions in order', async () => {
     'Open Previous Revision',
     'Reveal in Explorer',
     'Reveal in Finder',
+    '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
     '-',
     'Stage',
     'Show in Changes',
@@ -238,6 +246,9 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
   assert.deepEqual(menu(), [
     'Reveal in Finder',
     '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
+    '-',
     'Stage Folder',
     'Unstage Folder',
     'Show in Changes',
@@ -311,4 +322,54 @@ test('panel: a failed reveal in Finder shows the error', async () => {
   await openExplorer();
   await panel.fromMenu(row('README.md'), FINDER);
   assert.ok(panel.document.body.textContent?.includes('no Finder'));
+});
+
+const COPY = 'Copy Absolute Path';
+const COPY_RELATIVE = 'Copy Relative Path';
+
+test('panel: a file menu copies the absolute path and the relative path', async () => {
+  await openExplorer();
+  await panel.fromMenu(row('session.ts'), COPY);
+  await panel.fromMenu(row('session.ts'), COPY_RELATIVE);
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src/auth/session.ts', form: 'absolute' },
+    { path: API, file: 'src/auth/session.ts', form: 'relative' },
+  ]);
+});
+
+test('panel: a folder menu copies both paths without the trailing slash', async () => {
+  await openExplorer();
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY);
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY_RELATIVE);
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src', form: 'absolute' },
+    { path: API, file: 'src', form: 'relative' },
+  ]);
+});
+
+test('panel: the empty area menu copies the repository path', async () => {
+  await tab('Explorer');
+  await panel.fromMenu(body().querySelector('.list'), COPY_RELATIVE);
+  assert.deepEqual(panel.requests('file.copyPath'), [{ path: API, file: '', form: 'relative' }]);
+});
+
+test('panel: a bookmark whose path is gone has no copy items', async () => {
+  await tab('Bookmarks');
+  await rightClick(row('src/gone.ts'));
+  assert.equal(
+    menu().some((label) => label.startsWith('Copy')),
+    false,
+  );
+});
+
+test('panel: a bookmark menu copies a path of its repository', async () => {
+  await tab('Bookmarks');
+  await panel.fromMenu(row('README.md'), COPY_RELATIVE);
+  assert.deepEqual(panel.requests('file.copyPath'), [{ path: API, file: 'README.md', form: 'relative' }]);
+});
+
+test('panel: a failed copy path shows the error', async () => {
+  await openExplorer();
+  await panel.fromMenu(row('README.md'), COPY);
+  assert.ok(panel.document.body.textContent?.includes('no clipboard'));
 });
