@@ -92,11 +92,11 @@ test('rendered diff: pairs and marks changed blocks', () => {
 
 test('rendered diff: folds unchanged blocks and expands them all', () => {
   const same = ['p1', 'p2', 'p3', 'p4'].flatMap((p) => [` ${p}`, ' ']);
-  rendered([' # H', ' ', ...same, '-old', '+new']);
-  assert.deepEqual(texts(sides('after')), ['H', 'p4', 'new']);
+  rendered([' # H', ' ', ...same, '-old text', '+new text']);
+  assert.deepEqual(texts(sides('after')), ['H', 'p4', 'new text']);
   assert.match(root.textContent ?? '', /3 unchanged blocks/);
   button('Show all')?.click();
-  assert.deepEqual(texts(sides('after')), ['H', 'p1', 'p2', 'p3', 'p4', 'new']);
+  assert.deepEqual(texts(sides('after')), ['H', 'p1', 'p2', 'p3', 'p4', 'new text']);
 });
 
 test('rendered diff: shows one side for added and deleted files', () => {
@@ -209,7 +209,7 @@ test('rendered diff: shows the images of the repository in each version', () => 
 
 test('rendered diff: marks a block whose image alone was replaced', () => {
   const same = ['p1', 'p2', 'p3'].flatMap((p) => [` ${p}`, ' ']);
-  const lines = [' ![a](a.png)', ' ', ...same, ' ![b](b.png)', ' ', ...same, '-old', '+new'];
+  const lines = [' ![a](a.png)', ' ', ...same, ' ![b](b.png)', ' ', ...same, '-old text', '+new text'];
   withImages(lines, {
     data: { one: OLD, two: PNG },
     before: { 'a.png': 'one', 'b.png': 'one' },
@@ -414,7 +414,7 @@ const switchesLayout = (): void => {
 };
 
 test('rendered diff: switches between side by side and stacked', () => {
-  rendered([' # Title', ' ', '-old', '+new']);
+  rendered([' # Title', ' ', '-old text', '+new text']);
   switchesLayout();
 });
 
@@ -438,10 +438,10 @@ test('rendered diff: offers no layout buttons for a one-sided document', () => {
 
 test('rendered diff: keeps the opened folds when the layout changes', () => {
   const same = ['p1', 'p2', 'p3', 'p4'].flatMap((p) => [` ${p}`, ' ']);
-  rendered([' # H', ' ', ...same, '-old', '+new']);
+  rendered([' # H', ' ', ...same, '-old text', '+new text']);
   button('Show all')?.click();
   button('Unified')?.click();
-  assert.deepEqual([stacked(), texts(sides('after'))], [true, ['H', 'p1', 'p2', 'p3', 'p4', 'new']]);
+  assert.deepEqual([stacked(), texts(sides('after'))], [true, ['H', 'p1', 'p2', 'p3', 'p4', 'new text']]);
   button('Split')?.click();
 });
 
@@ -504,7 +504,7 @@ test('rendered diff: marks a paragraph whose inline math changed', () => {
 });
 
 test('rendered diff: keeps unchanged math unmarked', () => {
-  rendered([' $$', ' x^2', ' $$', ' ', '-old', '+new']);
+  rendered([' $$', ' x^2', ' $$', ' ', '-old text', '+new text']);
   assert.deepEqual(
     [...root.querySelectorAll('.md-row')].map((row) => row.getAttribute('data-change')),
     ['same', 'changed'],
@@ -657,13 +657,13 @@ const styled = (lines: readonly string[]) => {
 };
 
 test('rendered diff: renders inline code as a code element', () => {
-  rendered([' Use `git status` here', '-old', '+new']);
+  rendered([' Use `git status` here', '-old text', '+new text']);
   const [code] = sides('after')[0]?.querySelectorAll('code') ?? [];
   assert.deepEqual([code?.textContent, code?.closest('pre') === null], ['git status', true]);
 });
 
 test('rendered diff: draws inline code in a monospace font apart from the text', () => {
-  const sheet = styled([' Use `git status` here', '-old', '+new']);
+  const sheet = styled([' Use `git status` here', '-old text', '+new text']);
   const code = sides('after')[0]?.querySelector('code');
   assert.ok(code);
   const style = window.getComputedStyle(code);
@@ -672,7 +672,7 @@ test('rendered diff: draws inline code in a monospace font apart from the text',
 });
 
 test('rendered diff: keeps fenced code out of inline code styling', () => {
-  const sheet = styled([' ```', ' let a', ' ```', '-old', '+new']);
+  const sheet = styled([' ```', ' let a', ' ```', '-old text', '+new text']);
   const code = sides('after')[0]?.querySelector('pre > code');
   assert.ok(code);
   const style = window.getComputedStyle(code);
@@ -682,7 +682,7 @@ test('rendered diff: keeps fenced code out of inline code styling', () => {
 
 // A heading and a changed block around the one under test, so that it stays unfolded and its row is the second.
 const markedRows = (target: readonly string[]): (string | null)[] => {
-  rendered([' # H', ' ', ...target, ' ', '-old', '+new']);
+  rendered([' # H', ' ', ...target, ' ', '-old text', '+new text']);
   return [...root.querySelectorAll('.md-row')].map((row) => row.getAttribute('data-change'));
 };
 
@@ -710,7 +710,7 @@ test('rendered diff: marks a block whose checkbox, math fence or code language c
 });
 
 test('rendered diff: shows the target of a changed link', () => {
-  rendered([' # H', ' ', '-[site](https://a.example)', '+[site](https://b.example)', ' ', '-old', '+new']);
+  rendered([' # H', ' ', '-[site](https://a.example)', '+[site](https://b.example)', ' ', '-old text', '+new text']);
   assert.deepEqual(
     [anchors('before'), anchors('after')].map((links) => links.map((a) => a.getAttribute('title'))),
     [['https://a.example'], ['https://b.example']],
