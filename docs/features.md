@@ -56,6 +56,7 @@ graph).
 - The tab order is the same for every repository and survives panel reloads.
 - A list that fails to load shows the reason in its place.
 - Right-clicking a file or folder offers the actions that have no button on its row.
+- Right-clicking the blank area below the file tree offers New File and New Folder at the repository root.
 - The context menu of a folder opens or closes many folders at once: **Expand All**, **Collapse All** and
   **Collapse Sibling Folders**.
 

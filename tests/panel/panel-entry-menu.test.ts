@@ -93,6 +93,35 @@ test('explorer: the empty part of the list creates at the repository root', asyn
   assert.deepEqual(panel.requests('file.create'), [{ path: API, file: 'CHANGELOG.md', kind: 'file' }]);
 });
 
+test('explorer: right-clicking the blank area below the tree opens the create menu for the repository root', async () => {
+  await tab('Explorer');
+  const blank = body().querySelector('.list-rest');
+  assert.equal(blank === null, false);
+  await rightClick(blank!);
+  assert.equal(menu()?.querySelector('.menu-head')?.textContent, 'api/');
+  await choose('New File…');
+  await enter('NOTES.md');
+  assert.deepEqual(panel.requests('file.create'), [{ path: API, file: 'NOTES.md', kind: 'file' }]);
+});
+
+test('explorer: the create menu opens from the blank area when the search finds nothing', async () => {
+  await tab('Explorer');
+  await panel.type(body().querySelector('input.search'), 'zzz-no-such-file');
+  await settle();
+  assert.equal(body().querySelector('.list') === null, true);
+  const blank = body().querySelector('.list-rest');
+  assert.equal(blank === null, false);
+  await rightClick(blank!);
+  assert.equal(menu()?.querySelector('.menu-head')?.textContent, 'api/');
+  await panel.type(body().querySelector('input.search'), '');
+});
+
+test('explorer: right-clicking the toolbar does not open the create menu', async () => {
+  await tab('Explorer');
+  await rightClick(body().querySelector('input.search')!);
+  assert.equal(menu() === null, true);
+});
+
 test('explorer: a bad name or a refusal is shown in the menu, which stays open', async () => {
   await tab('Explorer');
   await rightClick(row('README.md'));
