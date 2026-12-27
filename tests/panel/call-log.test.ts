@@ -5,10 +5,11 @@ import { createCallLog } from './call-log';
 
 const ID = { file: 'tests/panel/a.test.ts', test: 'a test' };
 
-test('call log: a test gets each request it sent once, sorted', () => {
+test('call log: a test gets its requests in the order sent, repeats included', () => {
   const log = createCallLog();
-  log.record(['repo.files', 'file.stage', 'repo.files']);
-  assert.deepEqual(log.take(ID), { ...ID, requests: ['file.stage', 'repo.files'] });
+  log.record(['repo.files', 'file.stage']);
+  log.record(['repo.files']);
+  assert.deepEqual(log.take(ID), { ...ID, requests: ['repo.files', 'file.stage', 'repo.files'] });
 });
 
 test('call log: calls made before the test starts are dropped', () => {

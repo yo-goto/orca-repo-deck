@@ -115,6 +115,13 @@ test('protocol coverage: removing the recorded call turns the row back to unveri
   assert.equal(row(report({}).markdown, 'repo.files')?.[2], 'unverified');
 });
 
+test('protocol coverage: a request sent twice by one test counts that test once', () => {
+  const calls = [
+    { file: 'tests/panel/a.test.ts', test: 'twice', requests: ['repo.files', 'file.stage', 'repo.files'] },
+  ];
+  assert.equal(row(report({ calls }).markdown, 'repo.files')?.[3], '1 test in 1 file: tests/panel/a.test.ts');
+});
+
 test('protocol coverage: a malformed call record is rejected', () => {
   const { status, stderr } = report({ calls: [{ file: 'a.test.ts' }] });
   assert.notEqual(status, 0);

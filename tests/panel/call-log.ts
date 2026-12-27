@@ -27,7 +27,7 @@ export const createCallLog = (): CallLog => {
       pending = [];
     },
     take: ({ file, test }: TestId): CallEntry => {
-      const requests = [...new Set(pending)].sort((a, b) => a.localeCompare(b));
+      const requests = pending;
       pending = [];
       return { file, test, requests };
     },
