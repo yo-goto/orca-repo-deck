@@ -747,3 +747,13 @@ test('rendered diff: skips word highlighting for a very long block', () => {
   assert.deepEqual([marked('before'), marked('after')], [[], []]);
   assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
 });
+
+test('rendered diff: marks words beside a formula or a diagram but never inside them', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new']);
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  assert.equal(root.querySelector('math mark, svg mark') === null, true);
+  assert.equal(sides('after')[0]!.querySelector('math') === null, false);
+  rendered(['-```mermaid', '-graph TD; A-->B', '-```', '+```mermaid', '+graph TD; A-->C', '+```']);
+  assert.equal(root.querySelector('svg mark') === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});

@@ -9,10 +9,10 @@ export const INLINE_MARKS_CSS = `
 .md-block.after .md-cell-changed { background:var(--diff-add-mark) }
 `;
 
-// Text inside a diagram is not marked: a mark cannot sit in an SVG.
+// Text inside a diagram or a formula is not marked: a mark cannot sit in an SVG or in MathML.
 const textNodes = (node: Node): readonly Text[] => {
   if (node instanceof Text) return [node];
-  if (node instanceof Element && node.localName === 'svg') return [];
+  if (node instanceof Element && (node.localName === 'svg' || node.localName === 'math')) return [];
   return Array.from(node.childNodes).flatMap(textNodes);
 };
 
