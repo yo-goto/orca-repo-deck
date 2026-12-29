@@ -245,9 +245,12 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
   const { layout, svg } = drawn;
   const lines = v.lines.map((line) => graphLine(line, repo));
   // The svg is reused between draws, and its nodes are in the order of the lines.
-  for (const [i, node] of [...svg.querySelectorAll('circle')].entries()) {
+  const rings = [...svg.querySelectorAll('circle.ring')];
+  for (const [i, node] of [...svg.querySelectorAll('circle.node')].entries()) {
     const line = v.lines[i];
-    node.classList.toggle('sel', line?.type === 'commit' && line.current);
+    const selected = line?.type === 'commit' && line.current;
+    node.classList.toggle('sel', selected);
+    rings[i]?.classList.toggle('sel', selected);
   }
   const more =
     v.hasMore &&
