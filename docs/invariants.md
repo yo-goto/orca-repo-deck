@@ -203,3 +203,4 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | swipe-position-is-monotonic-in-pointer | core/zoom-swipe-properties.test.ts |
 | swipe-clip-matches-position | core/zoom-swipe-properties.test.ts |
 | swipe-layout-fits-both-pictures | core/zoom-swipe-properties.test.ts |
+| swipe-labels-follow-the-line | core/zoom-swipe-properties.test.ts |

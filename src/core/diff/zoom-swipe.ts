@@ -4,6 +4,8 @@ export type SwipeOrientation = 'horizontal' | 'vertical';
 
 export const SWIPE_MIN = 0;
 export const SWIPE_MAX = 100;
+// The line starts in the middle, where both pictures and the handle are in sight.
+export const SWIPE_START = 50;
 // The arrow keys move the line by this much; with Shift, by the larger step.
 export const SWIPE_STEP = 1;
 export const SWIPE_STEP_LARGE = 10;
@@ -58,4 +60,31 @@ export const layoutOf = (before: PictureSize, after: PictureSize): SwipeLayout |
   };
   const share = (size: PictureSize): number => (known(size) ? size.width / box.width : 1);
   return { box, shares: { before: share(before), after: share(after) } };
+};
+
+// The space kept around a label: between it and the edge, and between it and the line.
+export const TAG_GAP = 6;
+
+export type TagFit = {
+  readonly position: number;
+  /** The length of the box along the line's axis (width for a vertical line). */
+  readonly length: number;
+  /** The length each label takes along the same axis. */
+  readonly before: number;
+  readonly after: number;
+};
+
+/** A label is shown only while the line leaves room for it on its side; with no measure, both are shown. */
+export const tagsShown = ({
+  position,
+  length,
+  before,
+  after,
+}: TagFit): { readonly before: boolean; readonly after: boolean } => {
+  if (!(length > 0)) return { before: true, after: true };
+  const line = (clampPosition(position) / SWIPE_MAX) * length;
+  return {
+    before: line >= before + TAG_GAP * 2,
+    after: length - line >= after + TAG_GAP * 2,
+  };
 };

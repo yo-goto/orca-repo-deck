@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { clampPosition, clipOf, layoutOf, nudge, positionAt } from '../../src/core/diff/zoom-swipe';
+import { clampPosition, clipOf, layoutOf, nudge, positionAt, tagsShown } from '../../src/core/diff/zoom-swipe';
 
 const anyNumber = fc.oneof(fc.double({ noNaN: false }), fc.integer(), fc.constantFrom(0, -0, Infinity, -Infinity));
 const inRange = (n: number): boolean => n >= 0 && n <= 100;
@@ -63,5 +63,25 @@ test('invariant: swipe-layout-fits-both-pictures: both pictures fit the box and 
       }
       assert.equal(Math.max(layout.shares.before, layout.shares.after), 1);
     }),
+  );
+});
+
+test('invariant: swipe-labels-follow-the-line: moving the line on never brings back the Before label or hides the After label', () => {
+  const size = fc.integer({ min: 0, max: 300 });
+  fc.assert(
+    fc.property(
+      fc.double({ min: 0, max: 100, noNaN: true }),
+      fc.double({ min: 0, max: 100, noNaN: true }),
+      fc.integer({ min: 1, max: 2000 }),
+      size,
+      size,
+      (a, b, length, before, after) => {
+        const [low, high] = a <= b ? [a, b] : [b, a];
+        const at = (position: number) => tagsShown({ position, length, before, after });
+        // Before needs room on the left, so it appears as the line goes on; After is the other way round.
+        assert.equal(!at(low).before || at(high).before, true);
+        assert.equal(!at(high).after || at(low).after, true);
+      },
+    ),
   );
 });

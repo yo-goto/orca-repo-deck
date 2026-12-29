@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { clampPosition, clipOf, layoutOf, nudge, positionAt } from '../../src/core/diff/zoom-swipe';
+import { clampPosition, clipOf, layoutOf, nudge, positionAt, tagsShown } from '../../src/core/diff/zoom-swipe';
 
 test('swipe position: is the share of the box the pointer is past', () => {
   assert.equal(positionAt({ pointer: 150, origin: 100, length: 200 }), 25);
@@ -64,4 +64,20 @@ test('swipe layout: a picture with a width but no height is of unknown size', ()
     box: { width: 300, height: 200 },
     shares: { before: 1, after: 1 },
   });
+});
+
+test('swipe labels: each is shown while the line leaves room for it on its side', () => {
+  const fit = { length: 400, before: 60, after: 60 };
+  assert.deepEqual(tagsShown({ ...fit, position: 50 }), { before: true, after: true });
+  assert.deepEqual(tagsShown({ ...fit, position: 0 }), { before: false, after: true });
+  assert.deepEqual(tagsShown({ ...fit, position: 100 }), { before: true, after: false });
+  // 72 px is the least line position that leaves room for Before (60 + 2 * 6).
+  assert.equal(tagsShown({ ...fit, position: 17.9 }).before, false);
+  assert.equal(tagsShown({ ...fit, position: 18 }).before, true);
+  assert.equal(tagsShown({ ...fit, position: 82.1 }).after, false);
+  assert.equal(tagsShown({ ...fit, position: 82 }).after, true);
+});
+
+test('swipe labels: both are shown while the box has no measure', () => {
+  assert.deepEqual(tagsShown({ position: 0, length: 0, before: 60, after: 60 }), { before: true, after: true });
 });
