@@ -3,6 +3,7 @@ import { test } from 'vitest';
 
 import {
   changedCells,
+  changedStrings,
   changedWords,
   editedCells,
   MAX_HIGHLIGHT_LENGTH,
@@ -159,4 +160,40 @@ test('editedCells: stops taking cells, in reading order, when their lengths woul
     taken.map((p) => p.before.row),
     Array.from({ length: taken.length }, (_, i) => i),
   );
+});
+
+test('changedStrings: marks the items that differ on each side, by index', () => {
+  assert.deepEqual(changedStrings(['x', '+', '1'], ['x', '+', '2']), { before: [2], after: [2] });
+  assert.deepEqual(changedStrings(['x', '+', '1'], ['x', '-', '1']), { before: [1], after: [1] });
+});
+
+test('changedStrings: an inserted item shifts nothing after it', () => {
+  assert.deepEqual(changedStrings(['a', 'b', 'c'], ['a', 'x', 'b', 'c']), { before: [], after: [1] });
+  assert.deepEqual(changedStrings(['a', 'x', 'b'], ['a', 'b']), { before: [1], after: [] });
+});
+
+test('changedStrings: an insertion or a deletion in the middle takes the operator before the item, not after it', () => {
+  const split = (text: string): string[] => text.split(' ');
+  assert.deepEqual(changedStrings(split('a + b + c'), split('a + x + b + c')), { before: [], after: [1, 2] });
+  assert.deepEqual(changedStrings(split('a + x + b'), split('a + b')), { before: [1, 2], after: [] });
+  assert.deepEqual(changedStrings(split('a - b - c'), split('a - b - b - c')), { before: [], after: [1, 2] });
+  assert.deepEqual(changedStrings(split('x 2 + 2 x + 1'), split('x 2 + 3 x + 2 x + 1')), {
+    before: [],
+    after: [2, 3, 4],
+  });
+});
+
+test('changedStrings: an insertion at either end is the same whichever side the ties go to', () => {
+  const split = (text: string): string[] => text.split(' ');
+  assert.deepEqual(changedStrings(split('a + b'), split('a + b + c')), { before: [], after: [3, 4] });
+  assert.deepEqual(changedStrings(split('a + b'), split('x + a + b')), { before: [], after: [0, 1] });
+});
+
+test('changedStrings: identical lists have no marks, and a list too long to compare gives undefined', () => {
+  assert.deepEqual(changedStrings(['a', 'b'], ['a', 'b']), { before: [], after: [] });
+  const limit = Array.from({ length: MAX_HIGHLIGHT_LENGTH }, () => 'x');
+  assert.deepEqual(changedStrings(limit, limit), { before: [], after: [] });
+  const long = Array.from({ length: MAX_HIGHLIGHT_LENGTH + 1 }, () => 'x');
+  assert.equal(changedStrings(long, ['x']), undefined);
+  assert.equal(changedStrings(['x'], long), undefined);
 });

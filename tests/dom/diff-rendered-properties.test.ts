@@ -16,7 +16,7 @@ for (const k of Object.getOwnPropertyNames(win)) {
 g.window = win;
 g.document = win.document;
 
-const { markChanges } = await import('../../src/dom/inline-marks');
+const { markChanges, markMath } = await import('../../src/dom/inline-marks');
 
 const word = fc.constantFrom('alpha', 'beta', '東京', '大阪', 'x', ' ', ', ');
 const text = fc.array(word, { maxLength: 12 }).map((w) => w.join(''));
@@ -61,6 +61,26 @@ test('invariant: word-highlight-table-cells: marking changed words inside table 
       markChanges('table', before, after);
       assert.deepEqual([before.textContent, after.textContent], keep);
       assert.deepEqual([tags(before), tags(after)], shape);
+    }),
+  );
+});
+
+const leaf = fc.constantFrom('x', 'y', '1', '2', '+', '=');
+const formula = fc.array(leaf, { maxLength: 8 }).map((ls) => {
+  const tag = (l: string): string => (/\d/.test(l) ? 'mn' : /[+=]/.test(l) ? 'mo' : 'mi');
+  return `<math><mrow>${ls.map((l) => `<${tag(l)}>${l}</${tag(l)}>`).join('')}</mrow></math>`;
+});
+
+test('invariant: math-highlight: marking changed leaves never changes the text or the structure of a formula', () => {
+  fc.assert(
+    fc.property(fc.array(formula, { maxLength: 3 }), fc.array(formula, { maxLength: 3 }), (a, b) => {
+      const [before, after] = [document.createElement('p'), document.createElement('p')];
+      before.innerHTML = a.join(' and ');
+      after.innerHTML = b.join(' and ');
+      const [htmlBefore, htmlAfter] = [before.innerHTML, after.innerHTML];
+      markMath(before, after);
+      const unmarked = (el: Element): string => el.innerHTML.replace(/ class="md-leaf-changed"/g, '');
+      assert.deepEqual([unmarked(before), unmarked(after)], [htmlBefore, htmlAfter]);
     }),
   );
 });
