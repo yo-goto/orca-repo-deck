@@ -1,4 +1,5 @@
-import type { CallRecord, Outcome } from './call-log';
+import type { CallRecord, Outcome } from '../call-log/call-log';
+
 import { RULES, samePlace } from './write-refresh-model';
 import type { Verdict } from './write-refresh-model';
 

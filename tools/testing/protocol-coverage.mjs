@@ -83,6 +83,7 @@ const observedBy = (names) => {
 };
 
 const SHOWN_FILES = 3;
+const EDITOR_TESTS = 'tests/editor/';
 const byText = (a, b) => a.localeCompare(b);
 const escape = (text) => text.replaceAll('|', '\\|');
 const names = requestNames();
@@ -106,21 +107,23 @@ const lines = [
   '',
   summary,
   '',
-  '- `observed`: a panel test sent the request, according to the recorded calls. This is not a check of the result.',
-  '- `referenced`: no panel test sent it, but a worker test names it as a string. Nothing says it ran.',
+  '- `observed`: a panel or editor test sent the request, according to the recorded calls. This is not a check of the result.',
+  '- `referenced`: no panel or editor test sent it, but a worker test names it as a string. Nothing says it ran.',
   '- `unverified`: no recorded call and no mention in a worker test. Absence from the recorded calls is not proof that nothing covers it.',
   '',
-  '| Request | Status | Panel tests that sent it | Worker test files that name it |',
-  '|---|---|---|---|',
+  '| Request | Status | Panel tests that sent it | Editor tests that sent it | Worker test files that name it |',
+  '|---|---|---|---|---|',
   ...rows.map((row) => {
-    const files = [...new Set(row.seen.map((entry) => entry.file))].sort(byText);
-    const shown = files.slice(0, SHOWN_FILES).map(escape);
-    const more = files.length > SHOWN_FILES ? [`+${files.length - SHOWN_FILES} more`] : [];
-    const panel =
-      row.seen.length === 0
+    const sent = (entries) => {
+      const files = [...new Set(entries.map((entry) => entry.file))].sort(byText);
+      const shown = files.slice(0, SHOWN_FILES).map(escape);
+      const more = files.length > SHOWN_FILES ? [`+${files.length - SHOWN_FILES} more`] : [];
+      return entries.length === 0
         ? ''
-        : `${row.seen.length} ${row.seen.length === 1 ? 'test' : 'tests'} in ${files.length} ${files.length === 1 ? 'file' : 'files'}: ${[...shown, ...more].join(', ')}`;
-    return `| \`${row.name}\` | ${row.status} | ${panel} | ${row.named.map(escape).join(', ')} |`;
+        : `${entries.length} ${entries.length === 1 ? 'test' : 'tests'} in ${files.length} ${files.length === 1 ? 'file' : 'files'}: ${[...shown, ...more].join(', ')}`;
+    };
+    const fromEditor = (entry) => entry.file.startsWith(EDITOR_TESTS);
+    return `| \`${row.name}\` | ${row.status} | ${sent(row.seen.filter((entry) => !fromEditor(entry)))} | ${sent(row.seen.filter(fromEditor))} | ${row.named.map(escape).join(', ')} |`;
   }),
   '',
 ];

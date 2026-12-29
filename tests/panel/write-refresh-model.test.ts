@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { CallRecord, Outcome } from './call-log';
+import type { CallRecord, Outcome } from '../call-log/call-log';
+
 import { checkTrace as check } from './write-refresh-model';
 
 const c = (name: string, path?: string, outcome?: Outcome): CallRecord => ({

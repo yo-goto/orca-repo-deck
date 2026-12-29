@@ -1,4 +1,4 @@
-import type { CallRecord, Outcome } from './call-log';
+import type { CallRecord, Outcome } from '../call-log/call-log';
 
 export type Rule = {
   readonly write: string;

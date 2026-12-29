@@ -29,7 +29,7 @@ nu tools/dev/dev-plugin.nu                 # load a copy of this worktree into O
 ```
 
 `check.nu` writes the time each test file took to `.test-cost/latest.md`, and warns when lint, type or test
-settings changed. It also records the requests the panel tests send and checks them against the write-then-read
+settings changed. It also records the requests the panel and editor tests send and checks them against the write-then-read
 model (`trace` step, `tools/testing/trace-check.mjs`): a forbidden write fails the step; requests that no test sends or
 names only warn. Reports: `.test-cost/trace-check.md` and `.test-cost/protocol-coverage.md`. `dev-plugin.nu` copies the worktree to `.dev-plugin/` in the main worktree and loads that copy.
 
