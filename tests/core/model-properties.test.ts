@@ -76,6 +76,8 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     })
     .map((values): Msg => ({ type: 'viewSettings', values })),
   readRepo.map((r): Msg => ({ type: 'repoRead', repo: r })),
+  readRepo.map((r): Msg => ({ type: 'statusRead', repo: r })),
+  path.map((p): Msg => ({ type: 'statusUnread', path: p })),
   fc
     .tuple(fc.constantFrom('/w', '/x'), fc.subarray(PATHS))
     .map(([folder, paths]): Msg => ({ type: 'folderScanned', folder, repos: paths.map(repo), skipped: [] })),
@@ -661,6 +663,8 @@ const DATA: Partial<Record<Msg['type'], string>> = {
   grepLoaded: 'grep',
   grepFailed: 'grep',
   repoRead: 'repos',
+  statusRead: 'repos',
+  statusUnread: 'repos',
   folderScanned: 'repos',
 };
 

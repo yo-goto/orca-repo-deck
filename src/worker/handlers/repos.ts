@@ -5,6 +5,7 @@ import type { WriteOutcome, RevocationsOutcome, RevokeOutcome } from '../../prot
 import { appendTrustedDir, insideAny } from '../../core/git/safety';
 import { errorMessage } from '../../core/unknown';
 
+import { checkOperation } from '../operations';
 import { readRevocations, trustedRoots, trustTarget } from '../scan';
 import { pickActive } from '../workspace';
 
@@ -13,12 +14,19 @@ import type { HandlerContext } from './context';
 export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContext): void => {
   const { assertRepo } = registry;
 
-  registry.handle('repos.list', async () => {
+  registry.handle('repos.list', async (input) => {
     const t0 = Date.now();
-    const { root, source, workspacePath, workspaceId, blocked, repos, skipped } = await registry.scan();
-    void updateStatusBar(repos);
+    const defer = input?.defer === true;
+    const found = defer ? await registry.list() : { ...(await registry.scan()), pending: [] };
+    const { root, source, workspacePath, workspaceId, blocked, repos, skipped, pending } = found;
+    if (!defer) void updateStatusBar(repos);
     const id = workspaceId === undefined ? {} : { workspaceId };
-    return { root, source, workspacePath, ...id, blocked, repos, skipped, tookMs: Date.now() - t0 };
+    return { root, source, workspacePath, ...id, blocked, repos, skipped, pending, tookMs: Date.now() - t0 };
+  });
+
+  registry.handle('statusBar.refresh', async () => {
+    await updateStatusBar(registry.lastScan());
+    return {};
   });
 
   registry.handle('repos.rescan', async ({ folder }) => {
@@ -30,6 +38,20 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
   registry.handle('workspace.active', async () => {
     const pick = await pickActive(orca);
     return pick.kind === 'found' ? { workspaceId: pick.ws.id } : {};
+  });
+
+  registry.handle('repo.statuses', async ({ paths }) => {
+    const read = await Promise.all(
+      paths.map(async (path) => {
+        try {
+          return [(await registry.reread(await assertRepo(path))).status];
+        } catch {
+          return [];
+        }
+      }),
+    );
+    checkOperation();
+    return { statuses: read.flat() };
   });
 
   registry.handle('repo.status', async ({ path }) => {

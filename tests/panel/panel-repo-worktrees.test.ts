@@ -11,7 +11,7 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 type Worktrees = { added: RepoStatus[]; removed: string[]; skipped: [] };
 let panel: MountedPanel;
 let answer: () => Worktrees;
-const scenario = SCENARIOS.changes.handlers['repos.list']!();
+const scenario = SCENARIOS.changes.handlers['repos.list']!(undefined);
 const api = scenario.repos.find((r) => r.name === 'api')!;
 const added: RepoStatus = { ...api, name: 'api-feat', path: `${api.path}-feat` };
 

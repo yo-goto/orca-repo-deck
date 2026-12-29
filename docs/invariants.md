@@ -131,7 +131,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | worktree-role-one-main-first | core/worktree-properties.test.ts |
 | worktree-removal-never-main-others-in-order | core/worktree-properties.test.ts |
 | repo-row-error-excludes-status | core/repo-row-properties.test.ts |
-| repo-row-spinner-iff-fetching | core/repo-row-properties.test.ts |
+| repo-row-spinner-iff-busy | core/repo-row-properties.test.ts |
 | repo-row-flags-follow-state | core/repo-row-properties.test.ts |
 | repo-row-name-title-is-full-name | core/repo-row-properties.test.ts |
 | repo-row-arrows-iff-out-of-sync | core/repo-row-properties.test.ts |
@@ -199,3 +199,10 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | pr-local-late-answers | core/model-properties.test.ts |
 | untrusted-rows-one-per-rule-in-order | core/untrusted-rows-properties.test.ts |
 | untrusted-list-open-only-with-button | core/untrusted-state-properties.test.ts |
+| swipe-position-stays-in-range | core/zoom-swipe-properties.test.ts |
+| swipe-position-is-monotonic-in-pointer | core/zoom-swipe-properties.test.ts |
+| swipe-angle-follows-turns | core/zoom-swipe-properties.test.ts |
+| swipe-layout-fits-both-pictures | core/zoom-swipe-properties.test.ts |
+| swipe-labels-follow-the-line | core/zoom-swipe-properties.test.ts |
+| swipe-turn-comes-back-after-four | core/zoom-swipe-properties.test.ts |
+| swipe-line-moves-only-its-axis | core/zoom-swipe-properties.test.ts |

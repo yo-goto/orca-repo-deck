@@ -393,6 +393,25 @@ test('rendered diff: offers no switch for a diagram on one side only', () => {
   assert.equal(button('Before') === undefined, true);
 });
 
+test('rendered diff: offers the swipe mode in the larger view of a diagram with two sides', () => {
+  rendered([' ```mermaid', ' flowchart LR', '-  A-->Old', '+  A-->New', ' ```']);
+  click(sides('after')[0]?.querySelector('svg text'));
+  assert.equal(button('Swipe') === undefined, false);
+  button('Swipe')?.click();
+  assert.equal(button('Swipe')?.getAttribute('aria-pressed'), 'true');
+  const layers = [...(zoom()?.querySelectorAll('.zoom-swipe-layer svg') ?? [])].map((e) => e.textContent);
+  assert.equal(layers.length, 2);
+  assert.match(layers[0] ?? '', /Old/);
+  assert.match(layers[1] ?? '', /New/);
+});
+
+test('rendered diff: offers no swipe mode for a diagram on one side only', () => {
+  rendered([' text', ' ', '+```mermaid', '+flowchart LR', '+  A-->B', '+```']);
+  click(sides('after')[1]?.querySelector('svg'));
+  assert.equal(zoom() === null, false);
+  assert.equal(button('Swipe') === undefined, true);
+});
+
 test('rendered diff: opens a larger view of a clicked image', () => {
   withImages([' ![md](a.png)', '-x', '+y'], {
     data: { new: PNG },
