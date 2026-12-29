@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { changedFlowchart, MAX_DIAGRAM_ITEMS, type FlowModel } from '../../src/core/diff/diagram';
+import { changedFlowchart, MAX_DIAGRAM_PARTS, type FlowModel } from '../../src/core/diff/diagram';
 
 const node = (id: string, text = id, type = 'square') => ({ id, text, type });
 const edge = (start: string, end: string, text = '', type = 'arrow_point', n = 0) => ({
@@ -71,11 +71,18 @@ test('diagram diff: moving an edge to another node is a removal and an addition'
   });
 });
 
-test('diagram diff: a flowchart with more items than the limit is not marked', () => {
-  const many = (label: string) =>
-    model(
-      Array.from({ length: MAX_DIAGRAM_ITEMS + 1 }, (_, i) => node(`N${i}`, i === 0 ? label : 'x')),
-      [],
-    );
-  assert.equal(changedFlowchart(many('a'), many('b')), undefined);
+const sized = (parts: number, label: string): FlowModel => {
+  const edges = Array.from({ length: Math.floor(parts / 2) }, (_, i) => edge('A', `E${i}`));
+  const nodes = Array.from({ length: parts - edges.length }, (_, i) => node(`N${i}`, i === 0 ? label : 'x'));
+  return model(nodes, edges);
+};
+
+test('diagram diff: a flowchart is marked up to the limit and not beyond it, counting nodes and edges together', () => {
+  assert.notEqual(changedFlowchart(sized(MAX_DIAGRAM_PARTS, 'a'), sized(MAX_DIAGRAM_PARTS, 'b')), undefined);
+  assert.equal(changedFlowchart(sized(MAX_DIAGRAM_PARTS + 1, 'a'), sized(MAX_DIAGRAM_PARTS + 1, 'b')), undefined);
+});
+
+test('diagram diff: one side over the limit is enough to skip the marks', () => {
+  assert.equal(changedFlowchart(sized(MAX_DIAGRAM_PARTS + 1, 'a'), sized(3, 'b')), undefined);
+  assert.equal(changedFlowchart(sized(3, 'a'), sized(MAX_DIAGRAM_PARTS + 1, 'b')), undefined);
 });
