@@ -29,7 +29,7 @@ export const SWIPE_CSS = `
 .zoom-swipe-layer { position:absolute; inset:0; background:var(--orca-background) }
 .zoom-swipe-layer > * { display:block; width:calc(var(--share, 1) * 100%) !important; max-width:none !important; height:auto !important }
 .zoom-swipe-layer > img { background:repeating-conic-gradient(var(--diff-blank-bg) 0 25%, transparent 0 50%) 0 0 / 16px 16px }
-.zoom-swipe-handle { position:absolute; touch-action:none; cursor:ew-resize }
+.zoom-swipe-handle { position:absolute; touch-action:none; cursor:ew-resize; container-type:size }
 .zoom-swipe-handle::before { content:''; position:absolute; background:var(--orca-foreground);
   box-shadow:0 0 0 1px var(--orca-background) }
 .zoom-swipe-knob { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
@@ -48,10 +48,13 @@ export const SWIPE_CSS = `
 .zoom-swipe[data-direction=top] .zoom-swipe-tag.before { bottom:6px; left:6px }
 .zoom-swipe-handle:focus-visible { outline:2px solid var(--orca-foreground); outline-offset:-2px }
 .zoom-swipe[data-axis=horizontal] .zoom-swipe-handle { top:0; bottom:0; left:calc(var(--at) * 1%); width:24px; margin-left:-12px }
-.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle::before { top:0; bottom:0; left:11px; width:2px }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle::before { top:-4000px; bottom:-4000px; left:11px; width:2px; transform-origin:1px calc(4000px + var(--across) * 1cqh) }
 .zoom-swipe[data-axis=horizontal] .zoom-swipe-knob { left:50%; top:calc(var(--across) * 1%) }
 .zoom-swipe[data-axis=vertical] .zoom-swipe-handle { left:0; right:0; top:calc(var(--at) * 1%); height:24px; margin-top:-12px; cursor:ns-resize }
-.zoom-swipe[data-axis=vertical] .zoom-swipe-handle::before { left:0; right:0; top:11px; height:2px }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-handle::before { left:-4000px; right:-4000px; top:11px; height:2px; transform-origin:calc(4000px + var(--across) * 1cqw) 1px }
+@keyframes zoom-swipe-turn { from { transform:rotate(-90deg) } to { transform:none } }
+.zoom-swipe.turning .zoom-swipe-handle::before { animation:zoom-swipe-turn .2s ease-out }
+@media (prefers-reduced-motion:reduce) { .zoom-swipe.turning .zoom-swipe-handle::before { animation:none } }
 .zoom-swipe[data-axis=vertical] .zoom-swipe-knob { top:50%; left:calc(var(--across) * 1%) }
 `;
 
@@ -206,7 +209,13 @@ export const createSwipe = (): Swipe => {
   const turn = (): void => {
     direction = turnClockwise(direction);
     apply();
+    // The new line starts turned back a quarter, as the old one looked, and swings to its place. After shows its new side at once.
+    element.classList.remove('turning');
+    // Reading the layout restarts the animation when a turn comes before the last one ended.
+    element.getBoundingClientRect();
+    element.classList.add('turning');
   };
+  handle.addEventListener('animationend', () => element.classList.remove('turning'));
   handle.addEventListener('click', (e) => e.stopPropagation());
   handle.addEventListener('keydown', (e) => {
     const step = KEY_STEPS[e.key];

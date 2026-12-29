@@ -144,6 +144,19 @@ test('swipe: the knob turns the line a quarter clockwise around itself', () => {
   assert.deepEqual(state(), ['inset(0 0 0 25%)', 'horizontal', '25', '40']);
 });
 
+test('swipe: a turn plays the swing of the line once, and it ends with the animation', () => {
+  swiped();
+  assert.equal(swipe()?.classList.contains('turning'), false);
+  tap();
+  assert.equal(swipe()?.classList.contains('turning'), true);
+  handle()?.dispatchEvent(new win.Event('animationend') as unknown as Event);
+  assert.equal(swipe()?.classList.contains('turning'), false);
+  // The clip is already on the new side while the line swings.
+  press(handle(), 'Enter');
+  assert.equal(swipe()?.classList.contains('turning'), true);
+  assert.equal(clip(), 'inset(0 50% 0 0)');
+});
+
 test('swipe: Enter and Space on the line turn it too', () => {
   swiped();
   press(handle(), 'Enter');
