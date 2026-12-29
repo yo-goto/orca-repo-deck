@@ -55,6 +55,8 @@ graph).
 - The splitter between two panes resizes them, by dragging or with the arrow keys.
 - The panel reopens with the same repository, tab, pane sizes and collapsed sections.
 - **Refresh this repo** in the Details header reads only the selected repository.
+- **Refresh this folder** on a folder heading of the Repositories pane (tree view) finds the repositories and worktrees in
+  that folder again, and leaves the rest of the list as it is. It lists a worktree made in the folder since the last scan.
 - A button in the Details header opens the repository's workspace in Orca.
 - On a narrow panel the tabs show only their icons. Hovering one shows its name.
 - A tab can be dragged onto another to reorder them. A vertical marker shows where it will land.
@@ -230,6 +232,7 @@ graph).
 | `diffLayout` | Layout of the Git Diff tab when it opens: `auto` (default, side by side when the tab is at least `diffSplitMinWidth` wide, one column otherwise), `split` or `unified`. The **Split** / **Unified** buttons in the tab header switch the open tab. |
 | `diffView` | View of a Markdown, HTML or image diff when the Git Diff tab opens: `rendered` (default) or `text`. A diff that cannot be rendered (cut at the size limit, or only the lines around the changes) opens as text. The **Text** / **Rendered** buttons switch the open tab. |
 | `diffSplitMinWidth` | Narrowest tab width in pixels that still shows the split layout with `diffLayout` = `auto` (200-4000, default 800). |
+| `mathHighlight` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, mark the changed letters, numbers and operators inside a formula (the block is marked either way). Formulas of the two sides are compared in order, and only when both sides have as many; a long formula is marked whole. Applies to diffs opened after the change. |
 | `fileIcons` | Icons of the file lists (Changes, Explorer and commit files): `off` (default, the generic file icon) or `material` (the file and folder icons of Orca's Material Icons theme, with its light variant on light themes). The icons are bundled with the plugin, so they do not follow the icon theme chosen in Orca. |
 | `bookmarkPathDisplay` | How a bookmark path that does not fit is shortened: `start` (default, `…/components/table`), `middle` (`packages/…/table`) or `initials` (`p/w/s/table`). Folders that tell two listed paths apart stay. Hovering shows the full path. |
 | `refreshSeconds` | Automatic refresh interval; `0` = manual. |

@@ -208,6 +208,7 @@ export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = 
     if (!found) throw new Error(`preview: no repo ${path}`);
     return found;
   },
+  'repo.worktrees': () => ({ added: [], removed: [], skipped: [] }),
   'repo.files': ({ path }) => {
     const files = path.endsWith('/api') ? FILES : path.endsWith('/infra') ? CONFLICT_FILES : [];
     return { files, total: files.length };

@@ -2,11 +2,11 @@
   "name": "orca-repo-deck",
   "private": true,
   "type": "module",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "scripts": {
     "types": "orca plugin types .",
-    "typecheck": "pnpm run types && tsc -p tsconfig.json && tsc -p core/tsconfig.json",
+    "typecheck": "pnpm run types && tsc -p tsconfig.json && tsc -p src/core/tsconfig.json",
     "test": "vitest run",
     "validate": "orca plugin validate .",
     "lint": "oxlint --type-aware --deny-warnings",

@@ -4,17 +4,19 @@ import type { PluginRequests } from 'orca';
 import type { PluginRequestInput, PluginRequestOutput } from 'orca/host';
 import type { OrcaWorkerApi, PanelRequestContext } from 'orca/worker';
 
-import type { RepoStatus } from '../protocol/protocol';
+import type { RepoStatus, SkippedRepo } from '../protocol/protocol';
 import { TRUST_SCOPES } from '../protocol/trust';
 
 import { matchingRevocation, sameRevocation, type Revocation, type TrustScope } from '../core/git/revocation';
 import type { RepoDir } from '../core/git/types';
+import { replaceInFolder } from '../core/repo/rescan';
 import { isRecord } from '../core/unknown';
 
 import { bindOperation, checkOperation, createOperations, io } from './operations';
 import {
   discover,
   gitDirs,
+  isRepo,
   readRevocations,
   repoStatus,
   revocationFor,
@@ -32,9 +34,22 @@ type Handle = <K extends keyof PluginRequests>(
   ) => PluginRequestOutput<K> | Promise<PluginRequestOutput<K>>,
 ) => void;
 
+/** What a folder holds, and the list of the whole workspace with it put in. */
+export type FolderRescan = { repos: RepoStatus[]; skipped: SkippedRepo[]; all: RepoStatus[] };
+
+/** What the worktrees of one repo changed in the list, and the list of the whole workspace with it applied. */
+export type WorktreeReread = {
+  added: RepoStatus[];
+  removed: string[];
+  skipped: SkippedRepo[];
+  all: RepoStatus[];
+};
+
 export type Registry = {
   readonly assertRepo: (path: string) => Promise<RepoDir>;
   readonly scan: () => Promise<Scan>;
+  readonly rescan: (folder: string) => Promise<FolderRescan>;
+  readonly rereadWorktrees: (repo: RepoDir) => Promise<WorktreeReread>;
   readonly reread: (path: RepoDir) => Promise<{ status: RepoStatus; repos: RepoStatus[] }>;
   readonly handle: Handle;
   readonly mutate: <T>(action: () => Promise<T>) => Promise<T>;
@@ -88,6 +103,39 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
       lastScan = repos;
       return { ...d, repos };
     });
+  };
+
+  const rescan = async (folder: string): Promise<FolderRescan> => {
+    await changes.catch(() => undefined);
+    checkOperation();
+    return operations.run(undefined, async () => {
+      const d = await discover(orca, { folder });
+      const repos = await Promise.all(d.repos.map(repoStatus));
+      checkOperation();
+      for (const r of d.repos) known.set(r.path, r.path);
+      lastScan = [...replaceInFolder(lastScan, folder, repos)];
+      return { repos, skipped: d.skipped, all: lastScan };
+    });
+  };
+
+  // A worktree is dropped when its folder holds no repo any more, whichever repo it belonged to: the list keeps no
+  // owner of a worktree, and a folder that is gone can not be asked for one.
+  const rereadWorktrees = async (repo: RepoDir): Promise<WorktreeReread> => {
+    await changes.catch(() => undefined);
+    checkOperation();
+    const d = await discover(orca, { worktreesOf: repo });
+    const real = (path: string): Promise<string> => realpath(path).catch(() => path);
+    const listed = new Set(await Promise.all(lastScan.map((r) => real(r.path))));
+    const fresh: Discovery['repos'] = [];
+    for (const r of d.repos) if (!listed.has(await real(r.path))) fresh.push(r);
+    const added = await Promise.all(fresh.map(repoStatus));
+    const gone = new Set<string>();
+    for (const r of lastScan) if (!(await isRepo(r.path))) gone.add(r.path);
+    checkOperation();
+    for (const r of fresh) known.set(r.path, r.path);
+    for (const path of gone) known.delete(path);
+    lastScan = [...lastScan.filter((r) => !gone.has(r.path)), ...added];
+    return { added, removed: [...gone], skipped: d.skipped, all: lastScan };
   };
 
   const reread = async (path: RepoDir): Promise<{ status: RepoStatus; repos: RepoStatus[] }> => {
@@ -150,5 +198,5 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
     await saveRules(rules.filter((r) => !sameRevocation(r, rule)));
   };
 
-  return { assertRepo, scan, reread, handle, mutate, revoke, restore };
+  return { assertRepo, scan, rescan, rereadWorktrees, reread, handle, mutate, revoke, restore };
 };

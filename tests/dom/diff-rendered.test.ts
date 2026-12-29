@@ -34,12 +34,16 @@ type Shown = {
   readonly file?: string;
   readonly truncated?: boolean;
   readonly view?: 'text' | 'rendered';
+  readonly mathHighlight?: boolean;
 };
 
 const root = document.createElement('div');
 document.body.append(root);
 
-const show = (lines: readonly string[], { file = 'doc.md', truncated = false, view }: Shown = {}): void =>
+const show = (
+  lines: readonly string[],
+  { file = 'doc.md', truncated = false, view, mathHighlight }: Shown = {},
+): void =>
   renderWithPierre(root, {
     title: 'unstaged',
     file,
@@ -47,6 +51,7 @@ const show = (lines: readonly string[], { file = 'doc.md', truncated = false, vi
     truncated,
     layout: 'split',
     ...(view && { view }),
+    ...(mathHighlight !== undefined && { mathHighlight }),
   });
 
 const button = (name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === name);
@@ -822,4 +827,90 @@ test('rendered diff: marks words beside a formula or a diagram but never inside 
   rendered(['-```mermaid', '-graph TD; A-->B', '-```', '+```mermaid', '+graph TD; A-->C', '+```']);
   assert.equal(root.querySelector('svg mark') === null, true);
   assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+const LEAF = '.md-leaf-changed';
+const leaves = (side: 'before' | 'after') => marked(side, LEAF);
+
+test('rendered diff: highlights the changed leaves of a formula', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['2']]);
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  assert.equal(root.querySelector('math mark') === null, true);
+});
+
+test('rendered diff: highlights a changed leaf inside a nested formula', () => {
+  rendered(['-$$\\frac{n(n+1)}{2} + \\sum_{i=1}^{n} i$$', '+$$\\frac{n(n+1)}{3} + \\sum_{i=1}^{n} i$$'], {
+    mathHighlight: true,
+  });
+  assert.deepEqual([leaves('before'), leaves('after')], [['2'], ['3']]);
+});
+
+test('rendered diff: does not shift the marks of a formula when a leaf is inserted', () => {
+  rendered(['-The sum $a+b+c$ is old', '+The sum $a+x+b+c$ is new'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], ['+', 'x']]);
+});
+
+test('rendered diff: highlights the leaves of a formula when the payload does not say', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new']);
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['2']]);
+});
+
+test('rendered diff: leaves a formula unmarked inside when math highlighting is off', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new'], { mathHighlight: false });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+});
+
+test('rendered diff: skips leaf highlighting for a very long formula', () => {
+  const fits = 'x+'.repeat(MAX_HIGHLIGHT_LENGTH / 2 - 10);
+  rendered([`-$${fits}1$`, `+$${fits}2$`], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['2']]);
+  const long = 'x+'.repeat(MAX_HIGHLIGHT_LENGTH / 2 + 10);
+  rendered([`-$${long}1$`, `+$${long}2$`], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: pairs the formulas of a block in order and marks each one', () => {
+  rendered(['-Let $a=1$ and $b=2$ hold', '+Let $a=3$ and $b=2$ hold'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['3']]);
+  rendered(['-Let $a=1$ and $b=2$ hold', '+Let $a=1$ and $b=5$ hold'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [['2'], ['5']]);
+});
+
+test('rendered diff: highlights the leaves of a formula in a table cell beside the changed cells', () => {
+  rendered(
+    [
+      '-| name | formula |',
+      '-| ---- | ------- |',
+      '-| first | $x+1$ |',
+      '+| name | formula |',
+      '+| ---- | ------- |',
+      '+| first | $x+2$ |',
+    ],
+    {
+      mathHighlight: true,
+    },
+  );
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['2']]);
+  assert.equal(root.querySelector('.md-cell-changed') === null, false);
+});
+
+test('rendered diff: highlights a changed text inside a formula', () => {
+  rendered(['-The speed $\\text{speed} = d$ is old', '+The speed $\\text{velocity} = d$ is new'], {
+    mathHighlight: true,
+  });
+  assert.deepEqual([leaves('before'), leaves('after')], [['speed'], ['velocity']]);
+});
+
+test('rendered diff: marks no leaf of a formula whose structure changed with the same leaves', () => {
+  rendered(['-The ratio $\\frac{a}{b}$ is old', '+The ratio $a b$ is new'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: marks no leaf when the two blocks hold different numbers of formulas', () => {
+  rendered(['-So $a$ and $b$ differ', '+So $a$ differ'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
 });

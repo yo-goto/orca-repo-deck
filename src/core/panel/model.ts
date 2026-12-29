@@ -30,6 +30,7 @@ import { toggleRepoBookmark, type Bookmarks } from '../repo/bookmarks';
 import { keepSelected, sameFile, type ChangesLayout } from '../repo/changes';
 import { ancestorFolds, setFolds, type Fold } from '../repo/folds';
 import { losesSelection } from '../repo/repotree';
+import { replaceInFolder } from '../repo/rescan';
 
 import { DEFAULT_SORTS, type QueryTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
 import { PANE_KEYS } from './panes';
@@ -345,6 +346,8 @@ export type Msg =
   | { readonly type: 'trustRevoked'; readonly paths: readonly string[] }
   | { readonly type: 'scanFailed'; readonly failure: string }
   | { readonly type: 'repoRead'; readonly repo: RepoStatus }
+  | ({ readonly type: 'folderScanned' } & FolderScan)
+  | ({ readonly type: 'worktreesRead' } & WorktreeRead)
   | { readonly type: 'select'; readonly path: string | undefined }
   | { readonly type: 'reveal'; readonly repo: string; readonly file: string }
   | { readonly type: 'revealScrolled' }
@@ -620,6 +623,39 @@ const scanned = (s: PanelState, scan: Scan, left: PaneScroll): PanelState => {
   return { ...(s.workspaceId === undefined ? kept : freshWorkspace(kept)), workspaces };
 };
 
+type FolderScan = {
+  readonly folder: string;
+  readonly repos: readonly RepoStatus[];
+  readonly skipped: readonly SkippedRepo[];
+};
+
+/** A rescan of one folder leaves the rest of the list, and what is selected there, as it was. */
+const folderScanned = (s: PanelState, { folder, repos, skipped }: FolderScan): PanelState => {
+  const next = {
+    ...s,
+    repos: replaceInFolder(s.repos, folder, repos),
+    skipped: replaceInFolder(s.skipped, folder, skipped),
+  };
+  return afterScan(s, next).selectionGone ? resetRepoPane(next, undefined) : next;
+};
+
+type WorktreeRead = {
+  readonly added: readonly RepoStatus[];
+  readonly removed: readonly string[];
+  readonly skipped: readonly SkippedRepo[];
+};
+
+/** Worktrees found or gone for one repo change the list by those paths alone; the rest of it stays as it was. */
+const worktreesRead = (s: PanelState, { added, removed, skipped }: WorktreeRead): PanelState => {
+  const replaced = new Set([...removed, ...added.map((r) => r.path), ...skipped.map((r) => r.path)]);
+  const next = {
+    ...s,
+    repos: [...s.repos.filter((r) => !replaced.has(r.path)), ...added],
+    skipped: [...s.skipped.filter((r) => !replaced.has(r.path)), ...skipped],
+  };
+  return afterScan(s, next).selectionGone ? resetRepoPane(next, undefined) : next;
+};
+
 type LoadFailure = { readonly failure: string; readonly message: string };
 
 /** A failed load keeps what was on screen and reports the error at the top; a first load shows the error in place. */
@@ -746,6 +782,10 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, failure: msg.failure };
     case 'repoRead':
       return { ...s, repos: s.repos.map((r) => (r.path === msg.repo.path ? msg.repo : r)) };
+    case 'folderScanned':
+      return folderScanned(s, msg);
+    case 'worktreesRead':
+      return worktreesRead(s, msg);
     case 'select':
       return resetRepoPane(s, msg.path);
     case 'reveal':

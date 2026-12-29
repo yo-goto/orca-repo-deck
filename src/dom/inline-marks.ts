@@ -1,4 +1,4 @@
-import { changedCells, changedWords, editedCells, type Range } from '../core/diff/words';
+import { changedCells, changedStrings, changedWords, editedCells, type Range } from '../core/diff/words';
 
 // Marks inside the two drawings of a block that was edited: the changed words, or the changed cells of a table.
 
@@ -7,6 +7,8 @@ export const INLINE_MARKS_CSS = `
 .md-block.after .md-word { background:var(--diff-add-mark) }
 .md-cell-changed { background:var(--diff-del-cell) }
 .md-block.after .md-cell-changed { background:var(--diff-add-cell) }
+.md-leaf-changed { background:var(--diff-del-mark); border-radius:.2em; box-shadow:0 0 0 .2em var(--diff-del-mark) }
+.md-block.after .md-leaf-changed { background:var(--diff-add-mark); box-shadow:0 0 0 .2em var(--diff-add-mark) }
 `;
 
 // Text inside a diagram or a formula is not marked: a mark cannot sit in an SVG or in MathML.
@@ -74,4 +76,29 @@ const markCells = (before: Element, after: Element): void => {
 export const markChanges = (kind: string, before: Element, after: Element): void => {
   if (kind === 'table') markCells(before, after);
   else markWords(before, after);
+};
+
+const leavesOf = (formula: Element): readonly Element[] => Array.from(formula.querySelectorAll('mi, mn, mo, mtext'));
+
+const formulasOf = (el: Element): readonly Element[] => Array.from(el.querySelectorAll('math'));
+
+/**
+ * Marks the changed leaves (letters, numbers, operators) of the formulas of an edited block, in the drawings themselves.
+ * The formulas stand for one another in order, and only when both sides have as many.
+ */
+export const markMath = (before: Element, after: Element): void => {
+  const [fb, fa] = [formulasOf(before), formulasOf(after)];
+  if (fb.length !== fa.length) return;
+  for (const [i, formula] of fb.entries()) {
+    const other = fa[i];
+    if (!other) continue;
+    const [lb, la] = [leavesOf(formula), leavesOf(other)];
+    const marks = changedStrings(
+      lb.map((leaf) => leaf.textContent),
+      la.map((leaf) => leaf.textContent),
+    );
+    if (!marks) continue;
+    for (const n of marks.before) lb[n]?.classList.add('md-leaf-changed');
+    for (const n of marks.after) la[n]?.classList.add('md-leaf-changed');
+  }
 };

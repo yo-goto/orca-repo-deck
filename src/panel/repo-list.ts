@@ -14,7 +14,7 @@ import {
 import { noticeError } from './actions';
 import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass, viewToggle } from './dom';
 import { searchBox } from './list-tools';
-import { refresh, select } from './loaders';
+import { refresh, refreshFolder, select } from './loaders';
 import { viewPane } from './pane';
 import { saveView, setPref } from './persist';
 import { call } from './rpc';
@@ -98,6 +98,9 @@ const repoRow = (r: RepoStatus, tree = false): HTMLElement => {
   );
 };
 
+/** The folder of the workspace a name below its root stands for. */
+const folderPath = (name: string): string => `${S.root.replace(/[\\/]+$/, '')}/${name}`;
+
 const folderGroupNodes = (g: FolderGroupView): Node[] => [
   ...g.folders.map((f) =>
     folderDisclosure({
@@ -108,6 +111,10 @@ const folderGroupNodes = (g: FolderGroupView): Node[] => [
       countTitle: t('tipFolderRepoCount', { n: f.count, folder: f.hide.folder }),
       // The hide button keeps its room while transparent, so it goes before both numbers, not between them.
       extra: [
+        rowBtn(
+          { icon: 'refresh', title: t('tipRefreshFolder'), onclick: () => void refreshFolder(folderPath(f.path)) },
+          'sum-btn',
+        ),
         hideBtn(f.hide.paths, f.hide.hidden, t(f.hide.tip, { n: f.hide.n, folder: f.hide.folder })),
         f.dirty > 0 && pill(String(f.dirty), 'warn', t('sumDirty', { n: f.dirty })),
       ],

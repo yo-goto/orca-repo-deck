@@ -67,7 +67,7 @@ export const repoStatus = async ({ name, path }: Repo): Promise<RepoStatus> => {
   }
 };
 
-const isRepo = async (dir: string): Promise<boolean> => {
+export const isRepo = async (dir: string): Promise<boolean> => {
   try {
     await fsIO(() => stat(join(dir, '.git')));
     return true;
@@ -214,12 +214,18 @@ const isBare = async (repo: RepoDir): Promise<boolean> => {
   return out.trim() === 'true';
 };
 
-type CollectTrust = Trust & VetPolicy & { readonly trusted: string[] };
+const labeler = async (labelRoot: string): Promise<<T extends Candidate>(c: T) => T> => {
+  const roots = [labelRoot, await fsIO(() => realpath(labelRoot)).catch(() => labelRoot)];
+  return (c) => ({ ...c, name: repoLabel(roots, c.path) });
+};
 
+type CollectTrust = Trust & VetPolicy & { readonly trusted: string[]; readonly labelRoot?: string };
+
+/** Names are relative to `labelRoot`, which is `root` unless a folder of the workspace is collected alone. */
 export const collectRepos = async (
   root: string,
   depth: number,
-  { trusted, auto, revocations }: CollectTrust,
+  { trusted, auto, revocations, labelRoot = root }: CollectTrust,
 ): Promise<{ repos: Repo[]; skipped: SkippedRepo[] }> => {
   const found = await vetAll(
     [
@@ -247,12 +253,23 @@ export const collectRepos = async (
   for (const c of found.repos)
     for (const w of await worktreeCandidates(c.path).catch(() => [])) if (await fresh(w)) extra.push(w);
   const more = await vetAll(extra, trusted, { auto, revocations });
-  const roots = [root, await fsIO(() => realpath(root)).catch(() => root)];
-  const label = <T extends Candidate>(c: T): T => ({ ...c, name: repoLabel(roots, c.path) });
+  const label = await labeler(labelRoot);
   return {
     repos: [...repos, ...more.repos].map(label),
     skipped: [...found.skipped, ...more.skipped].map(label),
   };
+};
+
+type WorktreeTrust = CollectTrust & { readonly labelRoot: string };
+
+/** The worktrees git lists for `repo` (itself included), vetted like those of a scan. */
+export const collectWorktrees = async (
+  repo: RepoDir,
+  { trusted, auto, revocations, labelRoot }: WorktreeTrust,
+): Promise<{ repos: Repo[]; skipped: SkippedRepo[] }> => {
+  const found = await vetAll(await worktreeCandidates(repo), trusted, { auto, revocations });
+  const label = await labeler(labelRoot);
+  return { repos: found.repos.map(label), skipped: found.skipped.map(label) };
 };
 
 export type Discovery = {
@@ -265,7 +282,23 @@ export type Discovery = {
   skipped: SkippedRepo[];
 };
 
-export const discover = async (orca: OrcaWorkerApi): Promise<Discovery> => {
+/** How many folders `folder` lies below `root`; `undefined` when it does not lie inside it. */
+const depthBelow = (root: string, folder: string): number | undefined => {
+  if (!isAbsolute(folder) || !isInside(folder, root)) return undefined;
+  return relative(root, folder).split(/[\\/]/).filter(Boolean).length;
+};
+
+// oxfmt-ignore
+export type Scope =
+  | { readonly folder: string }
+  | { readonly worktreesOf: RepoDir };
+
+/**
+ * With `folder`, only what lies in that folder of the workspace is collected, as deep as a full scan would look. With
+ * `worktreesOf`, only the worktrees git lists for that repo are.
+ */
+export const discover = async (orca: OrcaWorkerApi, scope?: Scope): Promise<Discovery> => {
+  const folder = scope !== undefined && 'folder' in scope ? scope.folder : undefined;
   const revocations = await readRevocations(orca);
   const trusted = await trustedRoots(orca);
   const autoDepth = parseAutoTrust(await orca.settings.get('autoTrustWorkspace'));
@@ -299,12 +332,17 @@ export const discover = async (orca: OrcaWorkerApi): Promise<Discovery> => {
   if (trusted.length === 0 && !auto) return { ...none, blocked: 'no-trusted-dirs' };
   if (!root) return { ...none, blocked: '' };
   if (realRoot === undefined || !(auto || insideAny(realRoot, trusted))) return { ...none, blocked: 'root-untrusted' };
+  const below = folder === undefined ? 0 : depthBelow(root, folder);
+  if (folder !== undefined && below === undefined) throw new Error('invalid folder');
+  const policy = { trusted, auto, revocations, labelRoot: root };
+  if (scope !== undefined && 'worktreesOf' in scope)
+    return { root, source, ...active, blocked: '', ...(await collectWorktrees(scope.worktreesOf, policy)) };
   return {
     root,
     source,
     ...active,
     blocked: '',
-    ...(await collectRepos(root, depth, { trusted, auto, revocations })),
+    ...(await collectRepos(folder ?? root, Math.max(0, depth - (below ?? 0)), policy)),
   };
 };
 

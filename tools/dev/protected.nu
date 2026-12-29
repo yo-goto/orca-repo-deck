@@ -4,6 +4,7 @@
 const protected = [
   .oxlintrc.json
   eslint.config.mjs
+  mise.toml
   tools/dev/
   tools/oxlint/
   tsconfig.json

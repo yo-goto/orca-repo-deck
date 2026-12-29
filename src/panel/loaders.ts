@@ -165,8 +165,28 @@ export const refreshRepo = async (path: string): Promise<void> => {
   }
 };
 
+/** Reads one folder of the workspace again, to list a worktree made in it without scanning every repo. */
+export const refreshFolder = async (folder: string): Promise<void> => {
+  try {
+    const { repos, skipped } = await req('repos.rescan', { folder });
+    dispatch({ type: 'folderScanned', folder, repos, skipped });
+  } catch {
+    await refresh();
+  }
+};
+
+/** Reads the worktrees of one repo again, to list a new one and drop a removed one without scanning every repo. */
+const refreshWorktrees = async (path: string): Promise<void> => {
+  try {
+    dispatch({ type: 'worktreesRead', ...(await req('repo.worktrees', { path })) });
+  } catch {
+    await refresh();
+  }
+};
+
 export const refreshRepoManually = async (path: string): Promise<void> => {
   await refreshRepo(path);
+  await refreshWorktrees(path);
   if (S.selected === path && S.tab === 'pr') await loadPr(path);
 };
 

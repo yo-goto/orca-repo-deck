@@ -20,6 +20,8 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | model-responses-commute | core/model-properties.test.ts |
 | model-workspace-round-trip | core/model-properties.test.ts |
 | model-workspace-cached-switch | core/model-properties.test.ts |
+| folder-rescan-keeps-the-rest | core/rescan-properties.test.ts |
+| folder-rescan-idempotent | core/rescan-properties.test.ts |
 | listquery-path-search-equals-content-search | core/listquery-properties.test.ts |
 | listquery-hits-only-found-files | core/listquery-properties.test.ts |
 | stage-targets-each-change-in-one-list | core/stage-targets-properties.test.ts |
@@ -178,6 +180,9 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | word-highlight-table-cells | dom/diff-rendered-properties.test.ts |
 | word-marks-identical-text | core/diff-words-properties.test.ts |
 | word-marks-leave-the-rest | core/diff-words-properties.test.ts |
+| string-marks-identical-list | core/diff-words-properties.test.ts |
+| string-marks-leave-the-rest | core/diff-words-properties.test.ts |
+| math-highlight | dom/diff-rendered-properties.test.ts |
 | cell-marks-identical-grid | core/diff-words-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |

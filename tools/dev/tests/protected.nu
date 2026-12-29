@@ -115,3 +115,10 @@ test "a change under tools/dev/ is listed" {
     assert equal (protected-changes $repo) [tools/dev/check.nu]
   }
 }
+
+test "a change to mise.toml is listed" {
+  with-repo {|repo|
+    write mise.toml "new"
+    assert equal (protected-changes $repo) [mise.toml]
+  }
+}

@@ -21,6 +21,12 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
     return { root, source, workspacePath, ...id, blocked, repos, skipped, tookMs: Date.now() - t0 };
   });
 
+  registry.handle('repos.rescan', async ({ folder }) => {
+    const { repos, skipped, all } = await registry.rescan(folder);
+    void updateStatusBar(all);
+    return { repos, skipped };
+  });
+
   registry.handle('workspace.active', async () => {
     const pick = await pickActive(orca);
     return pick.kind === 'found' ? { workspaceId: pick.ws.id } : {};
@@ -31,6 +37,13 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
     const { status, repos } = await registry.reread(repo);
     void updateStatusBar(repos);
     return status;
+  });
+
+  registry.handle('repo.worktrees', async ({ path }) => {
+    const repo = await assertRepo(path);
+    const { added, removed, skipped, all } = await registry.rereadWorktrees(repo);
+    void updateStatusBar(all);
+    return { added, removed, skipped };
   });
 
   registry.handle('trust.add', async ({ path, restore }): Promise<WriteOutcome> => {
