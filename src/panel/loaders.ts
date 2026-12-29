@@ -1,10 +1,13 @@
 import { CURRENT_BRANCH } from '../core/graph/layout';
 import { type SearchTab } from '../core/panel/listquery';
+import type { ActionOutcome } from '../core/panel/model';
 import { PANE_KEYS } from '../core/panel/panes';
 import { loadsFor, type Load } from '../core/panel/selection';
 import { bookmarkedRepos, searchedPaths } from '../core/repo/bookmarks';
 import { explorerFiles, isListed } from '../core/repo/explorer';
+import { scanReport } from '../core/repo/scan-change';
 
+import { ALL_KEY, folderKey, repoKey, showScanReport, tracked } from './action-progress';
 import { coalesce, latest, pool } from './async';
 import { paneScroll, saveView, setPref } from './persist';
 import { req, invalidateRequests } from './rpc';
@@ -87,10 +90,20 @@ export const loadRevocations = async (): Promise<void> => {
 
 export const refresh = coalesce(() => refreshOnce());
 
-export const refreshManually = async (): Promise<void> => {
-  await refresh();
-  if (S.selected !== undefined && S.tab === 'pr') await loadPr(S.selected);
-};
+/** Statuses of the last scan that could not even be asked for. */
+let unreadInScan = 0;
+
+export const refreshManually = (): Promise<ActionOutcome> =>
+  tracked(ALL_KEY, async () => {
+    const before = { repos: S.repos, workspaceId: S.workspaceId };
+    await refresh();
+    if (S.selected !== undefined && S.tab === 'pr') await loadPr(S.selected);
+    if (S.failure !== undefined) return 'failed';
+    const report = before.workspaceId === S.workspaceId ? scanReport(before.repos, S.repos, unreadInScan) : undefined;
+    if (report === undefined) return 'ok';
+    showScanReport(report);
+    return report.unreadable > 0 ? 'failed' : 'ok';
+  });
 
 /** Whether what is on screen was read before the workspace was left, and is still to be read again. */
 let showingCached = false;
@@ -132,6 +145,7 @@ const STATUS_PARALLEL = 2;
 
 /** Fills the rows of a scan one by one, then the status bar once; an answer to a scan since replaced is dropped. */
 const readStatuses = async (paths: readonly string[]): Promise<void> => {
+  unreadInScan = 0;
   if (paths.length === 0) return;
   const asked = switches;
   const batches = Array.from({ length: Math.ceil(paths.length / STATUS_BATCH) }, (_, i) =>
@@ -147,7 +161,11 @@ const readStatuses = async (paths: readonly string[]): Promise<void> => {
     } catch {
       // the rows below stay as they were
     }
-    for (const path of batch) if (!read.has(path)) dispatch({ type: 'statusUnread', path });
+    for (const path of batch) {
+      if (read.has(path)) continue;
+      unreadInScan++;
+      dispatch({ type: 'statusUnread', path });
+    }
   });
   if (asked === switches) await req('statusBar.refresh').catch(() => undefined);
 };
@@ -180,41 +198,52 @@ const refreshOnce = async (): Promise<void> => {
   }
 };
 
-export const refreshRepo = async (path: string): Promise<void> => {
+/** A read that failed falls back to scanning everything: it ended well only if that scan did. */
+const afterFallback = async (): Promise<ActionOutcome> => {
+  await refresh();
+  return S.failure === undefined ? 'ok' : 'failed';
+};
+
+export const refreshRepo = async (path: string): Promise<ActionOutcome> => {
   if (S.selected === path) reloadSelected(path);
   if (S.bookmarks[path]) void loadContents([path]);
   try {
     dispatch({ type: 'repoRead', repo: await req('repo.status', { path }) });
+    return 'ok';
   } catch {
-    await refresh();
-    return;
+    return afterFallback();
   }
 };
 
 /** Reads one folder of the workspace again, to list a worktree made in it without scanning every repo. */
-export const refreshFolder = async (folder: string): Promise<void> => {
-  try {
-    const { repos, skipped } = await req('repos.rescan', { folder });
-    dispatch({ type: 'folderScanned', folder, repos, skipped });
-  } catch {
-    await refresh();
-  }
-};
+export const refreshFolder = (folder: string): Promise<ActionOutcome> =>
+  tracked(folderKey(folder), async () => {
+    try {
+      const { repos, skipped } = await req('repos.rescan', { folder });
+      dispatch({ type: 'folderScanned', folder, repos, skipped });
+      return 'ok';
+    } catch {
+      return afterFallback();
+    }
+  });
 
 /** Reads the worktrees of one repo again, to list a new one and drop a removed one without scanning every repo. */
-const refreshWorktrees = async (path: string): Promise<void> => {
+const refreshWorktrees = async (path: string): Promise<ActionOutcome> => {
   try {
     dispatch({ type: 'worktreesRead', ...(await req('repo.worktrees', { path })) });
+    return 'ok';
   } catch {
-    await refresh();
+    return afterFallback();
   }
 };
 
-export const refreshRepoManually = async (path: string): Promise<void> => {
-  await refreshRepo(path);
-  await refreshWorktrees(path);
-  if (S.selected === path && S.tab === 'pr') await loadPr(path);
-};
+export const refreshRepoManually = (path: string): Promise<ActionOutcome> =>
+  tracked(repoKey(path), async () => {
+    const status = await refreshRepo(path);
+    const worktrees = await refreshWorktrees(path);
+    if (S.selected === path && S.tab === 'pr') await loadPr(path);
+    return status === 'ok' && worktrees === 'ok' ? 'ok' : 'failed';
+  });
 
 const openSelected = (path: string): void => {
   void loadBranches(path);

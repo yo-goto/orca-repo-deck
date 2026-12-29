@@ -35,6 +35,8 @@ graph).
 
 - The header counts the repositories, and the ones that git cannot read or that have conflicts.
 - **Refresh all repos** scans the folder again. The list is updated first (repos found and gone); the status of each repo is then read one by one, and a row shows a spinner in place of its dot, with the status from before, until its own is read. A repo new to the list appears when its status is read, those new first. The status bar is updated once, when all are read.
+- A Refresh button (all repos, this repo, this folder) turns while it works, shows a check for about a second when it is done, and a warning mark if it failed. With reduced motion set in the system, three dots stand in for the turning.
+- After **Refresh all repos**, the header says what changed (`Refreshed: 2 changed · 1 new · 1 gone`) and goes away by itself after 8 seconds. It says nothing when no repo changed. A repo that could not be read stays in the message until it is clicked.
 - **Fetch** runs `git fetch` in every repository that is not hidden, without tags.
 - The result of Fetch has one line per repository. It goes away by itself only when every repository succeeded.
 - The panel scans again when the Orca workspaces change.

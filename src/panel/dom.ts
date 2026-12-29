@@ -90,6 +90,7 @@ export const btn = ({ label, onclick, cls = '', title }: TextButton): HTMLButton
 export const ICONS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   refresh: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
   pullRequest: 'M6 9v12M13 6h3a2 2 0 0 1 2 2v7M21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   external: 'M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
@@ -136,19 +137,33 @@ export type IconButton = {
   readonly active?: boolean;
   /** Set only on a button that shows and hides something next to it, such as a confirm row. */
   readonly expanded?: boolean;
+  /** Set only on a button that starts an action which takes a while: what the action is doing. */
+  readonly progress?: ActionProgress;
 };
 
+export type ActionProgress = 'idle' | 'busy' | 'ok' | 'failed';
+
 /** Icon-only button: the text lives in the tooltip (`title`) and in `aria-label`. */
-export const iconBtn = ({ icon, title, onclick, active, expanded }: IconButton): HTMLElement => {
+export const iconBtn = ({ icon, title, onclick, active, expanded, progress = 'idle' }: IconButton): HTMLElement => {
   const b = h('button', {
-    class: 'btn ico-btn' + (active === true || expanded === true ? ' primary' : ''),
+    class:
+      'btn ico-btn' +
+      (active === true || expanded === true ? ' primary' : '') +
+      (progress === 'busy' ? ' busy' : '') +
+      (progress === 'ok' ? ' done-ok' : '') +
+      (progress === 'failed' ? ' done-failed' : ''),
     title,
     'aria-label': title,
+    ...(progress === 'busy' && { 'aria-busy': 'true' }),
     ...(active !== undefined && { 'aria-pressed': String(active) }),
     ...(expanded !== undefined && { 'aria-expanded': String(expanded) }),
     onclick,
   });
-  b.innerHTML = lineIcon(icon);
+  b.innerHTML =
+    progress === 'busy'
+      ? // The dots stand in for the turning icon when the system asks for less motion.
+        `<span class="ico-turn">${lineIcon(icon)}</span><span class="ico-still">${lineIcon('more')}</span>`
+      : lineIcon(progress === 'ok' ? 'check' : progress === 'failed' ? 'warning' : icon);
   return b;
 };
 

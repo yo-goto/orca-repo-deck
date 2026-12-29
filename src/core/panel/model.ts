@@ -106,6 +106,10 @@ export type PanelState = {
   readonly fetching: ReadonlySet<string>;
   /** Repos of the last scan whose status is still being read: their row shows the status of the scan before. */
   readonly reading: ReadonlySet<string>;
+  /** Buttons whose action is running (`all`, `repo:<path>`, `folder:<path>`). */
+  readonly busy: ReadonlySet<string>;
+  /** How an action ended, while its button still shows it. */
+  readonly finished: ReadonlyMap<string, ActionOutcome>;
   readonly onlyDirty: boolean;
   readonly reposBookmarked: boolean;
   readonly repoBookmarks: ReadonlySet<string>;
@@ -225,6 +229,8 @@ export const initialState: PanelState = {
   notice: '',
   fetching: new Set(),
   reading: new Set(),
+  busy: new Set(),
+  finished: new Map(),
   onlyDirty: false,
   reposBookmarked: false,
   repoBookmarks: new Set(),
@@ -351,6 +357,9 @@ export type Msg =
   | { readonly type: 'repoRead'; readonly repo: RepoStatus }
   | { readonly type: 'statusRead'; readonly repo: RepoStatus }
   | { readonly type: 'statusUnread'; readonly path: string }
+  | { readonly type: 'busyStart'; readonly key: string }
+  | { readonly type: 'busyEnd'; readonly key: string; readonly outcome: ActionOutcome }
+  | { readonly type: 'finishedExpired'; readonly key: string; readonly outcome: ActionOutcome }
   | ({ readonly type: 'folderScanned' } & FolderScan)
   | ({ readonly type: 'worktreesRead' } & WorktreeRead)
   | { readonly type: 'select'; readonly path: string | undefined }
@@ -634,6 +643,11 @@ const scanned = (s: PanelState, { scan, pending, left }: ScanAnswer): PanelState
   return { ...(s.workspaceId === undefined ? kept : freshWorkspace(kept)), workspaces };
 };
 
+export type ActionOutcome = 'ok' | 'failed';
+
+const withoutKey = (m: ReadonlyMap<string, ActionOutcome>, key: string): ReadonlyMap<string, ActionOutcome> =>
+  new Map([...m].filter(([k]) => k !== key));
+
 /** The answer to a repo no longer waited for (another scan came) changes nothing. */
 const statusRead = (s: PanelState, repo: RepoStatus): PanelState =>
   s.reading.has(repo.path)
@@ -814,6 +828,16 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, repos: s.repos.map((r) => (r.path === msg.repo.path ? msg.repo : r)) };
     case 'statusRead':
       return statusRead(s, msg.repo);
+    case 'busyStart':
+      return { ...s, busy: new Set([...s.busy, msg.key]), finished: withoutKey(s.finished, msg.key) };
+    case 'busyEnd':
+      return {
+        ...s,
+        busy: new Set([...s.busy].filter((k) => k !== msg.key)),
+        finished: new Map([...s.finished, [msg.key, msg.outcome]]),
+      };
+    case 'finishedExpired':
+      return s.finished.get(msg.key) === msg.outcome ? { ...s, finished: withoutKey(s.finished, msg.key) } : s;
     case 'statusUnread':
       return s.reading.has(msg.path) ? { ...s, reading: without(s.reading, msg.path) } : s;
     case 'folderScanned':

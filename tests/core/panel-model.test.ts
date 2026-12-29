@@ -520,3 +520,42 @@ test('update: a status that could not be read keeps the row as it was and stops 
   assert.deepEqual(next.repos, s.repos);
   assert.equal(next.reading.size, 0);
 });
+
+test('update: a button is busy from its start to its end, and the end leaves the outcome to show', () => {
+  const started = update(initialState, { type: 'busyStart', key: 'all' });
+  assert.deepEqual([...started.busy], ['all']);
+  assert.equal(started.finished.size, 0);
+  const ended = update(started, { type: 'busyEnd', key: 'all', outcome: 'ok' });
+  assert.equal(ended.busy.size, 0);
+  assert.equal(ended.finished.get('all'), 'ok');
+});
+
+test('update: starting again clears the outcome still on show, and buttons keep their own keys', () => {
+  const s = run(
+    initialState,
+    { type: 'busyEnd', key: 'all', outcome: 'failed' },
+    { type: 'busyStart', key: 'repo:/w/a' },
+    { type: 'busyStart', key: 'all' },
+  );
+  assert.deepEqual([...s.busy].sort(), ['all', 'repo:/w/a']);
+  assert.equal(s.finished.has('all'), false);
+});
+
+test('update: the outcome goes away when its time is up, and only the one that was on show', () => {
+  const s = update(initialState, { type: 'busyEnd', key: 'all', outcome: 'ok' });
+  assert.equal(update(s, { type: 'finishedExpired', key: 'all', outcome: 'ok' }).finished.size, 0);
+  assert.equal(update(s, { type: 'finishedExpired', key: 'all', outcome: 'failed' }).finished.get('all'), 'ok');
+});
+
+test('update: ending or expiring one button leaves the others as they were', () => {
+  const s = run(
+    initialState,
+    { type: 'busyStart', key: 'all' },
+    { type: 'busyStart', key: 'repo:/w/a' },
+    { type: 'busyEnd', key: 'folder:/w', outcome: 'failed' },
+    { type: 'busyEnd', key: 'repo:/w/a', outcome: 'ok' },
+  );
+  assert.deepEqual([...s.busy], ['all']);
+  const expired = update(s, { type: 'finishedExpired', key: 'repo:/w/a', outcome: 'ok' });
+  assert.deepEqual([...expired.finished], [['folder:/w', 'failed']]);
+});
