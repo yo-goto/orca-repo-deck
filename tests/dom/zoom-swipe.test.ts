@@ -1,6 +1,6 @@
 import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'vitest';
+import { afterEach, beforeEach, test, vi } from 'vitest';
 
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
@@ -71,11 +71,16 @@ const swiped = (): void => {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers();
   for (const dialog of document.querySelectorAll('dialog.zoom')) dialog.remove();
 });
 
 const kx = () => swipe()?.style.getPropertyValue('--kx');
 const ky = () => swipe()?.style.getPropertyValue('--ky');
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 test('swipe: dragging the line moves it within the stage, and not the knob', () => {
   swiped();
@@ -224,7 +229,7 @@ test('swipe: arrow keys move the line along its axis after a turn', () => {
   assert.equal(at(), 52);
 });
 
-test('swipe: the end of a drag that began on the knob does not turn the line', async () => {
+test('swipe: the end of a drag that began on the knob does not turn the line', () => {
   swiped();
   pointer(knob(), 'pointerdown', { x: 300, y: 0 });
   pointer(handle(), 'pointermove', { x: 320, y: 0 });
@@ -233,7 +238,7 @@ test('swipe: the end of a drag that began on the knob does not turn the line', a
   assert.equal(handle()?.getAttribute('aria-orientation'), 'horizontal');
   assert.equal(at(), 55);
   // A press on the knob without a move, some time later, turns it.
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  vi.runAllTimers();
   tap();
   assert.equal(handle()?.getAttribute('aria-orientation'), 'vertical');
   assert.equal(zoom() === null, false);
@@ -300,7 +305,7 @@ test('swipe: names which side each picture is', () => {
   );
 });
 
-test('swipe: the end of a drag neither closes the view nor toggles the zoom', async () => {
+test('swipe: the end of a drag neither closes the view nor toggles the zoom', () => {
   swiped();
   const zoomed = () => swipe()?.getAttribute('aria-pressed');
   pointer(handle(), 'pointerdown', { x: 200, y: 0 });
@@ -311,7 +316,7 @@ test('swipe: the end of a drag neither closes the view nor toggles the zoom', as
   assert.equal(zoom() === null, false);
   assert.equal(zoomed(), 'false');
   // A later click is a click again.
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  vi.runAllTimers();
   click(swipe());
   assert.equal(zoomed(), 'true');
   click(stage());
