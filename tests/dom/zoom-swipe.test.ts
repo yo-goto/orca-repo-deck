@@ -49,6 +49,13 @@ const handle = () => zoom()?.querySelector<HTMLElement>('.zoom-swipe-handle');
 const tab = (name: string) => [...(zoom()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === name);
 const clip = () => swipe()?.querySelector<HTMLElement>('.after')?.style.getPropertyValue('clip-path');
 const at = () => Number(handle()?.getAttribute('aria-valuenow'));
+// A press on the knob: the handle holds the pointer, so the end of it comes to the handle.
+const tap = (): void => {
+  pointer(knob(), 'pointerdown', { x: 300, y: 0 });
+  pointer(handle(), 'pointerup', { x: 300, y: 0 });
+  click(handle());
+};
+const knob = () => handle()?.querySelector('.zoom-swipe-knob');
 const side = () => zoom()?.querySelector('.zoom-media svg text')?.textContent;
 
 // A box of 400 x 300 at (100, 50): the line is 25% of it at x = 200 and at y = 125.
@@ -69,8 +76,11 @@ beforeEach(() => {
 
 test('swipe: dragging the handle moves the clip position within the stage', () => {
   swiped();
-  assert.equal(clip(), 'inset(0 0 0 0%)');
+  assert.equal(clip(), 'inset(0 0 0 50%)');
   pointer(handle(), 'pointerdown', { x: 200, y: 0 });
+  // Taking hold of the line does not move it.
+  assert.equal(at(), 50);
+  pointer(handle(), 'pointermove', { x: 200, y: 0 });
   assert.equal(clip(), 'inset(0 0 0 25%)');
   pointer(handle(), 'pointermove', { x: 300, y: 0 });
   assert.equal(at(), 50);
@@ -88,9 +98,9 @@ test('swipe: arrow keys move the line only on the handle', () => {
   press(handle(), 'ArrowRight');
   press(handle(), 'ArrowRight');
   press(handle(), 'ArrowDown');
-  assert.equal(at(), 3);
+  assert.equal(at(), 53);
   press(handle(), 'ArrowLeft', true);
-  assert.equal(at(), 0);
+  assert.equal(at(), 43);
   press(handle(), 'End');
   assert.equal(at(), 100);
   press(handle(), 'Home');
@@ -107,32 +117,96 @@ test('swipe: arrow keys move the line only on the handle', () => {
 test('swipe: switches the line between horizontal and vertical', () => {
   swiped();
   assert.equal(handle()?.getAttribute('aria-orientation'), 'horizontal');
-  tab('Top / bottom')?.click();
+  tap();
   assert.equal(handle()?.getAttribute('aria-orientation'), 'vertical');
-  assert.equal(tab('Top / bottom')?.getAttribute('aria-pressed'), 'true');
-  pointer(handle(), 'pointerdown', { x: 0, y: 125 });
+  assert.equal(at(), 50);
+  pointer(handle(), 'pointerdown', { x: 0, y: 0 });
+  pointer(handle(), 'pointermove', { x: 0, y: 125 });
   assert.equal(clip(), 'inset(25% 0 0 0)');
-  tab('Top / bottom')?.click();
+  pointer(handle(), 'pointerup', { x: 0, y: 125 });
+  press(handle(), 'Enter');
   assert.equal(handle()?.getAttribute('aria-orientation'), 'horizontal');
   assert.equal(clip(), 'inset(0 0 0 25%)');
+  press(handle(), ' ');
+  assert.equal(handle()?.getAttribute('aria-orientation'), 'vertical');
+  assert.equal(zoom() === null, false);
 });
 
-test('swipe: shows the turning button only in the swipe mode', () => {
-  open();
-  assert.equal(tab('Top / bottom')?.hidden, true);
-  tab('Swipe')?.click();
-  assert.equal(tab('Top / bottom')?.hidden, false);
-  assert.equal(swipe()?.hidden, false);
-  tab('Before')?.click();
-  assert.equal(tab('Top / bottom')?.hidden, true);
-  assert.equal(swipe()?.hidden, true);
+test('swipe: the end of a drag that began on the knob does not turn the line', async () => {
+  swiped();
+  pointer(knob(), 'pointerdown', { x: 300, y: 0 });
+  pointer(handle(), 'pointermove', { x: 320, y: 0 });
+  pointer(handle(), 'pointerup', { x: 320, y: 0 });
+  click(handle());
+  assert.equal(handle()?.getAttribute('aria-orientation'), 'horizontal');
+  assert.equal(at(), 55);
+  // A press on the knob without a move, some time later, turns it.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  tap();
+  assert.equal(handle()?.getAttribute('aria-orientation'), 'vertical');
+  assert.equal(zoom() === null, false);
+  assert.equal(swipe()?.getAttribute('aria-pressed'), 'false');
+});
+
+test('swipe: a press on the line away from the knob does not turn it', () => {
+  swiped();
+  pointer(handle(), 'pointerdown', { x: 300, y: 0 });
+  pointer(handle(), 'pointerup', { x: 300, y: 0 });
+  assert.equal(handle()?.getAttribute('aria-orientation'), 'horizontal');
+});
+
+// Labels of 60 x 20 in a box of 400 x 300.
+const labelled = (): void => {
+  swiped();
+  for (const name of ['before', 'after']) {
+    const tag = swipe()?.querySelector<HTMLElement>(`.zoom-swipe-tag.${name}`);
+    if (tag) tag.getBoundingClientRect = () => ({ width: 60, height: 20 }) as DOMRect;
+  }
+};
+const gone = () =>
+  ['before', 'after'].map((n) => swipe()?.querySelector(`.zoom-swipe-tag.${n}`)?.classList.contains('gone'));
+
+test('swipe: a label fades out as the line comes to it, and back when the line leaves', () => {
+  labelled();
+  pointer(handle(), 'pointerdown', { x: 0, y: 0 });
+  pointer(handle(), 'pointermove', { x: 300, y: 0 });
+  assert.deepEqual(gone(), [false, false]);
+  // The line at 40 px: no room for Before (60 + 12) on its left.
+  pointer(handle(), 'pointermove', { x: 140, y: 0 });
+  assert.deepEqual(gone(), [true, false]);
+  // The line at 360 px: no room for After on its right.
+  pointer(handle(), 'pointermove', { x: 460, y: 0 });
+  assert.deepEqual(gone(), [false, true]);
+  pointer(handle(), 'pointermove', { x: 300, y: 0 });
+  assert.deepEqual(gone(), [false, false]);
+});
+
+test('swipe: fits the labels along the height for a vertical line', () => {
+  labelled();
+  tap();
+  pointer(handle(), 'pointerdown', { x: 0, y: 0 });
+  // The line at 20 px of 300: no room for Before (20 + 12); at 290 px: none for After.
+  pointer(handle(), 'pointermove', { x: 0, y: 70 });
+  assert.deepEqual(gone(), [true, false]);
+  pointer(handle(), 'pointermove', { x: 0, y: 340 });
+  assert.deepEqual(gone(), [false, true]);
+});
+
+test('swipe: names which side each picture is, and has no button for the line', () => {
+  swiped();
+  assert.deepEqual(
+    [...(swipe()?.querySelectorAll('.zoom-swipe-tag') ?? [])].map((e) => e.textContent),
+    ['Before', 'After'],
+  );
+  assert.equal(tab('Top / bottom') === undefined, true);
 });
 
 test('swipe: the end of a drag neither closes the view nor toggles the zoom', async () => {
   swiped();
   const zoomed = () => swipe()?.getAttribute('aria-pressed');
   pointer(handle(), 'pointerdown', { x: 200, y: 0 });
-  pointer(handle(), 'pointerup', { x: 200, y: 0 });
+  pointer(handle(), 'pointermove', { x: 220, y: 0 });
+  pointer(handle(), 'pointerup', { x: 220, y: 0 });
   // The click that follows a drag may land on the handle, the picture, the stage or the margin.
   for (const target of [handle(), swipe(), stage(), zoom()]) click(target);
   assert.equal(zoom() === null, false);

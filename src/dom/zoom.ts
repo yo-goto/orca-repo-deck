@@ -94,6 +94,7 @@ const open = (host: HTMLElement, picture: HTMLElement | SVGElement): void => {
   const toggleZoom = (): void => {
     const on = media.getAttribute('aria-pressed') !== 'true';
     for (const el of [media, swipe.element]) el.setAttribute('aria-pressed', String(on));
+    swipe.refresh();
   };
   media.addEventListener('click', toggleZoom);
   swipe.element.addEventListener('click', toggleZoom);
@@ -107,14 +108,7 @@ const open = (host: HTMLElement, picture: HTMLElement | SVGElement): void => {
     tab.addEventListener('click', () => show(mode));
     return [mode, tab] as const;
   });
-  const orient = button('zoom-orient', t('zoomSwipeVertical'));
-  orient.hidden = true;
-  orient.setAttribute('aria-pressed', 'false');
-  orient.addEventListener('click', () => {
-    swipe.turn();
-    orient.setAttribute('aria-pressed', String(orient.getAttribute('aria-pressed') !== 'true'));
-  });
-  switches.append(...tabs.map(([, tab]) => tab), orient);
+  switches.append(...tabs.map(([, tab]) => tab));
 
   const show = (mode: Mode): void => {
     const { scrollLeft, scrollTop } = stage;
@@ -137,7 +131,7 @@ const open = (host: HTMLElement, picture: HTMLElement | SVGElement): void => {
     }
     media.hidden = mode === 'swipe';
     swipe.element.hidden = mode !== 'swipe';
-    orient.hidden = mode !== 'swipe';
+    swipe.refresh();
     Object.assign(stage, { scrollLeft, scrollTop });
     for (const [other, tab] of tabs) tab.setAttribute('aria-pressed', String(other === mode));
   };

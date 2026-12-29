@@ -402,7 +402,7 @@ const en = {
   zoomClose: 'Close',
   zoomSwipe: 'Swipe',
   zoomSwipeLine: 'Comparison line',
-  zoomSwipeVertical: 'Top / bottom',
+  zoomSwipeTurn: 'Turn the line',
   diffHtmlOmitted: 'HTML (not shown)',
   diffOpenFile: 'Open file',
   diffOlderRevision: 'Older revision',
