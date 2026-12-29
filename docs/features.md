@@ -34,7 +34,7 @@ graph).
 ## Header and status bar
 
 - The header counts the repositories, and the ones that git cannot read or that have conflicts.
-- **Refresh all repos** scans the folder again.
+- **Refresh all repos** scans the folder again. The list is updated first (repos found and gone); the status of each repo is then read one by one, and a row shows a spinner in place of its dot, with the status from before, until its own is read. A repo new to the list appears when its status is read, those new first. The status bar is updated once, when all are read.
 - **Fetch** runs `git fetch` in every repository that is not hidden, without tags.
 - The result of Fetch has one line per repository. It goes away by itself only when every repository succeeded.
 - The panel scans again when the Orca workspaces change.

@@ -32,7 +32,13 @@ declare module 'orca' {
     'explorer.requested': Record<string, never>;
   }
   interface PluginRequests {
+    /**
+     * Every repo of the workspace with its status. With `defer`, the answer is the list alone: `repos` holds the
+     * statuses read before (of the repos still listed) and `pending` the paths to read with `repo.status`, those
+     * not read before first. Without it, `pending` is empty.
+     */
     'repos.list': {
+      input: { defer?: boolean } | undefined;
       output: {
         root: string;
         source: string;
@@ -41,6 +47,7 @@ declare module 'orca' {
         blocked: '' | 'no-trusted-dirs' | 'root-untrusted';
         repos: readonly RepoStatus[];
         skipped: readonly SkippedRepo[];
+        pending: readonly string[];
         tookMs: number;
       };
     };
@@ -55,8 +62,13 @@ declare module 'orca' {
     };
     /** One repo of the last scan, read again: after a write, instead of rescanning all of them. */
     'repo.status': {
-      input: { path: string };
+      /** `inScan`: one read of many for a scan; the status bar is left for `statusBar.refresh`. */
+      input: { path: string; inScan?: boolean };
       output: RepoStatus;
+    };
+    /** The status bar, from the repos read so far: at the end of a scan read one repo at a time. */
+    'statusBar.refresh': {
+      output: Record<string, never>;
     };
     /** The worktrees of one repo found again: those new to the list, those gone from disk, those not trusted. */
     'repo.worktrees': {

@@ -13,12 +13,19 @@ import type { HandlerContext } from './context';
 export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContext): void => {
   const { assertRepo } = registry;
 
-  registry.handle('repos.list', async () => {
+  registry.handle('repos.list', async (input) => {
     const t0 = Date.now();
-    const { root, source, workspacePath, workspaceId, blocked, repos, skipped } = await registry.scan();
-    void updateStatusBar(repos);
+    const defer = input?.defer === true;
+    const found = defer ? await registry.list() : { ...(await registry.scan()), pending: [] };
+    const { root, source, workspacePath, workspaceId, blocked, repos, skipped, pending } = found;
+    if (!defer) void updateStatusBar(repos);
     const id = workspaceId === undefined ? {} : { workspaceId };
-    return { root, source, workspacePath, ...id, blocked, repos, skipped, tookMs: Date.now() - t0 };
+    return { root, source, workspacePath, ...id, blocked, repos, skipped, pending, tookMs: Date.now() - t0 };
+  });
+
+  registry.handle('statusBar.refresh', async () => {
+    await updateStatusBar(registry.lastScan());
+    return {};
   });
 
   registry.handle('repos.rescan', async ({ folder }) => {
@@ -32,10 +39,10 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
     return pick.kind === 'found' ? { workspaceId: pick.ws.id } : {};
   });
 
-  registry.handle('repo.status', async ({ path }) => {
+  registry.handle('repo.status', async ({ path, inScan }) => {
     const repo = await assertRepo(path);
     const { status, repos } = await registry.reread(repo);
-    void updateStatusBar(repos);
+    if (inScan !== true) void updateStatusBar(repos);
     return status;
   });
 

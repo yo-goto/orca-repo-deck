@@ -6,7 +6,7 @@ import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel } from './panel-harness';
 
-const scan = SCENARIOS.graph.handlers['repos.list']!();
+const scan = SCENARIOS.graph.handlers['repos.list']!(undefined);
 
 test('panel: a new panel opens the state saved for the active workspace', async () => {
   // The last panel showed 'api' on the graph tab; this workspace was left on 'web' in the explorer

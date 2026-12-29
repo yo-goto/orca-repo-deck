@@ -200,6 +200,7 @@ export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = 
     blocked: '',
     repos,
     skipped: [],
+    pending: [],
     tookMs: 42,
     ...over,
   }),

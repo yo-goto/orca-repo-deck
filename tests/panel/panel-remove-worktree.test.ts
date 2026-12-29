@@ -19,7 +19,7 @@ let answerLost = false;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'changes', {
     'repos.list': () => {
-      const base = SCENARIOS.changes.handlers['repos.list']!();
+      const base = SCENARIOS.changes.handlers['repos.list']!(undefined);
       return {
         ...base,
         repos: base.repos

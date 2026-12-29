@@ -9,7 +9,7 @@ import { SCENARIOS } from '../../tools/preview/fixtures';
 import { mountPanel, type MountedPanel } from './panel-harness';
 
 const ROOT = '/Users/dev/work';
-const base = SCENARIOS.changes.handlers['repos.list']!();
+const base = SCENARIOS.changes.handlers['repos.list']!(undefined);
 const repos: RepoStatus[] = [
   ...base.repos.map((r) => (r.name === 'packages/ui' && r.error === undefined ? { ...r, unstaged: 1 } : r)),
   { name: 'api/lib', path: `${ROOT}/api/lib`, error: 'e' },

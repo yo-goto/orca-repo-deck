@@ -8,7 +8,7 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 
 const API = '/Users/dev/work/api';
 const handlers = SCENARIOS.graph.handlers;
-const scan = handlers['repos.list']!();
+const scan = handlers['repos.list']!(undefined);
 const graph = handlers['repo.graph']!({ path: API, limit: 300, remotes: true });
 
 let commits = graph.commits;

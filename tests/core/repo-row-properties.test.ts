@@ -58,6 +58,7 @@ const contexts = (paths: readonly string[]): fc.Arbitrary<RepoRowContext> =>
     selected: fc.option(fc.constantFrom(...paths, 'elsewhere'), { nil: undefined }),
     hidden: fc.subarray([...paths]).map((p) => new Set(p)),
     fetching: fc.subarray([...paths]).map((p) => new Set(p)),
+    reading: fc.subarray([...paths]).map((p) => new Set(p)),
   });
 
 const cases = repos.chain((repo) => fc.tuple(fc.constant(repo), fc.boolean(), contexts([repo.path])));
@@ -72,11 +73,11 @@ test('invariant: repo-row-error-excludes-status: an unreadable repo shows an err
   );
 });
 
-test('invariant: repo-row-spinner-iff-fetching: the spinner replaces the dot exactly while the repo is being fetched', () => {
+test('invariant: repo-row-spinner-iff-busy: the spinner replaces the dot exactly while the repo is being fetched or its status read', () => {
   fc.assert(
     fc.property(cases, ([repo, tree, context]) => {
       const view = repoRowView(repo, tree, context);
-      assert.equal(view.lead.type === 'spinner', context.fetching.has(repo.path));
+      assert.equal(view.lead.type === 'spinner', context.fetching.has(repo.path) || context.reading.has(repo.path));
     }),
   );
 });
