@@ -205,3 +205,4 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | swipe-layout-fits-both-pictures | core/zoom-swipe-properties.test.ts |
 | swipe-labels-follow-the-line | core/zoom-swipe-properties.test.ts |
 | swipe-turn-comes-back-after-four | core/zoom-swipe-properties.test.ts |
+| swipe-line-moves-only-its-axis | core/zoom-swipe-properties.test.ts |

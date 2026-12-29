@@ -77,7 +77,7 @@ beforeEach(() => {
 const kx = () => swipe()?.style.getPropertyValue('--kx');
 const ky = () => swipe()?.style.getPropertyValue('--ky');
 
-test('swipe: dragging the line moves the clip position within the stage, and not the knob', () => {
+test('swipe: dragging the line moves it within the stage, and not the knob', () => {
   swiped();
   assert.deepEqual([turned(), kx(), ky()], ['0deg', '50', '50']);
   // Taking hold of the line, away from the knob, does not move it.
@@ -95,14 +95,62 @@ test('swipe: dragging the line moves the clip position within the stage, and not
   assert.equal(at(), 0);
 });
 
-test('swipe: dragging the knob takes the line along with it, up and down too', () => {
+test('swipe: dragging the knob takes the line along with it, up and down too, within the stage', () => {
   swiped();
   pointer(knob(), 'pointerdown', { x: 300, y: 200 });
   pointer(handle(), 'pointermove', { x: 200, y: 170 });
   assert.equal(kx(), '25');
   assert.equal(ky(), '40');
-  pointer(handle(), 'pointermove', { x: 200, y: -999 });
-  assert.equal(ky(), '0');
+  pointer(handle(), 'pointermove', { x: 9999, y: -999 });
+  assert.deepEqual([kx(), ky()], ['100', '0']);
+});
+
+test('swipe: after a turn, dragging the line moves it up and down and the knob follows only when taken', () => {
+  swiped();
+  tap();
+  // Taken by the line, away from the knob: only the line moves, so the knob keeps its share across.
+  pointer(handle(), 'pointerdown', { x: 0, y: 200 });
+  pointer(handle(), 'pointermove', { x: 500, y: 125 });
+  pointer(handle(), 'pointerup', { x: 500, y: 125 });
+  assert.deepEqual([kx(), ky()], ['50', '25']);
+  // Taken by the knob: both move.
+  pointer(knob(), 'pointerdown', { x: 300, y: 125 });
+  pointer(handle(), 'pointermove', { x: 200, y: 170 });
+  assert.deepEqual([kx(), ky()], ['25', '40']);
+});
+
+test('swipe: a cancelled drag lets go of the line', () => {
+  swiped();
+  pointer(handle(), 'pointerdown', { x: 300, y: 0 });
+  pointer(handle(), 'pointercancel', { x: 300, y: 0 });
+  pointer(handle(), 'pointermove', { x: 200, y: 0 });
+  assert.equal(at(), 50);
+});
+
+test('swipe: the line is a slider with its value and orientation, reachable by keyboard', () => {
+  swiped();
+  const attrs = () =>
+    ['role', 'tabindex', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-orientation'].map((n) =>
+      handle()?.getAttribute(n),
+    );
+  assert.deepEqual(attrs(), ['slider', '0', '0', '100', '50', 'horizontal']);
+  assert.equal((handle()?.getAttribute('aria-label') ?? '') !== '', true);
+  tap();
+  assert.deepEqual(attrs().slice(4), ['50', 'vertical']);
+});
+
+test('swipe: the up and left arrows move the line back, and stop at the start', () => {
+  swiped();
+  press(handle(), 'ArrowUp');
+  press(handle(), 'ArrowLeft');
+  assert.equal(at(), 48);
+  press(handle(), 'ArrowUp', true);
+  press(handle(), 'ArrowUp', true);
+  press(handle(), 'ArrowUp', true);
+  press(handle(), 'ArrowUp', true);
+  press(handle(), 'ArrowUp', true);
+  press(handle(), 'ArrowUp', true);
+  assert.equal(at(), 0);
 });
 
 test('swipe: arrow keys move the line only on the handle', () => {
@@ -244,13 +292,12 @@ test('swipe: after a half turn, After is on the near side and its label goes fir
   assert.deepEqual(gone(), [false, true]);
 });
 
-test('swipe: names which side each picture is, and has no button for the line', () => {
+test('swipe: names which side each picture is', () => {
   swiped();
   assert.deepEqual(
     [...(swipe()?.querySelectorAll('.zoom-swipe-tag') ?? [])].map((e) => e.textContent),
     ['Before', 'After'],
   );
-  assert.equal(tab('Top / bottom') === undefined, true);
 });
 
 test('swipe: the end of a drag neither closes the view nor toggles the zoom', async () => {
@@ -293,6 +340,32 @@ test('swipe: draws two pictures of different sizes at one scale', () => {
   assert.equal(share('before'), '0.5');
   assert.equal(swipe()?.style.getPropertyValue('--natural'), '400px');
   assert.equal(Number(swipe()?.style.getPropertyValue('--ratio')), 400 / 150);
+});
+
+test('swipe: draws two images at one scale, sized by their natural sizes', () => {
+  const img = (src: string, width: number, height: number) => {
+    const el = document.createElement('img');
+    el.setAttribute('src', src);
+    Object.defineProperty(el, 'naturalWidth', { value: width });
+    Object.defineProperty(el, 'naturalHeight', { value: height });
+    return el;
+  };
+  const [oldPicture, newPicture] = [
+    img('data:image/png;base64,old', 100, 100),
+    img('data:image/png;base64,new', 300, 200),
+  ];
+  host.innerHTML = '<div class="img-diff"><div class="before"></div><div class="after"></div></div>';
+  host.querySelector('.before')?.append(oldPicture);
+  host.querySelector('.after')?.append(newPicture);
+  markZoomable(host);
+  click(newPicture);
+  tab('Swipe')?.click();
+  const layer = (name: string) => swipe()?.querySelector<HTMLElement>(`.${name}`);
+  assert.equal(layer('before')?.querySelector('img')?.getAttribute('src'), 'data:image/png;base64,old');
+  assert.equal(layer('after')?.querySelector('img')?.getAttribute('src'), 'data:image/png;base64,new');
+  assert.equal(Number(layer('before')?.style.getPropertyValue('--share')), 1 / 3);
+  assert.equal(layer('after')?.style.getPropertyValue('--share'), '1');
+  assert.equal(swipe()?.style.getPropertyValue('--natural'), '300px');
 });
 
 test('swipe: Escape still closes the view from the handle', () => {

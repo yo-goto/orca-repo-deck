@@ -4,12 +4,15 @@ import { test } from 'vitest';
 
 import {
   angleOf,
+  axisOf,
   clampPosition,
   layoutOf,
+  lineOf,
   nudge,
   positionAt,
   tagsShown,
   turnClockwise,
+  withLine,
 } from '../../src/core/diff/zoom-swipe';
 
 const anyNumber = fc.oneof(fc.double({ noNaN: false }), fc.integer(), fc.constantFrom(0, -0, Infinity, -Infinity));
@@ -72,37 +75,52 @@ test('invariant: swipe-layout-fits-both-pictures: both pictures fit the box and 
   );
 });
 
-test('invariant: swipe-labels-follow-the-line: moving the line on never brings back the Before label or hides the After label', () => {
+const directions = fc.constantFrom('right', 'bottom', 'left', 'top');
+
+test('invariant: swipe-labels-follow-the-line: moving the line toward a label never brings it back, and away from it never hides it', () => {
   const size = fc.integer({ min: 0, max: 300 });
   fc.assert(
     fc.property(
+      directions,
       fc.double({ min: 0, max: 100, noNaN: true }),
       fc.double({ min: 0, max: 100, noNaN: true }),
       fc.integer({ min: 1, max: 2000 }),
       size,
       size,
-      (a, b, length, before, after) => {
+      (direction, a, b, length, before, after) => {
         const [low, high] = a <= b ? [a, b] : [b, a];
-        const at = (position: number) => tagsShown({ direction: 'right', position, length, before, after });
-        // Before needs room on the left, so it appears as the line goes on; After is the other way round.
-        assert.equal(!at(low).before || at(high).before, true);
-        assert.equal(!at(high).after || at(low).after, true);
+        const at = (position: number) => tagsShown({ direction, position, length, before, after });
+        // With After on the far side (right, bottom) Before has room on the line's near side, which grows with the position.
+        const farSide = direction === 'right' || direction === 'bottom';
+        const [growing, shrinking] = farSide ? (['before', 'after'] as const) : (['after', 'before'] as const);
+        assert.equal(!at(low)[growing] || at(high)[growing], true);
+        assert.equal(!at(high)[shrinking] || at(low)[shrinking], true);
       },
     ),
   );
 });
 
-test('invariant: swipe-turn-comes-back-after-four: four quarter turns come back, and each turn changes the axis', () => {
+test('invariant: swipe-line-moves-only-its-axis: setting the line sets it within range and keeps the other share of the knob', () => {
+  const share = fc.double({ min: 0, max: 100, noNaN: true });
   fc.assert(
-    fc.property(fc.constantFrom('right', 'bottom', 'left', 'top'), (start) => {
-      const turns = [start, turnClockwise(start), turnClockwise(turnClockwise(start))];
-      assert.equal(turnClockwise(turnClockwise(turnClockwise(turnClockwise(start)))), start);
-      assert.equal(new Set([...turns, turnClockwise(turns[2] ?? start)]).size, 4);
-      assert.equal(
-        (start === 'right' || start === 'left') !==
-          (turnClockwise(start) === 'right' || turnClockwise(start) === 'left'),
-        true,
-      );
+    fc.property(directions, share, share, anyNumber, (direction, x, y, line) => {
+      const moved = withLine(direction, { x, y }, line);
+      assert.equal(lineOf(direction, moved), clampPosition(line));
+      const across = axisOf(direction) === 'horizontal' ? 'y' : 'x';
+      assert.equal(moved[across], { x, y }[across]);
+    }),
+  );
+});
+
+test('invariant: swipe-turn-comes-back-after-four: four quarter turns come back, and every turn changes the axis and the side', () => {
+  fc.assert(
+    fc.property(directions, (start) => {
+      const one = turnClockwise(start);
+      const two = turnClockwise(one);
+      assert.equal(turnClockwise(turnClockwise(two)), start);
+      assert.equal(new Set([start, one, two, turnClockwise(two)]).size, 4);
+      assert.notEqual(axisOf(one), axisOf(start));
+      assert.notEqual(axisOf(two), axisOf(one));
     }),
   );
 });
