@@ -121,7 +121,7 @@ graph).
 - A changed image file is shown as two pictures, before and after. When the diff has no lines to show, this is the only view.
 - Clicking a diagram or an image of the rendered view, or pressing **Enter** on it, enlarges it over the whole tab. The
   enlarged view has two sizes and, for a picture both versions have, switches between before and after, or to **Swipe**.
-- **Swipe** lays the After picture over the Before one, both at the scale of the larger and from the top-left corner, and cuts After at a comparison line that starts in the middle. Drag the line, or focus it and press the arrow keys (Shift for a larger step, Home and End for the edges). The knob on the line, or Enter on it, turns the line between left / right and top / bottom. Small Before and After labels say which side is which, and fade out when the line comes to them.
+- **Swipe** lays the After picture over the Before one, both at the scale of the larger and from the top-left corner, and cuts After at a comparison line through a knob; the line starts in the middle. Drag the line to move it, or the knob to move both. Click the knob (or press Enter on the line) to turn the line a quarter clockwise around the knob: After goes from the right to the bottom, the left, the top. Focus the line and press the arrow keys to move it (Shift for a larger step, Home and End for the edges). Small Before and After labels say which side is which, and fade out when the line comes to them.
 - In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history

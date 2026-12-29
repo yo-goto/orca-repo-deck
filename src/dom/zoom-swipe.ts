@@ -5,18 +5,24 @@ import {
   SWIPE_START,
   SWIPE_STEP,
   SWIPE_STEP_LARGE,
+  axisOf,
+  clampPosition,
   clipOf,
   layoutOf,
+  lineOf,
   nudge,
   positionAt,
   tagsShown,
+  turnClockwise,
+  withLine,
   type PictureSize,
-  type SwipeOrientation,
+  type SwipeDirection,
+  type SwipePoint,
 } from '../core/diff/zoom-swipe';
 import { t } from '../core/i18n/i18n';
 
 export const SWIPE_CSS = `
-.zoom-swipe { --ratio:1.5; --natural:0px; --fit:min(100cqw, 100cqh * var(--ratio)); --at:0;
+.zoom-swipe { --ratio:1.5; --natural:0px; --fit:min(100cqw, 100cqh * var(--ratio)); --at:0; --across:50;
   position:relative; flex:none; width:var(--fit); aspect-ratio:var(--ratio); margin:auto; overflow:hidden; cursor:zoom-in }
 .zoom-swipe[hidden] { display:none }
 .zoom-swipe[aria-pressed=true] { width:max(var(--natural), 2 * var(--fit)); cursor:zoom-out }
@@ -26,22 +32,27 @@ export const SWIPE_CSS = `
 .zoom-swipe-handle { position:absolute; touch-action:none; cursor:ew-resize }
 .zoom-swipe-handle::before { content:''; position:absolute; background:var(--orca-foreground);
   box-shadow:0 0 0 1px var(--orca-background) }
-.zoom-swipe-knob { position:absolute; left:50%; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
-  display:grid; place-items:center; font-size:13px; line-height:1; cursor:pointer;
+.zoom-swipe-knob { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
+  display:grid; place-items:center; font-size:14px; line-height:1; cursor:pointer;
   color:var(--orca-background); background:var(--orca-foreground); border:2px solid var(--orca-background) }
-.zoom-swipe[data-orientation=horizontal] .zoom-swipe-knob::before { content:'\\2194' }
-.zoom-swipe[data-orientation=vertical] .zoom-swipe-knob::before { content:'\\2195' }
-.zoom-swipe-tag { position:absolute; top:6px; left:6px; font-size:10px; padding:1px 6px; border-radius:9px; pointer-events:none;
-  color:var(--orca-foreground); background:var(--orca-background); border:1px solid var(--diff-line-strong) }
-.zoom-swipe-tag { transition:opacity .12s }
+.zoom-swipe-knob::before { content:'\\27F3' }
+.zoom-swipe-tag { position:absolute; top:auto; right:auto; bottom:auto; left:auto; font-size:10px; padding:1px 6px; border-radius:9px;
+  pointer-events:none; transition:opacity .12s; color:var(--orca-foreground); background:var(--orca-background);
+  border:1px solid var(--diff-line-strong) }
 .zoom-swipe-tag.gone { opacity:0 }
-.zoom-swipe-tag.after { left:auto; right:6px }
-.zoom-swipe[data-orientation=vertical] .zoom-swipe-tag.after { top:auto; right:auto; left:6px; bottom:6px }
+.zoom-swipe[data-direction=right] .zoom-swipe-tag.before, .zoom-swipe[data-direction=bottom] .zoom-swipe-tag.before { top:6px; left:6px }
+.zoom-swipe[data-direction=right] .zoom-swipe-tag.after { top:6px; right:6px }
+.zoom-swipe[data-direction=bottom] .zoom-swipe-tag.after { bottom:6px; left:6px }
+.zoom-swipe[data-direction=left] .zoom-swipe-tag.before { top:6px; right:6px }
+.zoom-swipe[data-direction=left] .zoom-swipe-tag.after, .zoom-swipe[data-direction=top] .zoom-swipe-tag.after { top:6px; left:6px }
+.zoom-swipe[data-direction=top] .zoom-swipe-tag.before { bottom:6px; left:6px }
 .zoom-swipe-handle:focus-visible { outline:2px solid var(--orca-foreground); outline-offset:-2px }
-.zoom-swipe[data-orientation=horizontal] .zoom-swipe-handle { top:0; bottom:0; left:calc(var(--at) * 1%); width:24px; margin-left:-12px }
-.zoom-swipe[data-orientation=horizontal] .zoom-swipe-handle::before { top:0; bottom:0; left:11px; width:2px }
-.zoom-swipe[data-orientation=vertical] .zoom-swipe-handle { left:0; right:0; top:calc(var(--at) * 1%); height:24px; margin-top:-12px; cursor:ns-resize }
-.zoom-swipe[data-orientation=vertical] .zoom-swipe-handle::before { left:0; right:0; top:11px; height:2px }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle { top:0; bottom:0; left:calc(var(--at) * 1%); width:24px; margin-left:-12px }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle::before { top:0; bottom:0; left:11px; width:2px }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-knob { left:50%; top:calc(var(--across) * 1%) }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-handle { left:0; right:0; top:calc(var(--at) * 1%); height:24px; margin-top:-12px; cursor:ns-resize }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-handle::before { left:0; right:0; top:11px; height:2px }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-knob { top:50%; left:calc(var(--across) * 1%) }
 `;
 
 type SwipeSide = {
@@ -84,10 +95,11 @@ const KEY_STEPS: Readonly<Record<string, number>> = {
 };
 
 export const createSwipe = (): Swipe => {
-  let orientation: SwipeOrientation = 'horizontal';
-  let position = SWIPE_START;
+  let direction: SwipeDirection = 'right';
+  let point: SwipePoint = { x: SWIPE_START, y: SWIPE_START };
   let moved = false;
   let onKnob = false;
+  let grab: SwipePoint = { x: 0, y: 0 };
   let dragging = false;
   let settling = false;
 
@@ -113,23 +125,28 @@ export const createSwipe = (): Swipe => {
   element.append(before, after, tags.before, tags.after, handle);
 
   const apply = (): void => {
-    element.dataset.orientation = orientation;
-    element.style.setProperty('--at', String(position));
-    after.style.setProperty('clip-path', clipOf(orientation, position));
-    handle.setAttribute('aria-valuenow', String(Math.round(position)));
-    handle.setAttribute('aria-orientation', orientation);
+    const axis = axisOf(direction);
+    element.dataset.direction = direction;
+    element.dataset.axis = axis;
+    element.style.setProperty('--at', String(lineOf(direction, point)));
+    element.style.setProperty('--across', String(axis === 'horizontal' ? point.y : point.x));
+    after.style.setProperty('clip-path', clipOf(direction, point));
+    handle.setAttribute('aria-valuenow', String(Math.round(lineOf(direction, point))));
+    handle.setAttribute('aria-orientation', axis);
     fitTags();
   };
 
   const fitTags = (): void => {
     const box = element.getBoundingClientRect();
+    const horizontal = axisOf(direction) === 'horizontal';
     const along = (el: Element): number => {
       const rect = el.getBoundingClientRect();
-      return orientation === 'horizontal' ? rect.width : rect.height;
+      return horizontal ? rect.width : rect.height;
     };
     const shown = tagsShown({
-      position,
-      length: orientation === 'horizontal' ? box.width : box.height,
+      direction,
+      position: lineOf(direction, point),
+      length: horizontal ? box.width : box.height,
       before: along(tags.before),
       after: along(tags.after),
     });
@@ -137,12 +154,22 @@ export const createSwipe = (): Swipe => {
     tags.after.classList.toggle('gone', !shown.after);
   };
 
-  const moveTo = (e: PointerEvent): void => {
+  // Where the pointer is, as shares of the box.
+  const pointerAt = (e: PointerEvent): SwipePoint => {
     const box = element.getBoundingClientRect();
-    position =
-      orientation === 'horizontal'
-        ? positionAt({ pointer: e.clientX, origin: box.left, length: box.width })
-        : positionAt({ pointer: e.clientY, origin: box.top, length: box.height });
+    return {
+      x: positionAt({ pointer: e.clientX, origin: box.left, length: box.width }),
+      y: positionAt({ pointer: e.clientY, origin: box.top, length: box.height }),
+    };
+  };
+
+  // The knob follows the pointer when it was taken by the knob; the line alone moves when it was taken by the line.
+  const moveTo = (e: PointerEvent): void => {
+    const at = pointerAt(e);
+    const target = { x: at.x + grab.x, y: at.y + grab.y };
+    point = onKnob
+      ? { x: clampPosition(target.x), y: clampPosition(target.y) }
+      : withLine(direction, point, axisOf(direction) === 'horizontal' ? target.x : target.y);
     apply();
   };
 
@@ -150,6 +177,9 @@ export const createSwipe = (): Swipe => {
     dragging = true;
     moved = false;
     onKnob = e.target === knob;
+    // Keeps the line, or the knob, where it is under the pointer, so taking hold does not move it.
+    const at = pointerAt(e);
+    grab = { x: point.x - at.x, y: point.y - at.y };
     handle.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
@@ -174,15 +204,17 @@ export const createSwipe = (): Swipe => {
   handle.addEventListener('pointerup', release);
   handle.addEventListener('pointercancel', release);
   const turn = (): void => {
-    orientation = orientation === 'horizontal' ? 'vertical' : 'horizontal';
+    direction = turnClockwise(direction);
     apply();
   };
   handle.addEventListener('click', (e) => e.stopPropagation());
   handle.addEventListener('keydown', (e) => {
     const step = KEY_STEPS[e.key];
-    if (step !== undefined) position = nudge(position, e.shiftKey ? step * SWIPE_STEP_LARGE : step);
-    else if (e.key === 'Home') position = SWIPE_MIN;
-    else if (e.key === 'End') position = SWIPE_MAX;
+    const line = lineOf(direction, point);
+    if (step !== undefined)
+      point = withLine(direction, point, nudge(line, e.shiftKey ? step * SWIPE_STEP_LARGE : step));
+    else if (e.key === 'Home') point = withLine(direction, point, SWIPE_MIN);
+    else if (e.key === 'End') point = withLine(direction, point, SWIPE_MAX);
     else if (e.key === 'Enter' || e.key === ' ') turn();
     else return;
     apply();

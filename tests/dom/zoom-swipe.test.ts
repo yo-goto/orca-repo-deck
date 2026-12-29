@@ -74,23 +74,35 @@ beforeEach(() => {
   for (const dialog of document.querySelectorAll('dialog.zoom')) dialog.remove();
 });
 
-test('swipe: dragging the handle moves the clip position within the stage', () => {
+const across = () => swipe()?.style.getPropertyValue('--across');
+const line = () => swipe()?.style.getPropertyValue('--at');
+
+test('swipe: dragging the line moves the clip position within the stage, and not the knob', () => {
   swiped();
   assert.equal(clip(), 'inset(0 0 0 50%)');
-  pointer(handle(), 'pointerdown', { x: 200, y: 0 });
-  // Taking hold of the line does not move it.
+  // Taking hold of the line, away from the knob, does not move it.
+  pointer(handle(), 'pointerdown', { x: 300, y: 80 });
   assert.equal(at(), 50);
-  pointer(handle(), 'pointermove', { x: 200, y: 0 });
+  pointer(handle(), 'pointermove', { x: 200, y: 80 });
   assert.equal(clip(), 'inset(0 0 0 25%)');
-  pointer(handle(), 'pointermove', { x: 300, y: 0 });
-  assert.equal(at(), 50);
-  pointer(handle(), 'pointermove', { x: 9999, y: 0 });
+  assert.equal(across(), '50');
+  pointer(handle(), 'pointermove', { x: 9999, y: 80 });
   assert.equal(at(), 100);
-  pointer(handle(), 'pointermove', { x: -50, y: 0 });
+  pointer(handle(), 'pointermove', { x: -50, y: 80 });
   assert.equal(at(), 0);
-  pointer(handle(), 'pointerup', { x: -50, y: 0 });
-  pointer(handle(), 'pointermove', { x: 300, y: 0 });
+  pointer(handle(), 'pointerup', { x: -50, y: 80 });
+  pointer(handle(), 'pointermove', { x: 300, y: 80 });
   assert.equal(at(), 0);
+});
+
+test('swipe: dragging the knob takes the line along with it, up and down too', () => {
+  swiped();
+  pointer(knob(), 'pointerdown', { x: 300, y: 200 });
+  pointer(handle(), 'pointermove', { x: 200, y: 170 });
+  assert.equal(clip(), 'inset(0 0 0 25%)');
+  assert.equal(across(), '40');
+  pointer(handle(), 'pointermove', { x: 200, y: -999 });
+  assert.equal(across(), '0');
 });
 
 test('swipe: arrow keys move the line only on the handle', () => {
@@ -114,22 +126,41 @@ test('swipe: arrow keys move the line only on the handle', () => {
   assert.equal(side(), 'old');
 });
 
-test('swipe: switches the line between horizontal and vertical', () => {
+test('swipe: the knob turns the line a quarter clockwise around itself', () => {
   swiped();
-  assert.equal(handle()?.getAttribute('aria-orientation'), 'horizontal');
+  pointer(knob(), 'pointerdown', { x: 300, y: 200 });
+  pointer(handle(), 'pointermove', { x: 200, y: 170 });
+  pointer(handle(), 'pointerup', { x: 200, y: 170 });
+  const state = () => [clip(), handle()?.getAttribute('aria-orientation'), line(), across()];
+  assert.deepEqual(state(), ['inset(0 0 0 25%)', 'horizontal', '25', '40']);
+  // The knob stays at 25% across and 40% down while the line turns around it.
   tap();
-  assert.equal(handle()?.getAttribute('aria-orientation'), 'vertical');
-  assert.equal(at(), 50);
-  pointer(handle(), 'pointerdown', { x: 0, y: 0 });
-  pointer(handle(), 'pointermove', { x: 0, y: 125 });
-  assert.equal(clip(), 'inset(25% 0 0 0)');
-  pointer(handle(), 'pointerup', { x: 0, y: 125 });
+  assert.deepEqual(state(), ['inset(40% 0 0 0)', 'vertical', '40', '25']);
+  tap();
+  assert.deepEqual(state(), ['inset(0 75% 0 0)', 'horizontal', '25', '40']);
+  tap();
+  assert.deepEqual(state(), ['inset(0 0 60% 0)', 'vertical', '40', '25']);
+  tap();
+  assert.deepEqual(state(), ['inset(0 0 0 25%)', 'horizontal', '25', '40']);
+});
+
+test('swipe: Enter and Space on the line turn it too', () => {
+  swiped();
   press(handle(), 'Enter');
-  assert.equal(handle()?.getAttribute('aria-orientation'), 'horizontal');
-  assert.equal(clip(), 'inset(0 0 0 25%)');
-  press(handle(), ' ');
   assert.equal(handle()?.getAttribute('aria-orientation'), 'vertical');
+  press(handle(), ' ');
+  assert.equal(clip(), 'inset(0 50% 0 0)');
   assert.equal(zoom() === null, false);
+});
+
+test('swipe: arrow keys move the line along its axis after a turn', () => {
+  swiped();
+  tap();
+  press(handle(), 'ArrowDown');
+  assert.equal(at(), 51);
+  assert.equal(clip(), 'inset(51% 0 0 0)');
+  press(handle(), 'ArrowRight');
+  assert.equal(at(), 52);
 });
 
 test('swipe: the end of a drag that began on the knob does not turn the line', async () => {
@@ -168,8 +199,7 @@ const gone = () =>
 
 test('swipe: a label fades out as the line comes to it, and back when the line leaves', () => {
   labelled();
-  pointer(handle(), 'pointerdown', { x: 0, y: 0 });
-  pointer(handle(), 'pointermove', { x: 300, y: 0 });
+  pointer(handle(), 'pointerdown', { x: 300, y: 0 });
   assert.deepEqual(gone(), [false, false]);
   // The line at 40 px: no room for Before (60 + 12) on its left.
   pointer(handle(), 'pointermove', { x: 140, y: 0 });
@@ -181,14 +211,23 @@ test('swipe: a label fades out as the line comes to it, and back when the line l
   assert.deepEqual(gone(), [false, false]);
 });
 
-test('swipe: fits the labels along the height for a vertical line', () => {
+test('swipe: fits the labels along the height for a line across', () => {
   labelled();
   tap();
-  pointer(handle(), 'pointerdown', { x: 0, y: 0 });
+  pointer(handle(), 'pointerdown', { x: 0, y: 200 });
   // The line at 20 px of 300: no room for Before (20 + 12); at 290 px: none for After.
   pointer(handle(), 'pointermove', { x: 0, y: 70 });
   assert.deepEqual(gone(), [true, false]);
   pointer(handle(), 'pointermove', { x: 0, y: 340 });
+  assert.deepEqual(gone(), [false, true]);
+});
+
+test('swipe: after a half turn, After is on the near side and its label goes first', () => {
+  labelled();
+  tap();
+  tap();
+  pointer(handle(), 'pointerdown', { x: 300, y: 0 });
+  pointer(handle(), 'pointermove', { x: 140, y: 0 });
   assert.deepEqual(gone(), [false, true]);
 });
 
