@@ -123,7 +123,7 @@ test(
         const [htmlBefore, htmlAfter] = [before.innerHTML, after.innerHTML];
         markDiagrams(before, after);
         const unmarked = (el: Element): string =>
-          el.innerHTML.replace(/ class="([^"]*?) md-diagram-changed"/g, ' class="$1"');
+          el.innerHTML.replace(/ class="([^"]*?) md-diagram-(?:del|add)"/g, ' class="$1"');
         assert.deepEqual([unmarked(before), unmarked(after)], [htmlBefore, htmlAfter]);
       }),
       { numRuns: 30 },

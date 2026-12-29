@@ -134,7 +134,7 @@ test('file diff view: passes the math highlighting setting on to the rendered di
 
 test('file diff view: passes the diagram highlighting setting on to the rendered diff', async () => {
   const marked = (): (string | null)[] =>
-    [...document.body.querySelectorAll('.md-block.after .md-diagram-changed')].map((e) => e.textContent);
+    [...document.body.querySelectorAll('.md-block.after .md-diagram-add')].map((e) => e.textContent);
   const open = async (): Promise<void> => {
     found = [candidate('one', 'diagram.md')];
     replace(`diagram ${String(highlightDiagram)}`);

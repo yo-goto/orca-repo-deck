@@ -917,16 +917,17 @@ test('rendered diff: marks no leaf when the two blocks hold different numbers of
   assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
 });
 
-const CHANGED = '.md-diagram-changed';
+const MARK = { before: '.md-diagram-del', after: '.md-diagram-add' } as const;
+const CHANGED = `${MARK.before}, ${MARK.after}`;
 const flowchart = (lines: readonly string[]): string[] => ['```mermaid', 'flowchart LR', ...lines, '```'];
 const edit = (before: readonly string[], after: readonly string[]): string[] => [
   ...flowchart(before).map((l) => `-${l}`),
   ...flowchart(after).map((l) => `+${l}`),
 ];
-const nodes = (side: 'before' | 'after') => marked(side, `.pele-node${CHANGED}`);
+const nodes = (side: 'before' | 'after') => marked(side, `.pele-node${MARK[side]}`);
 const edges = (side: 'before' | 'after') =>
-  [...sides(side)[0]!.querySelectorAll(`.pele-edge${CHANGED}`)].map((e) => e.getAttribute('data-id'));
-const edgeLabels = (side: 'before' | 'after') => marked(side, `.pele-edge-label${CHANGED}`);
+  [...sides(side)[0]!.querySelectorAll(`.pele-edge${MARK[side]}`)].map((e) => e.getAttribute('data-id'));
+const edgeLabels = (side: 'before' | 'after') => marked(side, `.pele-edge-label${MARK[side]}`);
 
 test('rendered diff: highlights a changed node of a flowchart', () => {
   rendered(edit(['  A[Start] --> B[Check]'], ['  A[Begin] --> B[Check]']), { diagramHighlight: true });
@@ -1021,4 +1022,14 @@ test('rendered diff: marks nothing when the two sides hold different numbers of 
   );
   assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
   assert.equal(root.querySelector(CHANGED) === null, true);
+});
+
+test('rendered diff: keeps the side of a mark in the larger view of a diagram', () => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: true });
+  click(sides('after')[0]?.querySelector('svg text'));
+  const inView = (side: 'before' | 'after') =>
+    [...(zoomed()?.querySelectorAll(`.pele-node${MARK[side]}`) ?? [])].map((e) => e.textContent);
+  assert.deepEqual([inView('after'), inView('before')], [['Begin'], []]);
+  click(button('Before'));
+  assert.deepEqual([inView('before'), inView('after')], [['Start'], []]);
 });
