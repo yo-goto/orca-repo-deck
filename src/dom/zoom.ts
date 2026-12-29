@@ -1,6 +1,8 @@
 // The enlarged view of a picture of the rendered diff (a diagram or an image), over the whole tab.
 import { t } from '../core/i18n/i18n';
 
+import { SWIPE_CSS, createSwipe } from './zoom-swipe';
+
 export const ZOOM_CSS = `
 .zoomable { cursor:zoom-in }
 .zoomable:focus-visible { outline:2px solid var(--orca-foreground); outline-offset:2px }
@@ -19,11 +21,13 @@ export const ZOOM_CSS = `
 .zoom-media[aria-pressed=true] { width:max(var(--natural), 2 * var(--fit)); cursor:zoom-out }
 .zoom-media > * { display:block; width:100% !important; max-width:none !important; height:auto !important }
 .zoom-media > img { background:repeating-conic-gradient(var(--diff-blank-bg) 0 25%, transparent 0 50%) 0 0 / 16px 16px }
-`;
+${SWIPE_CSS}`;
 
 const PICTURES = 'svg, img';
 const SIDES = ['before', 'after'] as const;
 type Side = (typeof SIDES)[number];
+type Mode = Side | 'swipe';
+const LABELS = { before: 'diffImageBefore', after: 'diffImageAfter', swipe: 'zoomSwipe' } as const;
 
 /** Makes the diagrams and images inside `el` open the enlarged view, by pointer and by keyboard. */
 export const markZoomable = (el: Element): void => {
@@ -86,33 +90,50 @@ const open = (host: HTMLElement, picture: HTMLElement | SVGElement): void => {
   const media = button('zoom-media', '');
   media.setAttribute('aria-pressed', 'false');
   media.setAttribute('aria-label', t('zoomToggle'));
-  media.addEventListener('click', () =>
-    media.setAttribute('aria-pressed', String(media.getAttribute('aria-pressed') !== 'true')),
-  );
-  stage.append(media);
+  const swipe = createSwipe();
+  const toggleZoom = (): void => {
+    const on = media.getAttribute('aria-pressed') !== 'true';
+    for (const el of [media, swipe.element]) el.setAttribute('aria-pressed', String(on));
+    swipe.refresh();
+  };
+  media.addEventListener('click', toggleZoom);
+  swipe.element.addEventListener('click', toggleZoom);
+  stage.append(media, swipe.element);
 
   const switches = document.createElement('div');
   switches.className = 'zoom-sides';
-  const tabs = SIDES.map((side) => {
-    const tab = button('zoom-side', t(side === 'before' ? 'diffImageBefore' : 'diffImageAfter'));
-    tab.addEventListener('click', () => show(side));
-    return [side, tab] as const;
+  const modes: readonly Mode[] = pair.before && pair.after ? [...SIDES, 'swipe'] : [];
+  const tabs = modes.map((mode) => {
+    const tab = button('zoom-side', t(LABELS[mode]));
+    tab.addEventListener('click', () => show(mode));
+    return [mode, tab] as const;
   });
-  if (pair.before && pair.after) switches.append(...tabs.map(([, tab]) => tab));
+  switches.append(...tabs.map(([, tab]) => tab));
 
-  const show = (side: Side): void => {
-    const shown = pair[side];
-    if (!shown) return;
+  const show = (mode: Mode): void => {
     const { scrollLeft, scrollTop } = stage;
-    const { width, height } = naturalSize(shown);
-    media.removeAttribute('style');
-    if (width > 0 && height > 0) {
-      media.style.setProperty('--ratio', String(width / height));
-      media.style.setProperty('--natural', `${width}px`);
+    if (mode === 'swipe') {
+      if (!pair.before || !pair.after) return;
+      swipe.draw({
+        before: { copy: copyOf(pair.before), size: naturalSize(pair.before) },
+        after: { copy: copyOf(pair.after), size: naturalSize(pair.after) },
+      });
+    } else {
+      const shown = pair[mode];
+      if (!shown) return;
+      const { width, height } = naturalSize(shown);
+      media.removeAttribute('style');
+      if (width > 0 && height > 0) {
+        media.style.setProperty('--ratio', String(width / height));
+        media.style.setProperty('--natural', `${width}px`);
+      }
+      media.replaceChildren(copyOf(shown));
     }
-    media.replaceChildren(copyOf(shown));
+    media.hidden = mode === 'swipe';
+    swipe.element.hidden = mode !== 'swipe';
+    swipe.refresh();
     Object.assign(stage, { scrollLeft, scrollTop });
-    for (const [other, tab] of tabs) tab.setAttribute('aria-pressed', String(other === side));
+    for (const [other, tab] of tabs) tab.setAttribute('aria-pressed', String(other === mode));
   };
 
   const dismiss = (): void => {
@@ -123,6 +144,14 @@ const open = (host: HTMLElement, picture: HTMLElement | SVGElement): void => {
   const close = button('zoom-close', t('zoomClose'));
   close.addEventListener('click', dismiss);
   // A click beside the picture: on the stage around it, or on the margin around the stage.
+  // The click that ends a drag of the line is not a click on the picture or beside it.
+  dialog.addEventListener(
+    'click',
+    (e) => {
+      if (swipe.justDragged()) e.stopPropagation();
+    },
+    true,
+  );
   dialog.addEventListener('click', (e) => {
     if (e.target === stage || e.target === dialog) dismiss();
   });
