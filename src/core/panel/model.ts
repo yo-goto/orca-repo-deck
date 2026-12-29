@@ -347,6 +347,7 @@ export type Msg =
   | { readonly type: 'scanFailed'; readonly failure: string }
   | { readonly type: 'repoRead'; readonly repo: RepoStatus }
   | ({ readonly type: 'folderScanned' } & FolderScan)
+  | ({ readonly type: 'worktreesRead' } & WorktreeRead)
   | { readonly type: 'select'; readonly path: string | undefined }
   | { readonly type: 'reveal'; readonly repo: string; readonly file: string }
   | { readonly type: 'revealScrolled' }
@@ -638,6 +639,23 @@ const folderScanned = (s: PanelState, { folder, repos, skipped }: FolderScan): P
   return afterScan(s, next).selectionGone ? resetRepoPane(next, undefined) : next;
 };
 
+type WorktreeRead = {
+  readonly added: readonly RepoStatus[];
+  readonly removed: readonly string[];
+  readonly skipped: readonly SkippedRepo[];
+};
+
+/** Worktrees found or gone for one repo change the list by those paths alone; the rest of it stays as it was. */
+const worktreesRead = (s: PanelState, { added, removed, skipped }: WorktreeRead): PanelState => {
+  const replaced = new Set([...removed, ...added.map((r) => r.path), ...skipped.map((r) => r.path)]);
+  const next = {
+    ...s,
+    repos: [...s.repos.filter((r) => !replaced.has(r.path)), ...added],
+    skipped: [...s.skipped.filter((r) => !replaced.has(r.path)), ...skipped],
+  };
+  return afterScan(s, next).selectionGone ? resetRepoPane(next, undefined) : next;
+};
+
 type LoadFailure = { readonly failure: string; readonly message: string };
 
 /** A failed load keeps what was on screen and reports the error at the top; a first load shows the error in place. */
@@ -766,6 +784,8 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, repos: s.repos.map((r) => (r.path === msg.repo.path ? msg.repo : r)) };
     case 'folderScanned':
       return folderScanned(s, msg);
+    case 'worktreesRead':
+      return worktreesRead(s, msg);
     case 'select':
       return resetRepoPane(s, msg.path);
     case 'reveal':
