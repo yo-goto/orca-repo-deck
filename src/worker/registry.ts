@@ -26,6 +26,9 @@ import {
 
 export type Scan = Omit<Discovery, 'repos'> & { repos: RepoStatus[] };
 
+/** The repos found, the statuses already read of them, and the paths still to read (those new to the list first). */
+export type Listing = Omit<Discovery, 'repos'> & { repos: RepoStatus[]; pending: string[] };
+
 type Handle = <K extends keyof PluginRequests>(
   name: K,
   handler: (
@@ -48,6 +51,8 @@ export type WorktreeReread = {
 export type Registry = {
   readonly assertRepo: (path: string) => Promise<RepoDir>;
   readonly scan: () => Promise<Scan>;
+  readonly list: () => Promise<Listing>;
+  readonly lastScan: () => RepoStatus[];
   readonly rescan: (folder: string) => Promise<FolderRescan>;
   readonly rereadWorktrees: (repo: RepoDir) => Promise<WorktreeReread>;
   readonly reread: (path: RepoDir) => Promise<{ status: RepoStatus; repos: RepoStatus[] }>;
@@ -62,6 +67,7 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
   const operations = createOperations();
   let changes: Promise<unknown> = Promise.resolve();
   let lastScan: RepoStatus[] = [];
+  const listedNames = new Map<string, string>();
   const mutate = <T>(action: () => Promise<T>): Promise<T> => {
     const next = changes.catch(() => undefined).then(action);
     changes = next;
@@ -105,6 +111,24 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
     });
   };
 
+  // The statuses stay those of the last scan until `repo.status` reads each repo again; a repo new to the list has none.
+  const list = async (): Promise<Listing> => {
+    await changes.catch(() => undefined);
+    checkOperation();
+    return operations.run(undefined, async () => {
+      const d = await discover(orca);
+      checkOperation();
+      remember(d.repos);
+      listedNames.clear();
+      for (const r of d.repos) listedNames.set(r.path, r.name);
+      const before = new Map(lastScan.map((r) => [r.path, r]));
+      lastScan = d.repos.flatMap((r) => before.get(r.path) ?? []);
+      const fresh = d.repos.filter((r) => !before.has(r.path)).map((r) => r.path);
+      const stale = d.repos.filter((r) => before.has(r.path)).map((r) => r.path);
+      return { ...d, repos: lastScan, pending: [...fresh, ...stale] };
+    });
+  };
+
   const rescan = async (folder: string): Promise<FolderRescan> => {
     await changes.catch(() => undefined);
     checkOperation();
@@ -139,9 +163,12 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
   };
 
   const reread = async (path: RepoDir): Promise<{ status: RepoStatus; repos: RepoStatus[] }> => {
-    const status = await repoStatus({ name: lastScan.find((r) => r.path === path)?.name ?? basename(path), path });
+    const name = lastScan.find((r) => r.path === path)?.name ?? listedNames.get(path) ?? basename(path);
+    const status = await repoStatus({ name, path });
     checkOperation();
-    lastScan = lastScan.map((r) => (r.path === path ? status : r));
+    lastScan = lastScan.some((r) => r.path === path)
+      ? lastScan.map((r) => (r.path === path ? status : r))
+      : [...lastScan, status];
     return { status, repos: lastScan };
   };
 
@@ -198,5 +225,17 @@ export const createRegistry = (orca: OrcaWorkerApi): Registry => {
     await saveRules(rules.filter((r) => !sameRevocation(r, rule)));
   };
 
-  return { assertRepo, scan, rescan, rereadWorktrees, reread, handle, mutate, revoke, restore };
+  return {
+    assertRepo,
+    scan,
+    list,
+    lastScan: () => lastScan,
+    rescan,
+    rereadWorktrees,
+    reread,
+    handle,
+    mutate,
+    revoke,
+    restore,
+  };
 };

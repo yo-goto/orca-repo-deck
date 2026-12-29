@@ -6,7 +6,7 @@ import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
 
-const scan = SCENARIOS.graph.handlers['repos.list']!();
+const scan = SCENARIOS.graph.handlers['repos.list']!(undefined);
 
 let workspaceId = 'a';
 // While held, a scan does not answer: each one is released by hand, with the workspace it started in

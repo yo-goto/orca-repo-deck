@@ -100,6 +100,7 @@ const en = {
   pickAgent: 'Send to which agent?',
   lblOpenWorkspace: 'Open workspace',
   fetchRunning: 'Fetch in progress...',
+  statusReading: 'Reading the status...',
   fetchFailed: 'Fetch failed on {n} of {total}',
   fetchOk: 'Fetch ok on {total} repos in {ms} ms',
   fetchOk1: 'Fetch ok on 1 repo in {ms} ms',

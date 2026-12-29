@@ -104,6 +104,8 @@ export type PanelState = {
   readonly notice: string;
   /** Repos with a fetch running (spinner on the row). */
   readonly fetching: ReadonlySet<string>;
+  /** Repos of the last scan whose status is still being read: their row shows the status of the scan before. */
+  readonly reading: ReadonlySet<string>;
   readonly onlyDirty: boolean;
   readonly reposBookmarked: boolean;
   readonly repoBookmarks: ReadonlySet<string>;
@@ -222,6 +224,7 @@ export const initialState: PanelState = {
   failure: undefined,
   notice: '',
   fetching: new Set(),
+  reading: new Set(),
   onlyDirty: false,
   reposBookmarked: false,
   repoBookmarks: new Set(),
@@ -339,13 +342,15 @@ export type Msg =
   | { readonly type: 'start'; readonly values: Startup }
   | { readonly type: 'pref'; readonly values: Prefs }
   | { readonly type: 'viewSettings'; readonly values: ViewSettings }
-  | { readonly type: 'scanned'; readonly scan: Scan; readonly left?: PaneScroll }
+  | { readonly type: 'scanned'; readonly scan: Scan; readonly pending?: readonly string[]; readonly left?: PaneScroll }
   | { readonly type: 'switched'; readonly workspaceId: string; readonly left: PaneScroll }
   | { readonly type: 'workspaceSaved'; readonly scroll: PaneScroll }
   | { readonly type: 'reposScrollRestored' }
   | { readonly type: 'trustRevoked'; readonly paths: readonly string[] }
   | { readonly type: 'scanFailed'; readonly failure: string }
   | { readonly type: 'repoRead'; readonly repo: RepoStatus }
+  | { readonly type: 'statusRead'; readonly repo: RepoStatus }
+  | { readonly type: 'statusUnread'; readonly path: string }
   | ({ readonly type: 'folderScanned' } & FolderScan)
   | ({ readonly type: 'worktreesRead' } & WorktreeRead)
   | { readonly type: 'select'; readonly path: string | undefined }
@@ -579,7 +584,10 @@ const switched = (s: PanelState, workspaceId: string, left: PaneScroll): PanelSt
   if (workspaceId === s.workspaceId || !saved || !scan) return s;
   const workspaces =
     s.workspaceId === undefined ? s.workspaces : putWorkspace(s.workspaces, s.workspaceId, workspaceState(s, left));
-  return restoreWorkspace({ ...s, ...scan, workspaceId, workspaces, notice: '', failure: undefined }, saved);
+  return restoreWorkspace(
+    { ...s, ...scan, reading: new Set(), workspaceId, workspaces, notice: '', failure: undefined },
+    saved,
+  );
 };
 
 /** A repo whose trust is revoked must not come back from what was read before. */
@@ -602,11 +610,14 @@ const freshWorkspace = (s: PanelState): PanelState => ({
   repoGreps: {},
 });
 
-const scanned = (s: PanelState, scan: Scan, left: PaneScroll): PanelState => {
+type ScanAnswer = { readonly scan: Scan; readonly pending: readonly string[]; readonly left: PaneScroll };
+
+const scanned = (s: PanelState, { scan, pending, left }: ScanAnswer): PanelState => {
   const next = afterScan(s, scan);
   const read: PanelState = {
     ...s,
     ...scan,
+    reading: new Set(pending),
     workspaceId: scan.workspaceId,
     notice: next.notice,
     failure: undefined,
@@ -622,6 +633,21 @@ const scanned = (s: PanelState, scan: Scan, left: PaneScroll): PanelState => {
   // The first scan of a panel has nothing of another workspace to drop.
   return { ...(s.workspaceId === undefined ? kept : freshWorkspace(kept)), workspaces };
 };
+
+/** The answer to a repo no longer waited for (another scan came) changes nothing. */
+const statusRead = (s: PanelState, repo: RepoStatus): PanelState =>
+  s.reading.has(repo.path)
+    ? {
+        ...s,
+        reading: without(s.reading, repo.path),
+        repos: s.repos.some((r) => r.path === repo.path)
+          ? s.repos.map((r) => (r.path === repo.path ? repo : r))
+          : [...s.repos, repo],
+      }
+    : s;
+
+const without = (set: ReadonlySet<string>, path: string): ReadonlySet<string> =>
+  new Set([...set].filter((p) => p !== path));
 
 type FolderScan = {
   readonly folder: string;
@@ -757,7 +783,11 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
     case 'viewSettings':
       return { ...s, ...msg.values };
     case 'scanned':
-      return scanned(s, msg.scan, msg.left ?? { scroll: 0, reposScroll: 0 });
+      return scanned(s, {
+        scan: msg.scan,
+        pending: msg.pending ?? [],
+        left: msg.left ?? { scroll: 0, reposScroll: 0 },
+      });
     case 'switched':
       return switched(s, msg.workspaceId, msg.left);
     case 'workspaceSaved':
@@ -782,6 +812,10 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, failure: msg.failure };
     case 'repoRead':
       return { ...s, repos: s.repos.map((r) => (r.path === msg.repo.path ? msg.repo : r)) };
+    case 'statusRead':
+      return statusRead(s, msg.repo);
+    case 'statusUnread':
+      return s.reading.has(msg.path) ? { ...s, reading: without(s.reading, msg.path) } : s;
     case 'folderScanned':
       return folderScanned(s, msg);
     case 'worktreesRead':

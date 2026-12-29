@@ -126,17 +126,43 @@ export const showActiveWorkspace = async (hint: string | undefined): Promise<voi
   if (current() && workspaceId !== undefined) showCached(workspaceId);
 };
 
+/** Repos read by one request after a scan listed them, and requests at a time: Orca limits a panel's requests. */
+const STATUS_BATCH = 8;
+const STATUS_PARALLEL = 2;
+
+/** Fills the rows of a scan one by one, then the status bar once; an answer to a scan since replaced is dropped. */
+const readStatuses = async (paths: readonly string[]): Promise<void> => {
+  if (paths.length === 0) return;
+  const asked = switches;
+  const batches = Array.from({ length: Math.ceil(paths.length / STATUS_BATCH) }, (_, i) =>
+    paths.slice(i * STATUS_BATCH, (i + 1) * STATUS_BATCH),
+  );
+  await pool(batches, STATUS_PARALLEL, async (batch) => {
+    const read = new Set<string>();
+    try {
+      for (const repo of (await req('repo.statuses', { paths: batch })).statuses) {
+        read.add(repo.path);
+        dispatch({ type: 'statusRead', repo });
+      }
+    } catch {
+      // the rows below stay as they were
+    }
+    for (const path of batch) if (!read.has(path)) dispatch({ type: 'statusUnread', path });
+  });
+  if (asked === switches) await req('statusBar.refresh').catch(() => undefined);
+};
+
 const refreshOnce = async (): Promise<void> => {
   const asked = switches;
   void loadRevocations();
   try {
-    const scan = await req('repos.list');
+    const { pending, ...scan } = await req('repos.list', { defer: true });
     if (asked !== switches && scan.workspaceId !== S.workspaceId) {
       void refresh(); // queued after this round: it reads the workspace now shown
       return;
     }
     const before = { root: S.root, selected: S.selected, workspaceId: S.workspaceId };
-    dispatch({ type: 'scanned', scan, left: paneScroll() });
+    dispatch({ type: 'scanned', scan, pending, left: paneScroll() });
     const switched = S.workspaceId !== before.workspaceId;
     const opening = switched || showingCached || before.root === '';
     showingCached = false;
@@ -148,7 +174,7 @@ const refreshOnce = async (): Promise<void> => {
       if (Object.keys(S.repoGreps).length > 0) void searchBookmarksPane();
     }
     // Awaited: a refresh that starts before the reads end would drop their answers every time.
-    await loadBookmarked();
+    await Promise.all([readStatuses(pending), loadBookmarked()]);
   } catch (e) {
     dispatch({ type: 'scanFailed', failure: msg(e) });
   }
