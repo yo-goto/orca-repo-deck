@@ -5,9 +5,9 @@ import {
   SWIPE_START,
   SWIPE_STEP,
   SWIPE_STEP_LARGE,
+  angleOf,
   axisOf,
   clampPosition,
-  clipOf,
   layoutOf,
   lineOf,
   nudge,
@@ -22,11 +22,14 @@ import {
 import { t } from '../core/i18n/i18n';
 
 export const SWIPE_CSS = `
-.zoom-swipe { --ratio:1.5; --natural:0px; --fit:min(100cqw, 100cqh * var(--ratio)); --at:0; --across:50;
+.zoom-swipe { --ratio:1.5; --natural:0px; --fit:min(100cqw, 100cqh * var(--ratio)); --kx:50; --ky:50;
   position:relative; flex:none; width:var(--fit); aspect-ratio:var(--ratio); margin:auto; overflow:hidden; cursor:zoom-in }
 .zoom-swipe[hidden] { display:none }
 .zoom-swipe[aria-pressed=true] { width:max(var(--natural), 2 * var(--fit)); cursor:zoom-out }
+@property --turn { syntax:'<angle>'; inherits:false; initial-value:0deg }
 .zoom-swipe-layer { position:absolute; inset:0; background:var(--orca-background) }
+.zoom-swipe-layer.after { mask-image:conic-gradient(from var(--turn) at calc(var(--kx) * 1%) calc(var(--ky) * 1%), black 0 180deg, transparent 180deg);
+  transition:--turn .2s ease-out }
 .zoom-swipe-layer > * { display:block; width:calc(var(--share, 1) * 100%) !important; max-width:none !important; height:auto !important }
 .zoom-swipe-layer > img { background:repeating-conic-gradient(var(--diff-blank-bg) 0 25%, transparent 0 50%) 0 0 / 16px 16px }
 .zoom-swipe-handle { position:absolute; touch-action:none; cursor:ew-resize; container-type:size }
@@ -36,26 +39,25 @@ export const SWIPE_CSS = `
   display:grid; place-items:center; font-size:14px; line-height:1; cursor:pointer;
   color:var(--orca-background); background:var(--orca-foreground); border:2px solid var(--orca-background) }
 .zoom-swipe-knob::before { content:'\\27F3' }
-.zoom-swipe-tag { position:absolute; top:auto; right:auto; bottom:auto; left:auto; font-size:10px; padding:1px 6px; border-radius:9px;
-  pointer-events:none; transition:opacity .12s; color:var(--orca-foreground); background:var(--orca-background);
+.zoom-swipe { container-type:size }
+.zoom-swipe-tag { position:absolute; top:6px; left:6px; font-size:10px; padding:1px 6px; border-radius:9px;
+  pointer-events:none; transition:translate .2s ease-out, opacity .12s; color:var(--orca-foreground); background:var(--orca-background);
   border:1px solid var(--diff-line-strong) }
 .zoom-swipe-tag.gone { opacity:0 }
-.zoom-swipe[data-direction=right] .zoom-swipe-tag.before, .zoom-swipe[data-direction=bottom] .zoom-swipe-tag.before { top:6px; left:6px }
-.zoom-swipe[data-direction=right] .zoom-swipe-tag.after { top:6px; right:6px }
-.zoom-swipe[data-direction=bottom] .zoom-swipe-tag.after { bottom:6px; left:6px }
-.zoom-swipe[data-direction=left] .zoom-swipe-tag.before { top:6px; right:6px }
-.zoom-swipe[data-direction=left] .zoom-swipe-tag.after, .zoom-swipe[data-direction=top] .zoom-swipe-tag.after { top:6px; left:6px }
-.zoom-swipe[data-direction=top] .zoom-swipe-tag.before { bottom:6px; left:6px }
+.zoom-swipe[data-direction=right] .zoom-swipe-tag.before, .zoom-swipe[data-direction=top] .zoom-swipe-tag.after { translate:0 0 }
+.zoom-swipe[data-direction=right] .zoom-swipe-tag.after, .zoom-swipe[data-direction=bottom] .zoom-swipe-tag.before { translate:calc(100cqw - 100% - 12px) 0 }
+.zoom-swipe[data-direction=bottom] .zoom-swipe-tag.after, .zoom-swipe[data-direction=left] .zoom-swipe-tag.before { translate:calc(100cqw - 100% - 12px) calc(100cqh - 100% - 12px) }
+.zoom-swipe[data-direction=left] .zoom-swipe-tag.after, .zoom-swipe[data-direction=top] .zoom-swipe-tag.before { translate:0 calc(100cqh - 100% - 12px) }
 .zoom-swipe-handle:focus-visible { outline:2px solid var(--orca-foreground); outline-offset:-2px }
-.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle { top:0; bottom:0; left:calc(var(--at) * 1%); width:24px; margin-left:-12px }
-.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle::before { top:-4000px; bottom:-4000px; left:11px; width:2px; transform-origin:1px calc(4000px + var(--across) * 1cqh) }
-.zoom-swipe[data-axis=horizontal] .zoom-swipe-knob { left:50%; top:calc(var(--across) * 1%) }
-.zoom-swipe[data-axis=vertical] .zoom-swipe-handle { left:0; right:0; top:calc(var(--at) * 1%); height:24px; margin-top:-12px; cursor:ns-resize }
-.zoom-swipe[data-axis=vertical] .zoom-swipe-handle::before { left:-4000px; right:-4000px; top:11px; height:2px; transform-origin:calc(4000px + var(--across) * 1cqw) 1px }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle { top:0; bottom:0; left:calc(var(--kx) * 1%); width:24px; margin-left:-12px }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle::before { top:-4000px; bottom:-4000px; left:11px; width:2px; transform-origin:1px calc(4000px + var(--ky) * 1cqh) }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-knob { left:50%; top:calc(var(--ky) * 1%) }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-handle { left:0; right:0; top:calc(var(--ky) * 1%); height:24px; margin-top:-12px; cursor:ns-resize }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-handle::before { left:-4000px; right:-4000px; top:11px; height:2px; transform-origin:calc(4000px + var(--kx) * 1cqw) 1px }
 @keyframes zoom-swipe-turn { from { transform:rotate(-90deg) } to { transform:none } }
 .zoom-swipe.turning .zoom-swipe-handle::before { animation:zoom-swipe-turn .2s ease-out }
-@media (prefers-reduced-motion:reduce) { .zoom-swipe.turning .zoom-swipe-handle::before { animation:none } }
-.zoom-swipe[data-axis=vertical] .zoom-swipe-knob { top:50%; left:calc(var(--across) * 1%) }
+@media (prefers-reduced-motion:reduce) { .zoom-swipe.turning .zoom-swipe-handle::before { animation:none } .zoom-swipe-layer.after { transition:none } .zoom-swipe-tag { transition:opacity .12s } }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-knob { top:50%; left:calc(var(--kx) * 1%) }
 `;
 
 type SwipeSide = {
@@ -99,6 +101,8 @@ const KEY_STEPS: Readonly<Record<string, number>> = {
 
 export const createSwipe = (): Swipe => {
   let direction: SwipeDirection = 'right';
+  // Counted past a full turn, so that the angle only ever grows and the swing goes clockwise.
+  let angle = angleOf(direction);
   let point: SwipePoint = { x: SWIPE_START, y: SWIPE_START };
   let moved = false;
   let onKnob = false;
@@ -131,9 +135,9 @@ export const createSwipe = (): Swipe => {
     const axis = axisOf(direction);
     element.dataset.direction = direction;
     element.dataset.axis = axis;
-    element.style.setProperty('--at', String(lineOf(direction, point)));
-    element.style.setProperty('--across', String(axis === 'horizontal' ? point.y : point.x));
-    after.style.setProperty('clip-path', clipOf(direction, point));
+    element.style.setProperty('--kx', String(point.x));
+    element.style.setProperty('--ky', String(point.y));
+    after.style.setProperty('--turn', `${angle}deg`);
     handle.setAttribute('aria-valuenow', String(Math.round(lineOf(direction, point))));
     handle.setAttribute('aria-orientation', axis);
     fitTags();
@@ -208,6 +212,7 @@ export const createSwipe = (): Swipe => {
   handle.addEventListener('pointercancel', release);
   const turn = (): void => {
     direction = turnClockwise(direction);
+    angle += 90;
     apply();
     // The new line starts turned back a quarter, as the old one looked, and swings to its place. After shows its new side at once.
     element.classList.remove('turning');

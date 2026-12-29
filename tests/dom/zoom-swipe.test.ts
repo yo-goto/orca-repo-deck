@@ -47,7 +47,7 @@ const stage = () => zoom()?.querySelector('.zoom-stage');
 const swipe = () => zoom()?.querySelector<HTMLElement>('.zoom-swipe');
 const handle = () => zoom()?.querySelector<HTMLElement>('.zoom-swipe-handle');
 const tab = (name: string) => [...(zoom()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === name);
-const clip = () => swipe()?.querySelector<HTMLElement>('.after')?.style.getPropertyValue('clip-path');
+const turned = () => swipe()?.querySelector<HTMLElement>('.zoom-swipe-layer.after')?.style.getPropertyValue('--turn');
 const at = () => Number(handle()?.getAttribute('aria-valuenow'));
 // A press on the knob: the handle holds the pointer, so the end of it comes to the handle.
 const tap = (): void => {
@@ -74,18 +74,18 @@ beforeEach(() => {
   for (const dialog of document.querySelectorAll('dialog.zoom')) dialog.remove();
 });
 
-const across = () => swipe()?.style.getPropertyValue('--across');
-const line = () => swipe()?.style.getPropertyValue('--at');
+const kx = () => swipe()?.style.getPropertyValue('--kx');
+const ky = () => swipe()?.style.getPropertyValue('--ky');
 
 test('swipe: dragging the line moves the clip position within the stage, and not the knob', () => {
   swiped();
-  assert.equal(clip(), 'inset(0 0 0 50%)');
+  assert.deepEqual([turned(), kx(), ky()], ['0deg', '50', '50']);
   // Taking hold of the line, away from the knob, does not move it.
   pointer(handle(), 'pointerdown', { x: 300, y: 80 });
   assert.equal(at(), 50);
   pointer(handle(), 'pointermove', { x: 200, y: 80 });
-  assert.equal(clip(), 'inset(0 0 0 25%)');
-  assert.equal(across(), '50');
+  assert.equal(kx(), '25');
+  assert.equal(ky(), '50');
   pointer(handle(), 'pointermove', { x: 9999, y: 80 });
   assert.equal(at(), 100);
   pointer(handle(), 'pointermove', { x: -50, y: 80 });
@@ -99,10 +99,10 @@ test('swipe: dragging the knob takes the line along with it, up and down too', (
   swiped();
   pointer(knob(), 'pointerdown', { x: 300, y: 200 });
   pointer(handle(), 'pointermove', { x: 200, y: 170 });
-  assert.equal(clip(), 'inset(0 0 0 25%)');
-  assert.equal(across(), '40');
+  assert.equal(kx(), '25');
+  assert.equal(ky(), '40');
   pointer(handle(), 'pointermove', { x: 200, y: -999 });
-  assert.equal(across(), '0');
+  assert.equal(ky(), '0');
 });
 
 test('swipe: arrow keys move the line only on the handle', () => {
@@ -131,17 +131,17 @@ test('swipe: the knob turns the line a quarter clockwise around itself', () => {
   pointer(knob(), 'pointerdown', { x: 300, y: 200 });
   pointer(handle(), 'pointermove', { x: 200, y: 170 });
   pointer(handle(), 'pointerup', { x: 200, y: 170 });
-  const state = () => [clip(), handle()?.getAttribute('aria-orientation'), line(), across()];
-  assert.deepEqual(state(), ['inset(0 0 0 25%)', 'horizontal', '25', '40']);
-  // The knob stays at 25% across and 40% down while the line turns around it.
+  const state = () => [turned(), handle()?.getAttribute('aria-orientation'), kx(), ky()];
+  assert.deepEqual(state(), ['0deg', 'horizontal', '25', '40']);
+  // The knob stays at 25% across and 40% down while the line turns around it, and the angle only grows.
   tap();
-  assert.deepEqual(state(), ['inset(40% 0 0 0)', 'vertical', '40', '25']);
+  assert.deepEqual(state(), ['90deg', 'vertical', '25', '40']);
   tap();
-  assert.deepEqual(state(), ['inset(0 75% 0 0)', 'horizontal', '25', '40']);
+  assert.deepEqual(state(), ['180deg', 'horizontal', '25', '40']);
   tap();
-  assert.deepEqual(state(), ['inset(0 0 60% 0)', 'vertical', '40', '25']);
+  assert.deepEqual(state(), ['270deg', 'vertical', '25', '40']);
   tap();
-  assert.deepEqual(state(), ['inset(0 0 0 25%)', 'horizontal', '25', '40']);
+  assert.deepEqual(state(), ['360deg', 'horizontal', '25', '40']);
 });
 
 test('swipe: a turn plays the swing of the line once, and it ends with the animation', () => {
@@ -151,10 +151,10 @@ test('swipe: a turn plays the swing of the line once, and it ends with the anima
   assert.equal(swipe()?.classList.contains('turning'), true);
   handle()?.dispatchEvent(new win.Event('animationend') as unknown as Event);
   assert.equal(swipe()?.classList.contains('turning'), false);
-  // The clip is already on the new side while the line swings.
+  // After already has its new side while the line swings: the mask turns with it.
   press(handle(), 'Enter');
   assert.equal(swipe()?.classList.contains('turning'), true);
-  assert.equal(clip(), 'inset(0 50% 0 0)');
+  assert.equal(turned(), '180deg');
 });
 
 test('swipe: Enter and Space on the line turn it too', () => {
@@ -162,7 +162,7 @@ test('swipe: Enter and Space on the line turn it too', () => {
   press(handle(), 'Enter');
   assert.equal(handle()?.getAttribute('aria-orientation'), 'vertical');
   press(handle(), ' ');
-  assert.equal(clip(), 'inset(0 50% 0 0)');
+  assert.equal(turned(), '180deg');
   assert.equal(zoom() === null, false);
 });
 
@@ -171,7 +171,7 @@ test('swipe: arrow keys move the line along its axis after a turn', () => {
   tap();
   press(handle(), 'ArrowDown');
   assert.equal(at(), 51);
-  assert.equal(clip(), 'inset(51% 0 0 0)');
+  assert.equal(ky(), '51');
   press(handle(), 'ArrowRight');
   assert.equal(at(), 52);
 });
