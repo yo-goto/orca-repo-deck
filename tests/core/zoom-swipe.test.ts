@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { clampPosition, clipOf, layoutOf, nudge, positionAt, tagsShown } from '../../src/core/diff/zoom-swipe';
+import {
+  axisOf,
+  clampPosition,
+  clipOf,
+  layoutOf,
+  lineOf,
+  nudge,
+  positionAt,
+  tagsShown,
+  turnClockwise,
+  withLine,
+} from '../../src/core/diff/zoom-swipe';
 
 test('swipe position: is the share of the box the pointer is past', () => {
   assert.equal(positionAt({ pointer: 150, origin: 100, length: 200 }), 25);
@@ -31,10 +42,32 @@ test('swipe position: nudging stops at both ends', () => {
   assert.equal(nudge(3, -10), 0);
 });
 
-test('swipe clip: keeps what is past the line, from the left or from the top', () => {
-  assert.equal(clipOf('horizontal', 30), 'inset(0 0 0 30%)');
-  assert.equal(clipOf('vertical', 30), 'inset(30% 0 0 0)');
-  assert.equal(clipOf('horizontal', 130), 'inset(0 0 0 100%)');
+test('swipe clip: keeps the After side of the line, from each side', () => {
+  const point = { x: 30, y: 70 };
+  assert.equal(clipOf('right', point), 'inset(0 0 0 30%)');
+  assert.equal(clipOf('bottom', point), 'inset(70% 0 0 0)');
+  assert.equal(clipOf('left', point), 'inset(0 70% 0 0)');
+  assert.equal(clipOf('top', point), 'inset(0 0 30% 0)');
+  assert.equal(clipOf('right', { x: 130, y: 0 }), 'inset(0 0 0 100%)');
+});
+
+test('swipe turn: goes a quarter clockwise, so After goes right, bottom, left, top', () => {
+  assert.equal(turnClockwise('right'), 'bottom');
+  assert.equal(turnClockwise('bottom'), 'left');
+  assert.equal(turnClockwise('left'), 'top');
+  assert.equal(turnClockwise('top'), 'right');
+});
+
+test('swipe line: is the horizontal share of the knob for a line that runs up and down', () => {
+  const point = { x: 30, y: 70 };
+  assert.deepEqual(
+    ['right', 'left', 'bottom', 'top'].map((d) => axisOf(d as never)),
+    ['horizontal', 'horizontal', 'vertical', 'vertical'],
+  );
+  assert.equal(lineOf('right', point), 30);
+  assert.equal(lineOf('top', point), 70);
+  assert.deepEqual(withLine('left', point, 10), { x: 10, y: 70 });
+  assert.deepEqual(withLine('bottom', point, 120), { x: 30, y: 100 });
 });
 
 test('swipe layout: sizes the box to the larger picture and scales the other against it', () => {
@@ -68,16 +101,26 @@ test('swipe layout: a picture with a width but no height is of unknown size', ()
 
 test('swipe labels: each is shown while the line leaves room for it on its side', () => {
   const fit = { length: 400, before: 60, after: 60 };
-  assert.deepEqual(tagsShown({ ...fit, position: 50 }), { before: true, after: true });
-  assert.deepEqual(tagsShown({ ...fit, position: 0 }), { before: false, after: true });
-  assert.deepEqual(tagsShown({ ...fit, position: 100 }), { before: true, after: false });
+  assert.deepEqual(tagsShown({ ...fit, direction: 'right', position: 50 }), { before: true, after: true });
+  assert.deepEqual(tagsShown({ ...fit, direction: 'right', position: 0 }), { before: false, after: true });
+  assert.deepEqual(tagsShown({ ...fit, direction: 'right', position: 100 }), { before: true, after: false });
   // 72 px is the least line position that leaves room for Before (60 + 2 * 6).
-  assert.equal(tagsShown({ ...fit, position: 17.9 }).before, false);
-  assert.equal(tagsShown({ ...fit, position: 18 }).before, true);
-  assert.equal(tagsShown({ ...fit, position: 82.1 }).after, false);
-  assert.equal(tagsShown({ ...fit, position: 82 }).after, true);
+  assert.equal(tagsShown({ ...fit, direction: 'right', position: 17.9 }).before, false);
+  assert.equal(tagsShown({ ...fit, direction: 'right', position: 18 }).before, true);
+  assert.equal(tagsShown({ ...fit, direction: 'right', position: 82.1 }).after, false);
+  assert.equal(tagsShown({ ...fit, direction: 'right', position: 82 }).after, true);
 });
 
 test('swipe labels: both are shown while the box has no measure', () => {
-  assert.deepEqual(tagsShown({ position: 0, length: 0, before: 60, after: 60 }), { before: true, after: true });
+  assert.deepEqual(tagsShown({ direction: 'right', position: 0, length: 0, before: 60, after: 60 }), {
+    before: true,
+    after: true,
+  });
+});
+
+test('swipe labels: for a line cut from the left or the top, After is on the near side', () => {
+  const fit = { length: 400, before: 60, after: 60 };
+  assert.deepEqual(tagsShown({ ...fit, direction: 'left', position: 0 }), { before: true, after: false });
+  assert.deepEqual(tagsShown({ ...fit, direction: 'top', position: 100 }), { before: false, after: true });
+  assert.deepEqual(tagsShown({ ...fit, direction: 'bottom', position: 0 }), { before: false, after: true });
 });

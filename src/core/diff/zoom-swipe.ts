@@ -1,6 +1,29 @@
 // The arithmetic of the swipe mode of the enlarged view: where the line is, and how two pictures share one box.
 
-export type SwipeOrientation = 'horizontal' | 'vertical';
+// The side of the line where After shows. The line runs up and down for right and left, across for bottom and top.
+export type SwipeDirection = 'right' | 'bottom' | 'left' | 'top';
+
+// The axis the line moves along (the one ARIA calls the orientation of a slider).
+export type SwipeAxis = 'horizontal' | 'vertical';
+
+/** The knob, as shares of the box; the line passes through it. */
+export type SwipePoint = {
+  readonly x: number;
+  readonly y: number;
+};
+
+const CLOCKWISE: Readonly<Record<SwipeDirection, SwipeDirection>> = {
+  right: 'bottom',
+  bottom: 'left',
+  left: 'top',
+  top: 'right',
+};
+
+/** Turns the line a quarter clockwise around the knob: After, on the right, goes to the bottom. */
+export const turnClockwise = (direction: SwipeDirection): SwipeDirection => CLOCKWISE[direction];
+
+export const axisOf = (direction: SwipeDirection): SwipeAxis =>
+  direction === 'right' || direction === 'left' ? 'horizontal' : 'vertical';
 
 export const SWIPE_MIN = 0;
 export const SWIPE_MAX = 100;
@@ -27,10 +50,27 @@ export const positionAt = ({ pointer, origin, length }: PointerSpan): number =>
 
 export const nudge = (position: number, by: number): number => clampPosition(position + by);
 
-/** The clip of the upper (After) layer: what is past the line stays. */
-export const clipOf = (orientation: SwipeOrientation, position: number): string => {
-  const at = clampPosition(position);
-  return orientation === 'horizontal' ? `inset(0 0 0 ${at}%)` : `inset(${at}% 0 0 0)`;
+/** Where the line is along its axis: the horizontal share of the knob for a line that runs up and down. */
+export const lineOf = (direction: SwipeDirection, point: SwipePoint): number =>
+  clampPosition(axisOf(direction) === 'horizontal' ? point.x : point.y);
+
+/** The knob moved so that the line is at `line`; the other share is kept. */
+export const withLine = (direction: SwipeDirection, point: SwipePoint, line: number): SwipePoint =>
+  axisOf(direction) === 'horizontal' ? { ...point, x: clampPosition(line) } : { ...point, y: clampPosition(line) };
+
+/** The clip of the upper (After) layer: what is on the After side of the line stays. */
+export const clipOf = (direction: SwipeDirection, point: SwipePoint): string => {
+  const at = lineOf(direction, point);
+  switch (direction) {
+    case 'right':
+      return `inset(0 0 0 ${at}%)`;
+    case 'bottom':
+      return `inset(${at}% 0 0 0)`;
+    case 'left':
+      return `inset(0 ${SWIPE_MAX - at}% 0 0)`;
+    case 'top':
+      return `inset(0 0 ${SWIPE_MAX - at}% 0)`;
+  }
 };
 
 export type PictureSize = {
@@ -66,6 +106,8 @@ export const layoutOf = (before: PictureSize, after: PictureSize): SwipeLayout |
 export const TAG_GAP = 6;
 
 export type TagFit = {
+  readonly direction: SwipeDirection;
+  /** The place of the line along its axis, as for `lineOf`. */
   readonly position: number;
   /** The length of the box along the line's axis (width for a vertical line). */
   readonly length: number;
@@ -76,6 +118,7 @@ export type TagFit = {
 
 /** A label is shown only while the line leaves room for it on its side; with no measure, both are shown. */
 export const tagsShown = ({
+  direction,
   position,
   length,
   before,
@@ -83,8 +126,9 @@ export const tagsShown = ({
 }: TagFit): { readonly before: boolean; readonly after: boolean } => {
   if (!(length > 0)) return { before: true, after: true };
   const line = (clampPosition(position) / SWIPE_MAX) * length;
-  return {
-    before: line >= before + TAG_GAP * 2,
-    after: length - line >= after + TAG_GAP * 2,
-  };
+  const room = (label: number, past: number): boolean => past >= label + TAG_GAP * 2;
+  // After is on the far side of the line for right and bottom, on the near side for left and top.
+  return direction === 'right' || direction === 'bottom'
+    ? { before: room(before, line), after: room(after, length - line) }
+    : { before: room(before, length - line), after: room(after, line) };
 };

@@ -2,7 +2,15 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { clampPosition, clipOf, layoutOf, nudge, positionAt, tagsShown } from '../../src/core/diff/zoom-swipe';
+import {
+  clampPosition,
+  clipOf,
+  layoutOf,
+  nudge,
+  positionAt,
+  tagsShown,
+  turnClockwise,
+} from '../../src/core/diff/zoom-swipe';
 
 const anyNumber = fc.oneof(fc.double({ noNaN: false }), fc.integer(), fc.constantFrom(0, -0, Infinity, -Infinity));
 const inRange = (n: number): boolean => n >= 0 && n <= 100;
@@ -37,8 +45,10 @@ test('invariant: swipe-position-is-monotonic-in-pointer: moving the pointer on n
 
 test('invariant: swipe-clip-matches-position: the clip never names a share outside the box', () => {
   fc.assert(
-    fc.property(fc.constantFrom('horizontal', 'vertical'), anyNumber, (orientation, position) => {
-      const shares = [...clipOf(orientation, position).matchAll(/([\d.e+-]+)%/g)].map((m) => Number(m[1]));
+    fc.property(fc.constantFrom('right', 'bottom', 'left', 'top'), anyNumber, (direction, position) => {
+      const shares = [...clipOf(direction, { x: position, y: position }).matchAll(/([\d.e+-]+)%/g)].map((m) =>
+        Number(m[1]),
+      );
       assert.equal(shares.length, 1);
       assert.equal(shares.every(inRange), true);
     }),
@@ -77,11 +87,26 @@ test('invariant: swipe-labels-follow-the-line: moving the line on never brings b
       size,
       (a, b, length, before, after) => {
         const [low, high] = a <= b ? [a, b] : [b, a];
-        const at = (position: number) => tagsShown({ position, length, before, after });
+        const at = (position: number) => tagsShown({ direction: 'right', position, length, before, after });
         // Before needs room on the left, so it appears as the line goes on; After is the other way round.
         assert.equal(!at(low).before || at(high).before, true);
         assert.equal(!at(high).after || at(low).after, true);
       },
     ),
+  );
+});
+
+test('invariant: swipe-turn-comes-back-after-four: four quarter turns come back, and each turn changes the axis', () => {
+  fc.assert(
+    fc.property(fc.constantFrom('right', 'bottom', 'left', 'top'), (start) => {
+      const turns = [start, turnClockwise(start), turnClockwise(turnClockwise(start))];
+      assert.equal(turnClockwise(turnClockwise(turnClockwise(turnClockwise(start)))), start);
+      assert.equal(new Set([...turns, turnClockwise(turns[2] ?? start)]).size, 4);
+      assert.equal(
+        (start === 'right' || start === 'left') !==
+          (turnClockwise(start) === 'right' || turnClockwise(start) === 'left'),
+        true,
+      );
+    }),
   );
 });
