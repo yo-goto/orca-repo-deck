@@ -4,6 +4,7 @@
 
 use deps.nu install-deps
 use protected.nu protected-changes
+use trace.nu trace-step
 
 const root = path self ../..
 
@@ -17,32 +18,13 @@ def step [name: string, cmd: closure] {
 }
 
 def script-tests [] {
-  for test in [changelog mutate protected release-notes] {
+  for test in [changelog mutate protected release-notes trace] {
     if $test == "changelog" and (which git-cliff | is-empty) {
       print "skipped changelog: git-cliff is not installed"
     } else {
       ^nu $"tools/dev/tests/($test).nu"
     }
   }
-}
-
-# Checks the requests the panel tests sent (recorded by tests/call-log/record-calls.ts) against the write-then-read model.
-# A forbidden write fails the step; unverified requests only warn.
-def trace-step [calls: path, directory: string] {
-  if (open --raw $calls | is-empty) {
-    print "skipped: no panel test ran, so no requests were recorded"
-    return
-  }
-  mkdir $directory
-  "*\n" | save --force ($directory | path join .gitignore)
-  let coverage = ^node tools/testing/protocol-coverage.mjs $calls ($directory | path join protocol-coverage.md)
-  print $coverage
-  let unverified = $coverage | parse --regex 'Unverified: (?<n>\d+)' | get n.0 | into int
-  if $unverified > 0 {
-    print $"(ansi yellow)Warning: ($unverified) requests have no test that sends or names them. See ($directory)/protocol-coverage.md(ansi reset)"
-  }
-  print $"Report: ($directory)/trace-check.md"
-  ^node tools/testing/trace-check.mjs $calls ($directory | path join trace-check.md)
 }
 
 def main [
