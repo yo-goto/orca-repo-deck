@@ -25,6 +25,12 @@ const fire = (target: Element, event: unknown): void => {
 const paneRatio = (): number => Number(panel.storage.get('paneR'));
 const near = (actual: number, expected: number): void => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual}`);
 
+test('splitter: it has an accessible name and no tooltip to get in the way of a drag', () => {
+  const bar = el('.pane-repo + .vsplit');
+  assert.equal(bar.getAttribute('title'), null);
+  assert.notEqual(bar.getAttribute('aria-label'), null);
+});
+
 test('splitter: the arrow keys move the divider and remember it', () => {
   const bar = el('.pane-repo + .vsplit');
   const list = el('.pane-repo');
@@ -56,7 +62,7 @@ test('splitter: dragging resizes list and detail, and saves on release', () => {
 });
 
 test('tooltip: hovering a control shows its title after a moment, and leaving hides it', async () => {
-  const bar = el('.pane-repo + .vsplit');
+  const bar = el('.pane-head button[title]');
   const label = bar.getAttribute('title');
   const tip = el('.tip');
   fire(bar, new win.MouseEvent('mouseover', { bubbles: true }));

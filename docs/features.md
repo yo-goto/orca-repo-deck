@@ -52,7 +52,7 @@ graph).
 ## Panes and tabs
 
 - A pane can be collapsed with its header.
-- The splitter between two panes resizes them, by dragging or with the arrow keys.
+- The splitter between two panes is a thin line with a knob in the middle. It resizes the panes, by dragging or with the arrow keys.
 - The panel reopens with the same repository, tab, pane sizes and collapsed sections.
 - **Refresh this repo** in the Details header reads only the selected repository.
 - **Refresh this folder** on a folder heading of the Repositories pane (tree view) finds the repositories and worktrees in
@@ -142,7 +142,7 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
-- The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
+- The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter (a thin line with a knob) between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.
 - With all branches shown, the **Remotes** checkbox includes or leaves out the remote ones.
