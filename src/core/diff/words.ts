@@ -138,11 +138,17 @@ export type StringMarks = {
   readonly after: readonly number[];
 };
 
+// Where a change could stand in more than one place (`a + [x +] b` or `a [+ x] + b`), it is put on the left: the
+// lists are compared from their ends, so that a sign stays with the term it belongs to.
+const reversed = (list: readonly string[]): readonly string[] => [...list].reverse();
+
 /** The indexes of the strings that differ on each side; `undefined` when either list is too long to compare. */
 export const changedStrings = (before: readonly string[], after: readonly string[]): StringMarks | undefined => {
   if (before.length > MAX_HIGHLIGHT_LENGTH || after.length > MAX_HIGHLIGHT_LENGTH) return undefined;
-  const pairs = commonPairs(before, after);
-  return {
+  const pairs = commonPairs(reversed(before), reversed(after));
+  const flip = (indexes: readonly number[], length: number): readonly number[] =>
+    indexes.map((i) => length - 1 - i).sort((x, y) => x - y);
+  const marks = {
     before: unmatched(
       before.length,
       pairs.map((p) => p[0]),
@@ -152,6 +158,7 @@ export const changedStrings = (before: readonly string[], after: readonly string
       pairs.map((p) => p[1]),
     ),
   };
+  return { before: flip(marks.before, before.length), after: flip(marks.after, after.length) };
 };
 
 export type Cell = {

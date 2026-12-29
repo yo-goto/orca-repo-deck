@@ -848,7 +848,7 @@ test('rendered diff: highlights a changed leaf inside a nested formula', () => {
 
 test('rendered diff: does not shift the marks of a formula when a leaf is inserted', () => {
   rendered(['-The sum $a+b+c$ is old', '+The sum $a+x+b+c$ is new'], { mathHighlight: true });
-  assert.deepEqual([leaves('before'), leaves('after')], [[], ['x', '+']]);
+  assert.deepEqual([leaves('before'), leaves('after')], [[], ['+', 'x']]);
 });
 
 test('rendered diff: highlights the leaves of a formula when the payload does not say', () => {

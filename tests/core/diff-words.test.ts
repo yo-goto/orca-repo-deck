@@ -172,6 +172,23 @@ test('changedStrings: an inserted item shifts nothing after it', () => {
   assert.deepEqual(changedStrings(['a', 'x', 'b'], ['a', 'b']), { before: [1], after: [] });
 });
 
+test('changedStrings: an insertion or a deletion in the middle takes the operator before the item, not after it', () => {
+  const split = (text: string): string[] => text.split(' ');
+  assert.deepEqual(changedStrings(split('a + b + c'), split('a + x + b + c')), { before: [], after: [1, 2] });
+  assert.deepEqual(changedStrings(split('a + x + b'), split('a + b')), { before: [1, 2], after: [] });
+  assert.deepEqual(changedStrings(split('a - b - c'), split('a - b - b - c')), { before: [], after: [1, 2] });
+  assert.deepEqual(changedStrings(split('x 2 + 2 x + 1'), split('x 2 + 3 x + 2 x + 1')), {
+    before: [],
+    after: [2, 3, 4],
+  });
+});
+
+test('changedStrings: an insertion at either end is the same whichever side the ties go to', () => {
+  const split = (text: string): string[] => text.split(' ');
+  assert.deepEqual(changedStrings(split('a + b'), split('a + b + c')), { before: [], after: [3, 4] });
+  assert.deepEqual(changedStrings(split('a + b'), split('x + a + b')), { before: [], after: [0, 1] });
+});
+
 test('changedStrings: identical lists have no marks, and a list too long to compare gives undefined', () => {
   assert.deepEqual(changedStrings(['a', 'b'], ['a', 'b']), { before: [], after: [] });
   const limit = Array.from({ length: MAX_HIGHLIGHT_LENGTH }, () => 'x');
