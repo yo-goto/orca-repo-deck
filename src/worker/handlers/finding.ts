@@ -4,7 +4,13 @@ import type { OrcaWorkerApi } from 'orca/worker';
 
 import type { DiffCandidate, TextDigest } from '../../protocol/protocol';
 
-import { parseDocView, parseLayout, parseMathHighlight, parseSplitMinWidth } from '../../core/diff/diff';
+import {
+  parseDiagramHighlight,
+  parseDocView,
+  parseLayout,
+  parseMathHighlight,
+  parseSplitMinWidth,
+} from '../../core/diff/diff';
 import { sameDigest, sizeCanMatch, textDigest } from '../../core/diff/match';
 import { MAX_FILES } from '../../core/git/args';
 import { parseFiles } from '../../core/git/parse';
@@ -80,6 +86,7 @@ export const registerFinding = ({ orca, registry }: HandlerContext): void => {
       view: parseDocView(await orca.settings.get('diffView')),
       splitMinWidth: parseSplitMinWidth(await orca.settings.get('diffSplitMinWidth')),
       mathHighlight: parseMathHighlight(await orca.settings.get('mathHighlight')),
+      diagramHighlight: parseDiagramHighlight(await orca.settings.get('diagramHighlight')),
     };
   });
 };

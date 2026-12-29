@@ -8,6 +8,7 @@ import { t } from '../core/i18n/i18n';
 import { MarkdownIt, renderDiagram } from '../../vendor/markdown.js';
 
 import { blockKey } from './block-key';
+import { DIAGRAM_SOURCE } from './diagram-marks';
 import { useLinks } from './links';
 import { drawMath, useMath } from './math';
 
@@ -148,7 +149,9 @@ let diagrams = 0;
 const diagram = (source: string): Node => {
   try {
     const idPrefix = `md-diagram-${++diagrams}`;
-    return clean(renderDiagram(source, { idPrefix, links: false, images: false }).svg);
+    const drawn = clean(renderDiagram(source, { idPrefix, links: false, images: false }).svg);
+    drawn.querySelector('svg')?.setAttribute(DIAGRAM_SOURCE, source);
+    return drawn;
   } catch {
     return code(source);
   }

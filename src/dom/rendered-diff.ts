@@ -6,6 +6,7 @@ import type { Row } from '../core/diff/diff';
 import { versionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
+import { DIAGRAM_MARKS_CSS, markDiagrams } from './diagram-marks';
 import { INLINE_MARKS_CSS, markChanges, markMath } from './inline-marks';
 import { markdownBlocks, type MarkdownBlock } from './markdown';
 import { markZoomable, zoomOnActivate } from './zoom';
@@ -38,7 +39,8 @@ export const RENDERED_CSS = `
 .md-fold { display:block; width:100%; margin:4px 0; padding:2px }
 .md-all { padding:1px 8px; border-radius:4px; margin-bottom:6px }
 .md-fold:hover, .md-all:hover { opacity:1 }
-${INLINE_MARKS_CSS}`;
+${INLINE_MARKS_CSS}
+${DIAGRAM_MARKS_CSS}`;
 
 const cell = (side: 'before' | 'after', block: MarkdownBlock | undefined): HTMLDivElement => {
   const el = document.createElement('div');
@@ -56,6 +58,7 @@ type Versions = {
 /** Marks that are experimental, and so are asked for. */
 export type RenderedOptions = {
   readonly mathHighlight?: boolean;
+  readonly diagramHighlight?: boolean;
 };
 
 const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOptions): HTMLDivElement => {
@@ -68,6 +71,7 @@ const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOpt
   if (row.type === 'changed' && before && after) {
     markChanges(row.after.kind, before, after);
     if (options.mathHighlight === true) markMath(before, after);
+    if (options.diagramHighlight === true) markDiagrams(before, after);
   }
   return el;
 };
