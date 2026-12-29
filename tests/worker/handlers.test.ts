@@ -662,6 +662,18 @@ test('file.diff.open: records in the preview whether to highlight the leaves of 
   assert.equal(preview().mathHighlight, false);
 });
 
+test('file.diff.open: records in the preview whether to highlight the nodes of diagrams', async () => {
+  const ws = repo(join(folder(), 'ws'));
+  write(ws, 'a.txt', 'changed\n');
+  const preview = (): { diagramHighlight?: boolean } =>
+    JSON.parse(readFileSync(join(ws, '.repo-deck', 'a.txt.gitdiff'), 'utf8'));
+  await (await mount(ws)).request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
+  assert.equal(preview().diagramHighlight, false);
+  const on = await mount(ws, { diagramHighlight: 'on' });
+  await on.request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
+  assert.equal(preview().diagramHighlight, true);
+});
+
 test('file.diff.open: never writes through a symlinked preview folder', async () => {
   const root = folder();
   const ws = repo(join(root, 'ws'));

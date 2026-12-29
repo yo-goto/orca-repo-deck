@@ -35,6 +35,7 @@ type Shown = {
   readonly truncated?: boolean;
   readonly view?: 'text' | 'rendered';
   readonly mathHighlight?: boolean;
+  readonly diagramHighlight?: boolean;
 };
 
 const root = document.createElement('div');
@@ -42,7 +43,7 @@ document.body.append(root);
 
 const show = (
   lines: readonly string[],
-  { file = 'doc.md', truncated = false, view, mathHighlight }: Shown = {},
+  { file = 'doc.md', truncated = false, view, mathHighlight, diagramHighlight }: Shown = {},
 ): void =>
   renderWithPierre(root, {
     title: 'unstaged',
@@ -52,6 +53,7 @@ const show = (
     layout: 'split',
     ...(view && { view }),
     ...(mathHighlight !== undefined && { mathHighlight }),
+    ...(diagramHighlight !== undefined && { diagramHighlight }),
   });
 
 const button = (name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === name);
@@ -913,4 +915,121 @@ test('rendered diff: marks no leaf of a formula whose structure changed with the
 test('rendered diff: marks no leaf when the two blocks hold different numbers of formulas', () => {
   rendered(['-So $a$ and $b$ differ', '+So $a$ differ'], { mathHighlight: true });
   assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
+});
+
+const MARK = { before: '.md-diagram-del', after: '.md-diagram-add' } as const;
+const CHANGED = `${MARK.before}, ${MARK.after}`;
+const flowchart = (lines: readonly string[]): string[] => ['```mermaid', 'flowchart LR', ...lines, '```'];
+const edit = (before: readonly string[], after: readonly string[]): string[] => [
+  ...flowchart(before).map((l) => `-${l}`),
+  ...flowchart(after).map((l) => `+${l}`),
+];
+const nodes = (side: 'before' | 'after') => marked(side, `.pele-node${MARK[side]}`);
+const edges = (side: 'before' | 'after') =>
+  [...sides(side)[0]!.querySelectorAll(`.pele-edge${MARK[side]}`)].map((e) => e.getAttribute('data-id'));
+const edgeLabels = (side: 'before' | 'after') => marked(side, `.pele-edge-label${MARK[side]}`);
+
+test('rendered diff: highlights a changed node of a flowchart', () => {
+  rendered(edit(['  A[Start] --> B[Check]'], ['  A[Begin] --> B[Check]']), { diagramHighlight: true });
+  assert.deepEqual([nodes('before'), nodes('after')], [['Start'], ['Begin']]);
+  assert.deepEqual([edges('before'), edges('after')], [[], []]);
+});
+
+test('rendered diff: highlights added and removed nodes and edges of a flowchart', () => {
+  rendered(edit(['  A --> B', '  B --> C'], ['  A --> B', '  B --> D']), { diagramHighlight: true });
+  assert.deepEqual([nodes('before'), nodes('after')], [['C'], ['D']]);
+  assert.deepEqual([edges('before'), edges('after')], [['L_B_C_0'], ['L_B_D_0']]);
+});
+
+test('rendered diff: highlights a changed edge label of a flowchart', () => {
+  rendered(edit(['  A -->|go| B'], ['  A -->|run| B']), { diagramHighlight: true });
+  assert.deepEqual([nodes('before'), nodes('after')], [[], []]);
+  assert.deepEqual([edges('before'), edges('after')], [['L_A_B_0'], ['L_A_B_0']]);
+  assert.deepEqual([edgeLabels('before'), edgeLabels('after')], [['go'], ['run']]);
+});
+
+test('rendered diff: keeps the structure of a flowchart it marked', () => {
+  const draw = (highlight: boolean) => {
+    rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: highlight });
+    return [...sides('after')[0]!.querySelectorAll('svg *')].map((e) => `${e.localName}:${e.textContent}`);
+  };
+  assert.deepEqual(draw(true), draw(false));
+});
+
+test('rendered diff: marks other diagram types as a whole block', () => {
+  rendered(
+    [
+      '-```mermaid',
+      '-sequenceDiagram',
+      '-A->>B: hi',
+      '-```',
+      '+```mermaid',
+      '+sequenceDiagram',
+      '+A->>B: hello',
+      '+```',
+    ],
+    { diagramHighlight: true },
+  );
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: treats a graph diagram as a flowchart', () => {
+  rendered(
+    edit(['  A --> B'], ['  A --> C']).map((l) => l.replace('flowchart LR', 'graph TD')),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([nodes('before'), nodes('after')], [['B'], ['C']]);
+});
+
+test('rendered diff: marks nothing when the two sides are different types of diagram', () => {
+  rendered(
+    ['-```mermaid', '-flowchart LR', '-A-->B', '-```', '+```mermaid', '+sequenceDiagram', '+A->>B: hi', '+```'],
+    { diagramHighlight: true },
+  );
+  assert.equal(root.querySelector(CHANGED) === null, true);
+});
+
+test('rendered diff: skips highlighting for a very large diagram', () => {
+  const chain = (last: string) =>
+    Array.from({ length: 120 }, (_, i) => `  N${i} --> ${i === 119 ? last : `N${i + 1}`}`);
+  rendered(edit(chain('X'), chain('Y')), { diagramHighlight: true });
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: leaves a diagram unmarked inside when diagram highlighting is off', () => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: false });
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']));
+  assert.equal(root.querySelector(CHANGED) === null, true);
+});
+
+test('rendered diff: marks nothing when the two sides hold different numbers of diagrams', () => {
+  const item = (lines: readonly string[]): string[] => flowchart(lines).map((l) => `  ${l}`);
+  rendered(
+    [
+      '-- list',
+      '-',
+      ...item(['  A[Start] --> B']).map((l) => `-${l}`),
+      '-',
+      ...item(['  C --> D']).map((l) => `-${l}`),
+      '+- list',
+      '+',
+      ...item(['  A[Begin] --> B']).map((l) => `+${l}`),
+    ],
+    { diagramHighlight: true },
+  );
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+  assert.equal(root.querySelector(CHANGED) === null, true);
+});
+
+test('rendered diff: keeps the side of a mark in the larger view of a diagram', () => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: true });
+  click(sides('after')[0]?.querySelector('svg text'));
+  const inView = (side: 'before' | 'after') =>
+    [...(zoomed()?.querySelectorAll(`.pele-node${MARK[side]}`) ?? [])].map((e) => e.textContent);
+  assert.deepEqual([inView('after'), inView('before')], [['Begin'], []]);
+  click(button('Before'));
+  assert.deepEqual([inView('before'), inView('after')], [['Start'], []]);
 });
