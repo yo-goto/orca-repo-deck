@@ -26,7 +26,7 @@ def script-tests [] {
   }
 }
 
-# Checks the requests the panel tests sent (recorded by tests/panel/panel-harness.ts) against the write-then-read model.
+# Checks the requests the panel tests sent (recorded by tests/call-log/record-calls.ts) against the write-then-read model.
 # A forbidden write fails the step; unverified requests only warn.
 def trace-step [calls: path, directory: string] {
   if (open --raw $calls | is-empty) {

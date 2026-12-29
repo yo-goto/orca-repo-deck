@@ -2,6 +2,8 @@ import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
 import { afterAll, test } from 'vitest';
 
+import { recorded } from '../call-log/record-calls';
+
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
 for (const k of Object.getOwnPropertyNames(win)) {
@@ -29,25 +31,26 @@ let highlightMath = false;
 let highlightDiagram = false;
 g.orca = {
   plugin: {
-    request: async (name: string, input: { path: string; file?: string }) => {
-      requests.push({ name, input });
-      if (found instanceof Error) throw found;
-      if (name === 'file.diff.find')
-        return {
-          candidates: found,
-          layout: 'unified',
-          splitMinWidth: 800,
-          mathHighlight: highlightMath,
-          diagramHighlight: highlightDiagram,
-        };
-      if (input.file === 'diagram.md')
-        return {
-          diff: '@@ -1,4 +1,4 @@\n ```mermaid\n flowchart LR\n-A[Start] --> B\n+A[Begin] --> B\n ```',
-          truncated: false,
-        };
-      if (input.file === 'doc.md') return { diff: '@@ -1 +1 @@\n-Take $x+1$ now\n+Take $x+2$ now', truncated: false };
-      return { diff: `@@ -1 +1 @@\n-old\n+from ${input.path}`, truncated: false };
-    },
+    request: (name: string, input: { path: string; file?: string }) =>
+      recorded(name, input, async () => {
+        requests.push({ name, input });
+        if (found instanceof Error) throw found;
+        if (name === 'file.diff.find')
+          return {
+            candidates: found,
+            layout: 'unified',
+            splitMinWidth: 800,
+            mathHighlight: highlightMath,
+            diagramHighlight: highlightDiagram,
+          };
+        if (input.file === 'diagram.md')
+          return {
+            diff: '@@ -1,4 +1,4 @@\n ```mermaid\n flowchart LR\n-A[Start] --> B\n+A[Begin] --> B\n ```',
+            truncated: false,
+          };
+        if (input.file === 'doc.md') return { diff: '@@ -1 +1 @@\n-Take $x+1$ now\n+Take $x+2$ now', truncated: false };
+        return { diff: `@@ -1 +1 @@\n-old\n+from ${input.path}`, truncated: false };
+      }),
   },
   document: {
     session: async () => ({
