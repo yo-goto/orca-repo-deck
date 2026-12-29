@@ -116,6 +116,7 @@ declare module 'orca' {
         layout: 'auto' | 'split' | 'unified';
         view: 'text' | 'rendered';
         splitMinWidth: number;
+        mathHighlight: boolean;
       };
     };
     /**

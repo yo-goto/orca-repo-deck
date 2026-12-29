@@ -15,22 +15,25 @@ for (const k of Object.getOwnPropertyNames(win)) {
 g.window = win;
 g.document = win.document;
 
-const candidate = (repoName: string) => ({
+const candidate = (repoName: string, file = 'src/a.ts') => ({
   repoPath: `/${repoName}`,
   repoName,
-  file: 'src/a.ts',
+  file,
   changeGroup: 'unstaged',
 });
 
 let found: readonly ReturnType<typeof candidate>[] | Error = [candidate('one')];
 const requests: { name: string; input: unknown }[] = [];
 let replace: (text: string) => void = () => undefined;
+let highlightMath = false;
 g.orca = {
   plugin: {
-    request: async (name: string, input: { path: string }) => {
+    request: async (name: string, input: { path: string; file?: string }) => {
       requests.push({ name, input });
       if (found instanceof Error) throw found;
-      if (name === 'file.diff.find') return { candidates: found, layout: 'unified', splitMinWidth: 800 };
+      if (name === 'file.diff.find')
+        return { candidates: found, layout: 'unified', splitMinWidth: 800, mathHighlight: highlightMath };
+      if (input.file === 'doc.md') return { diff: '@@ -1 +1 @@\n-Take $x+1$ now\n+Take $x+2$ now', truncated: false };
       return { diff: `@@ -1 +1 @@\n-old\n+from ${input.path}`, truncated: false };
     },
   },
@@ -98,4 +101,21 @@ test('file diff view: the reveal button asks to show the matched file in Explore
   document.body.querySelector<HTMLButtonElement>('button.explorer')?.click();
   await settle();
   assert.deepEqual(requests.at(-1), { name: 'explorer.show', input: { repoPath: '/one', file: 'src/a.ts' } });
+});
+
+test('file diff view: passes the math highlighting setting on to the rendered diff', async () => {
+  const marked = (): (string | null)[] =>
+    [...document.body.querySelectorAll('.md-block.after .md-leaf-changed')].map((e) => e.textContent);
+  const open = async (): Promise<void> => {
+    found = [candidate('one', 'doc.md')];
+    replace(`math ${String(highlightMath)}`);
+    await settle();
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Rendered')?.click();
+  };
+  highlightMath = true;
+  await open();
+  assert.deepEqual(marked(), ['2']);
+  highlightMath = false;
+  await open();
+  assert.deepEqual(marked(), []);
 });

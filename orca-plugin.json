@@ -182,6 +182,15 @@
         "maximum": 4000
       },
       {
+        "key": "mathHighlight",
+        "title": "Highlight changes inside formulas",
+        "description": "Experimental. In a rendered Markdown diff, mark the letters, numbers and operators that changed inside a formula, instead of only marking the block. On by default. Applies to diffs opened after the change.",
+        "type": "string",
+        "enum": ["on", "off"],
+        "enumLabels": ["On", "Off"],
+        "default": "on"
+      },
+      {
         "key": "fileIcons",
         "title": "File icons",
         "description": "Icons of the file lists (Changes, Explorer and commit files). Material Icon Theme shows the file and folder icons of Orca's Material Icons theme, with its light variant on light themes. They are bundled with this plugin, so they do not follow the icon theme chosen in Orca. Takes effect when the panel is shown again.",
