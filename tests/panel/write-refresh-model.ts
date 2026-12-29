@@ -34,7 +34,7 @@ export type Verdict =
 const normalize = (path: string): string => path.replace(/\/+$/, '');
 
 // A read without a path (the list of all repos) covers every repository.
-const samePlace = (write: CallRecord, read: CallRecord): boolean =>
+export const samePlace = (write: CallRecord, read: CallRecord): boolean =>
   write.path === undefined || read.path === undefined || normalize(write.path) === normalize(read.path);
 
 // An unfinished write (no outcome) is undetermined only when the panel reads after some outcomes and not others.
