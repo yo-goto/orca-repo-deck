@@ -15,6 +15,7 @@ export const ZOOM_CSS = `
   border:1px solid var(--diff-line-strong); border-radius:4px }
 .zoom-bar button[aria-pressed=true] { background:var(--diff-pressed) }
 .zoom-sides { display:flex; gap:4px; margin-right:auto }
+.zoom-sides .zoom-marks { margin-left:8px }
 .zoom-stage { flex:1; min-height:0; display:flex; overflow:auto; overscroll-behavior:contain; container-type:size; margin:12px }
 .zoom-media { --ratio:1.5; --natural:0px; --fit:min(100cqw, 100cqh * var(--ratio));
   flex:none; width:var(--fit); margin:auto; padding:0; border:0; color:inherit; background:none; cursor:zoom-in }
@@ -24,6 +25,7 @@ export const ZOOM_CSS = `
 ${SWIPE_CSS}`;
 
 const PICTURES = 'svg, img';
+const MARKED = '.md-diagram-del, .md-diagram-add';
 const SIDES = ['before', 'after'] as const;
 type Side = (typeof SIDES)[number];
 type Mode = Side | 'swipe';
@@ -109,6 +111,18 @@ const open = (host: HTMLElement, picture: HTMLElement | SVGElement): void => {
     return [mode, tab] as const;
   });
   switches.append(...tabs.map(([, tab]) => tab));
+  const marked = [pair.before, pair.after].some((shown) => shown?.querySelector(MARKED) instanceof Element);
+  if (marked) {
+    const marks = button('zoom-marks', t('zoomMarks'));
+    marks.setAttribute('aria-pressed', 'true');
+    marks.addEventListener('click', () => {
+      const on = marks.getAttribute('aria-pressed') !== 'true';
+      marks.setAttribute('aria-pressed', String(on));
+      if (on) dialog.removeAttribute('data-marks');
+      else dialog.setAttribute('data-marks', 'off');
+    });
+    switches.append(marks);
+  }
 
   const show = (mode: Mode): void => {
     const { scrollLeft, scrollTop } = stage;

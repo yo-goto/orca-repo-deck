@@ -6,6 +6,8 @@ import type { DiffImages } from '../../src/protocol/protocol';
 
 import { MAX_HIGHLIGHT_LENGTH, MAX_HIGHLIGHT_ROWS, MIN_CELL_WORDS_LENGTH } from '../../src/core/diff/words';
 
+import { DIAGRAM_MARKS_CSS } from '../../src/dom/diagram-marks';
+
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
 for (const k of Object.getOwnPropertyNames(win)) {
@@ -1041,6 +1043,53 @@ test('rendered diff: marks nothing when the two sides hold different numbers of 
   );
   assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
   assert.equal(root.querySelector(CHANGED) === null, true);
+});
+
+const openMarked = (): void => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: true });
+  click(sides('after')[0]?.querySelector('svg text'));
+};
+
+test('rendered diff: switches the marks of a diagram off in the larger view', () => {
+  openMarked();
+  assert.equal(button('Marks')?.getAttribute('aria-pressed'), 'true');
+  assert.equal(zoom()?.getAttribute('data-marks') === 'off', false);
+  click(button('Marks'));
+  assert.equal(zoom()?.getAttribute('data-marks'), 'off');
+  assert.equal(button('Marks')?.getAttribute('aria-pressed'), 'false');
+  click(button('Before'));
+  assert.equal(zoom()?.getAttribute('data-marks'), 'off');
+  click(button('Marks'));
+  assert.equal(zoom()?.getAttribute('data-marks') === null, true);
+  assert.equal(button('Marks')?.getAttribute('aria-pressed'), 'true');
+});
+
+test('rendered diff: offers no marks button in the larger view of an image', () => {
+  withImages([' ![md](a.png)', '-x', '+y'], {
+    data: { new: PNG },
+    before: { 'a.png': 'new' },
+    after: { 'a.png': 'new' },
+  });
+  click(sides('after')[0]?.querySelector('img'));
+  assert.equal(zoom() === null, false);
+  assert.equal(button('Marks') === undefined, true);
+});
+
+test('rendered diff: offers no marks button for a diagram without marks', () => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']));
+  click(sides('after')[0]?.querySelector('svg text'));
+  assert.equal(zoom() === null, false);
+  assert.equal(button('Marks') === undefined, true);
+});
+
+test('rendered diff: leaves the marks in the block when they are off in the larger view', () => {
+  openMarked();
+  click(button('Marks'));
+  assert.equal(sides('after')[0]?.querySelector(`.pele-node${MARK.after}`) === null, false);
+  assert.equal(root.querySelector('[data-marks]') === zoom(), true);
+  // The marks of the block stay because every rule of them gives way only inside a view with its marks off.
+  const rules = DIAGRAM_MARKS_CSS.trim().split('\n');
+  assert.equal(rules.length > 0 && rules.every((rule) => rule.includes(':not([data-marks=off] *)')), true);
 });
 
 test('rendered diff: keeps the side of a mark in the larger view of a diagram', () => {

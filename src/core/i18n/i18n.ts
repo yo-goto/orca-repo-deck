@@ -402,6 +402,7 @@ const en = {
   zoomToggle: 'Toggle the larger size',
   zoomClose: 'Close',
   zoomSwipe: 'Swipe',
+  zoomMarks: 'Marks',
   zoomSwipeLine: 'Comparison line',
   zoomSwipeTurn: 'Turn the line',
   diffHtmlOmitted: 'HTML (not shown)',
