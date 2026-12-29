@@ -72,7 +72,7 @@ WriteLeavesRead ==
   [][
     LET statusWrites == {"file.stage", "file.discard", "repo.commit", "repo.undoCommit"}
         listWrites == {"repo.switch", "file.create", "file.trash"}
-        waits(r) == [read |-> r, place |-> call'.path] \in obligations'
+        waits(r) == obligations' = obligations \cup {[read |-> r, place |-> call'.path]}
         unchanged == obligations' = obligations
     IN /\ call'.name \in statusWrites => waits("repo.status")
        /\ (call'.name \in listWrites /\ call'.outcome = "ok") => waits("repos.list")
