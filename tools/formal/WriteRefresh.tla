@@ -50,4 +50,34 @@ Next ==
   \/ End
 
 Spec == Init /\ [][Next]_vars
+
+\* Properties, written from the requirements and not from the actions above.
+
+TypeOK ==
+  /\ obligations \subseteq [read : {"repo.status", "repos.list"}, place : Paths \ {"*"}]
+  /\ call \in [name : Writes \cup Reads \cup {"start", "End"}, path : Paths, outcome : Outcomes \cup {"none"}]
+
+\* A trace never ends while a write still waits for its read.
+EndMeansFresh == call.name = "End" => obligations = {}
+
+\* After a read of a place, no write of that place waits for that read.
+ReadSettles ==
+  [][call'.name \in Reads => \A ob \in obligations' : ~(ob.read = call'.name /\ SamePlace(ob.place, call'.path))]_vars
+
+\* A write never settles an earlier write.
+WriteKeeps == [][call'.name \in Writes => obligations \subseteq obligations']_vars
+
+\* The rule itself, written out per write from what the panel does (src/panel/), apart from ReadOf and After above.
+WriteLeavesRead ==
+  [][
+    LET statusWrites == {"file.stage", "file.discard", "repo.commit", "repo.undoCommit"}
+        listWrites == {"repo.switch", "file.create", "file.trash"}
+        waits(r) == [read |-> r, place |-> call'.path] \in obligations'
+        unchanged == obligations' = obligations
+    IN /\ call'.name \in statusWrites => waits("repo.status")
+       /\ (call'.name \in listWrites /\ call'.outcome = "ok") => waits("repos.list")
+       /\ (call'.name \in listWrites /\ call'.outcome # "ok") => unchanged
+       /\ (call'.name = "worktree.remove" /\ call'.outcome # "refused") => waits("repos.list")
+       /\ (call'.name = "worktree.remove" /\ call'.outcome = "refused") => unchanged
+  ]_vars
 ====
