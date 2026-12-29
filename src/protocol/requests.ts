@@ -122,6 +122,7 @@ declare module 'orca' {
         view: 'text' | 'rendered';
         splitMinWidth: number;
         mathHighlight: boolean;
+        diagramHighlight: boolean;
       };
     };
     /**

@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import {
   parseDocView,
   parseLayout,
+  parseDiagramHighlight,
   parseMathHighlight,
   parseSplitMinWidth,
   parseUnified,
@@ -85,6 +86,13 @@ test('settings: an unknown diffView falls back to rendered', () => {
   assert.equal(parseDocView('rendered'), 'rendered');
   assert.equal(parseDocView(undefined), 'rendered');
   assert.equal(parseDocView('wide'), 'rendered');
+});
+
+test('settings: diagram highlighting is off unless the setting is on', () => {
+  assert.equal(parseDiagramHighlight('on'), true);
+  assert.equal(parseDiagramHighlight('off'), false);
+  assert.equal(parseDiagramHighlight(undefined), false);
+  assert.equal(parseDiagramHighlight('nonsense'), false);
 });
 
 test('settings: math highlighting is on unless the setting is off', () => {

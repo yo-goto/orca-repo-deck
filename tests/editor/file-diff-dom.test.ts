@@ -26,13 +26,25 @@ let found: readonly ReturnType<typeof candidate>[] | Error = [candidate('one')];
 const requests: { name: string; input: unknown }[] = [];
 let replace: (text: string) => void = () => undefined;
 let highlightMath = false;
+let highlightDiagram = false;
 g.orca = {
   plugin: {
     request: async (name: string, input: { path: string; file?: string }) => {
       requests.push({ name, input });
       if (found instanceof Error) throw found;
       if (name === 'file.diff.find')
-        return { candidates: found, layout: 'unified', splitMinWidth: 800, mathHighlight: highlightMath };
+        return {
+          candidates: found,
+          layout: 'unified',
+          splitMinWidth: 800,
+          mathHighlight: highlightMath,
+          diagramHighlight: highlightDiagram,
+        };
+      if (input.file === 'diagram.md')
+        return {
+          diff: '@@ -1,4 +1,4 @@\n ```mermaid\n flowchart LR\n-A[Start] --> B\n+A[Begin] --> B\n ```',
+          truncated: false,
+        };
       if (input.file === 'doc.md') return { diff: '@@ -1 +1 @@\n-Take $x+1$ now\n+Take $x+2$ now', truncated: false };
       return { diff: `@@ -1 +1 @@\n-old\n+from ${input.path}`, truncated: false };
     },
@@ -116,6 +128,23 @@ test('file diff view: passes the math highlighting setting on to the rendered di
   await open();
   assert.deepEqual(marked(), ['2']);
   highlightMath = false;
+  await open();
+  assert.deepEqual(marked(), []);
+});
+
+test('file diff view: passes the diagram highlighting setting on to the rendered diff', async () => {
+  const marked = (): (string | null)[] =>
+    [...document.body.querySelectorAll('.md-block.after .md-diagram-changed')].map((e) => e.textContent);
+  const open = async (): Promise<void> => {
+    found = [candidate('one', 'diagram.md')];
+    replace(`diagram ${String(highlightDiagram)}`);
+    await settle();
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Rendered')?.click();
+  };
+  highlightDiagram = true;
+  await open();
+  assert.deepEqual(marked(), ['Begin']);
+  highlightDiagram = false;
   await open();
   assert.deepEqual(marked(), []);
 });
