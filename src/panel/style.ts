@@ -165,7 +165,9 @@ details:not(.dir) > .list { padding-left:12px }
 .gtrack { position:relative; min-width:100% }
 .gsubjects .gtrack { width:max-content }
 .gsvg { position:absolute; left:0; top:0; z-index:1; pointer-events:none }
-.gsvg circle.sel { r:6px; stroke:var(--orca-foreground); stroke-width:2px }
+.gsvg circle.ring { display:none }
+.gsvg circle.ring.sel { display:inline }
+.gsvg circle.node.sel { r:4.5px }
 .grow { display:flex; align-items:center; gap:6px; box-sizing:border-box; padding:0 8px; cursor:pointer; white-space:nowrap }
 .glane { cursor:pointer }
 .glane.hover, .grow.hover { background:var(--hover) }
