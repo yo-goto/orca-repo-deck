@@ -133,6 +133,27 @@ export const changedWords = (before: string, after: string): TextMarks | undefin
   };
 };
 
+export type StringMarks = {
+  readonly before: readonly number[];
+  readonly after: readonly number[];
+};
+
+/** The indexes of the strings that differ on each side; `undefined` when either list is too long to compare. */
+export const changedStrings = (before: readonly string[], after: readonly string[]): StringMarks | undefined => {
+  if (before.length > MAX_HIGHLIGHT_LENGTH || after.length > MAX_HIGHLIGHT_LENGTH) return undefined;
+  const pairs = commonPairs(before, after);
+  return {
+    before: unmatched(
+      before.length,
+      pairs.map((p) => p[0]),
+    ),
+    after: unmatched(
+      after.length,
+      pairs.map((p) => p[1]),
+    ),
+  };
+};
+
 export type Cell = {
   readonly row: number;
   readonly col: number;

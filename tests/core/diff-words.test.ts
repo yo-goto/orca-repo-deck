@@ -3,6 +3,7 @@ import { test } from 'vitest';
 
 import {
   changedCells,
+  changedStrings,
   changedWords,
   editedCells,
   MAX_HIGHLIGHT_LENGTH,
@@ -159,4 +160,23 @@ test('editedCells: stops taking cells, in reading order, when their lengths woul
     taken.map((p) => p.before.row),
     Array.from({ length: taken.length }, (_, i) => i),
   );
+});
+
+test('changedStrings: marks the items that differ on each side, by index', () => {
+  assert.deepEqual(changedStrings(['x', '+', '1'], ['x', '+', '2']), { before: [2], after: [2] });
+  assert.deepEqual(changedStrings(['x', '+', '1'], ['x', '-', '1']), { before: [1], after: [1] });
+});
+
+test('changedStrings: an inserted item shifts nothing after it', () => {
+  assert.deepEqual(changedStrings(['a', 'b', 'c'], ['a', 'x', 'b', 'c']), { before: [], after: [1] });
+  assert.deepEqual(changedStrings(['a', 'x', 'b'], ['a', 'b']), { before: [1], after: [] });
+});
+
+test('changedStrings: identical lists have no marks, and a list too long to compare gives undefined', () => {
+  assert.deepEqual(changedStrings(['a', 'b'], ['a', 'b']), { before: [], after: [] });
+  const limit = Array.from({ length: MAX_HIGHLIGHT_LENGTH }, () => 'x');
+  assert.deepEqual(changedStrings(limit, limit), { before: [], after: [] });
+  const long = Array.from({ length: MAX_HIGHLIGHT_LENGTH + 1 }, () => 'x');
+  assert.equal(changedStrings(long, ['x']), undefined);
+  assert.equal(changedStrings(['x'], long), undefined);
 });
