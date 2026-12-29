@@ -107,7 +107,7 @@ test('panel: sending a file goes to the only agent, or asks which one', async ()
   agents = [...agents, { terminalId: 't2', title: 'two', agent: 'codex' }];
   await send();
   await panel.click($$('.menu-item')[1]!);
-  assert.equal($('.menu'), null);
+  assert.ok($('.menu') === null);
   assert.deepEqual(panel.requests('file.sendToAgent'), [
     { repoPath: API, file: 'README.md', terminalId: 't1' },
     { repoPath: API, file: 'README.md', terminalId: 't2' },
@@ -119,11 +119,11 @@ test('panel: bookmarks can be added, listed, filtered and removed', async () => 
   await panel.click(button('Bookmark: show it in the Bookmarks tab', folder('src')));
   assert.deepEqual(panel.storage.get('bookmarks'), { [API]: ['README.md', 'src/'] });
   await tab('Bookmarks');
-  assert.notEqual(folder('src'), undefined);
-  assert.notEqual(rowNamed('README.md'), undefined);
+  assert.ok(folder('src') !== undefined);
+  assert.ok(rowNamed('README.md') !== undefined);
   await panel.click(button('Only with changes', $('.pane-repo')!));
   assert.equal(panel.storage.get('bookmarksChanged'), true);
-  assert.equal(rowNamed('README.md'), undefined);
+  assert.ok(rowNamed('README.md') === undefined);
   await panel.click(button('Only with changes', $('.pane-repo')!));
   await panel.click(button('Remove the bookmark', rowNamed('README.md')));
   await panel.click(button('Remove the bookmark', folder('src')));
@@ -167,7 +167,7 @@ test('panel: the uncommitted row goes to the changes tab', async () => {
 test('panel: hiding a repo is remembered and can be shown again', async () => {
   await panel.click(rowNamed('docs').querySelector('.hide-btn'));
   assert.deepEqual(panel.storage.get('hidden'), [`${ROOT}/docs`]);
-  assert.equal(rowNamed('docs'), undefined);
+  assert.ok(rowNamed('docs') === undefined);
   const counter = () => $('.pane-repos > .pane-head button[aria-label^="1 hidden"]');
   assert.equal(counter()!.textContent, '1');
   assert.equal(counter()!.getAttribute('aria-pressed'), 'false');
@@ -184,10 +184,10 @@ test('panel: "only with changes" in the Repositories header hides clean repos', 
   await panel.click(filter());
   assert.equal(filter()!.getAttribute('aria-pressed'), 'true');
   assert.equal(panel.storage.get('onlyDirty'), true);
-  assert.equal(rowNamed('docs'), undefined);
+  assert.ok(rowNamed('docs') === undefined);
   await panel.click(filter());
   assert.equal(filter()!.getAttribute('aria-pressed'), 'false');
-  assert.notEqual(rowNamed('docs'), undefined);
+  assert.ok(rowNamed('docs') !== undefined);
 });
 
 test('panel: only toggle buttons have a pressed state, and disclosure buttons an expanded one', async () => {

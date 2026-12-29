@@ -83,5 +83,5 @@ test('editor: the older revision button is disabled at the oldest commit', async
 test('editor: a diff that is not of a commit has no older revision button', async () => {
   replace(payload(undefined));
   await settle();
-  assert.equal(older$(), null);
+  assert.ok(older$() === null);
 });

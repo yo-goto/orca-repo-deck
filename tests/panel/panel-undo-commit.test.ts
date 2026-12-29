@@ -30,7 +30,7 @@ test('panel: undo asks first, naming the commit, and cancelling sends nothing', 
   assert.match(confirm()?.textContent ?? '', /feat: refresh tokens before they expire/);
   assert.doesNotMatch(confirm()?.textContent ?? '', /force push/, 'the commit is ahead of the upstream');
   await panel.click(button('.commit-box .confirm', 'Cancel'));
-  assert.equal(confirm(), null);
+  assert.ok(confirm() === null);
   assert.deepEqual(panel.requests('repo.undoCommit'), []);
 });
 
@@ -41,7 +41,7 @@ test('panel: the confirmed undo puts the message back in the box and rereads the
   assert.deepEqual(panel.requests('repo.undoCommit'), [{ path: API }]);
   assert.deepEqual(panel.requests('repo.status'), [{ path: API }]);
   assert.equal(commitBox()?.value, 'feat: undone');
-  assert.equal(confirm(), null);
+  assert.ok(confirm() === null);
 });
 
 test('panel: undo warns when the commit may already be pushed', async () => {

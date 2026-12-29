@@ -65,14 +65,14 @@ test('history: the close button removes it', async () => {
   mode = 'commits';
   await historyFromMenu(FILE);
   await panel.click(panel.document.querySelector('[aria-label="Close history"]'));
-  assert.equal(panel.document.querySelector('.inline-hist'), null);
+  assert.ok(panel.document.querySelector('.inline-hist') === null);
 });
 
 test('history: the menu closes an open history', async () => {
   mode = 'commits';
   await historyFromMenu(FILE);
   await historyFromMenu(FILE, 'Close File History');
-  assert.equal(panel.document.querySelector('.inline-hist'), null);
+  assert.ok(panel.document.querySelector('.inline-hist') === null);
   assert.equal(panel.requests('file.log').length, 1);
 });
 

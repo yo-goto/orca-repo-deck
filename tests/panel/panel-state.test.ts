@@ -78,14 +78,14 @@ test('panel: the commit detail closes when the commit disappears', async () => {
   await panel.click(row('docs: describe the session lifetime'));
   commits = graph.commits.filter((c) => c.hash !== 'c6');
   await refresh();
-  assert.equal($('.pane-commit'), null);
+  assert.ok($('.pane-commit') === null);
 });
 
 test('panel: a selected repo that disappears is deselected', async () => {
   repos = scan.repos.filter((r) => r.path !== API);
   await refresh();
-  assert.equal($('.row.repo.cur'), null);
-  assert.equal($('.tabs'), null);
+  assert.ok($('.row.repo.cur') === null);
+  assert.ok($('.tabs') === null);
   assert.deepEqual(names(), ['repos.list']);
 });
 
