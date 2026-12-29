@@ -7,7 +7,7 @@ import { SCENARIOS } from '../../tools/preview/fixtures';
 import { mountPanel, type MountedPanel } from './panel-harness';
 
 let panel: MountedPanel;
-const scan = SCENARIOS.conflict.handlers['repos.list']!();
+const scan = SCENARIOS.conflict.handlers['repos.list']!(undefined);
 let repos = scan.repos;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'conflict', { 'repos.list': () => ({ ...scan, repos }) });

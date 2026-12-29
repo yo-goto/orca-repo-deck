@@ -1,4 +1,4 @@
-import type { CallRecord, Outcome } from './call-log';
+import type { CallRecord, Outcome } from '../call-log/call-log';
 
 export type Rule = {
   readonly write: string;
@@ -13,7 +13,11 @@ const SUCCESS: readonly Outcome[] = ['ok'];
 // Derived from the code in src/panel/ (stage.ts, tabs/changes.ts, tabs/commit-box.ts, entry-menu.ts,
 // switch.ts, worktree-menu.ts: refreshRepo reads `repo.status`, refresh reads `repos.list`), not from recorded traces.
 // worktree.remove also reads after a thrown error: the worktree may be gone although the answer failed.
-// repo.fetch, trust.add and trust.revoke are not modelled yet.
+// repo.fetch (header.ts fetchAll) reads `repos.list` after the whole pool, even when fetches failed.
+// trust.revoke (trust-menu.ts) reads `repos.list` after a success. trust.add is sent from two places: the restore form
+// (trust-menu.ts) reads after a success only, the trust button (repo-list.ts trustDir) after any outcome; the rule is
+// the one both satisfy.
+// What stops a write to an untrusted repo is the worker (tests/worker/trust-handlers.test.ts), not the panel's reads.
 export const RULES: readonly Rule[] = [
   { write: 'file.stage', read: 'repo.status', readsAfter: ANY_OUTCOME },
   { write: 'file.discard', read: 'repo.status', readsAfter: ANY_OUTCOME },
@@ -23,6 +27,9 @@ export const RULES: readonly Rule[] = [
   { write: 'repo.switch', read: 'repos.list', readsAfter: SUCCESS },
   { write: 'file.create', read: 'repos.list', readsAfter: SUCCESS },
   { write: 'file.trash', read: 'repos.list', readsAfter: SUCCESS },
+  { write: 'repo.fetch', read: 'repos.list', readsAfter: ANY_OUTCOME },
+  { write: 'trust.add', read: 'repos.list', readsAfter: SUCCESS },
+  { write: 'trust.revoke', read: 'repos.list', readsAfter: SUCCESS },
 ];
 
 // oxfmt-ignore
@@ -34,7 +41,7 @@ export type Verdict =
 const normalize = (path: string): string => path.replace(/\/+$/, '');
 
 // A read without a path (the list of all repos) covers every repository.
-const samePlace = (write: CallRecord, read: CallRecord): boolean =>
+export const samePlace = (write: CallRecord, read: CallRecord): boolean =>
   write.path === undefined || read.path === undefined || normalize(write.path) === normalize(read.path);
 
 // An unfinished write (no outcome) is undetermined only when the panel reads after some outcomes and not others.

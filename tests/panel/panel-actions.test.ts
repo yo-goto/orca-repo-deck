@@ -8,7 +8,7 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 
 const ROOT = '/Users/dev/work';
 const API = `${ROOT}/api`;
-const scan = SCENARIOS.changes.handlers['repos.list']!();
+const scan = SCENARIOS.changes.handlers['repos.list']!(undefined);
 let agents: { terminalId: string; title: string; agent: string }[] = [];
 let fetchFailsFor: string | undefined;
 

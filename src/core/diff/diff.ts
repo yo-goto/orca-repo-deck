@@ -33,6 +33,10 @@ export type DiffPayload = {
   /** The view a document opens in, until the user picks one. */
   readonly view?: DocView;
   readonly splitMinWidth?: number;
+  /** Experimental, on unless `false`: mark the changed leaves inside the formulas of a rendered diff. */
+  readonly mathHighlight?: boolean;
+  /** Experimental, off unless `true`: mark the changed nodes and edges inside the diagrams of a rendered diff. */
+  readonly diagramHighlight?: boolean;
 };
 
 const isRevision = (v: unknown): v is PayloadRevision =>
@@ -73,6 +77,10 @@ export const SPLIT_MIN_WIDTH = 800;
 export const parseLayout = (v: unknown): DiffLayout => (v === 'split' || v === 'unified' ? v : 'auto');
 
 export const parseDocView = (v: unknown): DocView => (v === 'text' ? 'text' : 'rendered');
+
+export const parseMathHighlight = (v: unknown): boolean => v !== 'off';
+
+export const parseDiagramHighlight = (v: unknown): boolean => v === 'on';
 
 export const parseSplitMinWidth = (v: unknown): number => {
   const n = v === null || v === undefined || v === '' ? NaN : Number(v);

@@ -6,6 +6,8 @@ import type { DiffImages } from '../../src/protocol/protocol';
 
 import { MAX_HIGHLIGHT_LENGTH, MAX_HIGHLIGHT_ROWS, MIN_CELL_WORDS_LENGTH } from '../../src/core/diff/words';
 
+import { DIAGRAM_MARKS_CSS } from '../../src/dom/diagram-marks';
+
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
 for (const k of Object.getOwnPropertyNames(win)) {
@@ -34,12 +36,17 @@ type Shown = {
   readonly file?: string;
   readonly truncated?: boolean;
   readonly view?: 'text' | 'rendered';
+  readonly mathHighlight?: boolean;
+  readonly diagramHighlight?: boolean;
 };
 
 const root = document.createElement('div');
 document.body.append(root);
 
-const show = (lines: readonly string[], { file = 'doc.md', truncated = false, view }: Shown = {}): void =>
+const show = (
+  lines: readonly string[],
+  { file = 'doc.md', truncated = false, view, mathHighlight, diagramHighlight }: Shown = {},
+): void =>
   renderWithPierre(root, {
     title: 'unstaged',
     file,
@@ -47,6 +54,8 @@ const show = (lines: readonly string[], { file = 'doc.md', truncated = false, vi
     truncated,
     layout: 'split',
     ...(view && { view }),
+    ...(mathHighlight !== undefined && { mathHighlight }),
+    ...(diagramHighlight !== undefined && { diagramHighlight }),
   });
 
 const button = (name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === name);
@@ -384,6 +393,25 @@ test('rendered diff: offers no switch for a diagram on one side only', () => {
   click(sides('after')[1]?.querySelector('svg'));
   assert.equal(zoom() === null, false);
   assert.equal(button('Before') === undefined, true);
+});
+
+test('rendered diff: offers the swipe mode in the larger view of a diagram with two sides', () => {
+  rendered([' ```mermaid', ' flowchart LR', '-  A-->Old', '+  A-->New', ' ```']);
+  click(sides('after')[0]?.querySelector('svg text'));
+  assert.equal(button('Swipe') === undefined, false);
+  button('Swipe')?.click();
+  assert.equal(button('Swipe')?.getAttribute('aria-pressed'), 'true');
+  const layers = [...(zoom()?.querySelectorAll('.zoom-swipe-layer svg') ?? [])].map((e) => e.textContent);
+  assert.equal(layers.length, 2);
+  assert.match(layers[0] ?? '', /Old/);
+  assert.match(layers[1] ?? '', /New/);
+});
+
+test('rendered diff: offers no swipe mode for a diagram on one side only', () => {
+  rendered([' text', ' ', '+```mermaid', '+flowchart LR', '+  A-->B', '+```']);
+  click(sides('after')[1]?.querySelector('svg'));
+  assert.equal(zoom() === null, false);
+  assert.equal(button('Swipe') === undefined, true);
 });
 
 test('rendered diff: opens a larger view of a clicked image', () => {
@@ -822,4 +850,254 @@ test('rendered diff: marks words beside a formula or a diagram but never inside 
   rendered(['-```mermaid', '-graph TD; A-->B', '-```', '+```mermaid', '+graph TD; A-->C', '+```']);
   assert.equal(root.querySelector('svg mark') === null, true);
   assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+const LEAF = '.md-leaf-changed';
+const leaves = (side: 'before' | 'after') => marked(side, LEAF);
+
+test('rendered diff: highlights the changed leaves of a formula', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['2']]);
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+  assert.equal(root.querySelector('math mark') === null, true);
+});
+
+test('rendered diff: highlights a changed leaf inside a nested formula', () => {
+  rendered(['-$$\\frac{n(n+1)}{2} + \\sum_{i=1}^{n} i$$', '+$$\\frac{n(n+1)}{3} + \\sum_{i=1}^{n} i$$'], {
+    mathHighlight: true,
+  });
+  assert.deepEqual([leaves('before'), leaves('after')], [['2'], ['3']]);
+});
+
+test('rendered diff: does not shift the marks of a formula when a leaf is inserted', () => {
+  rendered(['-The sum $a+b+c$ is old', '+The sum $a+x+b+c$ is new'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], ['+', 'x']]);
+});
+
+test('rendered diff: highlights the leaves of a formula when the payload does not say', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new']);
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['2']]);
+});
+
+test('rendered diff: leaves a formula unmarked inside when math highlighting is off', () => {
+  rendered(['-The value $x+1$ is old', '+The value $x+2$ is new'], { mathHighlight: false });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
+  assert.deepEqual([marked('before'), marked('after')], [['old'], ['new']]);
+});
+
+test('rendered diff: skips leaf highlighting for a very long formula', () => {
+  const fits = 'x+'.repeat(MAX_HIGHLIGHT_LENGTH / 2 - 10);
+  rendered([`-$${fits}1$`, `+$${fits}2$`], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['2']]);
+  const long = 'x+'.repeat(MAX_HIGHLIGHT_LENGTH / 2 + 10);
+  rendered([`-$${long}1$`, `+$${long}2$`], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: pairs the formulas of a block in order and marks each one', () => {
+  rendered(['-Let $a=1$ and $b=2$ hold', '+Let $a=3$ and $b=2$ hold'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['3']]);
+  rendered(['-Let $a=1$ and $b=2$ hold', '+Let $a=1$ and $b=5$ hold'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [['2'], ['5']]);
+});
+
+test('rendered diff: highlights the leaves of a formula in a table cell beside the changed cells', () => {
+  rendered(
+    [
+      '-| name | formula |',
+      '-| ---- | ------- |',
+      '-| first | $x+1$ |',
+      '+| name | formula |',
+      '+| ---- | ------- |',
+      '+| first | $x+2$ |',
+    ],
+    {
+      mathHighlight: true,
+    },
+  );
+  assert.deepEqual([leaves('before'), leaves('after')], [['1'], ['2']]);
+  assert.equal(root.querySelector('.md-cell-changed') === null, false);
+});
+
+test('rendered diff: highlights a changed text inside a formula', () => {
+  rendered(['-The speed $\\text{speed} = d$ is old', '+The speed $\\text{velocity} = d$ is new'], {
+    mathHighlight: true,
+  });
+  assert.deepEqual([leaves('before'), leaves('after')], [['speed'], ['velocity']]);
+});
+
+test('rendered diff: marks no leaf of a formula whose structure changed with the same leaves', () => {
+  rendered(['-The ratio $\\frac{a}{b}$ is old', '+The ratio $a b$ is new'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: marks no leaf when the two blocks hold different numbers of formulas', () => {
+  rendered(['-So $a$ and $b$ differ', '+So $a$ differ'], { mathHighlight: true });
+  assert.deepEqual([leaves('before'), leaves('after')], [[], []]);
+});
+
+const MARK = { before: '.md-diagram-del', after: '.md-diagram-add' } as const;
+const CHANGED = `${MARK.before}, ${MARK.after}`;
+const flowchart = (lines: readonly string[]): string[] => ['```mermaid', 'flowchart LR', ...lines, '```'];
+const edit = (before: readonly string[], after: readonly string[]): string[] => [
+  ...flowchart(before).map((l) => `-${l}`),
+  ...flowchart(after).map((l) => `+${l}`),
+];
+const nodes = (side: 'before' | 'after') => marked(side, `.pele-node${MARK[side]}`);
+const edges = (side: 'before' | 'after') =>
+  [...sides(side)[0]!.querySelectorAll(`.pele-edge${MARK[side]}`)].map((e) => e.getAttribute('data-id'));
+const edgeLabels = (side: 'before' | 'after') => marked(side, `.pele-edge-label${MARK[side]}`);
+
+test('rendered diff: highlights a changed node of a flowchart', () => {
+  rendered(edit(['  A[Start] --> B[Check]'], ['  A[Begin] --> B[Check]']), { diagramHighlight: true });
+  assert.deepEqual([nodes('before'), nodes('after')], [['Start'], ['Begin']]);
+  assert.deepEqual([edges('before'), edges('after')], [[], []]);
+});
+
+test('rendered diff: highlights added and removed nodes and edges of a flowchart', () => {
+  rendered(edit(['  A --> B', '  B --> C'], ['  A --> B', '  B --> D']), { diagramHighlight: true });
+  assert.deepEqual([nodes('before'), nodes('after')], [['C'], ['D']]);
+  assert.deepEqual([edges('before'), edges('after')], [['L_B_C_0'], ['L_B_D_0']]);
+});
+
+test('rendered diff: highlights a changed edge label of a flowchart', () => {
+  rendered(edit(['  A -->|go| B'], ['  A -->|run| B']), { diagramHighlight: true });
+  assert.deepEqual([nodes('before'), nodes('after')], [[], []]);
+  assert.deepEqual([edges('before'), edges('after')], [['L_A_B_0'], ['L_A_B_0']]);
+  assert.deepEqual([edgeLabels('before'), edgeLabels('after')], [['go'], ['run']]);
+});
+
+test('rendered diff: keeps the structure of a flowchart it marked', () => {
+  const draw = (highlight: boolean) => {
+    rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: highlight });
+    return [...sides('after')[0]!.querySelectorAll('svg *')].map((e) => `${e.localName}:${e.textContent}`);
+  };
+  assert.deepEqual(draw(true), draw(false));
+});
+
+test('rendered diff: marks other diagram types as a whole block', () => {
+  rendered(
+    [
+      '-```mermaid',
+      '-sequenceDiagram',
+      '-A->>B: hi',
+      '-```',
+      '+```mermaid',
+      '+sequenceDiagram',
+      '+A->>B: hello',
+      '+```',
+    ],
+    { diagramHighlight: true },
+  );
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: treats a graph diagram as a flowchart', () => {
+  rendered(
+    edit(['  A --> B'], ['  A --> C']).map((l) => l.replace('flowchart LR', 'graph TD')),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([nodes('before'), nodes('after')], [['B'], ['C']]);
+});
+
+test('rendered diff: marks nothing when the two sides are different types of diagram', () => {
+  rendered(
+    ['-```mermaid', '-flowchart LR', '-A-->B', '-```', '+```mermaid', '+sequenceDiagram', '+A->>B: hi', '+```'],
+    { diagramHighlight: true },
+  );
+  assert.equal(root.querySelector(CHANGED) === null, true);
+});
+
+test('rendered diff: skips highlighting for a very large diagram', () => {
+  const chain = (last: string) =>
+    Array.from({ length: 120 }, (_, i) => `  N${i} --> ${i === 119 ? last : `N${i + 1}`}`);
+  rendered(edit(chain('X'), chain('Y')), { diagramHighlight: true });
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: leaves a diagram unmarked inside when diagram highlighting is off', () => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: false });
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']));
+  assert.equal(root.querySelector(CHANGED) === null, true);
+});
+
+test('rendered diff: marks nothing when the two sides hold different numbers of diagrams', () => {
+  const item = (lines: readonly string[]): string[] => flowchart(lines).map((l) => `  ${l}`);
+  rendered(
+    [
+      '-- list',
+      '-',
+      ...item(['  A[Start] --> B']).map((l) => `-${l}`),
+      '-',
+      ...item(['  C --> D']).map((l) => `-${l}`),
+      '+- list',
+      '+',
+      ...item(['  A[Begin] --> B']).map((l) => `+${l}`),
+    ],
+    { diagramHighlight: true },
+  );
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+  assert.equal(root.querySelector(CHANGED) === null, true);
+});
+
+const openMarked = (): void => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: true });
+  click(sides('after')[0]?.querySelector('svg text'));
+};
+
+test('rendered diff: switches the marks of a diagram off in the larger view', () => {
+  openMarked();
+  assert.equal(button('Marks')?.getAttribute('aria-pressed'), 'true');
+  assert.equal(zoom()?.getAttribute('data-marks') === 'off', false);
+  click(button('Marks'));
+  assert.equal(zoom()?.getAttribute('data-marks'), 'off');
+  assert.equal(button('Marks')?.getAttribute('aria-pressed'), 'false');
+  click(button('Before'));
+  assert.equal(zoom()?.getAttribute('data-marks'), 'off');
+  click(button('Marks'));
+  assert.equal(zoom()?.getAttribute('data-marks') === null, true);
+  assert.equal(button('Marks')?.getAttribute('aria-pressed'), 'true');
+});
+
+test('rendered diff: offers no marks button in the larger view of an image', () => {
+  withImages([' ![md](a.png)', '-x', '+y'], {
+    data: { new: PNG },
+    before: { 'a.png': 'new' },
+    after: { 'a.png': 'new' },
+  });
+  click(sides('after')[0]?.querySelector('img'));
+  assert.equal(zoom() === null, false);
+  assert.equal(button('Marks') === undefined, true);
+});
+
+test('rendered diff: offers no marks button for a diagram without marks', () => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']));
+  click(sides('after')[0]?.querySelector('svg text'));
+  assert.equal(zoom() === null, false);
+  assert.equal(button('Marks') === undefined, true);
+});
+
+test('rendered diff: leaves the marks in the block when they are off in the larger view', () => {
+  openMarked();
+  click(button('Marks'));
+  assert.equal(sides('after')[0]?.querySelector(`.pele-node${MARK.after}`) === null, false);
+  assert.equal(root.querySelector('[data-marks]') === zoom(), true);
+  // The marks of the block stay because every rule of them gives way only inside a view with its marks off.
+  const rules = DIAGRAM_MARKS_CSS.trim().split('\n');
+  assert.equal(rules.length > 0 && rules.every((rule) => rule.includes(':not([data-marks=off] *)')), true);
+});
+
+test('rendered diff: keeps the side of a mark in the larger view of a diagram', () => {
+  rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: true });
+  click(sides('after')[0]?.querySelector('svg text'));
+  const inView = (side: 'before' | 'after') =>
+    [...(zoomed()?.querySelectorAll(`.pele-node${MARK[side]}`) ?? [])].map((e) => e.textContent);
+  assert.deepEqual([inView('after'), inView('before')], [['Begin'], []]);
+  click(button('Before'));
+  assert.deepEqual([inView('before'), inView('after')], [['Start'], []]);
 });

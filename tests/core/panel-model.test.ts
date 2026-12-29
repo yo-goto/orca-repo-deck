@@ -493,3 +493,30 @@ test('update: folderScanned replaces the skipped repos of the folder alone', () 
   });
   assert.deepEqual(s.skipped.map((k) => k.path).sort(), ['/w/a/t', '/w/b/s']);
 });
+
+test('update: a scan lists the repos still to read, and each status read fills its own row and no other', () => {
+  const s = update(initialState, { type: 'scanned', scan: scan('/w/a', '/w/b'), pending: ['/w/b', '/w/c'] });
+  assert.deepEqual([...s.reading], ['/w/b', '/w/c']);
+  const b = { ...repo('/w/b'), staged: 2 };
+  const next = update(s, { type: 'statusRead', repo: b });
+  assert.deepEqual(next.repos, [repo('/w/a'), b]);
+  assert.deepEqual([...next.reading], ['/w/c']);
+});
+
+test('update: a repo new to the list appears when its status is read', () => {
+  const s = update(initialState, { type: 'scanned', scan: scan('/w/a'), pending: ['/w/c'] });
+  assert.deepEqual(update(s, { type: 'statusRead', repo: repo('/w/c') }).repos, [repo('/w/a'), repo('/w/c')]);
+});
+
+test('update: a status read for a repo no scan waits for is dropped', () => {
+  const s = update(initialState, { type: 'scanned', scan: scan('/w/a', '/w/b'), pending: ['/w/b'] });
+  const later = update(s, { type: 'scanned', scan: scan('/w/a', '/w/b'), pending: [] });
+  assert.deepEqual(update(later, { type: 'statusRead', repo: { name: 'b', path: '/w/b', error: 'late' } }), later);
+});
+
+test('update: a status that could not be read keeps the row as it was and stops marking it', () => {
+  const s = update(initialState, { type: 'scanned', scan: scan('/w/a'), pending: ['/w/a'] });
+  const next = update(s, { type: 'statusUnread', path: '/w/a' });
+  assert.deepEqual(next.repos, s.repos);
+  assert.equal(next.reading.size, 0);
+});

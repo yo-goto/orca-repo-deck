@@ -27,6 +27,22 @@ test('file.diff.find: the one changed file with the text, with the change the di
   assert.deepEqual(await find(ws, 'fresh\n'), [{ repoName: 'one', file: 'new.txt', changeGroup: 'untracked' }]);
 });
 
+test('file.diff.find: tells whether to highlight the leaves of formulas: yes unless the setting is off', async () => {
+  const ws = folder();
+  repo(join(ws, 'one'));
+  assert.equal((await (await mount(ws)).request('file.diff.find', textDigest('x\n'))).mathHighlight, true);
+  const off = await mount(ws, { mathHighlight: 'off' });
+  assert.equal((await off.request('file.diff.find', textDigest('x\n'))).mathHighlight, false);
+});
+
+test('file.diff.find: tells whether to highlight the nodes of diagrams: no unless the setting is on', async () => {
+  const ws = folder();
+  repo(join(ws, 'one'));
+  assert.equal((await (await mount(ws)).request('file.diff.find', textDigest('x\n'))).diagramHighlight, false);
+  const on = await mount(ws, { diagramHighlight: 'on' });
+  assert.equal((await on.request('file.diff.find', textDigest('x\n'))).diagramHighlight, true);
+});
+
 test('file.diff.find: nothing for an unchanged file, unsaved text or a symlink', async () => {
   const ws = folder();
   const one = repo(join(ws, 'one'));

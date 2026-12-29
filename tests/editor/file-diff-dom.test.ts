@@ -2,6 +2,8 @@ import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
 import { afterAll, test } from 'vitest';
 
+import { recorded } from '../call-log/record-calls';
+
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
 for (const k of Object.getOwnPropertyNames(win)) {
@@ -15,24 +17,40 @@ for (const k of Object.getOwnPropertyNames(win)) {
 g.window = win;
 g.document = win.document;
 
-const candidate = (repoName: string) => ({
+const candidate = (repoName: string, file = 'src/a.ts') => ({
   repoPath: `/${repoName}`,
   repoName,
-  file: 'src/a.ts',
+  file,
   changeGroup: 'unstaged',
 });
 
 let found: readonly ReturnType<typeof candidate>[] | Error = [candidate('one')];
 const requests: { name: string; input: unknown }[] = [];
 let replace: (text: string) => void = () => undefined;
+let highlightMath = false;
+let highlightDiagram = false;
 g.orca = {
   plugin: {
-    request: async (name: string, input: { path: string }) => {
-      requests.push({ name, input });
-      if (found instanceof Error) throw found;
-      if (name === 'file.diff.find') return { candidates: found, layout: 'unified', splitMinWidth: 800 };
-      return { diff: `@@ -1 +1 @@\n-old\n+from ${input.path}`, truncated: false };
-    },
+    request: (name: string, input: { path: string; file?: string }) =>
+      recorded(name, input, async () => {
+        requests.push({ name, input });
+        if (found instanceof Error) throw found;
+        if (name === 'file.diff.find')
+          return {
+            candidates: found,
+            layout: 'unified',
+            splitMinWidth: 800,
+            mathHighlight: highlightMath,
+            diagramHighlight: highlightDiagram,
+          };
+        if (input.file === 'diagram.md')
+          return {
+            diff: '@@ -1,4 +1,4 @@\n ```mermaid\n flowchart LR\n-A[Start] --> B\n+A[Begin] --> B\n ```',
+            truncated: false,
+          };
+        if (input.file === 'doc.md') return { diff: '@@ -1 +1 @@\n-Take $x+1$ now\n+Take $x+2$ now', truncated: false };
+        return { diff: `@@ -1 +1 @@\n-old\n+from ${input.path}`, truncated: false };
+      }),
   },
   document: {
     session: async () => ({
@@ -98,4 +116,38 @@ test('file diff view: the reveal button asks to show the matched file in Explore
   document.body.querySelector<HTMLButtonElement>('button.explorer')?.click();
   await settle();
   assert.deepEqual(requests.at(-1), { name: 'explorer.show', input: { repoPath: '/one', file: 'src/a.ts' } });
+});
+
+test('file diff view: passes the math highlighting setting on to the rendered diff', async () => {
+  const marked = (): (string | null)[] =>
+    [...document.body.querySelectorAll('.md-block.after .md-leaf-changed')].map((e) => e.textContent);
+  const open = async (): Promise<void> => {
+    found = [candidate('one', 'doc.md')];
+    replace(`math ${String(highlightMath)}`);
+    await settle();
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Rendered')?.click();
+  };
+  highlightMath = true;
+  await open();
+  assert.deepEqual(marked(), ['2']);
+  highlightMath = false;
+  await open();
+  assert.deepEqual(marked(), []);
+});
+
+test('file diff view: passes the diagram highlighting setting on to the rendered diff', async () => {
+  const marked = (): (string | null)[] =>
+    [...document.body.querySelectorAll('.md-block.after .md-diagram-add')].map((e) => e.textContent);
+  const open = async (): Promise<void> => {
+    found = [candidate('one', 'diagram.md')];
+    replace(`diagram ${String(highlightDiagram)}`);
+    await settle();
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Rendered')?.click();
+  };
+  highlightDiagram = true;
+  await open();
+  assert.deepEqual(marked(), ['Begin']);
+  highlightDiagram = false;
+  await open();
+  assert.deepEqual(marked(), []);
 });

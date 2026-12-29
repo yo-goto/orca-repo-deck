@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { parseDocView, parseLayout, parseSplitMinWidth, parseUnified, resolveMode } from '../../src/core/diff/diff';
+import {
+  parseDocView,
+  parseLayout,
+  parseDiagramHighlight,
+  parseMathHighlight,
+  parseSplitMinWidth,
+  parseUnified,
+  resolveMode,
+} from '../../src/core/diff/diff';
 import { layoutGraph } from '../../src/core/graph/layout';
 
 const c = (hash: string, ...parents: string[]) => ({ hash, parents });
@@ -78,4 +86,18 @@ test('settings: an unknown diffView falls back to rendered', () => {
   assert.equal(parseDocView('rendered'), 'rendered');
   assert.equal(parseDocView(undefined), 'rendered');
   assert.equal(parseDocView('wide'), 'rendered');
+});
+
+test('settings: diagram highlighting is off unless the setting is on', () => {
+  assert.equal(parseDiagramHighlight('on'), true);
+  assert.equal(parseDiagramHighlight('off'), false);
+  assert.equal(parseDiagramHighlight(undefined), false);
+  assert.equal(parseDiagramHighlight('nonsense'), false);
+});
+
+test('settings: math highlighting is on unless the setting is off', () => {
+  assert.equal(parseMathHighlight('off'), false);
+  assert.equal(parseMathHighlight('on'), true);
+  assert.equal(parseMathHighlight(undefined), true);
+  assert.equal(parseMathHighlight('nonsense'), true);
 });

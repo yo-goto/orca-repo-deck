@@ -386,7 +386,12 @@ export const renderDiff = (
       case 'table':
         return lineTable(rows, mode, at);
       case 'document':
-        return isHtml(p.file) ? renderedHtmlDiff(rows, p) : renderedDiff(rows, p.images);
+        return isHtml(p.file)
+          ? renderedHtmlDiff(rows, p)
+          : renderedDiff(rows, p.images, {
+              mathHighlight: p.mathHighlight !== false,
+              diagramHighlight: p.diagramHighlight === true,
+            });
       case 'pictures':
         return imageDiff(p, MODES[mode].stacked);
     }

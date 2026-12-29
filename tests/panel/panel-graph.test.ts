@@ -135,7 +135,7 @@ test('graph: clicking a commit scrolls the graph to its node', async () => {
   const index = [...panel.document.querySelectorAll('.grow')].indexOf(row!);
   await panel.click(row ?? null);
   // happy-dom lays nothing out: the column has no width, so the node goes to its left edge.
-  const node = [...lanes().querySelectorAll('circle')][index]!;
+  const node = [...lanes().querySelectorAll('circle.node')][index]!;
   assert.ok(Number(node.getAttribute('cx')) > 12);
   assert.equal(lanes().scrollLeft, Number(node.getAttribute('cx')));
 });
@@ -160,7 +160,7 @@ test('graph: a narrow graph has no column splitter, whatever width was saved', (
 });
 
 const marked = (): number[] =>
-  [...lanes().querySelectorAll('circle')].flatMap((c, i) => (c.classList.contains('sel') ? [i] : []));
+  [...lanes().querySelectorAll('circle.node')].flatMap((c, i) => (c.classList.contains('sel') ? [i] : []));
 
 test('graph: the node of the opened commit is emphasized, and no other', async () => {
   const rows = (): Element[] => [...panel.document.querySelectorAll('.grow')];
@@ -170,6 +170,19 @@ test('graph: the node of the opened commit is emphasized, and no other', async (
   assert.deepEqual(marked(), [4]);
   await panel.click(panel.document.querySelector('.pane-commit button[aria-label="Close commit"]'));
   assert.deepEqual(marked(), []);
+});
+
+test("graph: the opened commit's node has a ring in its lane colour, and no other", async () => {
+  const rows = (): Element[] => [...panel.document.querySelectorAll('.grow')];
+  const rings = (): Element[] => [...lanes().querySelectorAll('circle.ring.sel')];
+  await panel.click(rows()[2] ?? null);
+  const node = [...lanes().querySelectorAll('circle.node')][2]!;
+  assert.equal(rings().length, 1);
+  assert.equal(rings()[0]?.getAttribute('stroke'), node.getAttribute('fill'));
+  assert.equal(rings()[0]?.getAttribute('cx'), node.getAttribute('cx'));
+  assert.equal(rings()[0]?.getAttribute('cy'), node.getAttribute('cy'));
+  await panel.click(panel.document.querySelector('.pane-commit button[aria-label="Close commit"]'));
+  assert.deepEqual(rings(), []);
 });
 
 const rowOf = (subject: string): Element | undefined =>

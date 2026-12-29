@@ -6,6 +6,7 @@ export const STYLE = `
   --bg-err:color-mix(in srgb, var(--c-danger) 20%, transparent); --bg-warn:color-mix(in srgb, var(--c-warn) 20%, transparent); --bg-ok:color-mix(in srgb, var(--c-ok) 20%, transparent);
   --hit:color-mix(in srgb, var(--c-warn) 35%, transparent);
   --surface: color-mix(in srgb, var(--orca-foreground) 6%, var(--orca-background));
+  --knob: color-mix(in srgb, var(--orca-foreground) 35%, var(--orca-background));
   --line: color-mix(in srgb, var(--orca-foreground) 16%, transparent); --hover: color-mix(in srgb, var(--orca-foreground) 8%, transparent);
   --sel: color-mix(in srgb, var(--orca-foreground) 15%, transparent); --dim: color-mix(in srgb, var(--orca-foreground) 62%, transparent);
   --shadow-popup:0 2px 8px rgb(0 0 0 / 40%);
@@ -148,9 +149,14 @@ details:not(.dir) > .list { padding-left:12px }
 .confirm { padding:6px 8px; border-radius:var(--radius); background:var(--hover) }
 .diffbox { display:flex; flex-direction:column; gap:6px; margin-top:4px }
 .hstack.wrap { flex-wrap:wrap }
-.vsplit { height:5px; cursor:row-resize; background:var(--line); flex:none; touch-action:none }
+.vsplit, .gsplit { position:relative; flex:none; touch-action:none }
+.vsplit::before, .vsplit::after, .gsplit::before, .gsplit::after { content:''; position:absolute }
+.vsplit::before, .gsplit::before { background:var(--line) }
+.vsplit::after, .gsplit::after { border-radius:var(--radius-pill); background:var(--knob) }
+.vsplit { height:7px; cursor:row-resize }
+.vsplit::before { left:0; right:0; top:3px; height:1px }
+.vsplit::after { left:50%; top:1px; width:28px; height:5px; margin-left:-14px }
 .vsplit + .pane { border-top:0 }
-.vsplit:hover { background:var(--accent) }
 .vsplit:focus-visible { outline:1px solid var(--ring); outline-offset:-1px }
 .cmsg-one { font-size:var(--text-sm); opacity:.9 }
 .gscroll { flex:1 1 0; overflow:auto; scrollbar-gutter:stable; min-height:80px; container-type:inline-size; border:1px solid var(--line); border-radius:var(--radius) }
@@ -158,14 +164,18 @@ details:not(.dir) > .list { padding-left:12px }
 .gmore { display:flex; flex-direction:column; padding:4px }
 .glanes { flex:none; min-width:32px; max-width:calc(100% - 85px); overflow:auto hidden }
 .gline { flex:none; align-self:stretch; width:1px; background:var(--line) }
-.gsplit { flex:none; align-self:stretch; width:5px; cursor:col-resize; background:var(--line); touch-action:none }
-.gsplit:hover { background:var(--accent) }
+.gsplit { align-self:stretch; width:7px; cursor:col-resize }
+.gsplit::before { top:0; bottom:0; left:3px; width:1px }
+.gsplit::after { top:50%; left:1px; width:5px; height:28px; margin-top:-14px }
+.vsplit:hover::before, .gsplit:hover::before, .vsplit:hover::after, .gsplit:hover::after { background:var(--accent) }
 .gsplit:focus-visible { outline:1px solid var(--ring); outline-offset:-1px }
 .gsubjects { flex:1; min-width:0; overflow:auto hidden }
 .gtrack { position:relative; min-width:100% }
 .gsubjects .gtrack { width:max-content }
 .gsvg { position:absolute; left:0; top:0; z-index:1; pointer-events:none }
-.gsvg circle.sel { r:6px; stroke:var(--orca-foreground); stroke-width:2px }
+.gsvg circle.ring { display:none }
+.gsvg circle.ring.sel { display:inline }
+.gsvg circle.node.sel { r:4.5px }
 .grow { display:flex; align-items:center; gap:6px; box-sizing:border-box; padding:0 8px; cursor:pointer; white-space:nowrap }
 .glane { cursor:pointer }
 .glane.hover, .grow.hover { background:var(--hover) }

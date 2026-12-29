@@ -13,7 +13,7 @@ let fail = true;
 let lateScan: ((value: unknown) => void) | undefined;
 let holdScan = false;
 const scan = () => {
-  const base = SCENARIOS.changes.handlers['repos.list']!();
+  const base = SCENARIOS.changes.handlers['repos.list']!(undefined);
   return {
     ...base,
     repos: revoked ? base.repos.filter((r) => r.path !== PATH) : base.repos,

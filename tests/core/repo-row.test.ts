@@ -28,7 +28,19 @@ const ctx = (over: Partial<RepoRowContext> = {}): RepoRowContext => ({
   selected: undefined,
   hidden: new Set(),
   fetching: new Set(),
+  reading: new Set(),
   ...over,
+});
+
+test('a repo whose status is being read keeps the status of the scan before, with a spinner in place of the dot', () => {
+  const view = repoRowView(repo('app', { staged: 2 }), false, ctx({ reading: new Set(['/w/app']) }));
+  assert.deepEqual(view.lead, { type: 'spinner', title: 'statusReading' });
+  assert.equal(view.statusLine.type === 'status' && view.statusLine.counts.length > 0, true);
+});
+
+test('a fetch in progress is named before a status being read', () => {
+  const both = ctx({ fetching: new Set(['/w/app']), reading: new Set(['/w/app']) });
+  assert.deepEqual(repoRowView(repo('app'), false, both).lead, { type: 'spinner', title: 'fetchRunning' });
 });
 
 test('a clean repo shows a green dot, its branch and nothing else', () => {

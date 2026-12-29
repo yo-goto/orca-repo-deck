@@ -16,7 +16,9 @@ for (const k of Object.getOwnPropertyNames(win)) {
 g.window = win;
 g.document = win.document;
 
-const { markChanges } = await import('../../src/dom/inline-marks');
+const { markChanges, markMath } = await import('../../src/dom/inline-marks');
+const { markDiagrams } = await import('../../src/dom/diagram-marks');
+const { renderDiagram } = await import('../../vendor/markdown.js');
 
 const word = fc.constantFrom('alpha', 'beta', '東京', '大阪', 'x', ' ', ', ');
 const text = fc.array(word, { maxLength: 12 }).map((w) => w.join(''));
@@ -64,3 +66,67 @@ test('invariant: word-highlight-table-cells: marking changed words inside table 
     }),
   );
 });
+
+const leaf = fc.constantFrom('x', 'y', '1', '2', '+', '=');
+const formula = fc.array(leaf, { maxLength: 8 }).map((ls) => {
+  const tag = (l: string): string => (/\d/.test(l) ? 'mn' : /[+=]/.test(l) ? 'mo' : 'mi');
+  return `<math><mrow>${ls.map((l) => `<${tag(l)}>${l}</${tag(l)}>`).join('')}</mrow></math>`;
+});
+
+test('invariant: math-highlight: marking changed leaves never changes the text or the structure of a formula', () => {
+  fc.assert(
+    fc.property(fc.array(formula, { maxLength: 3 }), fc.array(formula, { maxLength: 3 }), (a, b) => {
+      const [before, after] = [document.createElement('p'), document.createElement('p')];
+      before.innerHTML = a.join(' and ');
+      after.innerHTML = b.join(' and ');
+      const [htmlBefore, htmlAfter] = [before.innerHTML, after.innerHTML];
+      markMath(before, after);
+      const unmarked = (el: Element): string => el.innerHTML.replace(/ class="md-leaf-changed"/g, '');
+      assert.deepEqual([unmarked(before), unmarked(after)], [htmlBefore, htmlAfter]);
+    }),
+  );
+});
+
+const edgeSource = ([a, text, b]: readonly [string, string, string]): string =>
+  `  ${a}[${a}${text}] -->${text === '' ? '' : `|${text}|`} ${b}`;
+
+const flowchartSource = fc
+  .array(
+    fc.tuple(
+      fc.constantFrom('A', 'B', 'C', 'D'),
+      fc.constantFrom('', 'go', 'run'),
+      fc.constantFrom('A', 'B', 'C', 'D'),
+    ),
+    {
+      minLength: 1,
+      maxLength: 4,
+    },
+  )
+  .map((edges) => ['flowchart LR', ...edges.map(edgeSource)].join('\n'));
+
+const drawn = (source: string): Element => {
+  const el = document.createElement('div');
+  el.innerHTML = renderDiagram(source).svg;
+  el.querySelector('svg')?.setAttribute('data-source', source);
+  return el;
+};
+
+test(
+  'invariant: diagram-highlight: marking changed nodes and edges never changes the text or the structure of a diagram',
+  {
+    timeout: 30000,
+  },
+  () => {
+    fc.assert(
+      fc.property(flowchartSource, flowchartSource, (a, b) => {
+        const [before, after] = [drawn(a), drawn(b)];
+        const [htmlBefore, htmlAfter] = [before.innerHTML, after.innerHTML];
+        markDiagrams(before, after);
+        const unmarked = (el: Element): string =>
+          el.innerHTML.replace(/ class="([^"]*?) md-diagram-(?:del|add)"/g, ' class="$1"');
+        assert.deepEqual([unmarked(before), unmarked(after)], [htmlBefore, htmlAfter]);
+      }),
+      { numRuns: 30 },
+    );
+  },
+);

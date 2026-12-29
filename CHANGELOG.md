@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.15.0] - 2026-12-29
+
+### Added
+
+- Mark the changed leaves of formulas inside edited blocks of the rendered Markdown diff. The experimental `mathHighlight` setting turns it off.
+- Mark the changed nodes and edges of flowcharts in the rendered Markdown diff. The experimental `diagramHighlight` setting turns it on.
+- Add a Marks button to the larger view of a marked diagram.
+- Compare images in the larger view with a swipe line. Turn the line a quarter clockwise from its knob, with labels for the Before and After sides.
+- Mark the opened commit's node in the graph with a double ring.
+- List the repositories before their statuses on Refresh.
+- Draw the panel splitters as a thin line with a knob, and remove their tooltip.
+
+### Fixed
+
+- Keep the sign with the term in the rendered diff when a change could stand in two places.
+- Name the side in the marks of a diagram so the larger view keeps its colors.
+- Read the statuses of a scan in batches.
+
 ## [0.14.0] - 2026-12-27
 
 ### Added

@@ -10,6 +10,7 @@ export type RepoRowContext = {
   readonly selected: string | undefined;
   readonly hidden: ReadonlySet<string>;
   readonly fetching: ReadonlySet<string>;
+  readonly reading: ReadonlySet<string>;
 };
 
 // oxfmt-ignore
@@ -61,7 +62,11 @@ export const repoRowView = (r: RepoStatus, tree: boolean, ctx: RepoRowContext): 
   return {
     current: r.path === ctx.selected,
     hidden,
-    lead: ctx.fetching.has(r.path) ? { type: 'spinner', title: 'fetchRunning' } : { type: 'dot', state: repoState(r) },
+    lead: ctx.fetching.has(r.path)
+      ? { type: 'spinner', title: 'fetchRunning' }
+      : ctx.reading.has(r.path)
+        ? { type: 'spinner', title: 'statusReading' }
+        : { type: 'dot', state: repoState(r) },
     name: tree ? { text: leafName(r), title: r.name } : { text: r.name, title: undefined },
     arrows: arrowsOf(r),
     hideTip: hidden ? 'tipUnhideRepo' : 'tipHideRepo',

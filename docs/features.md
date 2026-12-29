@@ -34,7 +34,7 @@ graph).
 ## Header and status bar
 
 - The header counts the repositories, and the ones that git cannot read or that have conflicts.
-- **Refresh all repos** scans the folder again.
+- **Refresh all repos** scans the folder again. The list is updated first (repos found and gone); the status of each repo is then read one by one, and a row shows a spinner in place of its dot, with the status from before, until its own is read. A repo new to the list appears when its status is read, those new first. The status bar is updated once, when all are read.
 - **Fetch** runs `git fetch` in every repository that is not hidden, without tags.
 - The result of Fetch has one line per repository. It goes away by itself only when every repository succeeded.
 - The panel scans again when the Orca workspaces change.
@@ -52,7 +52,7 @@ graph).
 ## Panes and tabs
 
 - A pane can be collapsed with its header.
-- The splitter between two panes resizes them, by dragging or with the arrow keys.
+- The splitter between two panes is a thin line with a knob in the middle. It resizes the panes, by dragging or with the arrow keys.
 - The panel reopens with the same repository, tab, pane sizes and collapsed sections.
 - **Refresh this repo** in the Details header reads only the selected repository.
 - **Refresh this folder** on a folder heading of the Repositories pane (tree view) finds the repositories and worktrees in
@@ -120,7 +120,9 @@ graph).
 - The pages run no script, follow no link and load nothing from `http` or `https`. `@import` and `url()` in a stylesheet file are not followed, `<base>` is ignored, and styles that select links by their address (`a:link`) do not apply. A diff cut at 400 KB and a pull request follow the same rules as for markdown.
 - A changed image file is shown as two pictures, before and after. When the diff has no lines to show, this is the only view.
 - Clicking a diagram or an image of the rendered view, or pressing **Enter** on it, enlarges it over the whole tab. The
-  enlarged view has two sizes and, for a picture both versions have, switches between before and after.
+  enlarged view has two sizes and, for a picture both versions have, switches between before and after, or to **Swipe**.
+- **Swipe** lays the After picture over the Before one, both at the scale of the larger and from the top-left corner, and cuts After at a comparison line through a knob; the line starts in the middle. Drag the line to move it, or the knob to move both. Click the knob (or press Enter on the line) to turn the line a quarter clockwise around the knob (the line, the Before / After split and the labels swing round together, unless the system asks for less motion): After goes from the right to the bottom, the left, the top. Focus the line and press the arrow keys to move it (Shift for a larger step, Home and End for the edges). Small Before and After labels say which side is which, and fade out when the line comes to them.
+- A diagram with marks (changed nodes and edges, in red and green) has a **Marks** button beside Before / After / Swipe in its enlarged view. Pressing it takes the colors off, to compare the pictures as drawn, in Swipe as well; pressing it again brings them back. It starts on each time the view opens, and does not change the marks in the block. An image, or a diagram without marks, has no button.
 - In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history
@@ -140,7 +142,7 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
-- The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
+- The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter (a thin line with a knob) between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.
 - With all branches shown, the **Remotes** checkbox includes or leaves out the remote ones.
@@ -232,6 +234,8 @@ graph).
 | `diffLayout` | Layout of the Git Diff tab when it opens: `auto` (default, side by side when the tab is at least `diffSplitMinWidth` wide, one column otherwise), `split` or `unified`. The **Split** / **Unified** buttons in the tab header switch the open tab. |
 | `diffView` | View of a Markdown, HTML or image diff when the Git Diff tab opens: `rendered` (default) or `text`. A diff that cannot be rendered (cut at the size limit, or only the lines around the changes) opens as text. The **Text** / **Rendered** buttons switch the open tab. |
 | `diffSplitMinWidth` | Narrowest tab width in pixels that still shows the split layout with `diffLayout` = `auto` (200-4000, default 800). |
+| `mathHighlight` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, mark the changed letters, numbers and operators inside a formula (the block is marked either way). Formulas of the two sides are compared in order, and only when both sides have as many; a long formula is marked whole. Applies to diffs opened after the change. |
+| `diagramHighlight` | Experimental. `off` (default) or `on`: in a rendered Markdown diff, mark the changed nodes and edges (and edge labels) inside a flowchart (the block is marked either way). Diagrams of the two sides are compared in order, and only when both sides have as many; other diagram types and a diagram with more than 200 nodes and edges are marked whole. Applies to diffs opened after the change. |
 | `fileIcons` | Icons of the file lists (Changes, Explorer and commit files): `off` (default, the generic file icon) or `material` (the file and folder icons of Orca's Material Icons theme, with its light variant on light themes). The icons are bundled with the plugin, so they do not follow the icon theme chosen in Orca. |
 | `bookmarkPathDisplay` | How a bookmark path that does not fit is shortened: `start` (default, `…/components/table`), `middle` (`packages/…/table`) or `initials` (`p/w/s/table`). Folders that tell two listed paths apart stay. Hovering shows the full path. |
 | `refreshSeconds` | Automatic refresh interval; `0` = manual. |

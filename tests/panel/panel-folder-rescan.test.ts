@@ -11,7 +11,7 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 type Rescan = { repos: RepoStatus[]; skipped: SkippedRepo[] };
 let panel: MountedPanel;
 let answer: (folder: string) => Rescan;
-const scenario = SCENARIOS.changes.handlers['repos.list']!();
+const scenario = SCENARIOS.changes.handlers['repos.list']!(undefined);
 const added = (folder: string): RepoStatus => {
   const base = scenario.repos.find((r) => r.name === 'packages/ui')!;
   return { ...base, name: 'packages/new-worktree', path: `${folder}/new-worktree` };

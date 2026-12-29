@@ -6,7 +6,8 @@ import type { Row } from '../core/diff/diff';
 import { versionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
-import { INLINE_MARKS_CSS, markChanges } from './inline-marks';
+import { DIAGRAM_MARKS_CSS, markDiagrams } from './diagram-marks';
+import { INLINE_MARKS_CSS, markChanges, markMath } from './inline-marks';
 import { markdownBlocks, type MarkdownBlock } from './markdown';
 import { markZoomable, zoomOnActivate } from './zoom';
 
@@ -38,7 +39,8 @@ export const RENDERED_CSS = `
 .md-fold { display:block; width:100%; margin:4px 0; padding:2px }
 .md-all { padding:1px 8px; border-radius:4px; margin-bottom:6px }
 .md-fold:hover, .md-all:hover { opacity:1 }
-${INLINE_MARKS_CSS}`;
+${INLINE_MARKS_CSS}
+${DIAGRAM_MARKS_CSS}`;
 
 const cell = (side: 'before' | 'after', block: MarkdownBlock | undefined): HTMLDivElement => {
   const el = document.createElement('div');
@@ -53,14 +55,24 @@ type Versions = {
   readonly after: boolean;
 };
 
-const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions): HTMLDivElement => {
+/** Marks that are experimental, and so are asked for. */
+export type RenderedOptions = {
+  readonly mathHighlight?: boolean;
+  readonly diagramHighlight?: boolean;
+};
+
+const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOptions): HTMLDivElement => {
   const el = document.createElement('div');
   el.className = 'md-row';
   el.dataset['change'] = row.type;
   if (has.before) el.append(cell('before', row.type === 'added' ? undefined : row.before));
   if (has.after) el.append(cell('after', row.type === 'removed' ? undefined : row.after));
   const [before, after] = Array.from(el.children);
-  if (row.type === 'changed' && before && after) markChanges(row.after.kind, before, after);
+  if (row.type === 'changed' && before && after) {
+    markChanges(row.after.kind, before, after);
+    if (options.mathHighlight === true) markMath(before, after);
+    if (options.diagramHighlight === true) markDiagrams(before, after);
+  }
   return el;
 };
 
@@ -71,7 +83,11 @@ const button = (cls: string, text: string): HTMLButtonElement => {
   return el;
 };
 
-export const renderedDiff = (lines: readonly Row[], images?: DiffImages): HTMLElement => {
+export const renderedDiff = (
+  lines: readonly Row[],
+  images?: DiffImages,
+  options: RenderedOptions = {},
+): HTMLElement => {
   const sides = diffSides(lines);
   const has = { before: sides.before !== undefined, after: sides.after !== undefined };
   const rows = pairBlocks(
@@ -92,7 +108,7 @@ export const renderedDiff = (lines: readonly Row[], images?: DiffImages): HTMLEl
   // A file on one side only is shown whole: every block of it is a change.
   const segments = foldRows(rows);
   const opened = segments.flatMap((segment) => {
-    const els = (): HTMLDivElement[] => segment.rows.map((row) => rowEl(row, has));
+    const els = (): HTMLDivElement[] => segment.rows.map((row) => rowEl(row, has, options));
     if (!segment.folded) {
       doc.append(...els());
       return [];

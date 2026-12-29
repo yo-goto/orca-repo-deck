@@ -31,8 +31,21 @@ export const renderGraphSvg = (layout: GraphLayout): SVGSVGElement => {
   }
   for (const n of layout.nodes) {
     const colour = colourOf(n.colour, n.committed);
+    // Drawn for every node, shown only on the opened one (`.sel`): a lane-colour ring around a gap in the background colour.
     svg.append(
       svgEl('circle', {
+        class: 'ring',
+        cx: String(n.cx),
+        cy: String(n.cy),
+        r: '7.5',
+        fill: 'var(--orca-background)',
+        stroke: colour,
+        'stroke-width': '2',
+      }),
+    );
+    svg.append(
+      svgEl('circle', {
+        class: 'node',
         cx: String(n.cx),
         cy: String(n.cy),
         r: '4',

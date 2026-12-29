@@ -39,7 +39,7 @@
       "caption": "See Mermaid diagrams, math, tables and images of a markdown diff drawn, before and after"
     }
   ],
-  "version": "0.14.0",
+  "version": "0.15.0",
   "license": "MIT",
   "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
@@ -182,6 +182,24 @@
         "maximum": 4000
       },
       {
+        "key": "mathHighlight",
+        "title": "Highlight changes inside formulas",
+        "description": "Experimental. In a rendered Markdown diff, mark the letters, numbers and operators that changed inside a formula, instead of only marking the block. On by default. Applies to diffs opened after the change.",
+        "type": "string",
+        "enum": ["on", "off"],
+        "enumLabels": ["On", "Off"],
+        "default": "on"
+      },
+      {
+        "key": "diagramHighlight",
+        "title": "Highlight changes inside diagrams",
+        "description": "Experimental. In a rendered Markdown diff, mark the nodes and edges that changed inside a flowchart, instead of only marking the block. Off by default. Applies to diffs opened after the change.",
+        "type": "string",
+        "enum": ["on", "off"],
+        "enumLabels": ["On", "Off"],
+        "default": "off"
+      },
+      {
         "key": "fileIcons",
         "title": "File icons",
         "description": "Icons of the file lists (Changes, Explorer and commit files). Material Icon Theme shows the file and folder icons of Orca's Material Icons theme, with its light variant on light themes. They are bundled with this plugin, so they do not follow the icon theme chosen in Orca. Takes effect when the panel is shown again.",
@@ -196,7 +214,11 @@
         "description": "How the Bookmarks tab and the bookmarks of all repos shorten a path that does not fit. The full path is in the tooltip. Takes effect when the panel is shown again.",
         "type": "string",
         "enum": ["start", "middle", "initials"],
-        "enumLabels": ["Cut the front (…/components/table)", "Cut the middle (packages/…/table)", "First letters (p/w/s/table)"],
+        "enumLabels": [
+          "Cut the front (…/components/table)",
+          "Cut the middle (packages/…/table)",
+          "First letters (p/w/s/table)"
+        ],
         "default": "start"
       },
       {
@@ -221,7 +243,27 @@
       {
         "id": "filediff",
         "title": "Repo Deck Diff",
-        "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json", ".md", ".mdx", ".yaml", ".yml", ".toml", ".css", ".scss", ".html", ".rs", ".go"],
+        "extensions": [
+          ".ts",
+          ".tsx",
+          ".js",
+          ".jsx",
+          ".mjs",
+          ".cjs",
+          ".mts",
+          ".cts",
+          ".json",
+          ".md",
+          ".mdx",
+          ".yaml",
+          ".yml",
+          ".toml",
+          ".css",
+          ".scss",
+          ".html",
+          ".rs",
+          ".go"
+        ],
         "entry": "src/editor/file-diff.ts",
         "icon": "assets/tab-icon.png",
         "priority": "option",
@@ -230,7 +272,21 @@
       {
         "id": "filediff-more",
         "title": "Repo Deck Diff",
-        "extensions": [".py", ".rb", ".sh", ".nu", ".java", ".kt", ".swift", ".c", ".h", ".cpp", ".lua", ".vue", ".svelte"],
+        "extensions": [
+          ".py",
+          ".rb",
+          ".sh",
+          ".nu",
+          ".java",
+          ".kt",
+          ".swift",
+          ".c",
+          ".h",
+          ".cpp",
+          ".lua",
+          ".vue",
+          ".svelte"
+        ],
         "filenames": ["Makefile", "Dockerfile", ".gitignore", "justfile"],
         "entry": "src/editor/file-diff.ts",
         "icon": "assets/tab-icon.png",

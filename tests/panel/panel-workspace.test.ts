@@ -7,7 +7,7 @@ import { SCENARIOS } from '../../tools/preview/fixtures';
 import { mountPanel, type MountedPanel } from './panel-harness';
 
 const handlers = SCENARIOS.graph.handlers;
-const scan = handlers['repos.list']!();
+const scan = handlers['repos.list']!(undefined);
 const WEB = '/Users/dev/work/web';
 
 let workspaceId = 'a';

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { CallRecord, Outcome } from './call-log';
+import type { CallRecord, Outcome } from '../call-log/call-log';
+
 import { checkTrace as check } from './write-refresh-model';
 
 const c = (name: string, path?: string, outcome?: Outcome): CallRecord => ({
@@ -47,22 +48,30 @@ test('write refresh: every write of a run is checked', () => {
 });
 
 test('write refresh: requests that are not writes get no verdict', () => {
-  assert.deepEqual(checkTrace(['repos.list', 'repo.files', 'repo.fetch', 'trust.add']), []);
+  assert.deepEqual(checkTrace(['repos.list', 'repo.files', 'trust.revocations']), []);
 });
 
 // What src/panel/ does after each write, written out from the requirements, not from RULES
 const ALWAYS_READS_STATUS = ['file.stage', 'file.discard', 'repo.commit', 'repo.undoCommit'];
-const READS_LIST_ON_SUCCESS = ['repo.switch', 'file.create', 'file.trash', 'worktree.remove'];
+const READS_LIST_ON_SUCCESS = [
+  'repo.switch',
+  'file.create',
+  'file.trash',
+  'worktree.remove',
+  'trust.add',
+  'trust.revoke',
+];
+const ALWAYS_READS_LIST = ['repo.fetch'];
 
 test('write refresh: each write has the read the panel makes after it', () => {
   for (const write of ALWAYS_READS_STATUS) assert.equal(checkTrace([write, 'repo.status'])[0]?.type, 'allowed', write);
-  for (const write of READS_LIST_ON_SUCCESS) {
+  for (const write of [...READS_LIST_ON_SUCCESS, ...ALWAYS_READS_LIST]) {
     assert.equal(checkTrace([write, 'repos.list'])[0]?.type, 'allowed', write);
   }
 });
 
 test('write refresh: without that read, only the writes the panel reads after on any outcome are forbidden', () => {
-  for (const write of ALWAYS_READS_STATUS) {
+  for (const write of [...ALWAYS_READS_STATUS, ...ALWAYS_READS_LIST]) {
     assert.equal(checkTrace([write])[0]?.type, 'forbidden', write);
   }
   for (const write of READS_LIST_ON_SUCCESS) assert.equal(checkTrace([write])[0]?.type, 'undetermined', write);
@@ -77,7 +86,7 @@ test('write refresh: a refused write needs no read, a successful one does', () =
 });
 
 test('write refresh: a write that is read after on any outcome is forbidden without that read, refused or not', () => {
-  for (const write of ALWAYS_READS_STATUS) {
+  for (const write of [...ALWAYS_READS_STATUS, ...ALWAYS_READS_LIST]) {
     for (const outcome of ['ok', 'refused', 'threw'] as const) {
       assert.equal(check([c(write, '/r', outcome)])[0]?.type, 'forbidden', `${write} ${outcome}`);
     }
@@ -117,4 +126,35 @@ test('write refresh: one read after several writes of the same repo satisfies al
     check([c('file.discard', '/r/a'), c('file.discard', '/r/a'), c('repo.status', '/r/a')]).map((v) => v.type),
     ['allowed', 'allowed'],
   );
+});
+
+// header.ts fetchAll: the fetches go out three at a time, and `refresh()` follows the whole pool on any outcome
+test('write refresh: parallel fetches are all read after once the pool is done, whatever order they were sent in', () => {
+  const fetches = ['/r/a', '/r/b', '/r/c', '/r/d'].map((path) => c('repo.fetch', path, 'ok'));
+  assert.deepEqual(
+    check([...fetches, c('repos.list')]).map((v) => v.type),
+    ['allowed', 'allowed', 'allowed', 'allowed'],
+  );
+  // A list read before the last fetch does not cover it
+  assert.deepEqual(
+    check([...fetches.slice(0, 3), c('repos.list'), fetches[3] as CallRecord]).map((v) => v.type),
+    ['allowed', 'allowed', 'allowed', 'forbidden'],
+  );
+});
+
+test('write refresh: a failed fetch is still read after', () => {
+  for (const outcome of ['refused', 'threw'] as const) {
+    assert.equal(check([c('repo.fetch', '/r/a', outcome)])[0]?.type, 'forbidden', outcome);
+  }
+});
+
+// trust.add is sent from two places: the restore form reads after a success only, the trust button after any outcome.
+// The model keeps the rule both satisfy.
+test('write refresh: a refused trust change needs no read, a successful one does', () => {
+  for (const write of ['trust.add', 'trust.revoke']) {
+    assert.equal(check([c(write, '/r', 'refused')])[0]?.type, 'allowed', `${write} refused`);
+    assert.equal(check([c(write, '/r', 'threw')])[0]?.type, 'allowed', `${write} threw`);
+    assert.equal(check([c(write, '/r', 'ok')])[0]?.type, 'forbidden', `${write} ok`);
+    assert.equal(check([c(write, '/r', 'ok'), c('repos.list')])[0]?.type, 'allowed', `${write} ok then read`);
+  }
 });
