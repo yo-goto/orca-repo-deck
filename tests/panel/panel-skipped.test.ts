@@ -20,7 +20,8 @@ beforeAll(async () => {
 });
 afterAll(() => panel.close());
 
-const notice = (): Element | null => panel.document.querySelector('.notice.warn');
+// The notice that reports a scan is dismissed by a click and has a title; the skipped one has none.
+const notice = (): Element | null => panel.document.querySelector('.notice.warn:not([title])');
 const chip = (): HTMLElement | null => panel.document.querySelector('.skip-btn');
 const dismiss = (): Element | null => panel.document.querySelector('.notice.warn button[aria-label="Dismiss"]');
 const rescan = (): Promise<void> => panel.click(panel.document.querySelector('button[aria-label="Refresh all repos"]'));

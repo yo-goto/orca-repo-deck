@@ -1,23 +1,27 @@
+/** A call made while a run is going is done when the run it asked for (the one more, after this) is done. */
 export const coalesce = (run: () => Promise<void>): (() => Promise<void>) => {
-  let running = false;
+  let current: Promise<void> | undefined;
   let again = false;
-  const go = async (): Promise<void> => {
-    if (running) {
-      again = true;
-      return;
-    }
-    running = true;
+  const loop = async (): Promise<void> => {
     try {
       await run();
+      while (again) {
+        again = false;
+        await run();
+      }
     } finally {
-      running = false;
-    }
-    if (again) {
+      current = undefined;
       again = false;
-      await go();
     }
   };
-  return go;
+  return () => {
+    if (current !== undefined) {
+      again = true;
+      return current;
+    }
+    current = loop();
+    return current;
+  };
 };
 
 export const latest = (): (() => () => boolean) => {

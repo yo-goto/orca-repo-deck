@@ -206,3 +206,6 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | swipe-labels-follow-the-line | core/zoom-swipe-properties.test.ts |
 | swipe-turn-comes-back-after-four | core/zoom-swipe-properties.test.ts |
 | swipe-line-moves-only-its-axis | core/zoom-swipe-properties.test.ts |
+| scan-report-silent-iff-same | core/scan-change-properties.test.ts |
+| scan-report-counts-add-up | core/scan-change-properties.test.ts |
+| model-button-shows-one-state | core/model-properties.test.ts |

@@ -70,6 +70,10 @@ summary.cur { background:var(--sel) }
 hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0 }
 .btn { font:inherit; font-size:var(--text-sm); padding:3px 9px; border-radius:var(--radius); cursor:pointer; color:inherit; background:transparent; border:1px solid var(--line) }
 .ico-btn { display:inline-flex; align-items:center; justify-content:center; padding:4px 6px } .ico-btn svg { display:block }
+.ico-btn.busy { color:var(--c-info) } .ico-btn.busy .ico-turn { display:inline-flex; animation:spin .8s linear infinite } .ico-btn.busy .ico-still { display:none }
+.ico-btn.done-ok { color:var(--c-ok) } .ico-btn.done-failed { color:var(--c-danger) }
+
+@media (prefers-reduced-motion: reduce) { .ico-btn.busy .ico-turn { display:none } .ico-btn.busy .ico-still { display:inline-flex } }
 .btn:hover { background:var(--hover) } .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent) }
 .confirm-line { display:block } .stack-confirm { display:flex; flex-direction:column; gap:6px }
 .btn.danger { color:var(--c-danger); border-color:color-mix(in srgb, var(--c-danger) 50%, transparent) }

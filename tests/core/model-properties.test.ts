@@ -78,6 +78,13 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   readRepo.map((r): Msg => ({ type: 'repoRead', repo: r })),
   readRepo.map((r): Msg => ({ type: 'statusRead', repo: r })),
   path.map((p): Msg => ({ type: 'statusUnread', path: p })),
+  fc.constantFrom('all', 'repo:/w/a', 'folder:/w').map((key): Msg => ({ type: 'busyStart', key })),
+  fc
+    .tuple(fc.constantFrom('all', 'repo:/w/a', 'folder:/w'), fc.constantFrom('ok' as const, 'failed' as const))
+    .map(([key, outcome]): Msg => ({ type: 'busyEnd', key, outcome })),
+  fc
+    .tuple(fc.constantFrom('all', 'repo:/w/a', 'folder:/w'), fc.constantFrom('ok' as const, 'failed' as const))
+    .map(([key, outcome]): Msg => ({ type: 'finishedExpired', key, outcome })),
   fc
     .tuple(fc.constantFrom('/w', '/x'), fc.subarray(PATHS))
     .map(([folder, paths]): Msg => ({ type: 'folderScanned', folder, repos: paths.map(repo), skipped: [] })),
@@ -877,6 +884,22 @@ test('invariant: pr-local-late-answers: only the active local request can replac
         value,
       });
       assert.equal(wrongRepo, current);
+    }),
+  );
+});
+
+test('invariant: model-button-shows-one-state: a button is never busy while it shows how it ended, whatever the order of starts, ends and expiries', () => {
+  const keys = ['all', 'repo:/w/a', 'folder:/w'] as const;
+  const outcome = fc.constantFrom('ok' as const, 'failed' as const);
+  const action = fc.oneof(
+    fc.constantFrom(...keys).map((key): Msg => ({ type: 'busyStart', key })),
+    fc.tuple(fc.constantFrom(...keys), outcome).map(([key, o]): Msg => ({ type: 'busyEnd', key, outcome: o })),
+    fc.tuple(fc.constantFrom(...keys), outcome).map(([key, o]): Msg => ({ type: 'finishedExpired', key, outcome: o })),
+  );
+  fc.assert(
+    fc.property(fc.array(action, { maxLength: 30 }), (msgs) => {
+      const s = msgs.reduce(update, initialState);
+      for (const key of s.busy) assert.equal(s.finished.has(key), false);
     }),
   );
 });
