@@ -6,13 +6,14 @@ import { parseDiagram } from '../../vendor/markdown.js';
 export const DIAGRAM_SOURCE = 'data-source';
 
 // The mark names its side, not the block it sits in: the larger view holds a copy of the drawing outside the block.
+// A larger view with `data-marks=off` shows the drawing as it was drawn: a rule that set `fill` could not be undone from there.
 export const DIAGRAM_MARKS_CSS = `
-.pele-node.md-diagram-del > :first-child { fill:var(--diff-del-mark); stroke:var(--diff-del) }
-.pele-edge.md-diagram-del path { stroke:var(--diff-del); stroke-width:3 }
-.pele-edge-label.md-diagram-del rect { fill:var(--diff-del-mark) }
-.pele-node.md-diagram-add > :first-child { fill:var(--diff-add-mark); stroke:var(--diff-add) }
-.pele-edge.md-diagram-add path { stroke:var(--diff-add); stroke-width:3 }
-.pele-edge-label.md-diagram-add rect { fill:var(--diff-add-mark) }
+.pele-node.md-diagram-del:not([data-marks=off] *) > :first-child { fill:var(--diff-del-mark); stroke:var(--diff-del) }
+.pele-edge.md-diagram-del:not([data-marks=off] *) path { stroke:var(--diff-del); stroke-width:3 }
+.pele-edge-label.md-diagram-del:not([data-marks=off] *) rect { fill:var(--diff-del-mark) }
+.pele-node.md-diagram-add:not([data-marks=off] *) > :first-child { fill:var(--diff-add-mark); stroke:var(--diff-add) }
+.pele-edge.md-diagram-add:not([data-marks=off] *) path { stroke:var(--diff-add); stroke-width:3 }
+.pele-edge-label.md-diagram-add:not([data-marks=off] *) rect { fill:var(--diff-add-mark) }
 `;
 
 const flowchartOf = (source: string | null): FlowModel | undefined => {

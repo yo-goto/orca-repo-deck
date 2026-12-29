@@ -152,6 +152,9 @@ A diagram or an image of the rendered diff shown large, over the whole tab.
 **Swipe**:
 A mode of the enlarged view that lays After over Before and cuts After at a comparison line the reader drags.
 
+**Marks button**:
+A button of the enlarged view of a diagram with marks; it takes the colors of the marks off and on, in that view only.
+
 **Rendered page**:
 An HTML file shown as a web page, in a browser tab of Orca, instead of its source.
 _Avoid_: HTML preview
