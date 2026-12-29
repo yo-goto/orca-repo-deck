@@ -1,15 +1,17 @@
 ---- MODULE WriteRefresh ----
 \* The write-refresh rule as a state machine, the TLA+ twin of tests/panel/write-refresh-state-model.ts.
-\* Rules and places are the same as tests/panel/write-refresh-model.ts. Paths are renamed per trace by the converter.
+\* Rules and places are the same as tests/panel/write-refresh-model.ts. trust.add is the rule both of its senders satisfy. Paths are renamed per trace by the converter.
 EXTENDS FiniteSets
 
+CONSTANT Places
 VARIABLES obligations, call
 
 Outcomes == {"ok", "refused", "threw"}
-Paths == {"p1", "p2", "p3", "p4", "p5", "p6", "*"}
+Paths == Places \cup {"*"}
 
 Writes == {"file.stage", "file.discard", "repo.commit", "repo.undoCommit",
-           "worktree.remove", "repo.switch", "file.create", "file.trash"}
+           "worktree.remove", "repo.switch", "file.create", "file.trash",
+           "repo.fetch", "trust.add", "trust.revoke"}
 
 \* The read the panel makes after each write
 ReadOf(n) == IF n \in {"file.stage", "file.discard", "repo.commit", "repo.undoCommit"}
@@ -17,6 +19,7 @@ ReadOf(n) == IF n \in {"file.stage", "file.discard", "repo.commit", "repo.undoCo
 
 \* The outcomes after which the panel reads
 After(n) == IF n \in {"file.stage", "file.discard", "repo.commit", "repo.undoCommit"} THEN Outcomes
+            ELSE IF n = "repo.fetch" THEN Outcomes
             ELSE IF n = "worktree.remove" THEN {"ok", "threw"}
             ELSE {"ok"}
 Reads == {"repo.status", "repos.list", "other"}
@@ -71,12 +74,13 @@ WriteKeeps == [][call'.name \in Writes => obligations \subseteq obligations']_va
 WriteLeavesRead ==
   [][
     LET statusWrites == {"file.stage", "file.discard", "repo.commit", "repo.undoCommit"}
-        listWrites == {"repo.switch", "file.create", "file.trash"}
+        listWrites == {"repo.switch", "file.create", "file.trash", "trust.add", "trust.revoke"}
         waits(r) == obligations' = obligations \cup {[read |-> r, place |-> call'.path]}
         unchanged == obligations' = obligations
     IN /\ call'.name \in statusWrites => waits("repo.status")
        /\ (call'.name \in listWrites /\ call'.outcome = "ok") => waits("repos.list")
        /\ (call'.name \in listWrites /\ call'.outcome # "ok") => unchanged
+       /\ call'.name = "repo.fetch" => waits("repos.list")
        /\ (call'.name = "worktree.remove" /\ call'.outcome # "refused") => waits("repos.list")
        /\ (call'.name = "worktree.remove" /\ call'.outcome = "refused") => unchanged
   ]_vars

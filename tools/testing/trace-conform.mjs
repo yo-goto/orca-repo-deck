@@ -21,10 +21,15 @@ const WRITES = new Set([
   'repo.switch',
   'file.create',
   'file.trash',
+  'repo.fetch',
+  'trust.add',
+  'trust.revoke',
 ]);
 const READS = new Set(['repo.status', 'repos.list']);
-const MAX_PATHS = 6;
+const MAX_PATHS = 10;
 const SPEC = resolve(import.meta.dirname, '../formal/WriteRefresh.tla');
+// Wider than the cfg the model check uses (6 places): the fetch of all repos has 7 paths in one trace
+const CONFIG = resolve(import.meta.dirname, '../formal/WriteRefreshTraces.cfg');
 const EVERYSTATE = resolve(import.meta.dirname, '../../node_modules/.bin/everystate');
 
 const entries = readFileSync(input, 'utf8')
@@ -76,7 +81,7 @@ for (const [index, entry] of entries.entries()) {
   }
   const file = join(outDir, `trace-${String(index).padStart(4, '0')}.jsonl`);
   writeFileSync(file, `${observations.map((line) => JSON.stringify(line)).join('\n')}\n`);
-  const run = spawnSync(EVERYSTATE, ['conform', '-trace', file, SPEC], { encoding: 'utf8' });
+  const run = spawnSync(EVERYSTATE, ['conform', '-config', CONFIG, '-trace', file, SPEC], { encoding: 'utf8' });
   results.push({
     entry,
     status: run.status === expected ? 'agree' : 'disagree',
