@@ -199,3 +199,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | pr-local-late-answers | core/model-properties.test.ts |
 | untrusted-rows-one-per-rule-in-order | core/untrusted-rows-properties.test.ts |
 | untrusted-list-open-only-with-button | core/untrusted-state-properties.test.ts |
+| swipe-position-stays-in-range | core/zoom-swipe-properties.test.ts |
+| swipe-position-is-monotonic-in-pointer | core/zoom-swipe-properties.test.ts |
+| swipe-clip-matches-position | core/zoom-swipe-properties.test.ts |
+| swipe-layout-fits-both-pictures | core/zoom-swipe-properties.test.ts |
