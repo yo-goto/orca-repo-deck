@@ -120,7 +120,8 @@ graph).
 - The pages run no script, follow no link and load nothing from `http` or `https`. `@import` and `url()` in a stylesheet file are not followed, `<base>` is ignored, and styles that select links by their address (`a:link`) do not apply. A diff cut at 400 KB and a pull request follow the same rules as for markdown.
 - A changed image file is shown as two pictures, before and after. When the diff has no lines to show, this is the only view.
 - Clicking a diagram or an image of the rendered view, or pressing **Enter** on it, enlarges it over the whole tab. The
-  enlarged view has two sizes and, for a picture both versions have, switches between before and after.
+  enlarged view has two sizes and, for a picture both versions have, switches between before and after, or to **Swipe**.
+- **Swipe** lays the After picture over the Before one, both at the scale of the larger and from the top-left corner, and cuts After at a comparison line. Drag the handle of the line, or focus it and press the arrow keys (Shift for a larger step, Home and End for the edges). **Top / bottom** turns the line to cut upward and downward. The line starts at the left edge, so only After shows.
 - In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history
