@@ -19,6 +19,6 @@ test('all bookmarks: a repo that fails to load shows why under its heading, the 
   const headings = [...panel.document.querySelectorAll('.pane-bookmarks > .pane-body > .list > details')];
   const [api, web] = headings;
   assert.equal(web?.querySelector('.notice.err')?.textContent, 'Files: git ls-files exited with 128');
-  assert.equal(api?.querySelector('.notice.err'), null);
+  assert.ok(api?.querySelector('.notice.err') === null);
   assert.equal(api?.querySelector('.row .fname')?.textContent, 'README.md');
 });

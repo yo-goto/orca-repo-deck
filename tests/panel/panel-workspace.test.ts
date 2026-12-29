@@ -93,7 +93,7 @@ test('panel: a saved repo that is gone leaves nothing selected', async () => {
   await switchTo('a');
   repos = scan.repos.filter((r) => r.path !== WEB);
   await switchTo('b');
-  assert.equal($('.pane-repo'), null);
+  assert.ok($('.pane-repo') === null);
   assert.ok($('.pick-hint'));
   repos = scan.repos;
 });

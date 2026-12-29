@@ -28,7 +28,7 @@ test('tabs: restores saved order and keyboard reordering preserves selection, co
   key('bookmarks', 'ArrowLeft');
   assert.deepEqual(order(), ['graph', 'explorer', 'bookmarks', 'branches', 'changes', 'pr']);
   assert.deepEqual(panel.storage.get('tabOrder'), order());
-  assert.equal(panel.document.activeElement, tab('bookmarks'));
+  assert.ok(panel.document.activeElement === tab('bookmarks'));
   assert.equal(panel.document.querySelector('.tab.on')?.getAttribute('data-tab'), selected);
   assert.equal(panel.document.querySelector('.pane-repo > .pane-body')?.textContent, content);
   assert.deepEqual(panel.calls, []);
@@ -56,7 +56,7 @@ test('tabs: drag and drop moves a tab and ignores unrelated drops', () => {
   assert.ok(image);
   assert.ok(image.classList.contains('tab-drag-preview'));
   assert.equal(image.textContent, 'Changes');
-  assert.notEqual(image.querySelector('svg'), null);
+  assert.ok(image.querySelector('svg') !== null);
   assert.equal(image.getAttribute('aria-hidden'), 'true');
   assert.equal(panel.document.querySelectorAll('.tab-drag-preview').length, 1);
   const over = drag('dragover', data);
@@ -65,7 +65,7 @@ test('tabs: drag and drop moves a tab and ignores unrelated drops', () => {
   tab('graph').dispatchEvent(drag('drop', data));
   assert.deepEqual(order(), ['changes', 'graph', 'explorer', 'branches', 'bookmarks', 'pr']);
   assert.deepEqual(panel.storage.get('tabOrder'), order());
-  assert.equal(panel.document.querySelector('.tab-drag-preview'), null);
+  assert.ok(panel.document.querySelector('.tab-drag-preview') === null);
   const foreign = new win.DataTransfer();
   foreign.setData('text/plain', 'graph');
   const unrelated = drag('dragover', foreign);
@@ -82,7 +82,7 @@ test('tabs: ending a drag without a drop removes its preview and leaves the orde
   button.dispatchEvent(Object.assign(new win.Event('dragstart'), { dataTransfer: new win.DataTransfer() }));
   assert.ok(panel.document.querySelector('.tab-drag-preview'));
   button.dispatchEvent(new win.Event('dragend'));
-  assert.equal(panel.document.querySelector('.tab-drag-preview'), null);
+  assert.ok(panel.document.querySelector('.tab-drag-preview') === null);
   assert.deepEqual(order(), before);
 });
 
@@ -106,19 +106,19 @@ test('tabs: drop marker shows the resulting insertion edge and clears when leavi
   tab('bookmarks').dispatchEvent(drag('dragleave', protectedData, tab('bookmarks').querySelector('svg')));
   assert.equal(tab('bookmarks').dataset.dropSide, 'after');
   tab('bookmarks').dispatchEvent(drag('dragleave', protectedData));
-  assert.equal(panel.document.querySelector('[data-drop-side]'), null);
+  assert.ok(panel.document.querySelector('[data-drop-side]') === null);
   tab('changes').dispatchEvent(drag('dragover', protectedData));
   assert.equal(tab('changes').dataset.dropSide, 'before');
   source.dispatchEvent(drag('dragover', protectedData));
-  assert.equal(panel.document.querySelector('[data-drop-side]'), null);
+  assert.ok(panel.document.querySelector('[data-drop-side]') === null);
   tab('bookmarks').dispatchEvent(drag('dragover', protectedData));
   const foreign = new win.DataTransfer();
   foreign.setData('text/plain', 'graph');
   tab('bookmarks').dispatchEvent(drag('dragover', foreign));
-  assert.equal(panel.document.querySelector('[data-drop-side]'), null);
+  assert.ok(panel.document.querySelector('[data-drop-side]') === null);
   tab('bookmarks').dispatchEvent(drag('dragover', protectedData));
   source.dispatchEvent(drag('dragend', data));
-  assert.equal(panel.document.querySelector('[data-drop-side]'), null);
+  assert.ok(panel.document.querySelector('[data-drop-side]') === null);
   assert.deepEqual(order(), before);
   assert.deepEqual(panel.storage.get('tabOrder'), saved);
 });
@@ -132,8 +132,8 @@ test('tabs: dropping at the marker uses its insertion edge and removes drag feed
   assert.equal(tab('bookmarks').dataset.dropSide, 'after');
   tab('bookmarks').dispatchEvent(drag('drop'));
   assert.deepEqual(order(), ['graph', 'explorer', 'branches', 'bookmarks', 'changes', 'pr']);
-  assert.equal(panel.document.querySelector('[data-drop-side]'), null);
-  assert.equal(panel.document.querySelector('[data-dragging]'), null);
+  assert.ok(panel.document.querySelector('[data-drop-side]') === null);
+  assert.ok(panel.document.querySelector('[data-dragging]') === null);
 });
 
 test('tabs: each tooltip is just the tab name', () => {

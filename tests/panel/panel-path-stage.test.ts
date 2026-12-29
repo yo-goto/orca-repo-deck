@@ -91,8 +91,8 @@ test('bookmarks: a folder unstages what is staged under it', async () => {
 
 test('bookmarks: a file row offers what its changes allow, a missing one can stage its deletion', async () => {
   await tab('Bookmarks');
-  assert.equal(rowBtn('README.md', 'Stage (git add)'), null);
-  assert.equal(rowBtn('README.md', 'Unstage (git reset)'), null);
+  assert.ok(rowBtn('README.md', 'Stage (git add)') === null);
+  assert.ok(rowBtn('README.md', 'Unstage (git reset)') === null);
   await panel.click(rowBtn('src/gone.ts', 'Stage (git add)'));
   assert.deepEqual(panel.requests('file.stage'), [{ path: API, files: ['src/gone.ts'], op: 'stage' }]);
 });

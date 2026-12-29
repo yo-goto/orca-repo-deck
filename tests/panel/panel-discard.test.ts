@@ -63,12 +63,12 @@ const allDiscard = (section: string): Element | null => {
 
 test('panel: only unstaged and untracked rows offer to discard', async () => {
   await panel.pick('infra');
-  assert.equal(discardBtn('main.tf'), null);
+  assert.ok(discardBtn('main.tf') === null);
   assert.ok(discardBtn('README.md'));
   await panel.pick('api');
   assert.ok(discardBtn('session.ts'));
   assert.ok(discardBtn('auth.md'));
-  assert.equal(discardBtn('refresh.ts'), null);
+  assert.ok(discardBtn('refresh.ts') === null);
 });
 
 test('panel: discarding asks first, and cancel sends nothing', async () => {
@@ -76,7 +76,7 @@ test('panel: discarding asks first, and cancel sends nothing', async () => {
   assert.equal(prompt(), 'Discard the changes to src/auth/session.ts?');
   assert.deepEqual(panel.requests('file.discard'), []);
   await panel.click(confirmBtn('Cancel'));
-  assert.equal(confirmRow(), null);
+  assert.ok(confirmRow() === null);
   assert.deepEqual(panel.requests('file.discard'), []);
 });
 
@@ -89,7 +89,7 @@ test('panel: confirming discards that file, then rereads only that repo', async 
   assert.deepEqual(panel.requests('repo.status'), [{ path: API }]);
   assert.deepEqual(panel.requests('repo.files'), [{ path: API }]);
   assert.deepEqual(panel.requests('repos.list'), []);
-  assert.equal(confirmRow(), null);
+  assert.ok(confirmRow() === null);
 });
 
 test('panel: an untracked file warns that it will be deleted', async () => {
@@ -109,7 +109,7 @@ test('panel: a failed discard says why', async () => {
 test('panel: folders of changes offer to discard, staged folders do not', () => {
   assert.ok(folderDiscard('Changes', 'src'));
   assert.ok(folderDiscard('Changes', 'docs'));
-  assert.equal(folderDiscard('Staged', 'auth'), null);
+  assert.ok(folderDiscard('Staged', 'auth') === null);
 });
 
 test('panel: discarding a folder asks first with the counts, and cancel sends nothing', async () => {
@@ -120,9 +120,9 @@ test('panel: discarding a folder asks first with the counts, and cancel sends no
   );
   const row = confirmRow()!;
   assert.equal(row.closest('details.dir')?.querySelector(':scope > summary .stitle')?.textContent, 'src');
-  assert.equal(row.previousElementSibling, null);
+  assert.ok(row.previousElementSibling === null);
   await panel.click(confirmBtn('Cancel'));
-  assert.equal(confirmRow(), null);
+  assert.ok(confirmRow() === null);
   assert.deepEqual(panel.requests('file.discard'), []);
 });
 
@@ -144,7 +144,7 @@ test('panel: confirming a folder restores its changed files, then removes its un
     { path: API, files: ['src/routes/new.ts'], changeGroup: 'untracked' },
   ]);
   assert.ok(panel.requests('repo.files').length > 0);
-  assert.equal(confirmRow(), null);
+  assert.ok(confirmRow() === null);
 });
 
 test('panel: a failed folder discard stops before removing untracked files', async () => {
@@ -168,7 +168,7 @@ test('panel: discarding a collapsed folder opens it to show the question', async
 
 test('panel: the Changes header offers to discard everything, the Staged header does not', () => {
   assert.ok(allDiscard('Changes'));
-  assert.equal(allDiscard('Staged'), null);
+  assert.ok(allDiscard('Staged') === null);
 });
 
 test('panel: discarding everything asks at the top of the section, and cancel sends nothing', async () => {
@@ -179,7 +179,7 @@ test('panel: discarding everything asks at the top of the section, and cancel se
   );
   assert.equal(confirmRow()!.previousElementSibling?.tagName, 'SUMMARY');
   await panel.click(confirmBtn('Cancel'));
-  assert.equal(confirmRow(), null);
+  assert.ok(confirmRow() === null);
   assert.deepEqual(panel.requests('file.discard'), []);
 });
 
@@ -194,5 +194,5 @@ test('panel: confirming discards every changed file, then removes every untracke
     },
     { path: API, files: ['docs/auth.md', 'src/routes/new.ts'], changeGroup: 'untracked' },
   ]);
-  assert.equal(confirmRow(), null);
+  assert.ok(confirmRow() === null);
 });

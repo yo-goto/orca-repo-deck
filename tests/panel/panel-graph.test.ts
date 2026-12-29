@@ -182,7 +182,7 @@ test("graph: the opened commit's node has a ring in its lane colour, and no othe
   assert.equal(rings()[0]?.getAttribute('cx'), node.getAttribute('cx'));
   assert.equal(rings()[0]?.getAttribute('cy'), node.getAttribute('cy'));
   await panel.click(panel.document.querySelector('.pane-commit button[aria-label="Close commit"]'));
-  assert.deepEqual(rings(), []);
+  assert.equal(rings().length, 0);
 });
 
 const rowOf = (subject: string): Element | undefined =>

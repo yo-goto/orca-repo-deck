@@ -41,13 +41,13 @@ test('panel: a skipped repository line wraps instead of being cut with an ellips
 test('panel: dismissing the skipped notice leaves a counter, and a rescan keeps it dismissed', async () => {
   assert.match(notice()?.textContent ?? '', /Skipped 2 repositories/);
   await panel.click(dismiss());
-  assert.equal(notice(), null);
+  assert.ok(notice() === null);
   assert.equal(chip()?.textContent, '2');
   assert.match(chip()?.getAttribute('aria-label') ?? '', /^2 skipped/);
   assert.ok(chip()?.closest('.pane-repos > .pane-head'));
   assert.equal(chip()?.getAttribute('aria-expanded'), 'false');
   await rescan();
-  assert.equal(notice(), null);
+  assert.ok(notice() === null);
   assert.equal((panel.storage.get('skipSeen') as string[]).length, 2);
 });
 
@@ -59,7 +59,7 @@ test('panel: the counter opens the list again, Trust works from it, and the coun
   await panel.click(trustButtons().find((b) => b.textContent === 'Trust') ?? null);
   assert.deepEqual(panel.requests('trust.add'), [{ path: '/Users/dev/vendor-sdk' }]);
   await panel.click(chip());
-  assert.equal(notice(), null);
+  assert.ok(notice() === null);
 });
 
 test('panel: a repository skipped for a new reason opens the notice by itself', async () => {
@@ -70,13 +70,13 @@ test('panel: a repository skipped for a new reason opens the notice by itself', 
   await rescan();
   assert.match(notice()?.textContent ?? '', /diff\.external/);
   await panel.click(dismiss());
-  assert.equal(notice(), null);
+  assert.ok(notice() === null);
 });
 
 test('panel: with everything skipped and dismissed, the folder can still be trusted from the empty list', async () => {
   listed = { ...scan, repos: [], skipped: [scan.skipped[0]!] };
   await rescan();
-  assert.equal(notice(), null);
+  assert.ok(notice() === null);
   assert.deepEqual(
     trustButtons().map((b) => b.textContent),
     ['Trust work'],
@@ -91,6 +91,6 @@ test('panel: with everything skipped and dismissed, the folder can still be trus
 test('panel: with nothing skipped there is no counter', async () => {
   listed = { ...scan, skipped: [] };
   await rescan();
-  assert.equal(chip(), null);
-  assert.equal(notice(), null);
+  assert.ok(chip() === null);
+  assert.ok(notice() === null);
 });
