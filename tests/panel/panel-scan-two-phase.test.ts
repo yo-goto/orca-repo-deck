@@ -13,20 +13,21 @@ const api = scan.repos.find((r) => r.name === 'api')!;
 const web = scan.repos.find((r) => r.name === 'web')!;
 const fresh: RepoStatus = { name: 'brand-new', path: `${web.path}-new`, error: 'not read well' };
 
-let answer: (path: string) => Promise<RepoStatus>;
+let answer: (paths: readonly string[]) => Promise<RepoStatus[]>;
 let panel: MountedPanel;
 let listed: { repos: RepoStatus[]; pending: string[] };
 
 beforeAll(async () => {
   panel = await mountPanel(Window, 'changes', {
     'repos.list': () => ({ ...scan, ...listed }),
-    'repo.status': (input) => answer((input as { path: string }).path),
+    'repo.statuses': async (input) => ({ statuses: await answer((input as { paths: string[] }).paths) }),
   });
 });
 afterAll(() => panel.close());
 beforeEach(() => {
   listed = { repos: scan.repos.filter((r) => r.path !== web.path), pending: [fresh.path, api.path] };
-  answer = async (path) => (path === fresh.path ? fresh : scan.repos.find((r) => r.path === path)!);
+  answer = async (paths) =>
+    paths.map((path) => (path === fresh.path ? fresh : scan.repos.find((r) => r.path === path)!));
   panel.calls.length = 0;
 });
 
@@ -38,9 +39,9 @@ const refresh = (): Promise<void> =>
 test('panel: Refresh lists the repos of the scan before any status is read, and marks the rows being read', async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
-  answer = async (path) => {
+  answer = async (paths) => {
     await gate;
-    return path === fresh.path ? fresh : scan.repos.find((r) => r.path === path)!;
+    return paths.map((path) => (path === fresh.path ? fresh : scan.repos.find((r) => r.path === path)!));
   };
 
   await refresh();
@@ -59,10 +60,8 @@ test('panel: each status read fills the list, and the status bar is asked once w
   await refresh();
   assert.ok(rows().includes('brand-new'));
   assert.equal(spinning(), 0);
-  assert.deepEqual(
-    panel.requests('repo.status').map((i) => (i as { inScan: boolean }).inScan),
-    [true, true],
-  );
+  assert.deepEqual(panel.requests('repo.statuses'), [{ paths: [fresh.path, api.path] }]);
+  assert.deepEqual(panel.requests('repo.status'), []);
   assert.equal(panel.requests('statusBar.refresh').length, 1);
 });
 

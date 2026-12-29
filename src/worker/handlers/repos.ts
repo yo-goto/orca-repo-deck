@@ -5,6 +5,7 @@ import type { WriteOutcome, RevocationsOutcome, RevokeOutcome } from '../../prot
 import { appendTrustedDir, insideAny } from '../../core/git/safety';
 import { errorMessage } from '../../core/unknown';
 
+import { checkOperation } from '../operations';
 import { readRevocations, trustedRoots, trustTarget } from '../scan';
 import { pickActive } from '../workspace';
 
@@ -39,10 +40,24 @@ export const registerRepos = ({ orca, registry, updateStatusBar }: HandlerContex
     return pick.kind === 'found' ? { workspaceId: pick.ws.id } : {};
   });
 
-  registry.handle('repo.status', async ({ path, inScan }) => {
+  registry.handle('repo.statuses', async ({ paths }) => {
+    const read = await Promise.all(
+      paths.map(async (path) => {
+        try {
+          return [(await registry.reread(await assertRepo(path))).status];
+        } catch {
+          return [];
+        }
+      }),
+    );
+    checkOperation();
+    return { statuses: read.flat() };
+  });
+
+  registry.handle('repo.status', async ({ path }) => {
     const repo = await assertRepo(path);
     const { status, repos } = await registry.reread(repo);
-    if (inScan !== true) void updateStatusBar(repos);
+    void updateStatusBar(repos);
     return status;
   });
 

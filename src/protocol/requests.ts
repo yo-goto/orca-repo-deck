@@ -62,9 +62,16 @@ declare module 'orca' {
     };
     /** One repo of the last scan, read again: after a write, instead of rescanning all of them. */
     'repo.status': {
-      /** `inScan`: one read of many for a scan; the status bar is left for `statusBar.refresh`. */
-      input: { path: string; inScan?: boolean };
+      input: { path: string };
       output: RepoStatus;
+    };
+    /**
+     * Several repos of the last scan read at once, the status bar left for `statusBar.refresh`: a scan reads many,
+     * and Orca limits how many requests a panel sends in a while. A repo that is refused is left out of the answer.
+     */
+    'repo.statuses': {
+      input: { paths: readonly string[] };
+      output: { statuses: readonly RepoStatus[] };
     };
     /** The status bar, from the repos read so far: at the end of a scan read one repo at a time. */
     'statusBar.refresh': {

@@ -126,19 +126,28 @@ export const showActiveWorkspace = async (hint: string | undefined): Promise<voi
   if (current() && workspaceId !== undefined) showCached(workspaceId);
 };
 
-/** Repos whose status is read at a time after a scan listed them. */
-const STATUS_PARALLEL = 8;
+/** Repos read by one request after a scan listed them, and requests at a time: Orca limits a panel's requests. */
+const STATUS_BATCH = 8;
+const STATUS_PARALLEL = 2;
 
 /** Fills the rows of a scan one by one, then the status bar once; an answer to a scan since replaced is dropped. */
 const readStatuses = async (paths: readonly string[]): Promise<void> => {
   if (paths.length === 0) return;
   const asked = switches;
-  await pool(paths, STATUS_PARALLEL, async (path) => {
+  const batches = Array.from({ length: Math.ceil(paths.length / STATUS_BATCH) }, (_, i) =>
+    paths.slice(i * STATUS_BATCH, (i + 1) * STATUS_BATCH),
+  );
+  await pool(batches, STATUS_PARALLEL, async (batch) => {
+    const read = new Set<string>();
     try {
-      dispatch({ type: 'statusRead', repo: await req('repo.status', { path, inScan: true }) });
+      for (const repo of (await req('repo.statuses', { paths: batch })).statuses) {
+        read.add(repo.path);
+        dispatch({ type: 'statusRead', repo });
+      }
     } catch {
-      dispatch({ type: 'statusUnread', path });
+      // the rows below stay as they were
     }
+    for (const path of batch) if (!read.has(path)) dispatch({ type: 'statusUnread', path });
   });
   if (asked === switches) await req('statusBar.refresh').catch(() => undefined);
 };

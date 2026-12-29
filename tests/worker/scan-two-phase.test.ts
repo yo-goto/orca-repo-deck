@@ -28,7 +28,7 @@ test('repos.list: the statuses read one by one give what one full scan gives', a
   const w = await mount(ws);
 
   const first = await w.request('repos.list', { defer: true });
-  const read = await Promise.all(first.pending.map((path) => w.request('repo.status', { path, inScan: true })));
+  const { statuses: read } = await w.request('repo.statuses', { paths: first.pending });
   const full = await w.request('repos.list');
 
   assert.deepEqual(first.repos, []);
@@ -72,18 +72,18 @@ test('repos.list: a worktree removed since the last scan is gone from the first 
   );
 });
 
-test('repo.status: a repo first read after a deferred list is named as the scan names it', async () => {
+test('repo.statuses: a repo first read after a deferred list is named as the scan names it', async () => {
   const ws = folder();
   const deep = repo(join(ws, 'group', 'deep'));
   const w = await mount(ws);
   await w.request('repos.list', { defer: true });
 
-  const status = await w.request('repo.status', { path: deep, inScan: true });
+  const { statuses } = await w.request('repo.statuses', { paths: [deep] });
 
-  assert.equal(status.name, 'group/deep');
+  assert.equal(statuses[0]?.name, 'group/deep');
 });
 
-test('repo.status: inside a scan it leaves the status bar alone, and statusBar.refresh sums up what was read', async () => {
+test('repo.statuses: it leaves the status bar alone, and statusBar.refresh sums up what was read', async () => {
   const { ws } = workspace();
   const w = await mount(ws);
   const first = await w.request('repos.list', { defer: true });
@@ -95,12 +95,24 @@ test('repo.status: inside a scan it leaves the status bar alone, and statusBar.r
   }
   const before = updates();
 
-  for (const path of first.pending) await w.request('repo.status', { path, inScan: true });
-  await w.request('repo.status', { path: first.pending[0]!, inScan: true });
+  await w.request('repo.statuses', { paths: first.pending });
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(updates(), before);
 
   await w.request('statusBar.refresh');
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(updates(), before + 1);
+});
+
+test('repo.statuses: a path the scan did not list is left out, and the others are read', async () => {
+  const { ws, a } = workspace();
+  const w = await mount(ws);
+  await w.request('repos.list', { defer: true });
+
+  const { statuses } = await w.request('repo.statuses', { paths: [a, join(ws, 'nowhere')] });
+
+  assert.deepEqual(
+    statuses.map((r) => r.path),
+    [a],
+  );
 });
