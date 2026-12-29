@@ -2,6 +2,8 @@ import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
 import { afterAll, test } from 'vitest';
 
+import { recorded } from '../call-log/record-calls';
+
 const win = new Window();
 const g = globalThis as Record<string, unknown>;
 for (const k of Object.getOwnPropertyNames(win)) {
@@ -28,11 +30,12 @@ let outcome: unknown = { opened: true };
 let replace: (text: string) => void = () => undefined;
 g.orca = {
   plugin: {
-    request: async (name: string, input: unknown) => {
-      requests.push({ name, input });
-      if (outcome instanceof Error) throw outcome;
-      return outcome;
-    },
+    request: (name: string, input: unknown) =>
+      recorded(name, input, async () => {
+        requests.push({ name, input });
+        if (outcome instanceof Error) throw outcome;
+        return outcome;
+      }),
   },
   document: {
     session: async () => ({

@@ -100,7 +100,8 @@ test('protocol coverage: a request only named in a worker test is referenced, no
   const discard = row(markdown, 'file.discard');
   assert.equal(discard?.[2], 'referenced');
   assert.equal(discard?.[3], '');
-  assert.equal(discard?.[4], 'worker/x.test.ts');
+  assert.equal(discard?.[4], '');
+  assert.equal(discard?.[5], 'worker/x.test.ts');
 });
 
 test('protocol coverage: a request with no test is unverified', () => {
@@ -128,6 +129,22 @@ test('protocol coverage: a request sent twice by one test counts that test once'
     },
   ];
   assert.equal(row(report({ calls }).markdown, 'repo.files')?.[3], '1 test in 1 file: tests/panel/a.test.ts');
+});
+
+test('protocol coverage: a request only an editor test sent is observed and listed under the editor tests', () => {
+  const calls = [
+    { file: 'tests/editor/e.test.ts', test: 'shows', requests: [{ name: 'file.stage' }] },
+    { file: 'tests/panel/a.test.ts', test: 'stages', requests: [{ name: 'repo.files' }] },
+  ];
+  const { markdown } = report({ calls });
+  const stage = row(markdown, 'file.stage');
+  assert.equal(stage?.[2], 'observed');
+  assert.equal(stage?.[3], '');
+  assert.equal(stage?.[4], '1 test in 1 file: tests/editor/e.test.ts');
+  const files = row(markdown, 'repo.files');
+  assert.equal(files?.[3], '1 test in 1 file: tests/panel/a.test.ts');
+  assert.equal(files?.[4], '');
+  assert.match(markdown, /Observed: 2\./);
 });
 
 test('protocol coverage: a malformed call record is rejected', () => {

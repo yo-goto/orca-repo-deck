@@ -2,7 +2,8 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { CallRecord, Outcome } from './call-log';
+import type { CallRecord, Outcome } from '../call-log/call-log';
+
 import { checkTrace } from './write-refresh-model';
 import { finish, initial, isFresh, step, verdictsOf } from './write-refresh-state-model';
 
