@@ -20,7 +20,7 @@ type Splitter = {
 export const splitter = ({ pref, upper, total, resize }: Splitter): HTMLElement => {
   const bar = h('div', {
     class: 'vsplit',
-    title: t('tipSplitter'),
+    'aria-label': t('tipSplitter'),
     role: 'separator',
     'aria-orientation': 'horizontal',
     tabindex: 0,
@@ -62,7 +62,7 @@ export const splitter = ({ pref, upper, total, resize }: Splitter): HTMLElement 
 export const columnSplitter = (lanes: HTMLElement, graph: number): HTMLElement => {
   const bar = h('div', {
     class: 'gsplit',
-    title: t('tipColumnSplitter'),
+    'aria-label': t('tipColumnSplitter'),
     role: 'separator',
     'aria-orientation': 'vertical',
     'data-key': 'graph-splitter',
