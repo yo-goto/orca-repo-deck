@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import {
+  angleOf,
   clampPosition,
-  clipOf,
   layoutOf,
   nudge,
   positionAt,
@@ -43,14 +43,10 @@ test('invariant: swipe-position-is-monotonic-in-pointer: moving the pointer on n
   );
 });
 
-test('invariant: swipe-clip-matches-position: the clip never names a share outside the box', () => {
+test('invariant: swipe-angle-follows-turns: a quarter turn adds 90 degrees to the angle of After, modulo a full turn', () => {
   fc.assert(
-    fc.property(fc.constantFrom('right', 'bottom', 'left', 'top'), anyNumber, (direction, position) => {
-      const shares = [...clipOf(direction, { x: position, y: position }).matchAll(/([\d.e+-]+)%/g)].map((m) =>
-        Number(m[1]),
-      );
-      assert.equal(shares.length, 1);
-      assert.equal(shares.every(inRange), true);
+    fc.property(fc.constantFrom('right', 'bottom', 'left', 'top'), (direction) => {
+      assert.equal((angleOf(direction) + 90) % 360, angleOf(turnClockwise(direction)));
     }),
   );
 });

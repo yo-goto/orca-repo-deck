@@ -58,20 +58,10 @@ export const lineOf = (direction: SwipeDirection, point: SwipePoint): number =>
 export const withLine = (direction: SwipeDirection, point: SwipePoint, line: number): SwipePoint =>
   axisOf(direction) === 'horizontal' ? { ...point, x: clampPosition(line) } : { ...point, y: clampPosition(line) };
 
-/** The clip of the upper (After) layer: what is on the After side of the line stays. */
-export const clipOf = (direction: SwipeDirection, point: SwipePoint): string => {
-  const at = lineOf(direction, point);
-  switch (direction) {
-    case 'right':
-      return `inset(0 0 0 ${at}%)`;
-    case 'bottom':
-      return `inset(${at}% 0 0 0)`;
-    case 'left':
-      return `inset(0 ${SWIPE_MAX - at}% 0 0)`;
-    case 'top':
-      return `inset(0 0 ${SWIPE_MAX - at}% 0)`;
-  }
-};
+const ANGLES: Readonly<Record<SwipeDirection, number>> = { right: 0, bottom: 90, left: 180, top: 270 };
+
+/** The turn, in degrees clockwise, that takes the After side from the right to `direction`. */
+export const angleOf = (direction: SwipeDirection): number => ANGLES[direction];
 
 export type PictureSize = {
   readonly width: number;

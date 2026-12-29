@@ -201,7 +201,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | untrusted-list-open-only-with-button | core/untrusted-state-properties.test.ts |
 | swipe-position-stays-in-range | core/zoom-swipe-properties.test.ts |
 | swipe-position-is-monotonic-in-pointer | core/zoom-swipe-properties.test.ts |
-| swipe-clip-matches-position | core/zoom-swipe-properties.test.ts |
+| swipe-angle-follows-turns | core/zoom-swipe-properties.test.ts |
 | swipe-layout-fits-both-pictures | core/zoom-swipe-properties.test.ts |
 | swipe-labels-follow-the-line | core/zoom-swipe-properties.test.ts |
 | swipe-turn-comes-back-after-four | core/zoom-swipe-properties.test.ts |

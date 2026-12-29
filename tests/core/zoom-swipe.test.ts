@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import {
+  angleOf,
   axisOf,
   clampPosition,
-  clipOf,
   layoutOf,
   lineOf,
   nudge,
@@ -42,13 +42,8 @@ test('swipe position: nudging stops at both ends', () => {
   assert.equal(nudge(3, -10), 0);
 });
 
-test('swipe clip: keeps the After side of the line, from each side', () => {
-  const point = { x: 30, y: 70 };
-  assert.equal(clipOf('right', point), 'inset(0 0 0 30%)');
-  assert.equal(clipOf('bottom', point), 'inset(70% 0 0 0)');
-  assert.equal(clipOf('left', point), 'inset(0 70% 0 0)');
-  assert.equal(clipOf('top', point), 'inset(0 0 30% 0)');
-  assert.equal(clipOf('right', { x: 130, y: 0 }), 'inset(0 0 0 100%)');
+test('swipe angle: is how far clockwise After has turned from the right', () => {
+  assert.deepEqual((['right', 'bottom', 'left', 'top'] as const).map(angleOf), [0, 90, 180, 270]);
 });
 
 test('swipe turn: goes a quarter clockwise, so After goes right, bottom, left, top', () => {
