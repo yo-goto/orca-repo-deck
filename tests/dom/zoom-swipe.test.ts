@@ -16,6 +16,7 @@ g.window = win;
 g.document = win.document;
 
 const { markZoomable, zoomOnActivate } = await import('../../src/dom/zoom');
+const { imageDiff } = await import('../../src/dom/image-diff');
 
 const svg = (width: number, height: number, label: string): string =>
   `<svg viewBox="0 0 ${width} ${height}"><text>${label}</text></svg>`;
@@ -371,6 +372,36 @@ test('swipe: draws two images at one scale, sized by their natural sizes', () =>
   assert.equal(Number(layer('before')?.style.getPropertyValue('--share')), 1 / 3);
   assert.equal(layer('after')?.style.getPropertyValue('--share'), '1');
   assert.equal(swipe()?.style.getPropertyValue('--natural'), '300px');
+});
+
+test('swipe: draws the two versions of an image file at one scale', () => {
+  const [oldUrl, newUrl] = ['data:image/png;base64,old', 'data:image/png;base64,new'];
+  const payload = {
+    title: 'unstaged',
+    file: 'p.png',
+    diff: '',
+    images: { data: { a: oldUrl, b: newUrl }, before: { 'p.png': 'a' }, after: { 'p.png': 'b' } },
+  };
+  host.replaceChildren(imageDiff(payload, false));
+  // The browser knows the size once the picture has loaded; a 2x screenshot has twice the pixels of the old one.
+  for (const [side, [width, height]] of [
+    ['before', [150, 100]],
+    ['after', [300, 200]],
+  ] as const) {
+    const img = host.querySelector<HTMLImageElement>(`.img-side.${side} img`);
+    if (!img) throw new Error(`no ${side} picture`);
+    Object.defineProperty(img, 'naturalWidth', { value: width });
+    Object.defineProperty(img, 'naturalHeight', { value: height });
+  }
+  click(host.querySelector('.img-side.after img'));
+  tab('Swipe')?.click();
+  const layer = (name: string) => swipe()?.querySelector<HTMLElement>(`.${name}`);
+  assert.equal(layer('before')?.querySelector('img')?.getAttribute('src'), oldUrl);
+  assert.equal(layer('after')?.querySelector('img')?.getAttribute('src'), newUrl);
+  assert.equal(layer('before')?.style.getPropertyValue('--share'), '0.5');
+  assert.equal(layer('after')?.style.getPropertyValue('--share'), '1');
+  assert.equal(swipe()?.style.getPropertyValue('--natural'), '300px');
+  assert.equal(Number(swipe()?.style.getPropertyValue('--ratio')), 3 / 2);
 });
 
 test('swipe: Escape still closes the view from the handle', () => {
