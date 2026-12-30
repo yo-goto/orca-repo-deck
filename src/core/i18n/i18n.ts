@@ -65,7 +65,6 @@ const en = {
   nRepos1: '1 repo · {ms} ms',
   noRepos: 'No repositories. Check the container folder in the plugin settings.',
   noTrustedRepos: 'No trusted repositories yet.',
-  pickRepo: 'Select a repo to see changes, branches and history.',
   onlyDirty: 'Only with changes',
   tipRepoSearch: 'Search repos',
   searchRepos: 'Filter by path or branch',

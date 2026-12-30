@@ -39,7 +39,6 @@ body { margin:0; padding:10px 0 0; height:100vh; box-sizing:border-box; display:
 #app { display:flex; flex-direction:column; gap:8px; flex:1; min-height:0 }
 .header { flex:none; display:flex; flex-direction:column; gap:8px; max-height:45%; overflow:auto; padding:0 var(--pane-pad) }
 .panes { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto }
-.pick-hint { flex:none; padding:8px var(--pane-pad) }
 .pane { display:flex; flex-direction:column; min-height:var(--pane-min); border-top:1px solid var(--line) }
 .pane-repo { min-height:var(--pane-min-repo) } .pane.collapsed { min-height:auto }
 .pane-head { flex:none; display:flex; align-items:center; gap:4px; min-height:var(--pane-head); padding-right:var(--pane-pad) }

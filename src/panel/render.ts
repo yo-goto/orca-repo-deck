@@ -15,7 +15,7 @@ import { viewReposPane } from './repo-list';
 import { viewCommitPane, viewRepoPane } from './repo-pane';
 import { isShown } from './shown';
 import { splitter } from './splitter';
-import { t, S, dispatchQuietly, activeRepos, selectedRepo } from './state';
+import { S, dispatchQuietly, activeRepos, selectedRepo } from './state';
 import { viewUntrustedList } from './untrusted-list';
 
 export const probe = h('div', { style: 'display:none' });
@@ -74,7 +74,7 @@ const viewPanes = (): HTMLElement => {
     return placement === 'above' ? [bar, pane] : [pane, bar];
   };
   const repoAndCommitPanes = (): readonly HTMLElement[] => {
-    if (!repo || !layout.repo) return [h('div', { class: 'muted pick-hint' }, t('pickRepo'))];
+    if (!repo || !layout.repo) return [];
     const repoPane = viewRepoPane(repo, layout.repo);
     if (!commit || !layout.commit) return [repoPane];
     const commitPane = viewCommitPane(commit, layout.commit);
