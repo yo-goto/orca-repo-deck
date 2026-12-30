@@ -58,36 +58,40 @@ export type ViewSwitch = {
   readonly toggle: () => void;
 };
 
-/** The View menu of a list: the switches that narrow or widen what it shows, checked while on. */
-export const viewMenu = (switches: readonly ViewSwitch[]): HTMLElement => {
+const menuItem = (sw: ViewSwitch, close: () => void): HTMLElement =>
+  h(
+    'button',
+    {
+      class: 'menu-item',
+      role: 'menuitemcheckbox',
+      'aria-checked': String(sw.checked),
+      onclick: () => {
+        close();
+        sw.toggle();
+      },
+    },
+    h('span', { class: 'menu-check' }, sw.checked ? '✓' : ''),
+    h('span', { class: 'menu-label' }, sw.label),
+  );
+
+/**
+ * The View menu of a list: the switches that narrow or widen what it shows, checked while on. `actions` follow
+ * after a separator: things to do that still show their state (a bookmark), never marked as a changed view.
+ */
+export const viewMenu = (switches: readonly ViewSwitch[], actions: readonly ViewSwitch[] = []): HTMLElement => {
   const button = iconBtn({
     icon: 'view',
     title: t('tipView'),
     onclick: () => {
-      const popup = openPopup(
-        { anchor: button },
-        t('tipView'),
-        switches.map((sw) =>
-          h(
-            'button',
-            {
-              class: 'menu-item',
-              role: 'menuitemcheckbox',
-              'aria-checked': String(sw.checked),
-              onclick: () => {
-                popup.close();
-                sw.toggle();
-              },
-            },
-            h('span', { class: 'menu-check' }, sw.checked ? '✓' : ''),
-            h('span', { class: 'menu-label' }, sw.label),
-          ),
-        ),
-      );
+      const popup = openPopup({ anchor: button }, t('tipView'), [
+        ...switches.map((sw) => menuItem(sw, () => popup.close())),
+        ...(switches.length > 0 && actions.length > 0 ? [h('div', { class: 'menu-sep', role: 'separator' })] : []),
+        ...actions.map((sw) => menuItem(sw, () => popup.close())),
+      ]);
     },
   });
   button.setAttribute('aria-haspopup', 'menu');
-  if (switches.some((s) => s.changed)) button.classList.add('has-dot');
+  if ([...switches, ...actions].some((s) => s.changed)) button.classList.add('has-dot');
   return button;
 };
 

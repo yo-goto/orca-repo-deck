@@ -28,10 +28,10 @@ beforeEach(async () => {
   if (hasView() && (await viewChecked(panel, toolsScope(), 'Only with changes'))) await toggleChanged();
   await panel.pick('api');
   await openTab('Explorer');
-  if (folderButton()?.getAttribute('aria-pressed') === 'true') await panel.click(folderButton());
+  if (await folderBookmarked()) await toggleFolder();
   await panel.pick('web');
   await openTab('Explorer');
-  if (folderButton()?.getAttribute('aria-pressed') === 'true') await panel.click(folderButton());
+  if (await folderBookmarked()) await toggleFolder();
   const marked = () => find('.pane-repos button[aria-label="Remove the repo bookmark"]');
   while (marked() !== null) await panel.click(marked());
   await panel.pick('api');
@@ -46,12 +46,15 @@ const repoStar = (name: string): Element | null =>
   repoRow(name)?.querySelector(
     'button[aria-label="Bookmark this repo"], button[aria-label="Remove the repo bookmark"]',
   ) ?? null;
+// The Explorer holds the item in its View menu; the Bookmarks tab lists the bookmark with a button of its own.
 const folderButton = (): Element | null => find('.pane-repo .repo-folder-bm');
+const folderBookmarked = (): Promise<boolean> => viewChecked(panel, find('.pane-repo')!, 'Bookmark the repo folder');
+const toggleFolder = (): Promise<void> => switchView(panel, find('.pane-repo')!, 'Bookmark the repo folder');
 /** Picks the repo and turns its folder bookmark on or off, from the Explorer. */
 const pressFolderButton = async (name: string): Promise<void> => {
   await panel.pick(name);
   await openTab('Explorer');
-  await panel.click(folderButton());
+  await toggleFolder();
 };
 const body = (): Element => find('.pane-repo > .pane-body')!;
 const allView = (): Element | null => find('.pane-bookmarks > .pane-body');
@@ -74,24 +77,16 @@ test('panel: the button of the Explorer bookmarks the repo folder and survives a
   const first = panel;
   panel = await mount();
   await first.close();
-  assert.equal(folderButton()?.getAttribute('aria-pressed'), 'true');
-  await panel.click(folderButton());
+  assert.equal(await folderBookmarked(), true);
+  await toggleFolder();
   assert.deepEqual(panel.storage.get('bookmarks'), {});
 });
 
-test('panel: the Explorer repo folder bookmark sits in the search tools row as an icon button', async () => {
-  const button = folderButton();
-  assert.ok(button);
-  assert.equal(button.closest('.list-tools') !== null, true);
-  assert.equal(button.getAttribute('aria-label'), 'Bookmark the repo folder');
-  assert.equal(button.textContent, '');
-  assert.equal(button.getAttribute('aria-pressed'), 'false');
-
-  await panel.click(button);
-
-  const pressed = folderButton();
-  assert.equal(pressed?.getAttribute('aria-pressed'), 'true');
-  assert.equal(pressed?.classList.contains('primary'), true);
+test('panel: the Explorer repo folder bookmark is an item of the View menu, not a button of the tools row', async () => {
+  assert.ok(find('.pane-repo .list-tools .repo-folder-bm') === null);
+  assert.equal(await folderBookmarked(), false);
+  await toggleFolder();
+  assert.equal(await folderBookmarked(), true);
 });
 
 test('panel: a repo bookmark adds nothing to the Bookmarks lists', async () => {

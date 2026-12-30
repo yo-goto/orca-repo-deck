@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { setTree } from './view-menu';
 
 let panel: MountedPanel;
 beforeAll(async () => {
@@ -72,14 +73,14 @@ test('explorer: sorting by type reorders the files and is remembered', async () 
 
 test('changes: the query filters every section, and sorting by status puts deleted files first', async () => {
   await open('Changes');
-  await panel.click(panel.document.querySelector('button[aria-label="Flat list"]'));
+  await setTree(panel, false);
   await panel.type(search(), 'auth');
   assert.deepEqual(names(), ['refresh.ts', 'token.test.ts', 'auth.md', 'session.ts']);
   await panel.type(search(), '');
   await panel.choose(sortMenu(), 'status');
   assert.deepEqual(names(), ['token.test.ts', 'refresh.ts', 'cookie.ts', 'auth.md', 'session.ts', 'login.ts']);
   await panel.choose(sortMenu(), 'path');
-  await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  await setTree(panel, true);
 });
 
 test('changes: the query is kept per tab', async () => {

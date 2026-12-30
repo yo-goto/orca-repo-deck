@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
-import { switchView } from './view-menu';
+import { setView, switchView, viewChecked } from './view-menu';
 
 let panel: MountedPanel;
 beforeAll(async () => {
@@ -106,4 +106,39 @@ test('view menu: Changes and Bookmarks show the dot while their switch is on', a
   assert.equal(dot('.pane-bookmarks'), true);
   await switchView(panel, panel.document.querySelector('.pane-bookmarks')!, 'Only with changes');
   assert.equal(dot('.pane-bookmarks'), false);
+});
+
+test('list toolbar: Explorer has no action button after the view menu', () => {
+  assert.deepEqual([...tools().children].map(slot), ['search', 'sort', 'view']);
+});
+
+// The pane is drawn again after a switch: a reference kept from before would point at a removed element.
+const repoPane = (): Element => panel.document.querySelector('.pane-repo')!;
+
+test('changes: the list has no file count heading and no flat/tree button of its own', async () => {
+  await tab('Changes');
+  assert.ok(![...repoPane().querySelectorAll('b')].some((b) => /^\d+ files?$/.test(b.textContent ?? '')));
+  assert.ok(repoPane().querySelector('button[aria-label="Tree by folder"], button[aria-label="Flat list"]') === null);
+});
+
+test('view menu: the tree item is checked exactly when the list is a tree, and sets no dot', async () => {
+  await tab('Changes');
+  for (const on of [true, false, true]) {
+    await setView(panel, repoPane(), 'Tree by folder', on);
+    await settle();
+    assert.equal(await viewChecked(panel, repoPane(), 'Tree by folder'), on);
+    assert.ok(!repoPane().querySelector('.list-tools button[aria-label="View"]')!.classList.contains('has-dot'));
+  }
+});
+
+test('view menu: the bookmark item toggles the repo folder bookmark, apart from the switches', async () => {
+  await panel.click(viewButton());
+  assert.ok(panel.document.querySelector('.menu .menu-sep'), 'a separator sits between the switches and the item');
+  panel.document.dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape' }));
+  for (const on of [true, false]) {
+    await setView(panel, repoPane(), 'Bookmark the repo folder', on);
+    await settle();
+    assert.equal(await viewChecked(panel, repoPane(), 'Bookmark the repo folder'), on);
+    assert.ok(!viewButton().classList.contains('has-dot'));
+  }
 });
