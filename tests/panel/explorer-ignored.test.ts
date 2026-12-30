@@ -9,14 +9,19 @@ const PATHS = ['README.md', 'src/app.ts'];
 
 let panel: MountedPanel;
 beforeAll(async () => {
-  panel = await mountPanel(Window, 'bookmarks', {
-    'repo.files': () => ({ files: [{ path: 'src/app.ts', statusLetter: 'M', changeGroup: 'unstaged' }], total: 1 }),
-    'repo.tree': () => ({ paths: PATHS, dirs: [], ignored: ['.env', 'build/', 'src/dist/'], total: PATHS.length }),
-    'repo.ignoredChildren': (input) =>
-      (input as { dir: string }).dir === 'build/'
-        ? { entries: ['build/out/', 'build/main.js'], truncated: true }
-        : { entries: [], truncated: false },
-  });
+  panel = await mountPanel(
+    Window,
+    'bookmarks',
+    {
+      'repo.files': () => ({ files: [{ path: 'src/app.ts', statusLetter: 'M', changeGroup: 'unstaged' }], total: 1 }),
+      'repo.tree': () => ({ paths: PATHS, dirs: [], ignored: ['.env', 'build/', 'src/dist/'], total: PATHS.length }),
+      'repo.ignoredChildren': (input) =>
+        (input as { dir: string }).dir === 'build/'
+          ? { entries: ['build/out/', 'build/main.js'], truncated: true }
+          : { entries: [], truncated: false },
+    },
+    { showIgnored: 'on' },
+  );
 });
 beforeEach(async () => {
   await panel.pick('api');
@@ -44,6 +49,18 @@ test('explorer: an ignored file is dimmed and has no stage button', async () => 
   const env = row('.env');
   assert.ok(env.querySelector('.fname.dim'), 'the name is dimmed');
   assert.equal(env.querySelectorAll('.act-btn').length, 1, 'only the bookmark button');
+});
+
+test('explorer: an ignored row is italic, dimmed, and ends with a ⊘ marker', async () => {
+  await tab('Explorer');
+  const env = row('.env');
+  assert.ok(env.querySelector('.fname.dim.ignored'), 'the name is dimmed and italic');
+  const mark = env.querySelector('.status-letter');
+  assert.equal(mark?.textContent, '⊘');
+  assert.equal(mark?.getAttribute('title'), 'Ignored by .gitignore');
+  assert.ok(!row('README.md').querySelector('.ignored, .status-letter'), 'a listed file has neither');
+  const summary = folder('build').querySelector(':scope > summary');
+  assert.equal(summary?.querySelector('.status-letter')?.textContent, '⊘', 'an ignored folder has the marker too');
 });
 
 test('explorer: an ignored folder is closed, dimmed, and read only when opened', async () => {

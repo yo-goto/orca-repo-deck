@@ -138,6 +138,9 @@ export type PanelState = {
   readonly switchNotice: { readonly ok: boolean; readonly message: string } | undefined;
   readonly graph: GraphView | undefined;
   readonly graphRemotes: boolean;
+  /** The button of Explorer; `undefined` until pressed, when `ignoredByDefault` (the setting) decides. */
+  readonly showIgnored: boolean | undefined;
+  readonly ignoredByDefault: boolean;
   readonly tree: Remote<FileTree>;
   /** The ignored folders opened in Explorer of the selected repo, by path. */
   readonly ignoredDirs: Readonly<Record<string, Remote<IgnoredChildren>>>;
@@ -260,6 +263,8 @@ export const initialState: PanelState = {
   switchNotice: undefined,
   graph: undefined,
   graphRemotes: true,
+  showIgnored: undefined,
+  ignoredByDefault: false,
   tree: LOADING,
   ignoredDirs: {},
   fileView: 'tree',
@@ -311,6 +316,7 @@ export type Pref =
   | 'bookmarksChanged'
   | 'changesBookmarked'
   | 'graphRemotes'
+  | 'showIgnored'
   | 'fileView'
   | 'reposR'
   | 'bookmarksR'
@@ -318,6 +324,10 @@ export type Pref =
   | 'paneOrder'
   | 'graphLanesW'
   | 'sort';
+
+/** Whether Explorer lists the ignored files and folders: the button, else the setting. */
+export const showsIgnored = (s: Pick<PanelState, 'showIgnored' | 'ignoredByDefault'>): boolean =>
+  s.showIgnored ?? s.ignoredByDefault;
 
 export type Prefs = Partial<Pick<PanelState, Pref>>;
 
@@ -333,6 +343,7 @@ type Startup = Pick<
   | 'tab'
   | 'tabOrder'
   | 'graphRemotes'
+  | 'showIgnored'
   | 'bookmarks'
   | 'bookmarksChanged'
   | 'changesBookmarked'
@@ -349,6 +360,7 @@ type Startup = Pick<
   | 'prEnabled'
   | 'fileIcons'
   | 'bookmarkPathDisplay'
+  | 'ignoredByDefault'
 > &
   Partial<Pick<PanelState, 'workspaces' | 'selected' | 'restoreScroll' | 'restoreReposScroll'>>;
 

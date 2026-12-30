@@ -182,8 +182,14 @@ The `S` before the status letter of a file in the Explorer and Bookmarks tabs: i
 _Avoid_: staged badge
 
 **Ignored entry**:
-A file or folder that .gitignore excludes. Explorer lists it, dimmed, only while the **Show ignored files** setting is on; a folder is read when opened, and it cannot be staged. Not a **Hidden repo**.
+A file or folder that .gitignore excludes. Explorer lists it, dimmed and in italics with an **Ignored mark**, only while the **Ignored toggle** is on; a folder is read when opened, and it cannot be staged. Not a **Hidden repo**.
 _Avoid_: hidden
+
+**Ignored mark**:
+The ⊘ where an **Ignored entry** has its status letter. Its tooltip says `Ignored by .gitignore`.
+
+**Ignored toggle**:
+The icon button next to the search box of Explorer that lists or leaves out the **Ignored entries**. The **Show ignored files** setting is what it starts as; once pressed, the button decides, for every repo, and is remembered.
 
 **Bookmark filter**:
 A toggle that narrows a list to what is bookmarked. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.

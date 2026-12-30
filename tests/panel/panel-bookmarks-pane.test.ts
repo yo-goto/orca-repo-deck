@@ -132,7 +132,7 @@ test('bookmarks pane: a row opens the file of its own repo, not of the selected 
 test('bookmarks pane: stage takes the changes of the repo of the row and reads that repo again', async () => {
   await panel.click(button(row('infra', 'README.md'), 'Stage (git add)'));
   assert.deepEqual(panel.requests('file.stage'), [{ path: `${ROOT}/infra`, files: ['README.md'], op: 'stage' }]);
-  assert.deepEqual(panel.requests('repo.tree'), [{ path: `${ROOT}/infra` }]);
+  assert.deepEqual(panel.requests('repo.tree'), [{ path: `${ROOT}/infra`, showIgnored: false }]);
 });
 
 test('bookmarks pane: a repo that cannot be read says so under its heading, the others stay', async () => {

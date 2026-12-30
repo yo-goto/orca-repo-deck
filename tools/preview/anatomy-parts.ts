@@ -76,12 +76,14 @@ export const FIGURES: readonly Figure[] = [
   },
   {
     name: 'ignored-entries',
-    title: 'Ignored entries (showIgnored on)',
+    title: 'Ignored entries (the Ignored toggle on)',
     scenario: 'explorerIgnored',
     height: 900,
     parts: [
       { term: 'Ignored entry', selector: '.pane-repo details.dir:has(.dim) > summary', side: 'left' },
       { term: 'Ignored entry', selector: '.pane-repo .row .fname.dim', side: 'right' },
+      { term: 'Ignored mark', selector: '.pane-repo .row .status-letter.dim', side: 'right' },
+      { term: 'Ignored toggle', selector: '.list-tools button[aria-label$="ignored files"]', side: 'left' },
     ],
   },
   {

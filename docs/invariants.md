@@ -220,3 +220,6 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | scan-report-silent-iff-same | core/scan-change-properties.test.ts |
 | scan-report-counts-add-up | core/scan-change-properties.test.ts |
 | model-button-shows-one-state | core/model-properties.test.ts |
+| ignored-toggle-wins-over-setting | core/ignored-toggle-properties.test.ts |
+| ignored-toggle-reads-only-its-own-values | core/ignored-toggle-properties.test.ts |
+| ignored-setting-is-on-only-when-on | core/ignored-toggle-properties.test.ts |
