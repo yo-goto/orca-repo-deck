@@ -395,10 +395,10 @@ test('panel: a changes file menu copies the absolute path and the relative path'
 
 test('panel: a changes folder menu copies both paths without the trailing slash', async () => {
   await tab('Changes');
-  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
-    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  await setTree(panel, true);
   await panel.fromMenu(folder('src').querySelector('summary'), COPY);
   await panel.fromMenu(folder('src').querySelector('summary'), COPY_RELATIVE);
+  await setTree(panel, false);
   assert.deepEqual(panel.requests('file.copyPath'), [
     { path: API, file: 'src', form: 'absolute' },
     { path: API, file: 'src', form: 'relative' },
