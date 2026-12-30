@@ -227,8 +227,12 @@ details.pr-files > summary { position:sticky; top:0; z-index:1; background:var(-
 .histlist { max-height:30vh; overflow:auto }
 .histlist > .row { margin:0; padding:4px 6px }
 .hstack:has(> .select), .select { min-width:0 }
-.list-tools > .search { flex:1; min-width:0; font:inherit; font-size:var(--text-sm); padding:3px 8px; border-radius:var(--radius); color:inherit; background:transparent; border:1px solid var(--line) }
-.list-tools > .search:focus { outline:1px solid var(--ring); outline-offset:-1px }
+.search-box { flex:1; min-width:0; display:flex; align-items:center; gap:2px; padding:0 3px 0 0; border-radius:var(--radius); border:1px solid var(--line) }
+.search-box:focus-within { outline:1px solid var(--ring); outline-offset:-1px }
+.search-box > .search { flex:1; min-width:0; font:inherit; font-size:var(--text-sm); padding:3px 8px; color:inherit; background:transparent; border:0; outline:0 }
+.search-box > .btn { flex:none; padding:1px 4px; border-color:transparent } .search-box > .btn.primary { background:var(--sel); color:inherit }
+.has-dot { position:relative } .has-dot::after { content:''; position:absolute; top:1px; right:1px; width:6px; height:6px; border-radius:var(--radius-pill); background:var(--c-warn) }
+.menu-check { flex:none; width:12px }
 .select { position:relative; display:inline-flex }
 .list-tools > .sort-control { flex:none }
 .pane-body .list-tools { position:sticky; top:0; z-index:2; margin:0 calc(-1 * var(--pane-pad)); padding:0 var(--pane-pad) 4px; background:var(--surface) }

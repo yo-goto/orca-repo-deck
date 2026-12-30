@@ -48,6 +48,14 @@ For the file and folder rows of the Explorer, Bookmarks and Changes tabs.
 - The menu is separated into open, git, other, create and destroy, in that order (`src/core/panel/rowmenu.ts`). What cannot be undone comes last
 - An item that does not apply to the row is left out, not dimmed
 
+## List toolbar
+
+The bar above a list (Explorer, Bookmarks, Changes) has four slots, in this order: the search box, the sort, the View menu, and actions.
+
+- A button that changes the search itself (content search) goes inside the search box, at its end
+- A switch that narrows or widens what the list shows goes into the View menu, checked while on. Do not add a button for it to the bar. The View button carries a dot while a switch differs from what it starts as
+- Only an action (something pressed to do a thing, such as the star of the repo folder) goes after the View menu
+
 ## Do / Don't
 
 | Do | Don't |

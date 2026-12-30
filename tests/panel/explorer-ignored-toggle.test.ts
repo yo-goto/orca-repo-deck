@@ -25,46 +25,49 @@ beforeEach(async () => {
 });
 afterAll(() => panel.close());
 
-const toggle = (): Element => panel.document.querySelector('.list-tools button[aria-label$="ignored files"]')!;
+const menuButton = (): Element => panel.document.querySelector('.list-tools button[aria-label="View"]')!;
+const item = (): Element => panel.document.querySelector('.menu-item[role="menuitemcheckbox"]')!;
 const names = (): (string | null | undefined)[] =>
   [...panel.document.querySelectorAll('.pane-repo .row .fname')].map((e) => e.textContent);
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
-
-test('explorer: the ignored toggle shows and hides ignored entries without a reload', async () => {
-  assert.ok(!names().includes('.env'), 'the setting is off: nothing ignored is listed');
-  await panel.click(toggle());
+/** Opens the View menu and presses its only item. */
+const pressItem = async (): Promise<void> => {
+  await panel.click(menuButton());
+  await panel.click(item());
   await settle();
+};
+
+test('explorer: the ignored switch of the view menu shows and hides ignored entries without a reload', async () => {
+  assert.ok(!names().includes('.env'), 'the setting is off: nothing ignored is listed');
+  await pressItem();
   const asked = panel.requests('repo.tree');
   assert.ok(asked.length > 0, 'the list is read again');
   assert.ok(asked.every((r) => (r as { showIgnored: boolean }).showIgnored === true));
   assert.ok(names().includes('.env'));
-  await panel.click(toggle());
-  await settle();
+  await pressItem();
   assert.ok(!names().includes('.env'));
 });
 
-test('explorer: the ignored toggle is icon-only with a state-aware label and aria-pressed', async () => {
-  const off = toggle();
-  assert.equal(off.textContent?.trim(), '');
-  assert.equal(off.getAttribute('aria-pressed'), 'false');
-  assert.equal(off.getAttribute('aria-label'), 'Show ignored files');
-  assert.equal(off.getAttribute('title'), 'Show ignored files');
-  await panel.click(off);
+test('explorer: the view menu is an icon-only button whose item says what it switches and is checked while on', async () => {
+  const button = menuButton();
+  assert.equal(button.textContent?.trim(), '');
+  assert.equal(button.getAttribute('aria-haspopup'), 'menu');
+  await panel.click(button);
+  assert.equal(item().textContent?.replace('✓', '').trim(), 'Show ignored files');
+  assert.equal(item().getAttribute('aria-checked'), 'false');
+  await panel.click(item());
   await settle();
-  const on = toggle();
-  assert.equal(on.getAttribute('aria-pressed'), 'true');
-  assert.equal(on.getAttribute('aria-label'), 'Hide ignored files');
-  await panel.click(on);
+  await panel.click(menuButton());
+  assert.equal(item().getAttribute('aria-checked'), 'true');
+  await panel.click(item());
   await settle();
 });
 
 test('explorer: the button is saved, so it keeps its state when the panel starts again', async () => {
-  await panel.click(toggle());
-  await settle();
+  await pressItem();
   assert.equal(panel.storage.get('showIgnored'), true);
-  await panel.click(toggle());
-  await settle();
+  await pressItem();
   assert.equal(panel.storage.get('showIgnored'), false);
 });

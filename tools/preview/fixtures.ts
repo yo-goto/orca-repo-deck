@@ -540,7 +540,7 @@ export const SCENARIOS = {
     handlers: base(REPOS),
   },
   explorerIgnored: {
-    title: 'Explorer with ignored files and folders (the Ignored toggle on)',
+    title: 'Explorer with ignored files and folders (Show ignored files on)',
     storage: selected('api', 'explorer'),
     settings: { showIgnored: 'on' },
     handlers: {
