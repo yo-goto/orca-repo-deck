@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..', '..');
-const SCRIPT = join(ROOT, 'tools/testing/protocol-coverage.mjs');
+const SCRIPT = join(ROOT, 'tools/testing/protocol-coverage.ts');
 
 const REQUESTS = `
 declare module 'orca' {

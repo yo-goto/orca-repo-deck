@@ -9,7 +9,7 @@ export def trace-step [calls: path, directory: string] {
   }
   mkdir $directory
   "*\n" | save --force ($directory | path join .gitignore)
-  let coverage = ^node tools/testing/protocol-coverage.mjs $calls ($directory | path join protocol-coverage.md)
+  let coverage = ^node tools/testing/protocol-coverage.ts $calls ($directory | path join protocol-coverage.md)
   print $coverage
   let unverified = $coverage | parse --regex 'Unverified: (?<n>\d+)' | get n.0 | into int
   if $unverified > 0 {

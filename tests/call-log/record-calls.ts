@@ -5,7 +5,7 @@ import { afterEach, beforeEach } from 'vitest';
 import { callLog } from './call-log';
 
 // Set PROTOCOL_CALLS_OUT to a file to record, per test, the requests the panel and the editor sent
-// (read by tools/testing/protocol-coverage.mjs). Importing this module registers the hooks.
+// (read by tools/testing/protocol-coverage.ts). Importing this module registers the hooks.
 const callsOut = process.env.PROTOCOL_CALLS_OUT;
 if (callsOut !== undefined && callsOut !== '') {
   beforeEach(() => callLog.discard());

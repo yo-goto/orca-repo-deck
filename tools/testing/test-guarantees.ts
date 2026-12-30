@@ -2,10 +2,21 @@ import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } fr
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
+import { isRecord } from './record.ts';
+
+type Status = 'passed' | 'failed' | 'skipped';
+type LedgerRow = { readonly id: string; readonly file: string };
+type Declaration = {
+  readonly name: string;
+  readonly description: string;
+  readonly path: string;
+  readonly line: number;
+};
+
 const [input, output] = process.argv.slice(2);
 if (input === undefined || output === undefined || process.argv.length !== 4) {
   throw new Error(
-    'Usage: node tools/testing/test-guarantees.mjs <vitest-results.json> <report.md> (from the repo root)',
+    'Usage: node tools/testing/test-guarantees.ts <vitest-results.json> <report.md> (from the repo root)',
   );
 }
 if (resolve(input) === resolve(output)) throw new Error('Input and output must be different files');
@@ -15,21 +26,21 @@ const tests = join(root, 'tests');
 const ledger = join(root, 'docs/invariants.md');
 const rows = readFileSync(ledger, 'utf8')
   .split('\n')
-  .flatMap((line) => {
+  .flatMap((line): readonly LedgerRow[] => {
     const text = line.trim();
     if (!text.startsWith('|') || /^\|\s*Invariant\s*\|/.test(text) || /^\|[-:|\s]+\|$/.test(text)) return [];
-    const row = /^\|\s*([a-z0-9-]+)\s*\|\s*(\S+\.test\.ts)\s*\|$/.exec(text);
-    if (row === null) throw new Error(`Invalid invariant ledger row: ${text}`);
-    return [{ id: row[1], file: row[2] }];
+    const [, id, file] = /^\|\s*([a-z0-9-]+)\s*\|\s*(\S+\.test\.ts)\s*\|$/.exec(text) ?? [];
+    if (id === undefined || file === undefined) throw new Error(`Invalid invariant ledger row: ${text}`);
+    return [{ id, file }];
   });
 if (rows.length === 0) throw new Error('Invalid invariant ledger: no invariants');
-const listed = new Map();
+const listed = new Map<string, string>();
 for (const row of rows) {
   if (listed.has(row.id)) throw new Error(`Duplicate invariant in ledger: ${row.id}`);
   listed.set(row.id, row.file);
 }
 
-const propertyFiles = (dir) =>
+const propertyFiles = (dir: string): readonly string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
       ? propertyFiles(join(dir, entry.name))
@@ -37,11 +48,11 @@ const propertyFiles = (dir) =>
         ? [join(dir, entry.name)]
         : [],
   );
-const declarations = new Map();
+const declarations = new Map<string, Declaration>();
 for (const path of propertyFiles(tests)) {
   const file = relative(tests, path).split(sep).join('/');
   const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
-  const visit = (node) => {
+  const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       const expression = node.expression;
       const direct = ts.isIdentifier(expression) && expression.text === 'test';
@@ -60,10 +71,10 @@ for (const path of propertyFiles(tests)) {
           throw new Error(`Unsupported property test registration: ${file}:${line}`);
         }
         const name = title.text;
-        const match = /^invariant: ([a-z0-9-]+): (.+)$/s.exec(name);
-        if (match === null || match[2].trim() === '')
+        const [, id, description] = /^invariant: ([a-z0-9-]+): (.+)$/s.exec(name) ?? [];
+        if (id === undefined || description === undefined || description.trim() === '') {
           throw new Error(`Unsupported property test title: ${file}:${line}`);
-        const [, id, description] = match;
+        }
         if (declarations.has(id)) throw new Error(`Duplicate invariant in tests: ${id}`);
         if (listed.get(id) !== file) throw new Error(`Invalid invariant ledger: unlisted ${id} in ${file}`);
         declarations.set(id, { name, description, path, line });
@@ -73,72 +84,78 @@ for (const path of propertyFiles(tests)) {
   };
   visit(source);
 }
-for (const row of rows) {
-  if (!declarations.has(row.id)) throw new Error(`Invalid invariant ledger: missing test for ${row.id} in ${row.file}`);
-}
+const guarantees = rows.map((row) => {
+  const declaration = declarations.get(row.id);
+  if (declaration === undefined) {
+    throw new Error(`Invalid invariant ledger: missing test for ${row.id} in ${row.file}`);
+  }
+  return { row, declaration };
+});
 
-const run = JSON.parse(readFileSync(input, 'utf8'));
-if (run === null || typeof run !== 'object' || typeof run.success !== 'boolean' || !Array.isArray(run.testResults)) {
+const run: unknown = JSON.parse(readFileSync(input, 'utf8'));
+if (!isRecord(run) || typeof run.success !== 'boolean' || !Array.isArray(run.testResults)) {
   throw new Error('Invalid Vitest JSON: expected success and testResults');
 }
-const sources = new Map(rows.map((row) => [realpathSync(resolve(tests, row.file)), new Map()]));
-for (const row of rows) {
-  const declaration = declarations.get(row.id);
-  sources.get(realpathSync(declaration.path)).set(declaration.name, row.id);
+const { success } = run;
+const testResults: readonly unknown[] = run.testResults;
+const sources = new Map(
+  rows.map((row): [string, Map<string, string>] => [realpathSync(resolve(tests, row.file)), new Map()]),
+);
+for (const { row, declaration } of guarantees) {
+  const names = sources.get(realpathSync(declaration.path));
+  if (names === undefined) throw new Error(`Invalid invariant ledger: ${row.file} is not a test file`);
+  names.set(declaration.name, row.id);
 }
-const statuses = new Map([
+const statuses = new Map<string, Status>([
   ['passed', 'passed'],
   ['failed', 'failed'],
   ['pending', 'skipped'],
   ['skipped', 'skipped'],
   ['todo', 'skipped'],
 ]);
-const results = new Map();
-for (const file of run.testResults) {
-  if (
-    file === null ||
-    typeof file !== 'object' ||
-    typeof file.name !== 'string' ||
-    !Array.isArray(file.assertionResults)
-  ) {
+const results = new Map<string, Status>();
+for (const file of testResults) {
+  if (!isRecord(file) || typeof file.name !== 'string' || !Array.isArray(file.assertionResults)) {
     throw new Error('Invalid Vitest JSON: expected a file name and assertionResults');
   }
   const path = resolve(root, file.name);
   const names = existsSync(path) ? sources.get(realpathSync(path)) : undefined;
   if (names === undefined) continue;
-  for (const assertion of file.assertionResults) {
-    if (assertion === null || typeof assertion !== 'object' || typeof assertion.title !== 'string') {
+  const assertions: readonly unknown[] = file.assertionResults;
+  for (const assertion of assertions) {
+    if (!isRecord(assertion) || typeof assertion.title !== 'string') {
       throw new Error('Invalid Vitest JSON: expected an assertion title');
     }
     const id = names.get(assertion.title);
     if (id === undefined) continue;
-    const status = statuses.get(assertion.status);
-    if (status === undefined) throw new Error(`Unsupported status: ${assertion.status}`);
+    const status = typeof assertion.status === 'string' ? statuses.get(assertion.status) : undefined;
+    if (status === undefined) throw new Error(`Unsupported status: ${String(assertion.status)}`);
     if (results.has(id)) throw new Error(`Duplicate result: ${id}`);
     results.set(id, status);
   }
 }
 
-const ENTITIES = new Map([
+const ENTITIES = new Map<string, string>([
   ['&', '&amp;'],
   ['<', '&lt;'],
   ['>', '&gt;'],
 ]);
-const cell = (text) =>
+const cell = (text: string): string =>
   text
     .replace(/[&<>|`[\]*_\\]/g, (char) => ENTITIES.get(char) ?? `&#${char.codePointAt(0)};`)
     .replace(/\r?\n/g, '<br>');
-const link = (path) =>
+const link = (path: string): string =>
   relative(dirname(resolve(output)), resolve(path))
     .split(sep)
     .map(encodeURIComponent)
     .join('/');
-const count = (status) => rows.filter((row) => (results.get(row.id) ?? 'unexecuted') === status).length;
+const count = (status: Status | 'unexecuted'): number =>
+  rows.filter((row) => (results.get(row.id) ?? 'unexecuted') === status).length;
 const started = typeof run.startTime === 'number' ? new Date(run.startTime).toISOString() : 'not supplied';
 const markdown = [
   '# Test guarantees',
   '',
-  `Run: ${run.success ? 'passed' : 'failed'} (overall Vitest result).`,
+  `Run: ${success ? 'passed' : 'failed'} (overall Vitest result).`,
   '',
   `Run started: ${started} (from Vitest).`,
   '',
@@ -150,8 +167,7 @@ const markdown = [
   '',
   '| Invariant | Guarantee description | Test source | Result |',
   '|---|---|---|---|',
-  ...rows.map((row) => {
-    const declaration = declarations.get(row.id);
+  ...guarantees.map(({ row, declaration }) => {
     const source = `[${cell(row.file)}:${declaration.line}](${link(declaration.path)}#L${declaration.line})`;
     return `| ${row.id} | ${cell(declaration.description)} | ${source} | ${results.get(row.id) ?? 'unexecuted'} |`;
   }),
