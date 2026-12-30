@@ -19,9 +19,9 @@ test('pane order: a saved order is restored on start, with each splitter facing 
   panel = undefined;
 });
 
-test('pane order: without a repository the pick hint stands where Details is', async () => {
+test('pane order: without a repository nothing stands where Details is', async () => {
   panel = await mountPanel(Window, 'pane-order-no-repo');
-  assert.deepEqual(layout(panel), ['muted pick-hint', 'bookmarks', 'split', 'repos']);
+  assert.deepEqual(layout(panel), ['bookmarks', 'split', 'repos']);
   const lastOpen = panel.document.querySelector<HTMLElement>('.pane[data-pane="repos"]')!;
   assert.ok(lastOpen.style.flex.startsWith('1 1'));
 });
