@@ -117,3 +117,59 @@ export const alignUnits = ({ before, after }: Sides): readonly Unit[] | undefine
     return [...edited, ...anchor];
   });
 };
+
+/** A run of the list the user sees; `origin` is the fold it comes from, so that what a fold opened can be folded again. */
+export type Piece = Run & {
+  readonly origin: number | undefined;
+};
+
+/** The first state of a block: each fold is a piece of its own. */
+export const piecesOf = (runs: readonly Run[]): readonly Piece[] =>
+  runs.reduce<{ readonly next: number; readonly pieces: readonly Piece[] }>(
+    ({ next, pieces }, run) =>
+      run.folded
+        ? { next: next + 1, pieces: [...pieces, { ...run, origin: next }] }
+        : { next, pieces: [...pieces, { ...run, origin: undefined }] },
+    { next: 0, pieces: [] },
+  ).pieces;
+
+// What two presses opened next to each other is one shown run.
+const joined = (pieces: readonly Piece[]): readonly Piece[] =>
+  pieces.reduce<readonly Piece[]>((acc, piece) => {
+    const last = acc.at(-1);
+    return last && !last.folded && !piece.folded && last.origin === piece.origin
+      ? [...acc.slice(0, -1), { ...last, end: piece.end }]
+      : [...acc, piece];
+  }, []);
+
+/** Opens a step of the folded piece at `index`; what it opens keeps the piece's origin. */
+export const openPiece = (pieces: readonly Piece[], index: number, reveal: Reveal): readonly Piece[] => {
+  const piece = pieces[index];
+  if (piece === undefined || !piece.folded) return pieces;
+  const opened = revealRun(piece, reveal).map((run): Piece => ({ ...run, origin: piece.origin }));
+  return joined([...pieces.slice(0, index), ...opened, ...pieces.slice(index + 1)]);
+};
+
+/** Opens every fold, and keeps their origins. */
+export const openAll = (pieces: readonly Piece[]): readonly Piece[] =>
+  joined(pieces.map((piece) => ({ ...piece, folded: false })));
+
+/** Puts everything that came from the same fold as the piece at `index` back into that fold. */
+export const refoldPiece = (pieces: readonly Piece[], index: number): readonly Piece[] => {
+  const origin = pieces[index]?.origin;
+  if (origin === undefined) return pieces;
+  const [first, last] = [
+    pieces.findIndex((p) => p.origin === origin),
+    pieces.findLastIndex((p) => p.origin === origin),
+  ];
+  const [head, tail] = [pieces[first], pieces[last]];
+  if (!head || !tail) return pieces;
+  return [
+    ...pieces.slice(0, first),
+    { folded: true, start: head.start, end: tail.end, origin },
+    ...pieces.slice(last + 1),
+  ];
+};
+
+/** Whether a press of a step button opens only part of the piece; otherwise only "all" is worth offering. */
+export const canStep = (piece: Piece): boolean => piece.end - piece.start - FOLD_STEP >= MIN_FOLD_RUN;

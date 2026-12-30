@@ -2,7 +2,19 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { FOLD_STEP, MIN_FOLD_RUN, alignUnits, foldRuns, revealRun, type Run } from '../../src/core/diff/fold-runs';
+import {
+  FOLD_STEP,
+  MIN_FOLD_RUN,
+  alignUnits,
+  foldRuns,
+  openAll,
+  openPiece,
+  piecesOf,
+  refoldPiece,
+  revealRun,
+  type Piece,
+  type Run,
+} from '../../src/core/diff/fold-runs';
 
 const blocks = fc.integer({ min: 0, max: 80 }).chain((count) =>
   fc.record({
@@ -97,6 +109,56 @@ test('invariant: align-units-keep-order: every unit of each side stands in the l
               both.before.changed.includes(u.before) ||
               both.after.changed.includes(u.after)),
         ),
+      );
+    }),
+  );
+});
+
+// oxfmt-ignore
+type Press =
+  | { readonly kind: 'open'; readonly at: number; readonly edge: 'start' | 'end' | 'all' }
+  | { readonly kind: 'refold'; readonly at: number }
+  | { readonly kind: 'open-all' };
+
+// oxfmt-ignore
+const presses = fc.array(
+  fc.oneof(
+    fc.record({ kind: fc.constant('open' as const), at: fc.nat(10), edge: fc.constantFrom('start' as const, 'end' as const, 'all' as const) }),
+    fc.record({ kind: fc.constant('refold' as const), at: fc.nat(10) }),
+    fc.constant({ kind: 'open-all' as const }),
+  ),
+  { maxLength: 12 },
+);
+
+const press = (pieces: readonly Piece[], action: Press): readonly Piece[] => {
+  const at = 'at' in action ? action.at % Math.max(pieces.length, 1) : 0;
+  if (action.kind === 'open-all') return openAll(pieces);
+  if (action.kind === 'refold') return refoldPiece(pieces, at);
+  return openPiece(pieces, at, { edge: action.edge, step: FOLD_STEP });
+};
+
+test('invariant: fold-pieces-stay-tiled: whatever is pressed, the pieces keep tiling the units, and a fold is never shorter than the minimum', () => {
+  fc.assert(
+    fc.property(blocks, presses, ({ count, changed }, actions) => {
+      fc.pre(count > 0);
+      const pieces = actions.reduce(press, piecesOf(foldRuns({ count, changed })));
+      assert.ok(covers(pieces, 0, count));
+      assert.ok(pieces.filter((p) => p.folded).every((p) => p.end - p.start >= MIN_FOLD_RUN && p.origin !== undefined));
+      assert.ok(changed.every((i) => pieces.some((p) => !p.folded && p.start <= i && i < p.end)));
+    }),
+  );
+});
+
+test('invariant: fold-pieces-refold-to-start: folding every origin again gives back the first state', () => {
+  fc.assert(
+    fc.property(blocks, presses, ({ count, changed }, actions) => {
+      fc.pre(count > 0);
+      const first = piecesOf(foldRuns({ count, changed }));
+      const pieces = actions.reduce(press, first);
+      const folded = pieces.reduce<readonly Piece[]>((acc, _, i) => refoldPiece(acc, i), pieces);
+      assert.deepEqual(
+        folded.filter((p) => p.origin !== undefined),
+        first.filter((p) => p.origin !== undefined),
       );
     }),
   );

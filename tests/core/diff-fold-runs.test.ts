@@ -7,7 +7,12 @@ import {
   MIN_FOLD_RUN,
   MIN_FOLD_UNITS,
   alignUnits,
+  canStep,
   foldRuns,
+  openAll,
+  openPiece,
+  piecesOf,
+  refoldPiece,
   revealRun,
   type Run,
   type Unit,
@@ -121,4 +126,65 @@ test('align units: pairs rows changed on both sides between the same unchanged r
 
 test('align units: gives up when the two sides have different numbers of unchanged rows', () => {
   assert.equal(alignUnits({ before: { count: 3, changed: [] }, after: { count: 4, changed: [] } }), undefined);
+});
+
+const initial = piecesOf(foldRuns({ count: 60, changed: [10, 40] }));
+
+test('pieces: tag each folded run with its place among the folds, and leave shown runs without one', () => {
+  assert.deepEqual(
+    initial.filter((p) => p.folded).map((p) => p.origin),
+    [0, 1, 2],
+  );
+  assert.ok(initial.filter((p) => !p.folded).every((p) => p.origin === undefined));
+});
+
+test('open piece: opens a step of one fold and keeps the origin of what it opened', () => {
+  const middle = initial.findIndex((p) => p.folded && p.start > 10);
+  const piece = initial[middle]!;
+  const after = openPiece(initial, middle, { edge: 'end', step: FOLD_STEP });
+  const at = after.filter((p) => p.origin === piece.origin);
+  assert.deepEqual(
+    at.map((p) => [p.folded, p.start, p.end]),
+    [
+      [true, piece.start, piece.end - FOLD_STEP],
+      [false, piece.end - FOLD_STEP, piece.end],
+    ],
+  );
+});
+
+test('open piece: joins what two presses opened into one shown run', () => {
+  const middle = initial.findIndex((p) => p.folded && p.start > 10);
+  const once = openPiece(initial, middle, { edge: 'end', step: FOLD_STEP });
+  const reopened = once.findIndex((p) => p.folded && p.origin === initial[middle]?.origin);
+  const twice = openPiece(once, reopened, { edge: 'end', step: FOLD_STEP });
+  const shown = twice.filter((p) => !p.folded && p.origin === initial[middle]?.origin);
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0]!.end - shown[0]!.start, 2 * FOLD_STEP);
+});
+
+test('refold piece: puts what a fold opened back into the fold it came from', () => {
+  const middle = initial.findIndex((p) => p.folded && p.start > 10);
+  const once = openPiece(initial, middle, { edge: 'start', step: FOLD_STEP });
+  const shown = once.findIndex((p) => !p.folded && p.origin === initial[middle]?.origin);
+  assert.deepEqual(refoldPiece(once, shown), initial);
+});
+
+test('open all: opens every fold and keeps their origins so that each can be folded again', () => {
+  const opened = openAll(initial);
+  assert.ok(opened.every((p) => !p.folded));
+  const folds = initial.filter((p) => p.folded);
+  assert.deepEqual(
+    opened.filter((p) => p.origin !== undefined).map((p) => [p.start, p.end]),
+    folds.map((p) => [p.start, p.end]),
+  );
+});
+
+test('can step: is false when a step would leave less than the minimum run, and true at exactly the minimum', () => {
+  assert.equal(canStep({ folded: true, start: 0, end: FOLD_STEP + MIN_FOLD_RUN - 1, origin: 0 }), false);
+  assert.equal(canStep({ folded: true, start: 0, end: FOLD_STEP + MIN_FOLD_RUN, origin: 0 }), true);
+});
+
+test('can step: measures the length of a piece that does not start at the first unit', () => {
+  assert.equal(canStep({ folded: true, start: 20, end: 20 + FOLD_STEP + MIN_FOLD_RUN - 1, origin: 0 }), false);
+  assert.equal(canStep({ folded: true, start: 20, end: 20 + FOLD_STEP + MIN_FOLD_RUN, origin: 0 }), true);
 });
