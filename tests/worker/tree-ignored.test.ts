@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'vitest';
+
+import { folder, mount, repo, write } from './worker-harness';
+
+type Tree = { paths: string[]; dirs: string[]; ignored: string[]; total: number };
+
+const ignoredRepo = (): string => {
+  const ws = repo(join(folder(), 'ws'));
+  write(ws, '.gitignore', 'build/\n*.log\n.env\n');
+  mkdirSync(join(ws, 'build/out'), { recursive: true });
+  write(ws, 'build/out/a.o', 'x\n');
+  write(ws, 'debug.log', 'x\n');
+  write(ws, '.env', 'x\n');
+  return ws;
+};
+
+test('repo.tree: hides ignored files when showIgnored is off', async () => {
+  const ws = ignoredRepo();
+  const w = await mount(ws, { showIgnored: 'off' });
+  const tree = (await w.request('repo.tree', { path: ws })) as Tree;
+  assert.deepEqual(tree.ignored, []);
+  assert.deepEqual(new Set(tree.paths), new Set(['.gitignore', 'a.txt']));
+});
+
+test('repo.tree: lists ignored files and folders when showIgnored is on', async () => {
+  const ws = ignoredRepo();
+  const w = await mount(ws, { showIgnored: 'on' });
+  const tree = (await w.request('repo.tree', { path: ws })) as Tree;
+  assert.deepEqual(tree.ignored.sort(), ['.env', 'build/', 'debug.log']);
+  assert.deepEqual(new Set(tree.paths), new Set(['.gitignore', 'a.txt']));
+});
+
+test('repo.tree: does not read inside an ignored folder until it is opened', async () => {
+  const ws = ignoredRepo();
+  const w = await mount(ws, { showIgnored: 'on' });
+  const tree = (await w.request('repo.tree', { path: ws })) as Tree;
+  assert.ok(!tree.ignored.some((p) => p.startsWith('build/') && p !== 'build/'));
+});

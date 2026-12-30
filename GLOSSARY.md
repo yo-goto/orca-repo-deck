@@ -73,7 +73,11 @@ _Avoid_: severity, level
 
 **Hidden repo**:
 A repo the user took out of the list.
-_Avoid_: ignored, skipped
+_Avoid_: skipped
+
+**Ignored entry**:
+A file or folder that .gitignore excludes. Explorer lists it, dimmed, only while the **Show ignored files** setting is on; a folder is read when opened, and it cannot be staged. Not a **Hidden repo**.
+_Avoid_: hidden
 
 **Skipped repo**:
 A repo the panel does not read because doing so is not safe.

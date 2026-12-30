@@ -71,7 +71,7 @@ const handlers: Scenario['handlers'] = {
     const files = FILES[path.slice(ROOT.length + 1)] ?? [];
     return { files, total: files.length };
   },
-  'repo.tree': () => ({ paths: TREE, dirs: [], total: TREE.length }),
+  'repo.tree': () => ({ paths: TREE, dirs: [], ignored: [], total: TREE.length }),
   'repo.graph': () => ({ commits: GRAPH, head: 'c9e41ab', hasMore: false }),
   'commit.detail': () => ({
     body: '',
@@ -127,7 +127,7 @@ export const SHOT_SCENARIOS = {
       ...handlers,
       'repo.tree': ({ path }) => {
         const paths = BOOKMARKED_TREES[path.slice(ROOT.length + 1)] ?? [];
-        return { paths, dirs: [], total: paths.length };
+        return { paths, dirs: [], ignored: [], total: paths.length };
       },
     },
   },

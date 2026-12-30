@@ -25,7 +25,7 @@ const MAX_TREE = 5000;
 const GRAPH_MAX = 2000;
 const LOG_LIMIT = 200;
 
-export const registerReading = ({ registry }: HandlerContext): void => {
+export const registerReading = ({ orca, registry }: HandlerContext): void => {
   const { assertRepo } = registry;
 
   registry.handle('repo.files', async ({ path }) => {
@@ -50,7 +50,16 @@ export const registerReading = ({ registry }: HandlerContext): void => {
     const paths = await list(['--cached', '--others', '--exclude-standard', '--deduplicate']);
     const untracked = await list(['--others', '--exclude-standard', '--directory']);
     const dirs = emptyDirs(untracked, paths);
-    return { paths: paths.slice(0, MAX_TREE), dirs: dirs.slice(0, MAX_TREE), total: paths.length };
+    const ignored =
+      (await orca.settings.get('showIgnored')) === 'on'
+        ? await list(['--others', '--ignored', '--exclude-standard', '--directory'])
+        : [];
+    return {
+      paths: paths.slice(0, MAX_TREE),
+      dirs: dirs.slice(0, MAX_TREE),
+      ignored: ignored.slice(0, MAX_TREE),
+      total: paths.length,
+    };
   });
 
   registry.handle('repo.grep', async ({ path, query, paths }) => {
