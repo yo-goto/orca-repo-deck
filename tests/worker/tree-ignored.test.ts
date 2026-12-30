@@ -39,3 +39,32 @@ test('repo.tree: does not read inside an ignored folder until it is opened', asy
   const tree = (await w.request('repo.tree', { path: ws })) as Tree;
   assert.ok(!tree.ignored.some((p) => p.startsWith('build/') && p !== 'build/'));
 });
+
+type Children = { entries: string[]; truncated: boolean };
+
+test('repo.ignoredChildren: lists the direct entries of an ignored folder, folders with a trailing slash', async () => {
+  const ws = ignoredRepo();
+  write(ws, 'build/top.js', 'x\n');
+  const w = await mount(ws, { showIgnored: 'on' });
+  const r = (await w.request('repo.ignoredChildren', { path: ws, dir: 'build/' })) as unknown as Children;
+  assert.deepEqual(r.entries.sort(), ['build/out/', 'build/top.js']);
+  assert.equal(r.truncated, false);
+});
+
+test('repo.ignoredChildren: reports truncation past the cap', async () => {
+  const ws = ignoredRepo();
+  for (let i = 0; i < 5; i += 1) write(ws, `build/f${i}.js`, 'x\n');
+  const w = await mount(ws, { showIgnored: 'on' });
+  const r = (await w.request('repo.ignoredChildren', { path: ws, dir: 'build/', limit: 3 })) as unknown as Children;
+  assert.equal(r.entries.length, 3);
+  assert.equal(r.truncated, true);
+});
+
+test('repo.ignoredChildren: refuses a folder that is not ignored or leaves the repository', async () => {
+  const ws = ignoredRepo();
+  mkdirSync(join(ws, 'src'));
+  write(ws, 'src/a.ts', 'x\n');
+  const w = await mount(ws, { showIgnored: 'on' });
+  await assert.rejects(w.request('repo.ignoredChildren', { path: ws, dir: 'src/' }));
+  await assert.rejects(w.request('repo.ignoredChildren', { path: ws, dir: '../' }));
+});

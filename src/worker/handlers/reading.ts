@@ -1,3 +1,6 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import type { RevisionOutcome } from '../../protocol/protocol';
 
 import { clampLimit, diffVersions, graphScope, MAX_FILES } from '../../core/git/args';
@@ -10,20 +13,25 @@ import {
   parseGraphLog,
   parseRevision,
 } from '../../core/git/parse';
-import type { GitArg } from '../../core/git/types';
+import type { GitArg, RepoDir } from '../../core/git/types';
 import { capChanges } from '../../core/repo/changes';
-import { emptyDirs } from '../../core/repo/filetree';
+import { emptyDirs, isInsideIgnoredDir } from '../../core/repo/filetree';
 
 import { assertHash, assertRefName, assertRel, commitDiffArgs, diffArgs, grepArgs } from '../args';
 import { cappedDiff, git, gitGrep } from '../git';
 import { diffAssets, urlRoomBeside } from '../images';
+import { fsIO } from '../operations';
 import { assertInside } from '../paths';
 
 import type { HandlerContext } from './context';
 
 const MAX_TREE = 5000;
+const MAX_IGNORED_CHILDREN = 2000;
 const GRAPH_MAX = 2000;
 const LOG_LIMIT = 200;
+
+const list = async (repo: RepoDir, args: readonly GitArg[]): Promise<string[]> =>
+  (await git(repo, ['-c', 'core.quotepath=false', 'ls-files', '-z', ...args])).split('\0').filter(Boolean);
 
 export const registerReading = ({ orca, registry }: HandlerContext): void => {
   const { assertRepo } = registry;
@@ -45,14 +53,12 @@ export const registerReading = ({ orca, registry }: HandlerContext): void => {
 
   registry.handle('repo.tree', async ({ path }) => {
     const repo = await assertRepo(path);
-    const list = async (args: readonly GitArg[]): Promise<string[]> =>
-      (await git(repo, ['-c', 'core.quotepath=false', 'ls-files', '-z', ...args])).split('\0').filter(Boolean);
-    const paths = await list(['--cached', '--others', '--exclude-standard', '--deduplicate']);
-    const untracked = await list(['--others', '--exclude-standard', '--directory']);
+    const paths = await list(repo, ['--cached', '--others', '--exclude-standard', '--deduplicate']);
+    const untracked = await list(repo, ['--others', '--exclude-standard', '--directory']);
     const dirs = emptyDirs(untracked, paths);
     const ignored =
       (await orca.settings.get('showIgnored')) === 'on'
-        ? await list(['--others', '--ignored', '--exclude-standard', '--directory'])
+        ? await list(repo, ['--others', '--ignored', '--exclude-standard', '--directory'])
         : [];
     return {
       paths: paths.slice(0, MAX_TREE),
@@ -60,6 +66,19 @@ export const registerReading = ({ orca, registry }: HandlerContext): void => {
       ignored: ignored.slice(0, MAX_TREE),
       total: paths.length,
     };
+  });
+
+  registry.handle('repo.ignoredChildren', async ({ path, dir, limit: rawLimit }) => {
+    const repo = await assertRepo(path);
+    const rel = assertRel(dir);
+    if (!rel.endsWith('/')) throw new Error('invalid path');
+    await assertInside(repo, rel);
+    const ignored = await list(repo, ['--others', '--ignored', '--exclude-standard', '--directory']);
+    if (!isInsideIgnoredDir(ignored, rel)) throw new Error('not an ignored folder');
+    const dirents = await fsIO(() => readdir(join(repo, rel), { withFileTypes: true }));
+    const entries = dirents.map((e) => `${rel}${e.name}${e.isDirectory() ? '/' : ''}`).sort();
+    const limit = clampLimit(rawLimit ?? MAX_IGNORED_CHILDREN, MAX_IGNORED_CHILDREN);
+    return { entries: entries.slice(0, limit), truncated: entries.length > limit };
   });
 
   registry.handle('repo.grep', async ({ path, query, paths }) => {

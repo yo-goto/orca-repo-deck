@@ -91,6 +91,11 @@ declare module 'orca' {
       input: { path: string };
       output: { paths: readonly string[]; dirs: readonly string[]; ignored: readonly string[]; total: number };
     };
+    /** The direct entries of an ignored folder (`dir` ends with `/`), folders with a trailing `/`, read when it is opened. */
+    'repo.ignoredChildren': {
+      input: { path: string; dir: string; limit?: number };
+      output: { entries: readonly string[]; truncated: boolean };
+    };
     /** Files holding every word of `query` (fixed strings, case ignored), optionally only under `paths`. */
     'repo.grep': {
       input: { path: string; query: string; paths?: readonly string[] };

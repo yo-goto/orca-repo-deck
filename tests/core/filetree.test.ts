@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { allFiles, buildTree, childDirs, emptyDirs, subtree } from '../../src/core/repo/filetree';
+import { allFiles, buildTree, childDirs, emptyDirs, isInsideIgnoredDir, subtree } from '../../src/core/repo/filetree';
 
 const tree = (...paths: string[]) => buildTree(paths.map((path) => ({ path })));
 
@@ -76,4 +76,14 @@ test('emptyDirs: keeps the untracked folders that hold no listed file', () => {
 test('subtree: includes the empty folders inside the folder', () => {
   const node = subtree([{ path: 'src/a/one' }], 'src/', ['src/b/', 'other/']);
   assert.deepEqual([...node.dirs.keys()].sort(), ['a', 'b']);
+});
+
+test('isInsideIgnoredDir: accepts a folder at or below a listed ignored folder, never a file or a sibling', () => {
+  const ignored = ['build/', 'src/dist/', '.env', 'debug.log'];
+  assert.equal(isInsideIgnoredDir(ignored, 'build/'), true);
+  assert.equal(isInsideIgnoredDir(ignored, 'build/out/'), true);
+  assert.equal(isInsideIgnoredDir(ignored, 'src/dist/x/'), true);
+  assert.equal(isInsideIgnoredDir(ignored, 'src/'), false);
+  assert.equal(isInsideIgnoredDir(ignored, 'builder/'), false);
+  assert.equal(isInsideIgnoredDir(ignored, '.env'), false);
 });
