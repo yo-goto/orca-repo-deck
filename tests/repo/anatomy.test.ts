@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { cropOf, GUTTER, overlaySvg, spread } from '../../tools/preview/anatomy-layout';
-import { screenTerms } from '../../tools/preview/anatomy-page';
+import { page, screenTerms } from '../../tools/preview/anatomy-page';
 import { EXCLUDED, FIGURES } from '../../tools/preview/anatomy-parts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -80,4 +80,24 @@ test('anatomy: a cut never loses a part and lands on whole pixels', () => {
       assert.ok(rects.every((r) => r.y >= top && r.y + r.height <= top + height));
     }),
   );
+});
+
+test('anatomy: the page tables every figure with the meaning of each term, and holds no image', () => {
+  const html = page({ terms, script: '' });
+  for (const figure of FIGURES) {
+    assert.ok(html.includes(`data-figure="${figure.name}"`), figure.name);
+    for (const { term } of figure.parts)
+      assert.ok(html.includes(`<strong>${term}</strong>`), `${figure.name}: ${term}`);
+  }
+  assert.ok(!html.includes('<img'));
+});
+
+test('anatomy: a meaning is escaped, and its code is set in code', () => {
+  const html = page({ terms: new Map([['Pane', 'Holds <rows> of `a&b`.']]), script: '' });
+  assert.ok(html.includes('Holds &lt;rows&gt; of <code>a&amp;b</code>.'));
+});
+
+test('anatomy: the script cannot close the page early', () => {
+  const html = page({ terms, script: 'const s = "</script>";' });
+  assert.equal(html.split('</script>').length, 2);
 });

@@ -11,8 +11,6 @@ const PAD = 3;
 // What a cut image keeps around its parts, so that the reader still sees where they are.
 const CONTEXT = 56;
 const MIN_HEIGHT = 200;
-/** Device pixels per CSS pixel of the images. */
-export const SCALE = 2;
 
 export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 
