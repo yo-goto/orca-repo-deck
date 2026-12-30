@@ -1737,3 +1737,112 @@ test('rendered diff: does not fold a table in which every row changed', () => {
   tableDiff(longTable(20), longTable(20, edits));
   assert.equal(foldBars('after').length, 0);
 });
+
+// Folding inside a long list: the units are the items, and a nested list folds on its own.
+type ListSide = 'before' | 'after';
+const bulletList = (count: number, edits: Readonly<Record<number, string | null>> = {}): string[] =>
+  Array.from(
+    { length: count },
+    (_, i) => [i + 1, edits[i + 1] === undefined ? `item ${pad2(i + 1)}` : edits[i + 1]] as const,
+  )
+    .filter(([, text]) => text !== null)
+    .map(([, text]) => `- ${text}`);
+const listIn = (side: ListSide, nth = 0): Element => sides(side)[0]!.querySelectorAll('ul, ol')[nth]!;
+const itemsShown = (side: ListSide, nth = 0): (string | undefined)[] =>
+  [...listIn(side, nth).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].map((li) =>
+    li.textContent?.trim(),
+  );
+const listBars = (side: ListSide, nth = 0): Element[] => [
+  ...listIn(side, nth).querySelectorAll(':scope > li.md-fold-row'),
+];
+const itemNames = (from: number, to: number): string[] =>
+  Array.from({ length: to - from + 1 }, (_, i) => `item ${pad2(from + i)}`);
+
+test('rendered diff: folds the unchanged items of a long list around a change', () => {
+  tableDiff(bulletList(24), bulletList(24, { 12: 'item 12 edited' }));
+  assert.deepEqual(itemsShown('before'), itemNames(10, 14));
+  assert.deepEqual(itemsShown('after'), [...itemNames(10, 11), 'item 12 edited', ...itemNames(13, 14)]);
+  assert.equal(listBars('after').length, 2);
+});
+
+test('rendered diff: does not fold a list shorter than the minimum', () => {
+  tableDiff(bulletList(MIN_FOLD_UNITS - 1), bulletList(MIN_FOLD_UNITS - 1, { 5: 'item 5 edited' }));
+  assert.equal(listBars('after').length, 0);
+});
+
+test('rendered diff: folds the same items on both sides when an item was deleted', () => {
+  tableDiff(bulletList(24), bulletList(24, { 12: null }));
+  assert.deepEqual(itemsShown('before'), itemNames(10, 14));
+  assert.deepEqual(
+    itemsShown('after'),
+    itemNames(10, 14).filter((name) => name !== 'item 12'),
+  );
+});
+
+test('rendered diff: opens a few items of a folded list from the side near the change, on both sides', () => {
+  tableDiff(bulletList(40), bulletList(40, { 20: 'item 20 edited' }));
+  const bar = listBars('after')[0]!;
+  bar.querySelector<HTMLElement>('[data-action=up]')!.click();
+  assert.deepEqual(itemsShown('before'), itemNames(20 - FOLD_CONTEXT - FOLD_STEP, 20 + FOLD_CONTEXT));
+  assert.deepEqual(itemsShown('after'), [
+    ...itemNames(20 - FOLD_CONTEXT - FOLD_STEP, 19),
+    'item 20 edited',
+    ...itemNames(21, 20 + FOLD_CONTEXT),
+  ]);
+});
+
+test('rendered diff: folds an opened run of list items again', () => {
+  tableDiff(bulletList(40), bulletList(40, { 20: 'item 20 edited' }));
+  const first = itemsShown('after');
+  listBars('after')[0]!.querySelector<HTMLElement>('[data-action=all]')!.click();
+  const again = listIn('after').querySelector<HTMLElement>(':scope > li.md-fold-row [data-action=again]');
+  assert.ok(again);
+  again.click();
+  assert.deepEqual(itemsShown('after'), first);
+  assert.deepEqual(itemsShown('before').length, first.length);
+});
+
+test('rendered diff: keeps the numbers of an ordered list that is folded', () => {
+  const numbered = (count: number, edit: number | undefined) =>
+    Array.from({ length: count }, (_, i) => `${i + 1}. item ${pad2(i + 1)}${i + 1 === edit ? ' edited' : ''}`);
+  tableDiff(numbered(24, undefined), numbered(24, 12));
+  const values = [...listIn('after').querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].map((li) =>
+    li.getAttribute('value'),
+  );
+  assert.deepEqual(values, ['10', '11', '12', '13', '14']);
+});
+
+const nestedList = (children: number, edit: number | undefined): string[] => [
+  '- first',
+  '- second',
+  ...Array.from({ length: children }, (_, i) => `  - child ${pad2(i + 1)}${i + 1 === edit ? ' edited' : ''}`),
+  '- third',
+];
+
+test('rendered diff: folds a long nested list around a change inside it', () => {
+  tableDiff(nestedList(24, undefined), nestedList(24, 12));
+  assert.equal(listBars('after', 0).length, 0);
+  const shown = [...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].map((li) =>
+    li.textContent?.trim(),
+  );
+  assert.deepEqual(shown, ['child 10', 'child 11', 'child 12 edited', 'child 13', 'child 14']);
+  assert.equal(listBars('after', 1).length, 2);
+});
+
+test('rendered diff: opens only the nested run whose button was pressed', () => {
+  tableDiff(nestedList(40, undefined), nestedList(40, 20));
+  const before = listBars('after', 1).length;
+  listBars('after', 1)[0]!.querySelector<HTMLElement>('[data-action=all]')!.click();
+  assert.equal(listBars('after', 1).length, before);
+  assert.ok([...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length > 5);
+});
+
+test('rendered diff: opens and folds the nested runs with the buttons of the block', () => {
+  tableDiff(nestedList(40, undefined), nestedList(40, 20));
+  const first = [...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length;
+  const tools = (action: string) => sides('after')[0]!.querySelector<HTMLElement>(`[data-action=${action}]`)!;
+  tools('open-block').click();
+  assert.equal([...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length, 40);
+  tools('fold-block').click();
+  assert.equal([...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length, first);
+});
