@@ -1,6 +1,6 @@
 # Repo Deck
 
-The words used for what the panel shows and for the parts it is made of. New names in code and documents follow this list. `tests/repo/glossary.test.ts` fails when an identifier, a class name or a text on screen (the English dictionary and the manifest) uses an alias listed under `_Avoid_`. `DESIGN.md` covers how the parts look and behave. [`docs/anatomy.md`](docs/anatomy.md) shows the parts on the panel.
+The words used for what the panel shows and for the parts it is made of. New names in code and documents follow this list. `tests/repo/glossary.test.ts` fails when an identifier, a class name or a text on screen (the English dictionary and the manifest) uses an alias listed under `_Avoid_`. `DESIGN.md` covers how the parts look and behave. `nu tools/dev/preview.nu --anatomy` draws the parts on the panel with numbers (`tools/preview/out/anatomy.html`).
 
 ## Domain
 
