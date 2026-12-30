@@ -16,5 +16,5 @@ export def trace-step [calls: path, directory: string] {
     print $"(ansi yellow)Warning: ($unverified) requests have no test that sends or names them. See ($directory)/protocol-coverage.md(ansi reset)"
   }
   print $"Report: ($directory)/trace-check.md"
-  ^node tools/testing/trace-check.mjs $calls ($directory | path join trace-check.md)
+  ^node tools/testing/trace-check.ts $calls ($directory | path join trace-check.md)
 }
