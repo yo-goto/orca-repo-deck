@@ -176,8 +176,8 @@ graph).
 
 ## Explorer
 
-- The tracked and untracked files of the repository are shown as a tree. Deleted files are left out, and so are ignored files unless the ⊘ button of the list is pressed (see below).
-- The ⊘ button next to the search box turns the files and folders that `.gitignore` excludes on and off at once, for every repository. The `showIgnored` setting is only what the button starts as: once pressed, the button decides, and it is remembered. A pressed button reads `Hide ignored files` in its tooltip, an unpressed one `Show ignored files`. The entries are shown dimmed and in italics, with ⊘ where the status letter is (tooltip `Ignored by .gitignore`), closed and apart from the changes: no stage buttons, no star on a folder. A folder is read one level at a time when opened, up to 2000 files and folders, and says when it shows fewer. The files inside it have no star, and a content search leaves ignored files out. A bookmark of an ignored file stays saved while the button is off, and is found again when it is on.
+- The tracked and untracked files of the repository are shown as a tree. Deleted files are left out, and so are ignored files unless Show ignored files of the View menu is on (see below).
+- Show ignored files, in the View menu (the slider button after the sort of the list), turns the files and folders that `.gitignore` excludes on and off at once, for every repository. It is checked while on. The `showIgnored` setting is only what it starts as: once switched, the switch decides, and it is remembered. A dot on the View button means the switch differs from the setting. The entries are shown dimmed and in italics, with ⊘ where the status letter is (tooltip `Ignored by .gitignore`), closed and apart from the changes: no stage buttons, no star on a folder. A folder is read one level at a time when opened, up to 2000 files and folders, and says when it shows fewer. The files inside it have no star, and a content search leaves ignored files out. A bookmark of an ignored file stays saved while Show ignored files is off, and is found again when it is on.
 - Empty folders are shown.
 - Folders start collapsed.
 - Changed files have the status colors and letters of the Changes tab. A folder takes the color of the strongest change inside it.
@@ -227,7 +227,7 @@ graph).
 | Key | Meaning |
 | --- | --- |
 | `pullRequests` | The experimental Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
-| `showIgnored` | Whether Explorer lists the files and folders ignored by `.gitignore` until the ⊘ button of the list is pressed: `on` or `off` (default). A change applies when the panel is shown again, unless the button has been pressed. |
+| `showIgnored` | Whether Explorer lists the files and folders ignored by `.gitignore` until Show ignored files of the View menu is switched: `on` or `off` (default). A change applies when the panel is shown again, unless the switch has been used. |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |
