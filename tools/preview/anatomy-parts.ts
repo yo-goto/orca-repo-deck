@@ -46,6 +46,7 @@ export const FIGURES: readonly Figure[] = [
       { term: 'Notice', selector: '.notice', side: 'left' },
       { term: 'Pane', selector: '.pane', side: 'right' },
       { term: 'Pane header', selector: '.pane-head', side: 'left' },
+      { term: 'Pane grip', selector: '.pane-repos .pane-grip', side: 'right' },
       { term: 'Splitter', selector: '.vsplit', side: 'right' },
       { term: 'Tab', selector: '.tab[data-tab="changes"]', side: 'left' },
       { term: 'Section', selector: '.pane-repo details:not(.dir)', side: 'right' },

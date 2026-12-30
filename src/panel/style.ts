@@ -44,6 +44,15 @@ body { margin:0; padding:10px 0 0; height:100vh; box-sizing:border-box; display:
 .pane-repo { min-height:var(--pane-min-repo) } .pane.collapsed { min-height:auto }
 .pane-head { flex:none; display:flex; align-items:center; gap:4px; min-height:var(--pane-head); padding-right:var(--pane-pad) }
 .pane-toggle { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:3px 4px; font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:left }
+.pane-grip, .pane-grip-space { flex:none; width:14px }
+.pane-grip { align-self:stretch; padding:0; font:inherit; font-size:var(--text-sm); line-height:1; letter-spacing:-2px; color:var(--dim); background:none; border:0; cursor:grab; opacity:.6 }
+.pane-grip:hover, .pane-grip:focus-visible { opacity:1; color:inherit }
+.pane-grip:focus-visible { outline:1px solid var(--ring); outline-offset:-1px }
+.pane[data-dragging] { opacity:.55 }
+.pane[data-drop-side] { position:relative }
+.pane[data-drop-side]::after { content:''; position:absolute; left:0; right:0; height:3px; border-radius:var(--radius-pill); background:var(--c-warn); pointer-events:none; z-index:2 }
+.pane[data-drop-side='before']::after { top:-2px }
+.pane[data-drop-side='after']::after { bottom:-2px }
 .pane-toggle:focus-visible { outline:1px solid var(--ring); outline-offset:-1px }
 .pane-toggle::before { content:'›'; flex:none; width:10px; font-size:var(--text-lg); line-height:1; color:var(--dim); transition:transform .1s }
 .pane-toggle[aria-expanded='true']::before { transform:rotate(90deg) }
