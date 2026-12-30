@@ -104,6 +104,20 @@ const flowchartSource = fc
   )
   .map((edges) => ['flowchart LR', ...edges.map(edgeSource)].join('\n'));
 
+const sequenceSource = fc
+  .array(
+    fc.oneof(
+      fc
+        .tuple(fc.constantFrom('A', 'B', 'C'), fc.constantFrom('A', 'B', 'C'), fc.constantFrom('hi', 'yo'))
+        .map(([a, b, t]) => `  ${a}->>${b}: ${t}`),
+      fc.constantFrom('  Note over A: n', '  Note right of B: m', '  loop L\n    A->>B: in\n  end', '  actor C'),
+    ),
+    { minLength: 1, maxLength: 6 },
+  )
+  .map((lines) => ['sequenceDiagram', '  participant A', '  participant B', ...lines].join('\n'));
+
+const diagramSource = fc.oneof(flowchartSource, sequenceSource);
+
 const drawn = (source: string): Element => {
   const el = document.createElement('div');
   el.innerHTML = renderDiagram(source).svg;
@@ -112,13 +126,13 @@ const drawn = (source: string): Element => {
 };
 
 test(
-  'invariant: diagram-highlight: marking changed nodes and edges never changes the text or the structure of a diagram',
+  'invariant: diagram-highlight: marking the changed parts never changes the text or the structure of a diagram',
   {
     timeout: 30000,
   },
   () => {
     fc.assert(
-      fc.property(flowchartSource, flowchartSource, (a, b) => {
+      fc.property(diagramSource, diagramSource, (a, b) => {
         const [before, after] = [drawn(a), drawn(b)];
         const [htmlBefore, htmlAfter] = [before.innerHTML, after.innerHTML];
         markDiagrams(before, after);

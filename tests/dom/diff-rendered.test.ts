@@ -1028,12 +1028,12 @@ test('rendered diff: marks other diagram types as a whole block', () => {
   rendered(
     [
       '-```mermaid',
-      '-sequenceDiagram',
-      '-A->>B: hi',
+      '-erDiagram',
+      '-CUSTOMER ||--o{ ORDER : places',
       '-```',
       '+```mermaid',
-      '+sequenceDiagram',
-      '+A->>B: hello',
+      '+erDiagram',
+      '+CUSTOMER ||--o{ ORDER : sends',
       '+```',
     ],
     { diagramHighlight: true },
@@ -1147,4 +1147,131 @@ test('rendered diff: keeps the side of a mark in the larger view of a diagram', 
   assert.deepEqual([inView('after'), inView('before')], [['Begin'], []]);
   click(button('Before'));
   assert.deepEqual([inView('before'), inView('after')], [['Start'], []]);
+});
+
+const sequence = (lines: readonly string[]): string[] => ['```mermaid', 'sequenceDiagram', ...lines, '```'];
+const editSequence = (before: readonly string[], after: readonly string[]): string[] => [
+  ...sequence(before).map((l) => `-${l}`),
+  ...sequence(after).map((l) => `+${l}`),
+];
+const PARTICIPANTS = ['  participant A', '  participant B'];
+const ids = (side: 'before' | 'after', selector: string) =>
+  [...sides(side)[0]!.querySelectorAll(`${selector}${MARK[side]}`)].map((e) => e.getAttribute('data-id'));
+const messageIds = (side: 'before' | 'after') => ids(side, '.pele-edge');
+
+test('rendered diff: highlights only the changed message of a sequence diagram', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  A->>B: one', '  B->>A: two'],
+      [...PARTICIPANTS, '  A->>B: one', '  B->>A: second'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([messageIds('before'), messageIds('after')], [['i1'], ['i1']]);
+  assert.deepEqual([ids('before', '.pele-edge-label'), ids('after', '.pele-edge-label')], [['i1'], ['i1']]);
+  assert.deepEqual([ids('before', '.pele-node'), ids('after', '.pele-node')], [[], []]);
+});
+
+test('rendered diff: does not shift the marks of a sequence diagram when a message is inserted', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  A->>B: one', '  B->>A: two', '  A->>B: three'],
+      [...PARTICIPANTS, '  A->>B: one', '  A->>B: new', '  B->>A: two', '  A->>B: three'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([messageIds('before'), messageIds('after')], [[], ['i1']]);
+});
+
+test('rendered diff: highlights a changed note of a sequence diagram', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  A->>B: hi', '  Note right of B: index scan'],
+      [...PARTICIPANTS, '  A->>B: hi', '  Note right of B: seq scan'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([ids('before', '.pele-note'), ids('after', '.pele-note')], [['i1'], ['i1']]);
+  assert.deepEqual([messageIds('before'), messageIds('after')], [[], []]);
+});
+
+test('rendered diff: does not mark the frame of a block of a sequence diagram', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  loop retry', '    A->>B: hi', '  end'],
+      [...PARTICIPANTS, '  loop again', '    A->>B: hi', '  end'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: marks the message inside a block by its position, counting the frame', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  loop retry', '    A->>B: hi', '  end'],
+      [...PARTICIPANTS, '  loop retry', '    A->>B: hello', '  end'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([messageIds('before'), messageIds('after')], [['i1'], ['i1']]);
+});
+
+test('rendered diff: marks both drawings and the lifeline of an added participant', () => {
+  rendered(editSequence([...PARTICIPANTS, '  A->>B: hi'], [...PARTICIPANTS, '  participant C', '  A->>B: hi']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual(ids('after', '.pele-node'), ['C', 'C']);
+  assert.deepEqual(ids('after', '.pele-lifeline'), ['C']);
+  assert.deepEqual([ids('before', '.pele-node'), ids('before', '.pele-lifeline')], [[], []]);
+});
+
+test('rendered diff: marks the drawings of a participant that was removed on the before side', () => {
+  rendered(editSequence([...PARTICIPANTS, '  participant C', '  A->>B: hi'], [...PARTICIPANTS, '  A->>B: hi']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual([ids('before', '.pele-node'), ids('before', '.pele-lifeline')], [['C', 'C'], ['C']]);
+  assert.deepEqual(ids('after', '.pele-node'), []);
+});
+
+test('rendered diff: marks a participant that became an actor', () => {
+  rendered(editSequence([...PARTICIPANTS, '  A->>B: hi'], ['  actor A', '  participant B', '  A->>B: hi']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual(
+    [ids('before', '.pele-node'), ids('after', '.pele-node')],
+    [
+      ['A', 'A'],
+      ['A', 'A'],
+    ],
+  );
+});
+
+test('rendered diff: keeps the structure of a sequence diagram it marked', () => {
+  const draw = (highlight: boolean) => {
+    rendered(
+      editSequence(
+        [...PARTICIPANTS, '  A->>B: one', '  Note over A: n'],
+        ['  actor A', ...PARTICIPANTS.slice(1), '  participant C', '  A->>B: two', '  Note over A: m'],
+      ),
+      { diagramHighlight: highlight },
+    );
+    return [...sides('after')[0]!.querySelectorAll('svg *')].map((e) => `${e.localName}:${e.textContent}`);
+  };
+  assert.deepEqual(draw(true), draw(false));
+});
+
+test('rendered diff: colours the body of a marked actor figure and the frame of a marked note', () => {
+  const rules = DIAGRAM_MARKS_CSS.trim().split('\n');
+  for (const [cls, colour] of [
+    ['md-diagram-del', '--diff-del'],
+    ['md-diagram-add', '--diff-add'],
+  ] as const) {
+    const rule = (target: string) => rules.find((r) => r.startsWith(`.pele-${target}.${cls}`)) ?? '';
+    // an actor figure is a circle for the head and a path for the rest: the first child alone leaves the body unmarked
+    assert.match(rule('actor'), new RegExp(`path\\s*{[^}]*stroke:var\\(${colour}\\)`));
+    assert.match(rule('note'), new RegExp(`rect\\s*{[^}]*stroke:var\\(${colour}\\)`));
+    assert.match(rule('lifeline'), new RegExp(`stroke:var\\(${colour}\\)`));
+  }
 });
