@@ -7,9 +7,11 @@ import { t, S, dispatchQuietly } from './state';
 const MIN_PANE = 80;
 
 type Splitter = {
-  /** The share it moves: that of the pane above it. */
+  /** The share it moves: that of `pane`. */
   readonly pref: 'reposR' | 'bookmarksR' | 'paneR';
-  readonly upper: HTMLElement;
+  readonly pane: HTMLElement;
+  /** Where the splitter sits against `pane`. */
+  readonly placement: 'above' | 'below';
   /** Height the share is taken of. */
   readonly total: () => number;
   /** Applies the current share to the panes. */
@@ -17,7 +19,7 @@ type Splitter = {
 };
 
 /** Draggable boundary between two panes; saves on release. */
-export const splitter = ({ pref, upper, total, resize }: Splitter): HTMLElement => {
+export const splitter = ({ pref, pane, placement, total, resize }: Splitter): HTMLElement => {
   const bar = h('div', {
     class: 'vsplit',
     'aria-label': t('tipSplitter'),
@@ -26,7 +28,7 @@ export const splitter = ({ pref, upper, total, resize }: Splitter): HTMLElement 
     tabindex: 0,
   });
   bar.addEventListener('keydown', (ev) => {
-    const next = stepPane(S[pref], ev.key);
+    const next = stepPane(S[pref], ev.key, placement);
     if (next === undefined) return;
     ev.preventDefault();
     setPaneShare(pref, next);
@@ -36,11 +38,12 @@ export const splitter = ({ pref, upper, total, resize }: Splitter): HTMLElement 
     ev.preventDefault();
     bar.setPointerCapture(ev.pointerId);
     const y0 = ev.clientY;
-    const start = upper.offsetHeight;
+    const start = pane.offsetHeight;
+    const direction = placement === 'below' ? 1 : -1;
     const height = total();
     if (dragPane({ start, moved: 0, total: height, minPx: MIN_PANE }) === undefined) return;
     const move = (e: PointerEvent) => {
-      const next = dragPane({ start, moved: e.clientY - y0, total: height, minPx: MIN_PANE });
+      const next = dragPane({ start, moved: (e.clientY - y0) * direction, total: height, minPx: MIN_PANE });
       if (next === undefined) return;
       dispatchQuietly({ type: 'pref', values: { [pref]: next } });
       resize();

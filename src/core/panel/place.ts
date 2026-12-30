@@ -7,9 +7,11 @@ type Coords = { readonly x: number; readonly y: number };
 
 const clamp = (n: number, min: number, max: number): number => Math.max(min, Math.min(n, max));
 
-export const stepPane = (ratio: number, key: string): number | undefined => {
+/** A key moves the splitter; the pane grows when the splitter moves away from it. */
+export const stepPane = (ratio: number, key: string, side: 'above' | 'below' = 'below'): number | undefined => {
   if (key !== 'ArrowUp' && key !== 'ArrowDown') return undefined;
-  return clamp(ratio + (key === 'ArrowUp' ? -0.05 : 0.05), PANE_MIN, PANE_MAX);
+  const grows = (key === 'ArrowDown') === (side === 'below');
+  return clamp(ratio + (grows ? 0.05 : -0.05), PANE_MIN, PANE_MAX);
 };
 
 type PaneDrag = { readonly start: number; readonly moved: number; readonly total: number; readonly minPx: number };

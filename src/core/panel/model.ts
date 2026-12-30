@@ -33,6 +33,7 @@ import { losesSelection } from '../repo/repotree';
 import { replaceInFolder } from '../repo/rescan';
 
 import { DEFAULT_SORTS, type QueryTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
+import { DEFAULT_PANE_ORDER, type MovablePane } from './pane-order';
 import { PANE_KEYS } from './panes';
 import type { PathDisplay } from './pathfit';
 import { TABS, type ListView, type Tab, type ViewSettings } from './prefs';
@@ -167,6 +168,7 @@ export type PanelState = {
   readonly reposR: number;
   readonly bookmarksR: number;
   readonly paneR: number;
+  readonly paneOrder: readonly MovablePane[];
   readonly graphLanesW: number | undefined;
   readonly restoreScroll: number | undefined;
   readonly restoreReposScroll: number | undefined;
@@ -283,6 +285,7 @@ export const initialState: PanelState = {
   reposR: 0.4,
   bookmarksR: 0.3,
   paneR: 0.55,
+  paneOrder: DEFAULT_PANE_ORDER,
   graphLanesW: undefined,
   restoreScroll: undefined,
   restoreReposScroll: undefined,
@@ -308,6 +311,7 @@ export type Pref =
   | 'reposR'
   | 'bookmarksR'
   | 'paneR'
+  | 'paneOrder'
   | 'graphLanesW'
   | 'sort';
 
@@ -332,6 +336,7 @@ type Startup = Pick<
   | 'reposR'
   | 'bookmarksR'
   | 'paneR'
+  | 'paneOrder'
   | 'graphLanesW'
   | 'closed'
   | 'changesLayout'
