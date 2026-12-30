@@ -5,7 +5,9 @@ import {
   changedFlowchart,
   changedSequence,
   MAX_DIAGRAM_PARTS,
+  sequenceOf,
   type FlowModel,
+  type SequenceStatement,
   type SequenceModel,
 } from '../../src/core/diff/diagram';
 
@@ -102,6 +104,15 @@ const step = (from: string, to: string, text: string, n: number, type = 0) => ({
   type,
   placement: undefined,
 });
+// the lines that open a block (10 loop, 12 alt, 15 opt), split it (13 else) and close it have no ends
+const frameStep = (type: number, text: string, n: number) => ({
+  id: `i${n}`,
+  from: undefined,
+  to: undefined,
+  text,
+  type,
+  placement: undefined,
+});
 const sequence = (actors: SequenceModel['actors'], steps: SequenceModel['steps']): SequenceModel => ({ actors, steps });
 const ab = [actor('A'), actor('B')];
 
@@ -194,4 +205,134 @@ test('diagram diff: a sequence diagram is marked up to the limit and not beyond 
   assert.equal(changedSequence(sequence(ab, steps(room + 1, 'a')), sequence(ab, steps(room + 1, 'b'))), undefined);
   assert.equal(changedSequence(sequence(ab, steps(room + 1, 'a')), sequence(ab, steps(1, 'b'))), undefined);
   assert.equal(changedSequence(sequence(ab, steps(1, 'a')), sequence(ab, steps(room + 1, 'b'))), undefined);
+});
+
+test('diagram diff: a changed label of a block is marked by the line that opens it', () => {
+  const [open, close] = [(text: string) => frameStep(10, text, 0), step('A', 'B', 'hi', 1)] as const;
+  const before = sequence(ab, [open('retry 3'), close]);
+  const after = sequence(ab, [open('retry 5'), close]);
+  assert.deepEqual(changedSequence(before, after), {
+    before: { nodes: [], edges: ['i0'] },
+    after: { nodes: [], edges: ['i0'] },
+  });
+});
+
+test('diagram diff: a block of another kind is marked even with the same label', () => {
+  const inner = step('A', 'B', 'hi', 1);
+  assert.deepEqual(
+    changedSequence(sequence(ab, [frameStep(10, 'x', 0), inner]), sequence(ab, [frameStep(15, 'x', 0), inner]))?.after
+      .edges,
+    ['i0'],
+  );
+});
+
+test('diagram diff: a branch whose label changed is marked, the line that opens the block is not', () => {
+  const lines = (branch: string) => [
+    frameStep(12, 'hit', 0),
+    step('A', 'B', 'x', 1),
+    frameStep(13, branch, 2),
+    step('B', 'A', 'y', 3),
+  ];
+  assert.deepEqual(changedSequence(sequence(ab, lines('miss')), sequence(ab, lines('gone'))), {
+    before: { nodes: [], edges: ['i2'] },
+    after: { nodes: [], edges: ['i2'] },
+  });
+});
+
+test('diagram diff: a block added around the same messages marks only its opening line', () => {
+  const inner = step('A', 'B', 'hi', 0);
+  const after = sequence(ab, [frameStep(15, 'audit', 0), { ...inner, id: 'i1' }]);
+  assert.deepEqual(changedSequence(sequence(ab, [inner]), after), {
+    before: { nodes: [], edges: [] },
+    after: { nodes: [], edges: ['i0'] },
+  });
+});
+
+const statement = (id: number, type: number, text: string, from?: string, to?: string): SequenceStatement => ({
+  id: String(id),
+  from,
+  to,
+  text,
+  type,
+  placement: undefined,
+});
+
+test('diagram diff: reading a sequence keeps messages, notes and the lines that open or split a block', () => {
+  const { model } = sequenceOf(
+    [actor('A')],
+    [
+      statement(0, 10, 'retry'),
+      statement(1, 0, 'hi', 'A', 'A'),
+      statement(2, 13, 'else'),
+      statement(3, 11, ''),
+      statement(4, 17, '', 'A'),
+      statement(5, 22, 'rgb(0,0,0)'),
+    ],
+  );
+  // the end of a block, an activation and a rect have no drawing of their own to mark
+  assert.deepEqual(
+    model.steps.map(({ id, type, text }) => [id, type, text]),
+    [
+      ['i0', 10, 'retry'],
+      ['i1', 0, 'hi'],
+      ['i2', 13, 'else'],
+    ],
+  );
+});
+
+test('diagram diff: reading a sequence lists the blocks in the order they close, with their branches', () => {
+  const { frames } = sequenceOf(
+    [],
+    [
+      statement(0, 10, 'retry'),
+      statement(1, 12, 'hit'),
+      statement(2, 13, 'miss'),
+      statement(3, 13, 'gone'),
+      statement(4, 14, ''),
+      statement(5, 11, ''),
+      statement(6, 15, 'audit'),
+      statement(7, 16, ''),
+    ],
+  );
+  assert.deepEqual(frames, [
+    {
+      id: 'i1',
+      text: 'hit',
+      branches: [
+        { id: 'i2', text: 'miss' },
+        { id: 'i3', text: 'gone' },
+      ],
+    },
+    { id: 'i0', text: 'retry', branches: [] },
+    { id: 'i6', text: 'audit', branches: [] },
+  ]);
+});
+
+test('diagram diff: reading a sequence leaves out a block that never closes and an end that never opened', () => {
+  assert.deepEqual(sequenceOf([], [statement(0, 10, 'open')]).frames, []);
+  assert.deepEqual(sequenceOf([], [statement(0, 11, ''), statement(1, 13, 'else')]).frames, []);
+});
+
+test('diagram diff: reading a sequence does not take a line with one end for a message', () => {
+  const { model } = sequenceOf([], [statement(0, 0, 'x', undefined, 'B'), statement(1, 0, 'y', 'A')]);
+  assert.deepEqual(model.steps, []);
+});
+
+test('diagram diff: reading a sequence keeps a block open across the messages in it, and splits a top level block', () => {
+  const { frames } = sequenceOf(
+    [],
+    [
+      statement(0, 12, 'hit'),
+      statement(1, 0, 'x', 'A', 'B'),
+      statement(2, 2, 'n', 'A', 'B'),
+      statement(3, 13, 'miss'),
+      statement(4, 14, ''),
+    ],
+  );
+  assert.deepEqual(frames, [{ id: 'i0', text: 'hit', branches: [{ id: 'i3', text: 'miss' }] }]);
+});
+
+test('diagram diff: reading a sequence takes the end of a block once', () => {
+  const lines = [statement(0, 10, 'a'), statement(1, 13, 'b'), statement(2, 11, ''), statement(3, 11, '')];
+  assert.deepEqual(sequenceOf([], lines).frames, [{ id: 'i0', text: 'a', branches: [{ id: 'i1', text: 'b' }] }]);
 });

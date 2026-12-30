@@ -1004,16 +1004,24 @@ test('rendered diff: draws the label of a changed edge over its line', () => {
   }
 });
 
-test('rendered diff: fills the label of a changed edge with an opaque mix of the mark and the background', () => {
-  const fills = DIAGRAM_MARKS_CSS.trim()
+const LABEL_COLOURS = [
+  'color-mix(in srgb, var(--diff-del) 65%, var(--orca-foreground))',
+  'color-mix(in srgb, var(--diff-add) 65%, var(--orca-foreground))',
+];
+const rulesOf = (selector: string): string[] =>
+  DIAGRAM_MARKS_CSS.trim()
     .split('\n')
-    .filter((rule) => rule.startsWith('.pele-edge-label'))
-    .map((rule) => /fill:([^}]*?)\s*}/.exec(rule)?.[1]);
-  // `--diff-*-mark` is translucent, so the line would show through the text: mix the opaque side colour instead.
-  assert.deepEqual(fills, [
-    'color-mix(in srgb, var(--diff-del) 45%, var(--orca-background))',
-    'color-mix(in srgb, var(--diff-add) 45%, var(--orca-background))',
-  ]);
+    .filter((rule) => rule.startsWith(selector));
+
+test('rendered diff: colours the text of the label of a changed edge, not its background', () => {
+  const fills = rulesOf('.pele-edge-label').map((rule) => /text\s*{\s*fill:([^}]*?)\s*}/.exec(rule)?.[1]);
+  // the text takes the side colour mixed toward the foreground, so that it reads on light and on dark
+  assert.deepEqual(fills, LABEL_COLOURS);
+  // the box behind a label hides the line under it, and keeps the colour it was drawn with
+  assert.deepEqual(
+    rulesOf('.pele-edge-label').filter((rule) => rule.includes('rect')),
+    [],
+  );
 });
 
 test('rendered diff: keeps the structure of a flowchart it marked', () => {
@@ -1195,7 +1203,10 @@ test('rendered diff: highlights a changed note of a sequence diagram', () => {
   assert.deepEqual([messageIds('before'), messageIds('after')], [[], []]);
 });
 
-test('rendered diff: does not mark the frame of a block of a sequence diagram', () => {
+const frameKinds = (side: 'before' | 'after') => marked(side, `.pele-frame-kind${MARK[side]}`);
+const frameLabels = (side: 'before' | 'after') => marked(side, `.pele-frame-label${MARK[side]}`);
+
+test('rendered diff: highlights the header of a block of a sequence diagram whose label changed', () => {
   rendered(
     editSequence(
       [...PARTICIPANTS, '  loop retry', '    A->>B: hi', '  end'],
@@ -1203,8 +1214,43 @@ test('rendered diff: does not mark the frame of a block of a sequence diagram', 
     ),
     { diagramHighlight: true },
   );
-  assert.equal(root.querySelector(CHANGED) === null, true);
-  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+  assert.deepEqual([frameKinds('before'), frameKinds('after')], [['loop'], ['loop']]);
+  assert.deepEqual([frameLabels('before'), frameLabels('after')], [['[retry]'], ['[again]']]);
+  assert.deepEqual([messageIds('before'), messageIds('after')], [[], []]);
+});
+
+const NESTED = (alt: string, branch: string): string[] => [
+  ...PARTICIPANTS,
+  '  loop retry',
+  `    alt ${alt}`,
+  '      A->>B: x',
+  `    else ${branch}`,
+  '      B->>A: y',
+  '    end',
+  '  end',
+  '  opt audit',
+  '    A->>B: log',
+  '  end',
+];
+
+test('rendered diff: marks the block whose label changed among nested ones, not the block around it', () => {
+  rendered(editSequence(NESTED('hit', 'miss'), NESTED('found', 'miss')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('before'), frameKinds('after')], [['alt'], ['alt']]);
+  assert.deepEqual([frameLabels('before'), frameLabels('after')], [['[hit]'], ['[found]']]);
+});
+
+test('rendered diff: marks the label of the branch of a block that changed, not the header of the block', () => {
+  rendered(editSequence(NESTED('hit', 'miss'), NESTED('hit', 'gone')), { diagramHighlight: true });
+  assert.deepEqual([frameLabels('before'), frameLabels('after')], [['[miss]'], ['[gone]']]);
+  assert.deepEqual([frameKinds('before'), frameKinds('after')], [[], []]);
+});
+
+test('rendered diff: marks the header of a block that was added, and the message in it', () => {
+  rendered(editSequence([...PARTICIPANTS, '  A->>B: hi'], [...PARTICIPANTS, '  opt audit', '    A->>B: hi', '  end']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual([frameKinds('before'), frameKinds('after')], [[], ['opt']]);
+  assert.deepEqual([frameLabels('before'), frameLabels('after')], [[], ['[audit]']]);
 });
 
 test('rendered diff: marks the message inside a block by its position, counting the frame', () => {
@@ -1262,16 +1308,23 @@ test('rendered diff: keeps the structure of a sequence diagram it marked', () =>
   assert.deepEqual(draw(true), draw(false));
 });
 
-test('rendered diff: colours the body of a marked actor figure and the frame of a marked note', () => {
-  const rules = DIAGRAM_MARKS_CSS.trim().split('\n');
+test('rendered diff: colours the body of a marked actor figure, the frame of a marked note and the tab of a marked block', () => {
   for (const [cls, colour] of [
     ['md-diagram-del', '--diff-del'],
     ['md-diagram-add', '--diff-add'],
   ] as const) {
-    const rule = (target: string) => rules.find((r) => r.startsWith(`.pele-${target}.${cls}`)) ?? '';
+    const rule = (target: string) => rulesOf(`.pele-${target}.${cls}`)[0] ?? '';
     // an actor figure is a circle for the head and a path for the rest: the first child alone leaves the body unmarked
     assert.match(rule('actor'), new RegExp(`path\\s*{[^}]*stroke:var\\(${colour}\\)`));
     assert.match(rule('note'), new RegExp(`rect\\s*{[^}]*stroke:var\\(${colour}\\)`));
     assert.match(rule('lifeline'), new RegExp(`stroke:var\\(${colour}\\)`));
+    // the tab of a block is a rect drawn right before the text of its kind
+    const tab = DIAGRAM_MARKS_CSS.split('\n').find((r) => r.startsWith(`rect:has(+ .pele-frame-kind.${cls})`)) ?? '';
+    assert.match(tab, new RegExp(`stroke:var\\(${colour}\\)`));
   }
+});
+
+test('rendered diff: colours the text of the labels of a block and of a message like the label of an edge', () => {
+  const fills = (selector: string) => rulesOf(selector).map((rule) => /fill:([^}]*?)\s*}/.exec(rule)?.[1]);
+  assert.deepEqual(fills('.pele-frame-label'), LABEL_COLOURS);
 });

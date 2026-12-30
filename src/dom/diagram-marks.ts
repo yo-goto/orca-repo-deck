@@ -1,9 +1,11 @@
 import {
   changedFlowchart,
   changedSequence,
+  sequenceOf,
   type ChangedDiagram,
   type DiagramMarks,
   type FlowModel,
+  type SequenceFrame,
   type SequenceModel,
 } from '../core/diff/diagram';
 
@@ -13,15 +15,20 @@ import { parseDiagram } from '../../vendor/markdown.js';
 export const DIAGRAM_SOURCE = 'data-source';
 
 // The mark names its side, not the block it sits in: the larger view holds a copy of the drawing outside the block.
-// The label hides the thick line behind it, so its fill is the mark mixed onto the background, not the translucent `--diff-*-mark`.
-// A note is drawn over the lifelines, so it is filled the same way.
+// A shape (a node, a participant, a note, the tab of a block) is filled and outlined; a line (an edge, a message, a lifeline) is
+// coloured and thickened; text on its own (the label of an edge or a message, the label of a block) is coloured. The text takes the
+// colour mixed toward the foreground, so that it reads on a light and a dark page alike.
+// A note is drawn over the lifelines, so it is filled with an opaque mix of the colour and the background.
 // An actor figure is a circle for the head and a path for the rest: `:first-child` alone would colour the head only.
+// The tab of a block is the rect right before the text of its kind.
 // A larger view with `data-marks=off` shows the drawing as it was drawn: a rule that set `fill` could not be undone from there.
 const markRules = (cls: string, colour: string, mark: string): string => `
 .pele-node.${cls}:not([data-marks=off] *) > :first-child { fill:var(${mark}); stroke:var(${colour}) }
 .pele-actor.${cls}:not([data-marks=off] *) path { stroke:var(${colour}); stroke-width:2 }
 .pele-edge.${cls}:not([data-marks=off] *) path { stroke:var(${colour}); stroke-width:3 }
-.pele-edge-label.${cls}:not([data-marks=off] *) rect { fill:color-mix(in srgb, var(${colour}) 45%, var(--orca-background)) }
+.pele-edge-label.${cls}:not([data-marks=off] *) text { fill:color-mix(in srgb, var(${colour}) 65%, var(--orca-foreground)) }
+.pele-frame-label.${cls}:not([data-marks=off] *) { fill:color-mix(in srgb, var(${colour}) 65%, var(--orca-foreground)) }
+rect:has(+ .pele-frame-kind.${cls}):not([data-marks=off] *) { fill:var(${mark}); stroke:var(${colour}) }
 .pele-note.${cls}:not([data-marks=off] *) rect { fill:color-mix(in srgb, var(${colour}) 45%, var(--orca-background)); stroke:var(${colour}) }
 .pele-lifeline.${cls}:not([data-marks=off] *) { stroke:var(${colour}); stroke-width:2 }`;
 
@@ -32,7 +39,7 @@ export const DIAGRAM_MARKS_CSS = `${markRules('md-diagram-del', '--diff-del', '-
 // oxfmt-ignore
 type Drawn =
   | { readonly kind: 'flowchart'; readonly model: FlowModel }
-  | { readonly kind: 'sequence'; readonly model: SequenceModel };
+  | { readonly kind: 'sequence'; readonly model: SequenceModel; readonly frames: readonly SequenceFrame[] };
 
 const drawnOf = (source: string | null): Drawn | undefined => {
   if (source === null) return undefined;
@@ -52,32 +59,22 @@ const drawnOf = (source: string | null): Drawn | undefined => {
           })),
         },
       };
-    if (model.type === 'sequence')
-      return {
-        kind: 'sequence',
-        model: {
-          actors: Array.from(model.actors.values(), ({ name, description, type }) => ({
-            id: name,
-            description,
-            type,
-          })),
-          // The frame of a block has no ends. It stays out of the comparison but still takes a number in the drawing.
-          steps: model.messages.flatMap(({ id, from, to, message, type, placement }) =>
-            from === undefined || to === undefined
-              ? []
-              : [
-                  {
-                    id: `i${id}`,
-                    from,
-                    to,
-                    text: typeof message === 'string' ? message : '',
-                    type: type ?? -1,
-                    placement,
-                  },
-                ],
-          ),
-        },
-      };
+    if (model.type === 'sequence') {
+      const actors = Array.from(model.actors.values(), ({ name, description, type }) => ({
+        id: name,
+        description,
+        type,
+      }));
+      const entries = model.messages.map(({ id, from, to, message, type, placement }) => ({
+        id,
+        from,
+        to,
+        text: typeof message === 'string' ? message : '',
+        type: type ?? -1,
+        placement,
+      }));
+      return { kind: 'sequence', ...sequenceOf(actors, entries) };
+    }
     return undefined;
   } catch {
     return undefined;
@@ -99,9 +96,36 @@ const mark = (svg: Element, { selector, ids, cls }: Marking): void => {
     if (ids.includes(el.getAttribute('data-id') ?? '')) el.classList.add(cls);
 };
 
-const apply = (svg: Element, marks: DiagramMarks, cls: Mark): void => {
+// The drawings of the blocks carry no id: they stand for the blocks in the order Pele draws them.
+// A branch is told from the label of its block by its text, because a branch without a label draws none.
+const markFrames = (svg: Element, frames: readonly SequenceFrame[], { ids, cls }: Omit<Marking, 'selector'>): void => {
+  const drawn = Array.from(svg.querySelectorAll('.pele-frame'));
+  for (const [i, frame] of frames.entries()) {
+    const labels = Array.from(drawn[i]?.querySelectorAll('.pele-frame-label') ?? []);
+    const text = (label: Element | undefined): string | undefined => label?.textContent ?? undefined;
+    const last = labels[labels.length - 1];
+    const own = frame.text !== '' && text(last) === `[${frame.text}]` ? last : undefined;
+    if (ids.includes(frame.id)) {
+      drawn[i]?.querySelector('.pele-frame-kind')?.classList.add(cls);
+      own?.classList.add(cls);
+    }
+    const rest = own === undefined ? labels : labels.slice(0, -1);
+    let next = 0;
+    for (const branch of frame.branches) {
+      const at = rest.findIndex((label, k) => k >= next && text(label) === `[${branch.text}]`);
+      if (at < 0) continue;
+      next = at + 1;
+      if (ids.includes(branch.id)) rest[at]?.classList.add(cls);
+    }
+  }
+};
+
+type Application = { readonly marks: DiagramMarks; readonly cls: Mark };
+
+const apply = (svg: Element, drawn: Drawn, { marks, cls }: Application): void => {
   mark(svg, { selector: '.pele-node, .pele-lifeline', ids: marks.nodes, cls });
   mark(svg, { selector: '.pele-edge, .pele-edge-label, .pele-note', ids: marks.edges, cls });
+  if (drawn.kind === 'sequence') markFrames(svg, drawn.frames, { ids: marks.edges, cls });
 };
 
 const svgsOf = (el: Element): readonly Element[] => Array.from(el.querySelectorAll(`svg[${DIAGRAM_SOURCE}]`));
@@ -116,9 +140,13 @@ export const markDiagrams = (before: Element, after: Element): void => {
   for (const [i, svg] of db.entries()) {
     const other = da[i];
     if (other === undefined) continue;
-    const marks = changedOf(drawnOf(svg.getAttribute(DIAGRAM_SOURCE)), drawnOf(other.getAttribute(DIAGRAM_SOURCE)));
-    if (marks === undefined) continue;
-    apply(svg, marks.before, 'md-diagram-del');
-    apply(other, marks.after, 'md-diagram-add');
+    const [drawnBefore, drawnAfter] = [
+      drawnOf(svg.getAttribute(DIAGRAM_SOURCE)),
+      drawnOf(other.getAttribute(DIAGRAM_SOURCE)),
+    ];
+    const marks = changedOf(drawnBefore, drawnAfter);
+    if (marks === undefined || drawnBefore === undefined || drawnAfter === undefined) continue;
+    apply(svg, drawnBefore, { marks: marks.before, cls: 'md-diagram-del' });
+    apply(other, drawnAfter, { marks: marks.after, cls: 'md-diagram-add' });
   }
 };

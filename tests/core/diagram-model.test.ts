@@ -90,3 +90,60 @@ test('pele svg: draws a participant twice and its lifeline once, all under its i
   assert.deepEqual(dataIds(svg, /class="pele-node pele-actor[^"]*" data-id="([^"]*)"/g), ['A', 'B', 'A', 'B']);
   assert.deepEqual(dataIds(svg, /class="pele-lifeline" data-id="([^"]*)"/g), ['A', 'B']);
 });
+
+const FRAMES = [
+  'sequenceDiagram',
+  '  participant A',
+  '  participant B',
+  '  loop retry',
+  '    alt hit',
+  '      A->>B: x',
+  '    else miss',
+  '      B->>A: y',
+  '    else gone',
+  '      A->>B: z',
+  '    end',
+  '  end',
+  '  opt audit',
+  '    A->>B: log',
+  '  end',
+].join('\n');
+
+test('pele model: gives the lines of a block the types the frame diff reads', () => {
+  const model = parse(FRAMES);
+  if (model.type !== 'sequence') throw new Error('not a sequence diagram');
+  assert.deepEqual(
+    model.messages.map(({ id, type, message, from }) => [id, type, from === undefined ? message : '-']),
+    [
+      ['0', 10, 'retry'],
+      ['1', 12, 'hit'],
+      ['2', 0, '-'],
+      ['3', 13, 'miss'],
+      ['4', 0, '-'],
+      ['5', 13, 'gone'],
+      ['6', 0, '-'],
+      ['7', 14, ''],
+      ['8', 11, ''],
+      ['9', 15, 'audit'],
+      ['10', 0, '-'],
+      ['11', 16, ''],
+    ],
+  );
+});
+
+test('pele svg: draws the frames in the order they close, the labels of the branches before the one of the frame', () => {
+  const { svg } = render(FRAMES, { idPrefix: 'md-diagram-1', links: false, images: false });
+  const frames = svg.split('<g class="pele-frame ').slice(1);
+  assert.deepEqual(
+    frames.map((frame) => frame.slice(0, frame.indexOf('"'))),
+    ['pele-frame-alt', 'pele-frame-loop', 'pele-frame-opt'],
+  );
+  const labels = frames.map((frame) =>
+    [...frame.split('<g class="pele-edges"')[0]!.matchAll(/class="pele-frame-label"[^>]*>([^<]*)</g)].map(
+      (match) => match[1],
+    ),
+  );
+  assert.deepEqual(labels, [['[miss]', '[gone]', '[hit]'], ['[retry]'], ['[audit]']]);
+  // the kind is drawn on a tab, a rect right before its text
+  assert.match(frames[0]!, /<rect [^>]*fill="var\(--_s\)"[^>]*\/><text class="pele-frame-kind"/);
+});
