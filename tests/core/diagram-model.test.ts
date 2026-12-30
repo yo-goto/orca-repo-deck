@@ -35,3 +35,177 @@ test('pele svg: data-id matches the model ids of a flowchart', () => {
   // an edge without a label draws no label element
   assert.deepEqual(dataIds(svg, /class="pele-edge-label" data-id="([^"]*)"/g), ['L_A_B_0']);
 });
+
+const SEQUENCE = [
+  'sequenceDiagram',
+  '  participant A',
+  '  actor B as Bob',
+  '  A->>B: hi',
+  '  Note over A,B: n',
+  '  loop L',
+  '    B-->>A: yo',
+  '  end',
+  '  A->>A: self',
+].join('\n');
+
+test('pele model: has the shape the sequence diff reads', () => {
+  const model = parse(SEQUENCE);
+  assert.equal(model.type, 'sequence');
+  if (model.type !== 'sequence') return;
+  assert.ok(model.actors instanceof Map);
+  assert.deepEqual(
+    [...model.actors.values()].map(({ name, description, type }) => ({ name, description, type })),
+    [
+      { name: 'A', description: 'A', type: 'participant' },
+      { name: 'B', description: 'Bob', type: 'actor' },
+    ],
+  );
+  const [hi, note, loop, yo, end, self] = model.messages;
+  assert.deepEqual(
+    { id: hi?.id, from: hi?.from, to: hi?.to, message: hi?.message, type: hi?.type },
+    {
+      id: '0',
+      from: 'A',
+      to: 'B',
+      message: 'hi',
+      type: 0,
+    },
+  );
+  assert.deepEqual([note?.from, note?.to, note?.message, note?.placement], ['A', 'B', 'n', 2]);
+  // the frame of a block is an entry of its own, without ends
+  assert.deepEqual([loop?.from, loop?.to, end?.from, end?.to], [undefined, undefined, undefined, undefined]);
+  assert.deepEqual([yo?.id, yo?.type, self?.id], ['3', 1, '5']);
+});
+
+test('pele svg: numbers the messages and notes of a sequence diagram by their position', () => {
+  const { svg } = render(SEQUENCE, { idPrefix: 'md-diagram-1', links: false, images: false });
+  // `i1` is the note and the loop takes `i2` and `i4`: every entry of the model counts
+  assert.deepEqual(dataIds(svg, /class="pele-edge pele-message" data-id="([^"]*)"/g), ['i0', 'i3', 'i5']);
+  assert.deepEqual(dataIds(svg, /class="pele-edge-label" data-id="([^"]*)"/g), ['i0', 'i3', 'i5']);
+  assert.deepEqual(dataIds(svg, /class="pele-note" data-id="([^"]*)"/g), ['i1']);
+});
+
+test('pele svg: draws a participant twice and its lifeline once, all under its id', () => {
+  const { svg } = render(SEQUENCE, { idPrefix: 'md-diagram-1', links: false, images: false });
+  assert.deepEqual(dataIds(svg, /class="pele-node pele-actor[^"]*" data-id="([^"]*)"/g), ['A', 'B', 'A', 'B']);
+  assert.deepEqual(dataIds(svg, /class="pele-lifeline" data-id="([^"]*)"/g), ['A', 'B']);
+});
+
+const FRAMES = [
+  'sequenceDiagram',
+  '  participant A',
+  '  participant B',
+  '  loop retry',
+  '    alt hit',
+  '      A->>B: x',
+  '    else miss',
+  '      B->>A: y',
+  '    else gone',
+  '      A->>B: z',
+  '    end',
+  '  end',
+  '  opt audit',
+  '    A->>B: log',
+  '  end',
+].join('\n');
+
+test('pele model: gives the lines of a block the types the frame diff reads', () => {
+  const model = parse(FRAMES);
+  if (model.type !== 'sequence') throw new Error('not a sequence diagram');
+  assert.deepEqual(
+    model.messages.map(({ id, type, message, from }) => [id, type, from === undefined ? message : '-']),
+    [
+      ['0', 10, 'retry'],
+      ['1', 12, 'hit'],
+      ['2', 0, '-'],
+      ['3', 13, 'miss'],
+      ['4', 0, '-'],
+      ['5', 13, 'gone'],
+      ['6', 0, '-'],
+      ['7', 14, ''],
+      ['8', 11, ''],
+      ['9', 15, 'audit'],
+      ['10', 0, '-'],
+      ['11', 16, ''],
+    ],
+  );
+});
+
+test('pele svg: draws the frames in the order they close, the labels of the branches before the one of the frame', () => {
+  const { svg } = render(FRAMES, { idPrefix: 'md-diagram-1', links: false, images: false });
+  const frames = svg.split('<g class="pele-frame ').slice(1);
+  assert.deepEqual(
+    frames.map((frame) => frame.slice(0, frame.indexOf('"'))),
+    ['pele-frame-alt', 'pele-frame-loop', 'pele-frame-opt'],
+  );
+  const labels = frames.map((frame) =>
+    [...frame.split('<g class="pele-edges"')[0]!.matchAll(/class="pele-frame-label"[^>]*>([^<]*)</g)].map(
+      (match) => match[1],
+    ),
+  );
+  assert.deepEqual(labels, [['[miss]', '[gone]', '[hit]'], ['[retry]'], ['[audit]']]);
+  // the kind is drawn on a tab, a rect right before its text
+  assert.match(frames[0]!, /<rect [^>]*fill="var\(--_s\)"[^>]*\/><text class="pele-frame-kind"/);
+});
+
+const OTHER_BLOCKS = [
+  'sequenceDiagram',
+  '  participant A',
+  '  participant B',
+  '  par P1',
+  '    A->>B: x',
+  '  and P2',
+  '    B->>A: y',
+  '  end',
+  '  critical C1',
+  '    A->>B: z',
+  '  option O1',
+  '    B->>A: w',
+  '  end',
+  '  break stop',
+  '    A->>B: q',
+  '  end',
+  '  rect rgb(0, 0, 255)',
+  '    A->>B: r',
+  '  end',
+  '  autonumber',
+  '  activate A',
+  '  A->>B: s',
+  '  deactivate A',
+].join('\n');
+
+test('pele model: gives par, critical and break the types the frame diff reads, and none to rect, autonumber or activation', () => {
+  const model = parse(OTHER_BLOCKS);
+  if (model.type !== 'sequence') throw new Error('not a sequence diagram');
+  const kinds = model.messages.map(({ type, from, to }) => [
+    type,
+    from === undefined ? '-' : 'from',
+    to === undefined ? '-' : 'to',
+  ]);
+  assert.deepEqual(
+    kinds.map(([type]) => type),
+    // par, and, end of par, critical, option, end, break, end, rect, rect end, autonumber, activate, deactivate
+    [19, 0, 20, 0, 21, 27, 0, 28, 0, 29, 30, 0, 31, 22, 0, 23, 26, 17, 0, 18],
+  );
+  // an activation names a participant but has no other end
+  assert.deepEqual(kinds[17], [17, 'from', '-']);
+  assert.deepEqual(kinds[16], [26, '-', '-']);
+});
+
+test('pele svg: draws par, critical and break as frames, and rect as none', () => {
+  const { svg } = render(OTHER_BLOCKS, { idPrefix: 'md-diagram-1', links: false, images: false });
+  assert.deepEqual(
+    [...svg.matchAll(/<g class="pele-frame (pele-frame-[a-z]+)"/g)].map((match) => match[1]),
+    ['pele-frame-par', 'pele-frame-critical', 'pele-frame-break'],
+  );
+  // the id of a message counts the lines of the blocks, the rect and the activation
+  assert.deepEqual(dataIds(svg, /class="pele-edge pele-message" data-id="([^"]*)"/g), [
+    'i1',
+    'i3',
+    'i6',
+    'i8',
+    'i11',
+    'i14',
+    'i18',
+  ]);
+});
