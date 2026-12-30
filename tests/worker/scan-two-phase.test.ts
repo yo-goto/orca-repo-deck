@@ -15,23 +15,30 @@ const workspace = (): { ws: string; a: string; b: string } => {
 test('repos.list: with defer, the first answer lists every repo to read and holds no status of a repo not read yet', async () => {
   const { ws, a, b } = workspace();
   const w = await mount(ws);
+  const c = repo(join(ws, 'c'));
 
   const answer = await w.request('repos.list', { defer: true });
 
-  assert.deepEqual([...answer.pending].sort(), [a, b]);
-  assert.deepEqual(answer.repos, []);
+  assert.deepEqual([...answer.pending].sort(), [a, b, c]);
+  assert.deepEqual(
+    byName(answer.repos).map((r) => r.name),
+    ['a', 'b'],
+  );
 });
 
 test('repos.list: the statuses read one by one give what one full scan gives', async () => {
   const { ws, a } = workspace();
-  write(a, 'dirty.txt', 'x\n');
   const w = await mount(ws);
+  write(a, 'dirty.txt', 'x\n');
 
   const first = await w.request('repos.list', { defer: true });
   const { statuses: read } = await w.request('repo.statuses', { paths: first.pending });
   const full = await w.request('repos.list');
 
-  assert.deepEqual(first.repos, []);
+  const untracked = (repos: readonly { name: string; error?: unknown; untracked?: number }[]): number =>
+    repos.find((r) => r.name === 'a')?.untracked ?? -1;
+  assert.equal(untracked(first.repos), 0);
+  assert.equal(untracked(read), 1);
   assert.deepEqual(full.pending, []);
   assert.equal(read.length, 2);
   assert.deepEqual(byName(read), byName(full.repos));
