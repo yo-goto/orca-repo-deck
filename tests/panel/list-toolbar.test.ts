@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { switchView } from './view-menu';
 
 let panel: MountedPanel;
 beforeAll(async () => {
@@ -89,4 +90,20 @@ test('view menu: the button shows a dot only while a setting differs from its de
   await panel.click(panel.document.querySelector('.menu-item[role="menuitemcheckbox"]'));
   await settle();
   assert.ok(!viewButton().classList.contains('has-dot'));
+});
+
+test('view menu: Changes and Bookmarks show the dot while their switch is on', async () => {
+  const dot = (scope: string): boolean =>
+    panel.document.querySelector(`${scope} .list-tools button[aria-label="View"]`)!.classList.contains('has-dot');
+  await tab('Changes');
+  assert.equal(dot('.pane-repo'), false);
+  await switchView(panel, panel.document.querySelector('.pane-repo')!, 'Only bookmarked');
+  assert.equal(dot('.pane-repo'), true);
+  await switchView(panel, panel.document.querySelector('.pane-repo')!, 'Only bookmarked');
+  assert.equal(dot('.pane-repo'), false);
+  await tab('Bookmarks');
+  await switchView(panel, panel.document.querySelector('.pane-bookmarks')!, 'Only with changes');
+  assert.equal(dot('.pane-bookmarks'), true);
+  await switchView(panel, panel.document.querySelector('.pane-bookmarks')!, 'Only with changes');
+  assert.equal(dot('.pane-bookmarks'), false);
 });
