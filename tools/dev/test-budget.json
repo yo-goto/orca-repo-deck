@@ -1,0 +1,4 @@
+{
+  "thresholds": { "tests": 10, "durationMs": 20 },
+  "exceptions": []
+}
