@@ -21,7 +21,14 @@ import { folderKey } from '../../core/repo/folds';
 import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
 import { confirmRow } from '../confirm';
 import { type Child, h, rowBtn, muted } from '../dom';
-import { bookmarkAction, finderAction, otherWayAction, revealAction, showInExplorerAction } from '../entry-menu';
+import {
+  bookmarkAction,
+  copyActions,
+  finderAction,
+  otherWayAction,
+  revealAction,
+  showInExplorerAction,
+} from '../entry-menu';
 import { bookmarkBtn } from '../explorer-row';
 import { fileList, fileViewToggle, remoteView } from '../file-list';
 import { listTools, noMatch, viewMenu } from '../list-tools';
@@ -178,6 +185,7 @@ const fileMenu =
       history: historyAction(repo, f),
       ...onDiskRevealActions(repo, f.path),
       'reveal-in-finder': onDiskFinderAction(repo, f.path),
+      ...copyActions(repo, f.path),
       ...(f.changeGroup === 'conflict' ? {} : { [f.changeGroup === 'staged' ? 'unstage' : 'stage']: stage }),
       bookmark: bookmarkAction(repo, f.path),
       // The row button toggles the confirmation; the menu only asks.
@@ -204,6 +212,7 @@ const folderMenu =
       ...(list.length === 0 ? {} : { [unstage ? 'unstage' : 'stage']: stage }),
       ...onDiskRevealActions(repo, dir),
       'reveal-in-finder': onDiskFinderAction(repo, dir),
+      ...copyActions(repo, dir),
       bookmark: bookmarkAction(repo, dir),
       ...folds(),
       discard: files.some(discardable)

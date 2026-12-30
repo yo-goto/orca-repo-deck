@@ -156,6 +156,9 @@ test('panel: the context menu separates the actions in order', async () => {
     'Reveal in Explorer',
     'Reveal in Finder',
     '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
+    '-',
     'Stage',
     'Show in Details',
     '-',
@@ -223,6 +226,9 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
   await rightClick(src().querySelector('summary')!);
   assert.deepEqual(menu(), [
     'Reveal in Finder',
+    '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
     '-',
     'Stage Folder',
     'Show in Details',
@@ -370,6 +376,37 @@ test('panel: a bookmark menu copies a path of its repository', async () => {
   await tab('Bookmarks');
   await panel.fromMenu(row('README.md'), COPY_RELATIVE);
   assert.deepEqual(panel.requests('file.copyPath'), [{ path: API, file: 'README.md', form: 'relative' }]);
+});
+
+test('panel: a changes file menu copies the absolute path and the relative path', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), COPY);
+  await panel.fromMenu(row('session.ts'), COPY_RELATIVE);
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src/auth/session.ts', form: 'absolute' },
+    { path: API, file: 'src/auth/session.ts', form: 'relative' },
+  ]);
+});
+
+test('panel: a changes folder menu copies both paths without the trailing slash', async () => {
+  await tab('Changes');
+  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
+    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY);
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY_RELATIVE);
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src', form: 'absolute' },
+    { path: API, file: 'src', form: 'relative' },
+  ]);
+});
+
+test('panel: a staged file menu and a conflict file menu have the copy items', async () => {
+  await tab('Changes');
+  for (const name of ['refresh.ts', 'clash.ts']) {
+    await rightClick(row(name));
+    assert.ok(menu().includes(COPY) && menu().includes(COPY_RELATIVE));
+    panel.document.dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape' }));
+  }
 });
 
 test('panel: a failed copy path shows the error', async () => {

@@ -142,7 +142,7 @@ const stageActions = (repo: RepoStatus, path: string, query: string): RowActions
 export const finderAction = (repo: RepoStatus, path: string): MenuAction =>
   closing({ label: t('menuRevealInFinder') }, () => void revealInFinder(repo, path));
 
-const copyActions = (repo: RepoStatus, path: string): RowActions => ({
+export const copyActions = (repo: RepoStatus, path: string): RowActions => ({
   'copy-path': closing({ label: t('menuCopyPath') }, () => void copyPath(repo, path, 'absolute')),
   'copy-relative-path': closing({ label: t('menuCopyRelativePath') }, () => void copyPath(repo, path, 'relative')),
 });
