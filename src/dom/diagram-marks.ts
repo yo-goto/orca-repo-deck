@@ -29,6 +29,7 @@ export const DIAGRAM_SOURCE = 'data-source';
 // An attribute of an entity is drawn as texts with no element around them, so a changed row is coloured as text.
 // The marks of the cardinality of a relationship take the colour of its line but not its thickness, which would blur them: the
 // rule is for the edges of ER diagrams, because the arrowheads of the others are drawn with the same class and stay thick.
+// The circle of an optional end is a mark too, but not a path: the rule for the line colours paths only.
 // A larger view with `data-marks=off` shows the drawing as it was drawn: a rule that set `fill` could not be undone from there.
 const markRules = (cls: string, colour: string, mark: string): string => `
 .pele-node.${cls}:not([data-marks=off] *) > :first-child { fill:var(${mark}); stroke:var(${colour}) }
@@ -40,7 +41,7 @@ rect:has(+ .pele-frame-kind.${cls}):not([data-marks=off] *) { fill:var(${mark});
 .pele-note.${cls}:not([data-marks=off] *) rect { fill:color-mix(in srgb, var(${colour}) 45%, var(--orca-background)); stroke:var(${colour}) }
 .pele-lifeline.${cls}:not([data-marks=off] *) { stroke:var(${colour}); stroke-width:2 }
 .pele-er-attributes text.${cls}:not([data-marks=off] *) { fill:color-mix(in srgb, var(${colour}) 65%, var(--orca-foreground)) }
-.pele-edge.${cls}[class*=pele-er-]:not([data-marks=off] *) .pele-marker { stroke-width:inherit }`;
+.pele-edge.${cls}[class*=pele-er-]:not([data-marks=off] *) .pele-marker { stroke:var(${colour}); stroke-width:inherit }`;
 
 export const DIAGRAM_MARKS_CSS = `${markRules('md-diagram-del', '--diff-del', '--diff-del-mark')}${markRules('md-diagram-add', '--diff-add', '--diff-add-mark')}
 `;

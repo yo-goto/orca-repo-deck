@@ -1591,8 +1591,9 @@ test('rendered diff: colours the text of a marked attribute row and the line of 
   ] as const) {
     const row = rulesOf(`.pele-er-attributes text.${cls}`)[0] ?? '';
     assert.match(row, new RegExp(`fill:color-mix\\(in srgb, var\\(${colour}\\) 65%, var\\(--orca-foreground\\)\\)`));
-    // the marks of the cardinality are coloured like the line, but not thickened
+    // the marks of the cardinality are coloured like the line, but not thickened; the circle of an optional end is one of them
     const marker = rulesOf(`.pele-edge.${cls}`).find((rule) => rule.includes('.pele-marker')) ?? '';
+    assert.match(marker, new RegExp(`stroke:var\\(${colour}\\)`));
     assert.match(marker, new RegExp(`stroke-width:inherit`));
   }
 });
