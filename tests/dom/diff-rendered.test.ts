@@ -969,6 +969,29 @@ test('rendered diff: highlights a changed edge label of a flowchart', () => {
   assert.deepEqual([edgeLabels('before'), edgeLabels('after')], [['go'], ['run']]);
 });
 
+test('rendered diff: draws the label of a changed edge over its line', () => {
+  rendered(edit(['  A -->|go| B'], ['  A -->|run| B']), { diagramHighlight: true });
+  for (const side of ['before', 'after'] as const) {
+    const svg = sides(side)[0]!;
+    const line = svg.querySelector(`.pele-edge${MARK[side]}`)!;
+    const label = svg.querySelector(`.pele-edge-label${MARK[side]}`)!;
+    // Later in the document is painted on top, so the label hides the thick line behind its text.
+    assert.equal(Boolean(line.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING), true);
+  }
+});
+
+test('rendered diff: fills the label of a changed edge with an opaque mix of the mark and the background', () => {
+  const fills = DIAGRAM_MARKS_CSS.trim()
+    .split('\n')
+    .filter((rule) => rule.startsWith('.pele-edge-label'))
+    .map((rule) => /fill:([^}]*?)\s*}/.exec(rule)?.[1]);
+  // `--diff-*-mark` is translucent, so the line would show through the text: mix the opaque side colour instead.
+  assert.deepEqual(fills, [
+    'color-mix(in srgb, var(--diff-del) 45%, var(--orca-background))',
+    'color-mix(in srgb, var(--diff-add) 45%, var(--orca-background))',
+  ]);
+});
+
 test('rendered diff: keeps the structure of a flowchart it marked', () => {
   const draw = (highlight: boolean) => {
     rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: highlight });

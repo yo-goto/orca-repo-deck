@@ -6,14 +6,15 @@ import { parseDiagram } from '../../vendor/markdown.js';
 export const DIAGRAM_SOURCE = 'data-source';
 
 // The mark names its side, not the block it sits in: the larger view holds a copy of the drawing outside the block.
+// The label hides the thick line behind it, so its fill is the mark mixed onto the background, not the translucent `--diff-*-mark`.
 // A larger view with `data-marks=off` shows the drawing as it was drawn: a rule that set `fill` could not be undone from there.
 export const DIAGRAM_MARKS_CSS = `
 .pele-node.md-diagram-del:not([data-marks=off] *) > :first-child { fill:var(--diff-del-mark); stroke:var(--diff-del) }
 .pele-edge.md-diagram-del:not([data-marks=off] *) path { stroke:var(--diff-del); stroke-width:3 }
-.pele-edge-label.md-diagram-del:not([data-marks=off] *) rect { fill:var(--diff-del-mark) }
+.pele-edge-label.md-diagram-del:not([data-marks=off] *) rect { fill:color-mix(in srgb, var(--diff-del) 45%, var(--orca-background)) }
 .pele-node.md-diagram-add:not([data-marks=off] *) > :first-child { fill:var(--diff-add-mark); stroke:var(--diff-add) }
 .pele-edge.md-diagram-add:not([data-marks=off] *) path { stroke:var(--diff-add); stroke-width:3 }
-.pele-edge-label.md-diagram-add:not([data-marks=off] *) rect { fill:var(--diff-add-mark) }
+.pele-edge-label.md-diagram-add:not([data-marks=off] *) rect { fill:color-mix(in srgb, var(--diff-add) 45%, var(--orca-background)) }
 `;
 
 const flowchartOf = (source: string | null): FlowModel | undefined => {
