@@ -135,6 +135,7 @@ test('panel: the context menu lists only the actions that apply to the row', asy
     '-',
     'Copy Absolute Path',
     'Copy Relative Path',
+    'Copy Path in Workspace',
     '-',
     'Send to Agent',
     'Remove Bookmark',
@@ -157,6 +158,10 @@ test('panel: the context menu separates the actions in order', async () => {
     'Reveal in Explorer',
     'Reveal in Finder',
     '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
+    'Copy Path in Workspace',
+    '-',
     'Stage',
     'Show in Details',
     '-',
@@ -175,6 +180,7 @@ test('panel: the context menu separates the actions in order', async () => {
     '-',
     'Copy Absolute Path',
     'Copy Relative Path',
+    'Copy Path in Workspace',
     '-',
     'Stage',
     'Show in Changes',
@@ -224,6 +230,10 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
   assert.deepEqual(menu(), [
     'Reveal in Finder',
     '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
+    'Copy Path in Workspace',
+    '-',
     'Stage Folder',
     'Show in Details',
     '-',
@@ -252,6 +262,7 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
     '-',
     'Copy Absolute Path',
     'Copy Relative Path',
+    'Copy Path in Workspace',
     '-',
     'Stage Folder',
     'Unstage Folder',
@@ -329,6 +340,7 @@ test('panel: a failed reveal in Finder shows the error', async () => {
 
 const COPY = 'Copy Absolute Path';
 const COPY_RELATIVE = 'Copy Relative Path';
+const COPY_WORKSPACE = 'Copy Path in Workspace';
 
 test('panel: a file menu copies the absolute path and the relative path', async () => {
   await openExplorer();
@@ -369,6 +381,54 @@ test('panel: a bookmark menu copies a path of its repository', async () => {
   await tab('Bookmarks');
   await panel.fromMenu(row('README.md'), COPY_RELATIVE);
   assert.deepEqual(panel.requests('file.copyPath'), [{ path: API, file: 'README.md', form: 'relative' }]);
+});
+
+test('panel: a changes file menu copies the absolute path and the relative path', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), COPY);
+  await panel.fromMenu(row('session.ts'), COPY_RELATIVE);
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src/auth/session.ts', form: 'absolute' },
+    { path: API, file: 'src/auth/session.ts', form: 'relative' },
+  ]);
+});
+
+test('panel: a changes folder menu copies both paths without the trailing slash', async () => {
+  await tab('Changes');
+  await setTree(panel, true);
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY);
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY_RELATIVE);
+  await setTree(panel, false);
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src', form: 'absolute' },
+    { path: API, file: 'src', form: 'relative' },
+  ]);
+});
+
+test('panel: a staged file menu and a conflict file menu have the copy items', async () => {
+  await tab('Changes');
+  for (const name of ['refresh.ts', 'clash.ts']) {
+    await rightClick(row(name));
+    assert.ok(menu().includes(COPY) && menu().includes(COPY_RELATIVE));
+    panel.document.dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape' }));
+  }
+});
+
+test('panel: a file menu copies the path from the workspace in every tab', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), COPY_WORKSPACE);
+  await openExplorer();
+  await panel.fromMenu(row('session.ts'), COPY_WORKSPACE);
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY_WORKSPACE);
+  await tab('Bookmarks');
+  await panel.fromMenu(row('README.md'), COPY_WORKSPACE);
+  const workspacePath = '/Users/dev/work';
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src/auth/session.ts', form: 'workspace', workspacePath },
+    { path: API, file: 'src/auth/session.ts', form: 'workspace', workspacePath },
+    { path: API, file: 'src', form: 'workspace', workspacePath },
+    { path: API, file: 'README.md', form: 'workspace', workspacePath },
+  ]);
 });
 
 test('panel: a failed copy path shows the error', async () => {

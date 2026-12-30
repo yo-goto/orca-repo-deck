@@ -38,6 +38,27 @@ test('file.copyPath copies the absolute path and the path from the repository ro
   assert.deepEqual(copied, [join(ws, 'docs/n.md'), 'docs/n.md', join(ws, 'docs'), 'docs', ws, '.']);
 });
 
+test('file.copyPath copies the path from the workspace, which holds the repository', async () => {
+  const { root, ws, w } = await setup();
+  for (const file of ['docs/n.md', 'docs', ''])
+    assert.deepEqual(await w.request('file.copyPath', { path: ws, file, form: 'workspace', workspacePath: root }), {
+      ok: true,
+    });
+  assert.deepEqual(copied, ['ws/docs/n.md', 'ws/docs', 'ws']);
+});
+
+test('file.copyPath reports a repository outside the workspace without copying', async () => {
+  const { ws, w } = await setup();
+  const r = await w.request('file.copyPath', {
+    path: ws,
+    file: 'docs',
+    form: 'workspace',
+    workspacePath: '/elsewhere',
+  });
+  assert.equal(r.ok, false);
+  assert.deepEqual(copied, []);
+});
+
 test('file.copyPath rejects a path outside the repository', async () => {
   const { root, ws, w } = await setup();
   symlinkSync(root, join(ws, 'out'));

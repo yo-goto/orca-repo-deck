@@ -3,6 +3,7 @@ import type {
   Branch,
   ChangeGroup,
   ChangedFile,
+  CopyPathInput,
   DiffCandidate,
   DiffImages,
   DiffStyles,
@@ -211,9 +212,9 @@ declare module 'orca' {
       input: { path: string; file: string };
       output: WriteOutcome;
     };
-    /** Puts the absolute path, or the path from the repository root (`.` for the root), on the clipboard. macOS only. */
+    /** Puts the absolute path, or the path from the repository root or from the workspace (`.` for the root), on the clipboard. macOS only. */
     'file.copyPath': {
-      input: { path: string; file: string; form: 'absolute' | 'relative' };
+      input: CopyPathInput;
       output: WriteOutcome;
     };
     /** The apps (from the `openApps` setting) the repository can be opened with, the ones whose marker exists first. */

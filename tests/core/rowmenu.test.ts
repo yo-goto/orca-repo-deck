@@ -49,9 +49,8 @@ test('menu blocks put the previous revision after the diffs and before the file 
 });
 
 test('menu blocks put the copy items in their own block after the reveal items', () => {
-  assert.deepEqual(menuBlocks(['bookmark', 'copy-relative-path', 'copy-path', 'reveal-in-finder', 'open-file']), [
-    ['open-file', 'reveal-in-finder'],
-    ['copy-path', 'copy-relative-path'],
-    ['bookmark'],
-  ]);
+  assert.deepEqual(
+    menuBlocks(['bookmark', 'copy-workspace-path', 'copy-relative-path', 'copy-path', 'reveal-in-finder', 'open-file']),
+    [['open-file', 'reveal-in-finder'], ['copy-path', 'copy-relative-path', 'copy-workspace-path'], ['bookmark']],
+  );
 });
