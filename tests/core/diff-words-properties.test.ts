@@ -27,6 +27,26 @@ test('invariant: cell-marks-identical-grid: the same table has no cell marked', 
   fc.assert(fc.property(grid, (g) => assert.deepEqual(changedCells(g, g), { before: [], after: [] })));
 });
 
+test('invariant: cell-marks-inserted-column: a column inserted anywhere is the only thing marked, and a column removed the same way is marked on the before side', () => {
+  const table = fc.integer({ min: 1, max: 4 }).chain((width) =>
+    fc.tuple(
+      fc.array(fc.array(fc.constantFrom('a', 'b', 'c'), { minLength: width, maxLength: width }), {
+        minLength: 1,
+        maxLength: 5,
+      }),
+      fc.integer({ min: 0, max: width }),
+    ),
+  );
+  fc.assert(
+    fc.property(table, ([before, at]) => {
+      const after = before.map((row, r) => [...row.slice(0, at), r === 0 ? 'heading' : 'new', ...row.slice(at)]);
+      const column = before.map((_, row) => ({ row, col: at }));
+      assert.deepEqual(changedCells(before, after), { before: [], after: column });
+      assert.deepEqual(changedCells(after, before), { before: column, after: [] });
+    }),
+  );
+});
+
 const lists = fc.array(fc.constantFrom('x', 'y', '1', '+'), { maxLength: 12 });
 
 test('invariant: string-marks-leave-the-rest: removing the marked strings leaves the same list on both sides', () => {

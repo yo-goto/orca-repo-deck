@@ -197,6 +197,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | diagram-marks-sequence-insertion | core/diff-diagram-properties.test.ts |
 | sequence-blocks-in-closing-order | core/diff-diagram-properties.test.ts |
 | cell-marks-identical-grid | core/diff-words-properties.test.ts |
+| cell-marks-inserted-column | core/diff-words-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
 | diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
