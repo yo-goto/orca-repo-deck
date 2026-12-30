@@ -795,8 +795,30 @@ test('rendered diff: highlights the changed cells of a table', () => {
   assert.equal(sides('after')[0]!.querySelectorAll('tr').length, 3);
 });
 
-// Measured on a development machine: the whole render of the worst table; generous so that a slow machine does not fail it.
-const RENDER_BUDGET_MS = 5000;
+// The render of the worst table, in CPU time relative to a fixed reference run in the same process (measured: 23 idle,
+// 27 on a machine twice oversubscribed). Wall time would count the time the process waits for a core.
+const RENDER_BUDGET_RATIO = 35;
+const cpuMs = (run: () => void): number => {
+  const before = process.cpuUsage();
+  run();
+  const { user, system } = process.cpuUsage(before);
+  return (user + system) / 1000;
+};
+// A table fill of the same kind as the one the word diff does, of a fixed size.
+const referenceWork = (): void => {
+  const size = 700;
+  const width = size + 1;
+  const grid = new Int32Array(width * width);
+  const left = Array.from({ length: size }, (_, i) => (i * 7919) % 97);
+  const right = Array.from({ length: size }, (_, i) => (i * 104729) % 89);
+  for (let repeat = 0; repeat < 100; repeat += 1)
+    for (let i = size - 1; i >= 0; i -= 1)
+      for (let j = size - 1; j >= 0; j -= 1)
+        grid[i * width + j] =
+          left[i] === right[j]
+            ? (grid[(i + 1) * width + j + 1] ?? 0) + 1
+            : Math.max(grid[(i + 1) * width + j] ?? 0, grid[i * width + j + 1] ?? 0);
+};
 const tableDiff = (before: readonly string[], after: readonly string[]): void =>
   rendered([...before.map((l) => `-${l}`), ...after.map((l) => `+${l}`)]);
 const oneCell = (cell: string): string[] => ['| a | b |', '| - | - |', `| 1 | ${cell} |`];
@@ -852,11 +874,14 @@ test('rendered diff: marks a large table of long cells within the time budget', 
     '| - | - | - |',
     ...Array.from({ length: MAX_HIGHLIGHT_ROWS - 1 }, () => `| ${cell(seed)} | ${cell(seed)} | ${cell(seed)} |`),
   ];
-  const start = performance.now();
-  tableDiff(table('p'), table('q'));
-  const elapsed = performance.now() - start;
+  const reference = cpuMs(referenceWork);
+  const render = cpuMs(() => tableDiff(table('p'), table('q')));
   assert.equal(marked('after').length > 0, true);
-  assert.equal(elapsed < RENDER_BUDGET_MS, true, `took ${Math.round(elapsed)} ms`);
+  assert.equal(
+    render < RENDER_BUDGET_RATIO * reference,
+    true,
+    `took ${(render / reference).toFixed(1)}x the reference`,
+  );
 });
 
 test('rendered diff: skips word highlighting for a very long block', () => {
