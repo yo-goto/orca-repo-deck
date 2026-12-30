@@ -106,6 +106,17 @@ test('core/ type checks the standard library and the text codecs', () => {
   assert.deepEqual(typeErrors(source), []);
 });
 
+test('core/ type checks the ES2024 standard library that Orca runs on', () => {
+  const source = [
+    'export const groups = Map.groupBy([1, 2, 3], (n) => n % 2);',
+    'export const record = Object.groupBy([1, 2, 3], (n) => String(n % 2));',
+    'export const sorted = [3, 1, 2].toSorted();',
+    'export const last = [1, 2, 3].findLast((n) => n < 3);',
+    '',
+  ].join('\n');
+  assert.deepEqual(typeErrors(source), []);
+});
+
 const HIDDEN_NAMES = [
   'document',
   'window',
