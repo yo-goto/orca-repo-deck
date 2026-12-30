@@ -21,9 +21,16 @@ import { folderKey } from '../../core/repo/folds';
 import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
 import { confirmRow } from '../confirm';
 import { type Child, h, rowBtn, muted } from '../dom';
-import { bookmarkAction, finderAction, otherWayAction, revealAction, showInExplorerAction } from '../entry-menu';
+import {
+  bookmarkAction,
+  copyActions,
+  finderAction,
+  otherWayAction,
+  revealAction,
+  showInExplorerAction,
+} from '../entry-menu';
 import { bookmarkBtn } from '../explorer-row';
-import { fileList, fileViewToggle, remoteView } from '../file-list';
+import { fileList, remoteView, treeSwitch } from '../file-list';
 import { listTools, noMatch, viewMenu } from '../list-tools';
 import { refreshRepo } from '../loaders';
 import { setPref } from '../persist';
@@ -178,6 +185,7 @@ const fileMenu =
       history: historyAction(repo, f),
       ...onDiskRevealActions(repo, f.path),
       'reveal-in-finder': onDiskFinderAction(repo, f.path),
+      ...copyActions(repo, f.path),
       ...(f.changeGroup === 'conflict' ? {} : { [f.changeGroup === 'staged' ? 'unstage' : 'stage']: stage }),
       bookmark: bookmarkAction(repo, f.path),
       // The row button toggles the confirmation; the menu only asks.
@@ -204,6 +212,7 @@ const folderMenu =
       ...(list.length === 0 ? {} : { [unstage ? 'unstage' : 'stage']: stage }),
       ...onDiskRevealActions(repo, dir),
       'reveal-in-finder': onDiskFinderAction(repo, dir),
+      ...copyActions(repo, dir),
       bookmark: bookmarkAction(repo, dir),
       ...folds(),
       discard: files.some(discardable)
@@ -242,6 +251,7 @@ const changesView = (): HTMLElement =>
       changed: S.changesBookmarked,
       toggle: () => setPref('changesBookmarked', !S.changesBookmarked),
     },
+    treeSwitch(),
   ]);
 
 const emptyList = (repo: RepoStatus, files: readonly ChangedFile[]): HTMLElement =>
@@ -251,10 +261,7 @@ const emptyList = (repo: RepoStatus, files: readonly ChangedFile[]): HTMLElement
 
 const changesList = (repo: RepoStatus, files: readonly ChangedFile[], total: number): Node[] => {
   if (files.length === 0) return [muted(t('noChanges'))];
-  const nodes: Node[] = [
-    h('div', { class: 'hstack between' }, h('b', {}, t('nFiles', { n: files.length })), fileViewToggle()),
-    listTools('changes', changesView()),
-  ];
+  const nodes: Node[] = [listTools('changes', changesView())];
   const sections = changeSections(shownChanges(repo, files), S.changesLayout, S.sort.changes);
   if (sections.length === 0) nodes.push(emptyList(repo, files));
   for (const { key, title, items } of sections) {

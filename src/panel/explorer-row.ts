@@ -20,20 +20,17 @@ export const bookmarkBtn = (repo: RepoStatus, path: string, cls: string): HTMLEl
 };
 
 /** The repo's own folder has no row to carry a star: its button heads the list. */
-export const repoFolderBtn = (repo: RepoStatus, compact = false): HTMLElement => {
+export const repoFolderBtn = (repo: RepoStatus): HTMLElement => {
   const label = t('bookmarkRepoFolder');
   const on = isBookmarked(repo, REPO_FOLDER_BOOKMARK);
   const b = iconBtn({
     icon: 'star',
     title: label,
-    ...(compact ? { active: on } : {}),
     onclick: () => toggleBookmark(repo, REPO_FOLDER_BOOKMARK),
   });
   b.classList.add('repo-folder-bm');
-  if (!compact) {
-    b.setAttribute('aria-pressed', String(on));
-    b.append(label);
-  }
+  b.setAttribute('aria-pressed', String(on));
+  b.append(label);
   return b;
 };
 

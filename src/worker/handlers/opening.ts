@@ -1,11 +1,11 @@
 import { lstat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import type { OpenOutcome, WriteOutcome } from '../../protocol/protocol';
+import type { CopyPathInput, OpenOutcome, WriteOutcome } from '../../protocol/protocol';
 
 import { commitVersions, diffVersions } from '../../core/git/args';
 import { t } from '../../core/i18n/i18n';
-import { agentRef } from '../../core/repo/explorer';
+import { agentRef, workspaceRelative } from '../../core/repo/explorer';
 import { newEntryPath } from '../../core/repo/newentry';
 import { appMarkers, appsFor, parseOpenApps, type OpenApp } from '../../core/repo/open-apps';
 import { isHtml } from '../../core/repo/render';
@@ -23,6 +23,17 @@ import { findWorkspace, inWorkspace, pickActive, showWorkspace } from '../worksp
 
 import { agentTargets } from './agents';
 import type { HandlerContext } from './context';
+
+const copiedPath = (input: CopyPathInput, repo: string, relative: string): string | undefined => {
+  switch (input.form) {
+    case 'absolute':
+      return join(repo, relative);
+    case 'relative':
+      return relative;
+    case 'workspace':
+      return workspaceRelative(input.workspacePath, join(repo, relative));
+  }
+};
 
 export const registerOpening = ({ orca, registry }: HandlerContext): void => {
   const { assertRepo } = registry;
@@ -137,7 +148,8 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
     return { ok: true };
   });
 
-  registry.handle('file.copyPath', async ({ path, file, form }): Promise<WriteOutcome> => {
+  registry.handle('file.copyPath', async (input): Promise<WriteOutcome> => {
+    const { path, file } = input;
     const repo = await assertRepo(path);
     let relative = '.';
     if (file !== '') {
@@ -145,8 +157,10 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
       if (!target.ok) throw new Error('invalid path');
       relative = target.value;
     }
+    const text = copiedPath(input, repo, relative);
+    if (text === undefined) return { ok: false, error: t('copyOutsideWorkspace') };
     try {
-      await system.copy(form === 'relative' ? relative : join(repo, relative));
+      await system.copy(text);
     } catch (e) {
       return { ok: false, error: errorMessage(e) };
     }

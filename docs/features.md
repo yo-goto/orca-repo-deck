@@ -76,7 +76,7 @@ graph).
 
 - Files are grouped into Conflicts, Staged and Changes. With `changesLayout` set to `split`, untracked files have a section of their own.
 - Each file has a status letter.
-- The list can be flat or a tree.
+- The list can be flat or a tree: **Tree by folder** in the View menu. There is no file count above the list; each section shows its own.
 - Clicking a file opens its diff in an editor tab. With `changesClick` set to `open`, it opens the file instead (a deleted file still opens its diff).
 - Hovering a file offers the native Orca diff, and opening the file (or its diff, when a click opens the file).
 - Hovering a file that is not untracked offers its history, under the row.
@@ -189,6 +189,7 @@ graph).
 - Hovering a file offers **Send to agent**, which types the file's path into an agent terminal.
 - Hovering a file offers **Reveal in Orca's Explorer**.
 - **Reveal in Finder** in the context menu of a file, a folder or the empty area of the list (the repository) selects it in Finder. macOS only.
+- **Copy Absolute Path**, **Copy Relative Path** and **Copy Path in Workspace** in the context menu of a file or a folder in Explorer, Bookmarks and Changes (and of the empty area of the Explorer list) put the path on the clipboard. The relative path is from the repository root, the workspace path from the folder opened in Orca (left out for a repository outside it). macOS only.
 - Dragging a file gives its path (an `@` mention inside the workspace).
 - A new file or folder can be created from the context menu or the add button of a folder. A name ending in `/` makes a folder.
 - **Delete** in the context menu asks first, then moves the file or folder to the Trash.
@@ -198,7 +199,7 @@ graph).
 
 - The star on a file or folder of the Explorer bookmarks it. Bookmarks are saved per repository.
 - A folder bookmark shows its files as a tree. A file bookmark shows the file with its folder.
-- **Bookmark the repo folder**, at the top of the Explorer (and, while on, of the Bookmarks tab), lists all of the repository's files directly in Bookmarks, including ones created later. While it is on, the other bookmarks of that repository are not listed; they stay saved and come back when it is turned off.
+- **Bookmark the repo folder**, in the View menu of the Explorer (and, while on, of the Bookmarks tab), lists all of the repository's files directly in Bookmarks, including ones created later. While it is on, the other bookmarks of that repository are not listed; they stay saved and come back when it is turned off.
 - Status colors and letters, stage, unstage, the context menu and Show in Changes work as in the Explorer.
 - **Only with changes**, in the View menu after the sort, keeps the changed files of each bookmark and hides clean file bookmarks.
 - A bookmark whose path no longer exists is struck through, and can be removed with its star.
@@ -218,7 +219,7 @@ graph).
 
 - The Changes, Explorer and Bookmarks lists can be filtered by path. Every word typed must match. **Esc** clears the box.
 - They can be sorted by path, file name, extension or status. The choice is kept per tab.
-- The bar above each of these lists (and the Bookmarks pane) has the search box, the sort, the View menu and a few actions, in that order. The View menu holds the switches that narrow or widen the list, checked while on: Show ignored files in Explorer, Only bookmarked in Changes, Only with changes in Bookmarks. A dot on the View button means a switch differs from what it starts as.
+- The bar above each of these lists (and the Bookmarks pane) has the search box, the sort and the View menu, in that order. The View menu holds the switches that narrow or widen the list, checked while on: Show ignored files in Explorer, Only bookmarked in Changes, Only with changes in Bookmarks, and Tree by folder in Changes. In Explorer it also holds Bookmark the repo folder, below a separator. A dot on the View button means a switch that narrows the list differs from what it starts as; Tree by folder and the bookmark never set it. The files of a commit and of a pull request have a View menu with Tree by folder alone.
 - In Explorer and Bookmarks, the button at the end of the search box makes it search the file contents instead. **Enter** runs a search of two characters or more.
 - A content search lists the files that hold every word, with the lines found. Clicking a line opens the file.
 - With `fileIcons` set to `material`, files and folders in Changes, Explorer and commit files have the icons of Orca's Material Icons theme.

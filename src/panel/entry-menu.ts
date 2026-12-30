@@ -3,6 +3,7 @@ import { type ChangedFile, type RepoStatus, type WriteOutcome } from '../protoco
 import { type Key } from '../core/i18n/i18n';
 import { filterFiles } from '../core/panel/listquery';
 import { changesUnder, diffTarget, stageTargets } from '../core/repo/changes';
+import { workspaceRelative } from '../core/repo/explorer';
 import { entryKind, newEntryPath, targetDir, type NameProblem, type NewKind } from '../core/repo/newentry';
 import { isHtml } from '../core/repo/render';
 
@@ -142,9 +143,14 @@ const stageActions = (repo: RepoStatus, path: string, query: string): RowActions
 export const finderAction = (repo: RepoStatus, path: string): MenuAction =>
   closing({ label: t('menuRevealInFinder') }, () => void revealInFinder(repo, path));
 
-const copyActions = (repo: RepoStatus, path: string): RowActions => ({
+/** Nothing for a repository outside the workspace: the path from the workspace does not exist. */
+export const copyActions = (repo: RepoStatus, path: string): RowActions => ({
   'copy-path': closing({ label: t('menuCopyPath') }, () => void copyPath(repo, path, 'absolute')),
   'copy-relative-path': closing({ label: t('menuCopyRelativePath') }, () => void copyPath(repo, path, 'relative')),
+  'copy-workspace-path':
+    workspaceRelative(S.workspacePath, repo.path) === undefined
+      ? undefined
+      : closing({ label: t('menuCopyWorkspacePath') }, () => void copyPath(repo, path, 'workspace')),
 });
 
 export const bookmarkAction = (repo: RepoStatus, path: string): MenuAction =>

@@ -23,3 +23,12 @@ export const viewChecked = async (panel: MountedPanel, scope: ParentNode, label:
   closeMenu(panel);
   return checked;
 };
+
+/** Brings `label` in the View menu to `on`, switching it only when it is not already. */
+export const setView = async (panel: MountedPanel, scope: ParentNode, label: string, on: boolean): Promise<void> => {
+  if ((await viewChecked(panel, scope, label)) !== on) await switchView(panel, scope, label);
+};
+
+/** Draws the files of the Details as a tree (`on`) or as a flat list. */
+export const setTree = (panel: MountedPanel, on: boolean, scope = '.pane-repo'): Promise<void> =>
+  setView(panel, panel.document.querySelector(scope)!, 'Tree by folder', on);

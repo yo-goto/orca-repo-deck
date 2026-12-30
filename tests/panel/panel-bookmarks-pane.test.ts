@@ -105,11 +105,11 @@ test('bookmarks pane: a repo bookmarked for the first time is read and listed', 
   await panel.pick('ui');
   await panel.click(panel.document.querySelector('.pane-repo button.tab[aria-label="Explorer"]'));
   panel.calls.length = 0;
-  await panel.click(button(panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder'));
+  await switchView(panel, panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder');
   assert.ok(headings().map(title).includes('packages/ui'));
   assert.ok(panel.requests('repo.tree').some((r) => (r as Input).path.endsWith('/packages/ui')));
   assert.equal(heading('packages/ui').querySelector('.row .fname') === null, false);
-  await panel.click(button(panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder'));
+  await switchView(panel, panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder');
 });
 
 test('bookmarks pane: focus stays on the row of the pane it was on', async () => {
