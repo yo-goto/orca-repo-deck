@@ -1,20 +1,5 @@
-// The parts of docs/anatomy.md that need no browser: reading the glossary, placing the numbers, writing the page.
-import { FIGURES, PANEL_WIDTH, type Figure, type Part } from './anatomy-parts.ts';
-
-export const GUTTER = 64;
-const RADIUS = 13;
-const STEP = RADIUS * 2 + 4;
-const COLOR = '#ff2d95';
-// An outline this close around a mark as small as one letter would hide it.
-const SMALL = 20;
-const PAD = 3;
-// What a cut image keeps around its parts, so that the reader still sees where they are.
-const CONTEXT = 56;
-const MIN_HEIGHT = 200;
-/** Device pixels per CSS pixel of the images. */
-export const SCALE = 2;
-
-export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+// The page of the figures: the words of the glossary around the shell the browser fills in.
+import { FIGURES, type Figure } from './anatomy-parts.ts';
 
 /** The first sentence of each term under the Screen and Markers headings. */
 export const screenTerms = (glossary: string): ReadonlyMap<string, string> => {
@@ -27,96 +12,40 @@ export const screenTerms = (glossary: string): ReadonlyMap<string, string> => {
   );
 };
 
-/** Heights for the numbers of one margin, as near to the wanted ones as possible without overlapping. */
-export const spread = (wanted: readonly number[], height: number): number[] => {
-  const order = wanted.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
-  const placed: number[] = [];
-  let floor = RADIUS;
-  for (const [n, { y }] of order.entries()) {
-    const ceiling = height - RADIUS - (order.length - 1 - n) * STEP;
-    const at = Math.min(Math.max(y, floor), ceiling);
-    placed.push(at);
-    floor = at + STEP;
-  }
-  const out: number[] = [];
-  for (const [n, { i }] of order.entries()) out[i] = placed[n] ?? 0;
-  return out;
-};
-
-export type Marked = { readonly part: Part; readonly rect: Rect };
-
-const outline = ({ edge }: Part, rect: Rect): Rect => {
-  if (edge === 'left') return { x: rect.x - PAD, y: rect.y, width: PAD * 2, height: rect.height };
-  if (rect.width >= SMALL) return { x: rect.x + 1, y: rect.y + 1, width: rect.width - 2, height: rect.height - 2 };
-  return { x: rect.x - PAD, y: rect.y - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 };
-};
-
-export type Crop = { readonly top: number; readonly height: number };
-
-/** The band of the panel an image shows. Its height is even, so that centering it lands on whole pixels. */
-export const cropOf = (rects: readonly Rect[], height: number): Crop => {
-  const first = Math.min(...rects.map((r) => r.y)) - CONTEXT;
-  const last = Math.max(...rects.map((r) => r.y + r.height)) + CONTEXT;
-  const size = Math.min(2 * Math.ceil(Math.max(last - first, MIN_HEIGHT) / 2), height);
-  const centered = Math.round((first + last - size) / 2);
-  return { top: Math.min(Math.max(centered, 0), height - size), height: size };
-};
-
-const anchorY = (rect: Rect) => rect.y + Math.min(rect.height / 2, STEP);
-
-export const overlaySvg = (marked: readonly Marked[], height: number): string => {
-  const width = PANEL_WIDTH + GUTTER * 2;
-  const heights = new Map<number, number>();
-  for (const side of ['left', 'right'] as const) {
-    const mine = marked.map((m, i) => ({ ...m, i })).filter((m) => m.part.side === side);
-    const placed = spread(
-      mine.map((m) => anchorY(m.rect)),
-      height,
-    );
-    for (const [n, y] of placed.entries()) heights.set(mine[n]?.i ?? 0, y);
-  }
-  const shapes = marked.map(({ part, rect }, i) => {
-    const left = part.side === 'left';
-    const box = outline(part, rect);
-    const x = GUTTER + box.x;
-    const cx = left ? GUTTER / 2 : width - GUTTER / 2;
-    const cy = heights.get(i) ?? 0;
-    const endX = left ? x : x + box.width;
-    const endY = anchorY(rect);
-    const startX = cx + (left ? RADIUS : -RADIUS);
-    const elbow = left ? GUTTER - 4 : width - GUTTER + 4;
-    return [
-      `<rect x="${x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="3" fill="none" stroke="${COLOR}" stroke-width="2"/>`,
-      `<polyline points="${startX},${cy} ${elbow},${cy} ${endX},${endY}" fill="none" stroke="${COLOR}" stroke-width="1.5"/>`,
-      `<circle cx="${cx}" cy="${cy}" r="${RADIUS}" fill="${COLOR}"/>`,
-      `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial" font-size="14" font-weight="700" fill="#fff">${i + 1}</text>`,
-    ].join('');
-  });
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${shapes.join('')}</svg>`;
-};
-
-const cell = (s: string) => s.replaceAll('|', '\\|');
+const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const meaning = (s: string) => escape(s).replaceAll(/`([^`]+)`/g, '<code>$1</code>');
 
 const section = (figure: Figure, terms: ReadonlyMap<string, string>): string =>
   [
-    `## ${figure.title}`,
-    '',
-    // The images have more pixels than they are shown at.
-    `<img src="anatomy/${figure.name}.png" width="${PANEL_WIDTH + GUTTER * 2}" alt="${figure.title}">`,
-    '',
-    '| # | Term | Meaning |',
-    '| --- | --- | --- |',
-    ...figure.parts.map(({ term }, i) => `| ${i + 1} | **${term}** | ${cell(terms.get(term) ?? '')} |`),
-    '',
+    `<section>`,
+    `<h2>${escape(figure.title)}</h2>`,
+    `<div class="canvas" data-figure="${figure.name}"></div>`,
+    '<table><thead><tr><th>#</th><th>Term</th><th>Meaning</th></tr></thead><tbody>',
+    ...figure.parts.map(
+      ({ term }, i) =>
+        `<tr><td>${i + 1}</td><td><strong>${term}</strong></td><td>${meaning(terms.get(term) ?? '')}</td></tr>`,
+    ),
+    '</tbody></table>',
+    '</section>',
   ].join('\n');
 
-export const markdown = (terms: ReadonlyMap<string, string>): string =>
-  [
-    '<!-- Generated by tools/preview/anatomy.mjs. Do not edit. -->',
-    '',
-    '# Anatomy of the panel',
-    '',
-    'Which part of the panel each word of [GLOSSARY.md](../GLOSSARY.md) means. The data in the images is made up, and the images may be behind the current panel.',
-    '',
-    ...FIGURES.map((f) => section(f, terms)),
-  ].join('\n');
+const STYLE = `
+body { margin:24px auto; max-width:760px; font:14px/1.5 system-ui, sans-serif; color:#222 }
+.canvas { position:relative; overflow:hidden; background:#fff; margin:12px 0 }
+.canvas iframe { position:absolute; border:0 }
+.canvas svg { position:absolute; left:0; top:0 }
+.failed { position:absolute; left:0; right:0; top:0; padding:8px; background:#b00020; color:#fff; z-index:1 }
+table { border-collapse:collapse; width:100% }
+th, td { text-align:left; padding:4px 8px; border-bottom:1px solid #ddd; vertical-align:top }
+`;
+
+export type PageInput = { readonly terms: ReadonlyMap<string, string>; readonly script: string };
+
+/** The script goes into the page because Chrome does not load script files from file://. */
+export const page = ({ terms, script }: PageInput): string =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>Anatomy of the panel</title><style>${STYLE}</style></head><body>
+<h1>Anatomy of the panel</h1>
+<p>Which part of the panel each word of GLOSSARY.md means. The panel is drawn live from the preview's made-up data.</p>
+${FIGURES.map((f) => section(f, terms)).join('\n')}
+<script>${script.replaceAll('</script', '<\\/script')}</script></body></html>
+`;

@@ -70,10 +70,10 @@ To regenerate the Pierre diff bundle and its license notices after installing de
 The bundle of markdown-it and Pele (the rendered diff) is regenerated the same way with
 `node tools/markdown/build.mjs`.
 
-## Anatomy images
+## Anatomy
 
-[Anatomy of the panel](anatomy.md) numbers the parts of the panel and names them with the words of
-`GLOSSARY.md`. It is generated, with its images, by `node tools/preview/anatomy.mjs` (needs Google Chrome).
-Run it whenever you want the images brought up to date; nothing fails when they are behind. The table of
+`node tools/preview/anatomy.ts` (or `nu tools/dev/preview.nu --anatomy`) writes `tools/preview/out/anatomy.html`. It draws
+the panel for each figure from the preview's made-up data, numbers its parts live and names them with the words of
+`GLOSSARY.md`. Nothing is committed, so it is never behind the panel. Open the file in a browser. The table of
 parts is `tools/preview/anatomy-parts.ts`, which the tests keep in step with the panel and `GLOSSARY.md`.
 

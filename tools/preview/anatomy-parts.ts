@@ -1,4 +1,4 @@
-// What the annotated images of docs/anatomy.md show. Edit this table when a part is added or renamed.
+// What the figures of tools/preview/out/anatomy.html show. Edit this table when a part is added or renamed.
 import type { SCENARIOS } from './fixtures';
 
 export type Part = {
