@@ -1846,3 +1846,23 @@ test('rendered diff: opens and folds the nested runs with the buttons of the blo
   tools('fold-block').click();
   assert.equal([...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length, first);
 });
+
+test('rendered diff: does not fold a nested list shorter than the minimum', () => {
+  tableDiff(nestedList(MIN_FOLD_UNITS - 1, undefined), nestedList(MIN_FOLD_UNITS - 1, 3));
+  assert.equal(listBars('after', 0).length, 0);
+  assert.equal(listBars('after', 1).length, 0);
+  assert.equal(itemsShown('after', 1).length, MIN_FOLD_UNITS - 1);
+});
+
+test('rendered diff: folds a long list but not the short nested list that holds the change', () => {
+  const outer = (edit: boolean) => [
+    ...bulletList(24).slice(0, 11),
+    '- item 12',
+    ...Array.from({ length: MIN_FOLD_UNITS - 1 }, (_, i) => `  - child ${i + 1}${edit && i === 0 ? ' edited' : ''}`),
+    ...bulletList(24).slice(12),
+  ];
+  tableDiff(outer(false), outer(true));
+  assert.equal(listBars('after', 0).length, 2);
+  assert.equal(listBars('after', 1).length, 0);
+  assert.equal(itemsShown('after', 1).length, MIN_FOLD_UNITS - 1);
+});
