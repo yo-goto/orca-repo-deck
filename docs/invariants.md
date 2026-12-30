@@ -182,6 +182,8 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | block-key | core/diff-blocks-properties.test.ts |
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
+| fold-runs-cover-block | core/diff-fold-runs-properties.test.ts |
+| fold-runs-reveal-keeps-units | core/diff-fold-runs-properties.test.ts |
 | diff-images-stay-inside | core/diff-images-properties.test.ts |
 | word-highlight | dom/diff-rendered-properties.test.ts |
 | word-highlight-table-cells | dom/diff-rendered-properties.test.ts |
