@@ -6,9 +6,11 @@ import {
   axisOf,
   clampPosition,
   layoutOf,
+  lineAtEdge,
   lineOf,
   nudge,
   positionAt,
+  shareAt,
   tagsShown,
   turnClockwise,
   withLine,
@@ -118,4 +120,25 @@ test('swipe labels: for a line cut from the left or the top, After is on the nea
   assert.deepEqual(tagsShown({ ...fit, direction: 'left', position: 0 }), { before: true, after: false });
   assert.deepEqual(tagsShown({ ...fit, direction: 'top', position: 100 }), { before: false, after: true });
   assert.deepEqual(tagsShown({ ...fit, direction: 'bottom', position: 0 }), { before: false, after: true });
+});
+
+test('swipe edge: the line is at an edge only at the start or the end of its axis', () => {
+  assert.equal(lineAtEdge('right', { x: 0, y: 40 }), true);
+  assert.equal(lineAtEdge('right', { x: 100, y: 40 }), true);
+  assert.equal(lineAtEdge('right', { x: 50, y: 40 }), false);
+  assert.equal(lineAtEdge('right', { x: 0.5, y: 40 }), false);
+});
+
+test('swipe edge: only the share along the axis of the direction counts', () => {
+  assert.equal(lineAtEdge('right', { x: 50, y: 0 }), false);
+  assert.equal(lineAtEdge('bottom', { x: 0, y: 50 }), false);
+  assert.equal(lineAtEdge('bottom', { x: 50, y: 100 }), true);
+  assert.equal(lineAtEdge('left', { x: 0, y: 50 }), true);
+  assert.equal(lineAtEdge('top', { x: 50, y: 0 }), true);
+});
+
+test('swipe share: goes past the box instead of stopping at its edge', () => {
+  assert.equal(shareAt({ pointer: 50, origin: 100, length: 200 }), -25);
+  assert.equal(shareAt({ pointer: 500, origin: 100, length: 200 }), 200);
+  assert.equal(shareAt({ pointer: 50, origin: 0, length: 0 }), 0);
 });

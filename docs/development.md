@@ -30,7 +30,7 @@ nu tools/dev/dev-plugin.nu                 # load a copy of this worktree into O
 
 `check.nu` writes the time each test file took to `.test-cost/latest.md`, and warns when lint, type or test
 settings changed. It also records the requests the panel and editor tests send and checks them against the write-then-read
-model (`trace` step, `tools/testing/trace-check.mjs`): a forbidden write fails the step; requests that no test sends or
+model (`trace` step, `tools/testing/trace-check.ts`): a forbidden write fails the step; requests that no test sends or
 names only warn. Reports: `.test-cost/trace-check.md` and `.test-cost/protocol-coverage.md`. `dev-plugin.nu` copies the worktree to `.dev-plugin/` in the main worktree and loads that copy.
 
 With [mise](https://mise.jdx.dev/) (optional; the scripts run without it) you can list the tasks and run them
@@ -60,15 +60,15 @@ publishes nothing, when the section is missing, so write the section before tagg
 `plugins/material-icons` from [stablyai/orca-plugins](https://github.com/stablyai/orca-plugins), passing the commit:
 
 ```sh
-node tools/gen-fileicons.mjs <orca-plugins>/plugins/material-icons src/core/fileicon/data.ts <commit>
+node tools/gen-fileicons.ts <orca-plugins>/plugins/material-icons src/core/fileicon/data.ts <commit>
 ```
 
 It fails if an SVG contains scripts, event handlers or external references.
 
 To regenerate the Pierre diff bundle and its license notices after installing dependencies, run
-`node tools/pierre/build.mjs` and commit the updated files in `vendor/`.
+`node tools/pierre/build.ts` and commit the updated files in `vendor/`.
 The bundle of markdown-it and Pele (the rendered diff) is regenerated the same way with
-`node tools/markdown/build.mjs`.
+`node tools/markdown/build.ts`.
 
 ## Anatomy
 

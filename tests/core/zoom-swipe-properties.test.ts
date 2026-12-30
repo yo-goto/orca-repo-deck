@@ -7,6 +7,7 @@ import {
   axisOf,
   clampPosition,
   layoutOf,
+  lineAtEdge,
   lineOf,
   nudge,
   positionAt,
@@ -121,6 +122,18 @@ test('invariant: swipe-turn-comes-back-after-four: four quarter turns come back,
       assert.equal(new Set([start, one, two, turnClockwise(two)]).size, 4);
       assert.notEqual(axisOf(one), axisOf(start));
       assert.notEqual(axisOf(two), axisOf(one));
+    }),
+  );
+});
+
+test('invariant: swipe-edge-is-the-ends-of-the-line: the line is at an edge exactly when it is the first or last of its range, whichever share the knob has across', () => {
+  const share = fc.double({ min: 0, max: 100, noNaN: true });
+  fc.assert(
+    fc.property(directions, share, share, (direction, x, y) => {
+      const line = lineOf(direction, { x, y });
+      assert.equal(lineAtEdge(direction, { x, y }), line === 0 || line === 100);
+      assert.equal(lineAtEdge(direction, withLine(direction, { x, y }, 100)), true);
+      assert.equal(lineAtEdge(direction, withLine(direction, { x, y }, 0)), true);
     }),
   );
 });

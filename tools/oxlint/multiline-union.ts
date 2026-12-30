@@ -1,7 +1,12 @@
+import type { AstNode, Rule, UnionType } from './types.ts';
+
 const IGNORE = '// oxfmt-ignore';
 const WHY = 'Why: ../.claude/rules/code-style.md';
 
-const rule = {
+const isUnion = (node: AstNode): node is UnionType =>
+  node.type === 'TSUnionType' && 'types' in node && Array.isArray(node.types);
+
+const rule: Rule = {
   meta: {
     type: 'layout',
     docs: { description: 'Write a union of object types one member per line, kept by oxfmt-ignore' },
@@ -11,13 +16,13 @@ const rule = {
     return {
       TSTypeAliasDeclaration(node) {
         const union = node.typeAnnotation;
-        if (union.type !== 'TSUnionType' || !union.types.some((t) => t.type === 'TSTypeLiteral')) return;
-        const stmt = node.parent.type === 'ExportNamedDeclaration' ? node.parent : node;
+        if (!isUnion(union) || !union.types.some((t) => t.type === 'TSTypeLiteral')) return;
+        const stmt = node.parent?.type === 'ExportNamedDeclaration' ? node.parent : node;
         const first = stmt.loc.start.line;
-        const starts = union.types.map((t) => t.loc.start.line);
-        const layout = starts.every(
-          (line, i) =>
-            line === first + 1 + i && /^\s*\| /.test(lines[line - 1].slice(0, union.types[i].loc.start.column)),
+        const layout = union.types.every(
+          (member, i) =>
+            member.loc.start.line === first + 1 + i &&
+            /^\s*\| /.test((lines[member.loc.start.line - 1] ?? '').slice(0, member.loc.start.column)),
         );
         if (!layout)
           context.report({
