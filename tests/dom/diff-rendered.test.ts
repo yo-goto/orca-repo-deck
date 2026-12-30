@@ -4,6 +4,7 @@ import { test } from 'vitest';
 
 import type { DiffImages } from '../../src/protocol/protocol';
 
+import { FOLD_CONTEXT, FOLD_STEP, MIN_FOLD_RUN, MIN_FOLD_UNITS } from '../../src/core/diff/fold-runs';
 import { MAX_HIGHLIGHT_LENGTH, MAX_HIGHLIGHT_ROWS, MIN_CELL_WORDS_LENGTH } from '../../src/core/diff/words';
 
 import { DIAGRAM_MARKS_CSS } from '../../src/dom/diagram-marks';
@@ -1596,4 +1597,143 @@ test('rendered diff: colours the text of a marked attribute row and the line of 
     assert.match(marker, new RegExp(`stroke:var\\(${colour}\\)`));
     assert.match(marker, new RegExp(`stroke-width:inherit`));
   }
+});
+
+// Folding inside a long table: the units are the body rows, and both sides fold and open together.
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+const longTable = (count: number, edits: Readonly<Record<number, string>> = {}): string[] => [
+  '| name | value |',
+  '| - | - |',
+  ...Array.from({ length: count }, (_, i) => `| item-${pad2(i + 1)} | ${edits[i + 1] ?? `v${i + 1}`} |`),
+];
+const shownRows = (side: 'before' | 'after'): (string | undefined)[] =>
+  [...sides(side)[0]!.querySelectorAll('tbody tr:not([hidden]):not(.md-fold-row)')].map((tr) =>
+    tr.firstElementChild?.textContent?.trim(),
+  );
+const foldBars = (side: 'before' | 'after'): Element[] => [...sides(side)[0]!.querySelectorAll('tr.md-fold-row')];
+const pressIn = (side: 'before' | 'after', bar: number, action: string): void => {
+  const target = foldBars(side)[bar]?.querySelector<HTMLElement>(`[data-action=${action}]`);
+  assert.ok(target, `no ${action} button in bar ${bar}`);
+  target.click();
+};
+const names = (from: number, to: number): string[] =>
+  Array.from({ length: to - from + 1 }, (_, i) => `item-${pad2(from + i)}`);
+
+test('rendered diff: folds the unchanged rows of a long table around a change', () => {
+  tableDiff(longTable(24), longTable(24, { 12: 'changed' }));
+  const expected = names(12 - FOLD_CONTEXT, 12 + FOLD_CONTEXT);
+  assert.deepEqual(shownRows('before'), expected);
+  assert.deepEqual(shownRows('after'), expected);
+  assert.equal(foldBars('after').length, 2);
+});
+
+test('rendered diff: keeps the header row of a folded table', () => {
+  tableDiff(longTable(24), longTable(24, { 12: 'changed' }));
+  assert.equal(sides('after')[0]!.querySelector('thead tr')?.hasAttribute('hidden'), false);
+});
+
+test('rendered diff: does not fold a table shorter than the minimum', () => {
+  tableDiff(longTable(MIN_FOLD_UNITS - 1), longTable(MIN_FOLD_UNITS - 1, { 5: 'changed' }));
+  assert.equal(foldBars('after').length, 0);
+  assert.equal(shownRows('after').length, MIN_FOLD_UNITS - 1);
+});
+
+test('rendered diff: folds a table that has exactly the minimum number of rows', () => {
+  tableDiff(longTable(MIN_FOLD_UNITS), longTable(MIN_FOLD_UNITS, { 1: 'changed' }));
+  assert.ok(foldBars('after').length > 0);
+});
+
+test('rendered diff: opens a folded run by a few rows from the side near the change', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('after', 0, 'up');
+  const expected = names(20 - FOLD_CONTEXT - FOLD_STEP, 20 + FOLD_CONTEXT);
+  assert.deepEqual(shownRows('after'), expected);
+  assert.deepEqual(shownRows('before'), expected);
+});
+
+test('rendered diff: opens the rows below a change from the side near the change', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('before', 1, 'down');
+  const expected = names(20 - FOLD_CONTEXT, 20 + FOLD_CONTEXT + FOLD_STEP);
+  assert.deepEqual(shownRows('after'), expected);
+  assert.deepEqual(shownRows('before'), expected);
+});
+
+test('rendered diff: opens a whole folded run', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('after', 0, 'all');
+  assert.deepEqual(shownRows('after'), names(1, 20 + FOLD_CONTEXT));
+  assert.equal(sides('after')[0]!.querySelectorAll('tr.md-fold-row [data-action=all]').length, 1);
+});
+
+test('rendered diff: offers only "all" for a run that a step would not leave long enough', () => {
+  const count = 12 + FOLD_CONTEXT + (FOLD_STEP + MIN_FOLD_RUN - 1);
+  tableDiff(longTable(count), longTable(count, { 12: 'changed' }));
+  const tail = foldBars('after')[1]!;
+  assert.deepEqual(
+    [...tail.querySelectorAll('button')].map((b) => b.getAttribute('data-action')),
+    ['all'],
+  );
+});
+
+test('rendered diff: offers a step in the direction of the change only', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const actions = (bar: number) =>
+    [...foldBars('after')[bar]!.querySelectorAll('button')].map((b) => b.getAttribute('data-action'));
+  assert.deepEqual(actions(0), ['up', 'all']);
+  assert.deepEqual(actions(1), ['down', 'all']);
+});
+
+test('rendered diff: folds an opened run again', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const first = shownRows('after');
+  pressIn('after', 0, 'up');
+  const again = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]');
+  assert.ok(again);
+  again.click();
+  assert.deepEqual(shownRows('after'), first);
+  assert.deepEqual(shownRows('before'), first);
+});
+
+test('rendered diff: opens and folds a whole block with its two buttons', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const first = shownRows('after');
+  const [open, fold] = ['open-block', 'fold-block'].map((a) =>
+    sides('after')[0]!.querySelector<HTMLElement>(`[data-action=${a}]`),
+  );
+  assert.ok(open && fold);
+  open.click();
+  assert.equal(shownRows('after').length, 40);
+  assert.equal(shownRows('before').length, 40);
+  fold.click();
+  assert.deepEqual(shownRows('after'), first);
+  assert.deepEqual(shownRows('before'), first);
+});
+
+test('rendered diff: folds the same unchanged rows on both sides when a row was added', () => {
+  const before = longTable(30);
+  const after = [...longTable(30).slice(0, 2 + 15), '| item-15b | inserted |', ...longTable(30).slice(2 + 15)];
+  tableDiff(before, after);
+  const [b, a] = [shownRows('before'), shownRows('after')];
+  assert.deepEqual(
+    a.filter((name) => name !== 'item-15b'),
+    b,
+  );
+  assert.ok(a.includes('item-15b'));
+  assert.ok(foldBars('after').length > 0);
+  assert.equal(foldBars('before').length, foldBars('after').length);
+});
+
+test('rendered diff: does not fold a table whose unchanged rows cannot be paired', () => {
+  const widened = longTable(24).map((line, i) =>
+    i === 0 ? '| name | value | extra |' : i === 1 ? '| - | - | - |' : `${line} x |`,
+  );
+  tableDiff(longTable(24), widened);
+  assert.equal(foldBars('after').length, 0);
+});
+
+test('rendered diff: does not fold a table in which every row changed', () => {
+  const edits = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, `new${i}`]));
+  tableDiff(longTable(20), longTable(20, edits));
+  assert.equal(foldBars('after').length, 0);
 });

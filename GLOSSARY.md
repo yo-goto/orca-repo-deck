@@ -149,6 +149,9 @@ The view of a diff that shows both versions rendered instead of their lines: a m
 **Block**:
 A top-level part of a markdown document (heading, paragraph, list, table, diagram), the unit the rendered diff pairs, marks and folds.
 
+**Fold bar**:
+The line of a long table of the rendered diff that stands for the unchanged rows folded away, with buttons that open a few of them or all of them. A fold bar that stands for rows it opened offers to fold them again.
+
 **Enlarged view**:
 A diagram or an image of the rendered diff shown large, over the whole tab.
 
