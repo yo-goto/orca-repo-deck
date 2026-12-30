@@ -106,7 +106,7 @@ const showInChanges = (repo: RepoStatus, path: string): void => {
   saveView();
 };
 
-const showInExplorerAction = (repo: RepoStatus, path: string): MenuAction =>
+export const showInExplorerAction = (repo: RepoStatus, path: string): MenuAction =>
   closing({ label: t('showInDetails') }, () => void showInExplorer(repo.path, path));
 
 const showChangesAction = (repo: RepoStatus, path: string): MenuAction | undefined => {
@@ -158,10 +158,13 @@ export const otherWayAction = (repo: RepoStatus, path: string): MenuAction | und
     : closing({ label: t('menuOpenRendered') }, () => void renderFile(repo, { path }));
 };
 
+export const revealAction = (repo: RepoStatus, path: string): MenuAction =>
+  closing({ label: t('menuReveal'), title: t('tipReveal') }, () => void revealFile(repo, { path }));
+
 const fileOnlyActions = (repo: RepoStatus, path: string, row: HTMLElement | undefined): RowActions => ({
   'open-other': otherWayAction(repo, path),
   previous: closing({ label: t('menuPrevious'), title: t('tipPrevious') }, () => void previewPrevious(repo, { path })),
-  reveal: closing({ label: t('menuReveal'), title: t('tipReveal') }, () => void revealFile(repo, { path })),
+  reveal: revealAction(repo, path),
   'send-to-agent':
     row &&
     closing({ label: t('menuSendToAgent'), title: t('tipSendToAgent') }, () => void sendToAgent(repo, { path }, row)),

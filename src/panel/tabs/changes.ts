@@ -21,7 +21,7 @@ import { folderKey } from '../../core/repo/folds';
 import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
 import { confirmRow } from '../confirm';
 import { type Child, h, rowBtn, muted } from '../dom';
-import { bookmarkAction, finderAction, otherWayAction } from '../entry-menu';
+import { bookmarkAction, finderAction, otherWayAction, revealAction, showInExplorerAction } from '../entry-menu';
 import { bookmarkBtn } from '../explorer-row';
 import { fileList, fileViewToggle, remoteView } from '../file-list';
 import { listTools, noMatch, viewMenu } from '../list-tools';
@@ -137,9 +137,26 @@ const historyAction = (repo: RepoStatus, f: ChangedFile): MenuAction | undefined
   return closing({ label: t(label), title: t('tipHistory') }, () => toggleHistory(repo, f));
 };
 
+const NO_LISTING = { paths: [], dirs: [], ignored: [], total: 0 };
+
+/** A file is known gone from the changes alone; a folder needs the listing, so it counts as there until it loads. */
+const maybeOnDisk = (repo: RepoStatus, path: string): boolean => {
+  if (S.tree.type === 'ready') return onDisk(path, S.tree.value, repoChanges(repo.path));
+  return path.endsWith('/') || onDisk(path, NO_LISTING, repoChanges(repo.path));
+};
+
 /** Nothing for what the changes deleted: Finder has nothing to select. */
 const onDiskFinderAction = (repo: RepoStatus, path: string): MenuAction | undefined =>
-  S.tree.type !== 'ready' || onDisk(path, S.tree.value, repoChanges(repo.path)) ? finderAction(repo, path) : undefined;
+  maybeOnDisk(repo, path) ? finderAction(repo, path) : undefined;
+
+/** What reveals a path in Explorer. The builtin Explorer opens files only; nothing for what is gone from disk. */
+const onDiskRevealActions = (repo: RepoStatus, path: string): RowActions => {
+  if (!maybeOnDisk(repo, path)) return {};
+  return {
+    reveal: path.endsWith('/') ? undefined : revealAction(repo, path),
+    'show-in-details': showInExplorerAction(repo, path),
+  };
+};
 
 const fileMenu =
   (repo: RepoStatus, f: ChangedFile) =>
@@ -159,6 +176,7 @@ const fileMenu =
         () => void openDiff(repo, target, 'native'),
       ),
       history: historyAction(repo, f),
+      ...onDiskRevealActions(repo, f.path),
       'reveal-in-finder': onDiskFinderAction(repo, f.path),
       ...(f.changeGroup === 'conflict' ? {} : { [f.changeGroup === 'staged' ? 'unstage' : 'stage']: stage }),
       bookmark: bookmarkAction(repo, f.path),
@@ -184,6 +202,7 @@ const folderMenu =
     );
     openRowMenu(e, dir, {
       ...(list.length === 0 ? {} : { [unstage ? 'unstage' : 'stage']: stage }),
+      ...onDiskRevealActions(repo, dir),
       'reveal-in-finder': onDiskFinderAction(repo, dir),
       bookmark: bookmarkAction(repo, dir),
       ...folds(),

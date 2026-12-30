@@ -31,6 +31,7 @@ beforeAll(async () => {
     'file.discard': () => ({ ok: true }),
     'file.diff.open': () => ({ opened: true }),
     'file.open': () => ({ opened: true }),
+    'file.reveal': () => ({ opened: true }),
     'file.log': () => ({ commits: [], truncated: false }),
     'file.copyPath': (input) =>
       (input as { file: string }).file === 'README.md' ? { ok: false, error: 'no clipboard' } : { ok: true },
@@ -152,9 +153,11 @@ test('panel: the context menu separates the actions in order', async () => {
     'Open Diff',
     'Open Native Diff',
     'File History',
+    'Reveal in Explorer',
     'Reveal in Finder',
     '-',
     'Stage',
+    'Show in Details',
     '-',
     'Bookmark',
     '-',
@@ -222,6 +225,7 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
     'Reveal in Finder',
     '-',
     'Stage Folder',
+    'Show in Details',
     '-',
     'Bookmark',
     '-',
@@ -372,4 +376,39 @@ test('panel: a failed copy path shows the error', async () => {
   await openExplorer();
   await panel.fromMenu(row('README.md'), COPY);
   assert.ok(panel.document.body.textContent?.includes('no clipboard'));
+});
+
+const shownTab = (): string | null | undefined => panel.document.querySelector('.tab.on')?.getAttribute('data-tab');
+
+test('panel: a Changes file menu reveals the file in Explorer', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), 'Reveal in Explorer');
+  assert.deepEqual(panel.requests('file.reveal'), [{ repoPath: API, file: 'src/auth/session.ts' }]);
+});
+
+test('panel: a Changes file menu shows the file in the Details Explorer tab', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), 'Show in Details');
+  assert.equal(shownTab(), 'explorer');
+  assert.equal(row('session.ts').classList.contains('cur'), true);
+});
+
+test('panel: a Changes folder menu shows the folder in the Details Explorer tab only', async () => {
+  await tab('Changes');
+  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
+    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  const dir = (): Element => body().querySelector('details.dir > summary')!;
+  await rightClick(dir());
+  assert.equal(menu().includes('Reveal in Explorer'), false);
+  await panel.fromMenu(dir(), 'Show in Details');
+  assert.equal(shownTab(), 'explorer');
+  await tab('Changes');
+  await panel.click(panel.document.querySelector('button[aria-label="Flat list"]'));
+});
+
+test("panel: a deleted file's Changes row has no reveal items", async () => {
+  await tab('Changes');
+  await rightClick(row('old.ts'));
+  assert.equal(menu().includes('Reveal in Explorer'), false);
+  assert.equal(menu().includes('Show in Details'), false);
 });
