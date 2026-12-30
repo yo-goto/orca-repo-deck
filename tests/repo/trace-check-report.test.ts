@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-const SCRIPT = join(import.meta.dirname, '..', '..', 'tools/testing/trace-check.mjs');
+const SCRIPT = join(import.meta.dirname, '..', '..', 'tools/testing/trace-check.ts');
 
 const report = (lines: readonly string[]) => {
   const dir = mkdtempSync(join(tmpdir(), 'trace check-'));

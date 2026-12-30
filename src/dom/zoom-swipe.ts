@@ -9,9 +9,10 @@ import {
   axisOf,
   clampPosition,
   layoutOf,
+  lineAtEdge,
   lineOf,
   nudge,
-  positionAt,
+  shareAt,
   tagsShown,
   turnClockwise,
   withLine,
@@ -22,9 +23,13 @@ import {
 import { t } from '../core/i18n/i18n';
 
 export const SWIPE_CSS = `
-.zoom-swipe { --ratio:1.5; --natural:0px; --fit:min(100cqw, 100cqh * var(--ratio)); --kx:50; --ky:50;
-  position:relative; flex:none; width:var(--fit); aspect-ratio:var(--ratio); margin:auto; overflow:hidden; cursor:zoom-in }
+.zoom-swipe { --swipe-room:16px; --ratio:1.5; --natural:0px; --fit:min(100cqw, 100cqh * var(--ratio)); --kx:50; --ky:50;
+  position:relative; flex:none; width:var(--fit); aspect-ratio:var(--ratio); margin:auto; cursor:zoom-in }
 .zoom-swipe[hidden] { display:none }
+.zoom-stage:has(> .zoom-swipe:not([hidden])) { padding:var(--swipe-room) }
+.zoom-swipe-clip { position:absolute; inset:0 }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-clip { clip-path:inset(0 calc(-1 * var(--swipe-room))) }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-clip { clip-path:inset(calc(-1 * var(--swipe-room)) 0) }
 .zoom-swipe[aria-pressed=true] { width:max(var(--natural), 2 * var(--fit)); cursor:zoom-out }
 @property --turn { syntax:'<angle>'; inherits:false; initial-value:0deg }
 .zoom-swipe-layer { position:absolute; inset:0; background:var(--orca-background) }
@@ -32,9 +37,8 @@ export const SWIPE_CSS = `
   transition:--turn .2s ease-out }
 .zoom-swipe-layer > * { display:block; width:calc(var(--share, 1) * 100%) !important; max-width:none !important; height:auto !important }
 .zoom-swipe-layer > img { background:repeating-conic-gradient(var(--diff-blank-bg) 0 25%, transparent 0 50%) 0 0 / 16px 16px }
-.zoom-swipe-handle { position:absolute; touch-action:none; cursor:ew-resize; container-type:size }
-.zoom-swipe-handle::before { content:''; position:absolute; background:var(--orca-foreground);
-  box-shadow:0 0 0 1px var(--orca-background) }
+.zoom-swipe-handle { position:absolute; touch-action:none; cursor:ew-resize }
+.zoom-swipe-line { position:absolute; background:var(--orca-foreground); box-shadow:0 0 0 1px var(--orca-background) }
 .zoom-swipe-knob { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
   display:grid; place-items:center; font-size:14px; line-height:1; cursor:pointer;
   color:var(--orca-background); background:var(--orca-foreground); border:2px solid var(--orca-background) }
@@ -50,14 +54,15 @@ export const SWIPE_CSS = `
 .zoom-swipe[data-direction=left] .zoom-swipe-tag.after, .zoom-swipe[data-direction=top] .zoom-swipe-tag.before { translate:0 calc(100cqh - 100% - 12px) }
 .zoom-swipe-handle:focus-visible { outline:2px solid var(--orca-foreground); outline-offset:-2px }
 .zoom-swipe[data-axis=horizontal] .zoom-swipe-handle { top:0; bottom:0; left:calc(var(--kx) * 1%); width:24px; margin-left:-12px }
-.zoom-swipe[data-axis=horizontal] .zoom-swipe-handle::before { top:-4000px; bottom:-4000px; left:11px; width:2px; transform-origin:1px calc(4000px + var(--ky) * 1cqh) }
+.zoom-swipe[data-axis=horizontal] .zoom-swipe-line { top:-4000px; bottom:-4000px; left:calc(var(--kx) * 1% - 1px); width:2px; transform-origin:1px calc(4000px + var(--ky) * 1cqh) }
 .zoom-swipe[data-axis=horizontal] .zoom-swipe-knob { left:50%; top:calc(var(--ky) * 1%) }
 .zoom-swipe[data-axis=vertical] .zoom-swipe-handle { left:0; right:0; top:calc(var(--ky) * 1%); height:24px; margin-top:-12px; cursor:ns-resize }
-.zoom-swipe[data-axis=vertical] .zoom-swipe-handle::before { left:-4000px; right:-4000px; top:11px; height:2px; transform-origin:calc(4000px + var(--kx) * 1cqw) 1px }
+.zoom-swipe[data-axis=vertical] .zoom-swipe-line { left:-4000px; right:-4000px; top:calc(var(--ky) * 1% - 1px); height:2px; transform-origin:calc(4000px + var(--kx) * 1cqw) 1px }
 @keyframes zoom-swipe-turn { from { transform:rotate(-90deg) } to { transform:none } }
-.zoom-swipe.turning .zoom-swipe-handle::before { animation:zoom-swipe-turn .2s ease-out }
-@media (prefers-reduced-motion:reduce) { .zoom-swipe.turning .zoom-swipe-handle::before { animation:none } .zoom-swipe-layer.after { transition:none } .zoom-swipe-tag { transition:opacity .12s } }
+.zoom-swipe.turning .zoom-swipe-line { animation:zoom-swipe-turn .2s ease-out }
+@media (prefers-reduced-motion:reduce) { .zoom-swipe.turning .zoom-swipe-line { animation:none } .zoom-swipe-layer.after { transition:none } .zoom-swipe-tag { transition:opacity .12s } }
 .zoom-swipe[data-axis=vertical] .zoom-swipe-knob { top:50%; left:calc(var(--kx) * 1%) }
+.zoom-swipe[data-edge] .zoom-swipe-knob { color:var(--orca-foreground); background:var(--orca-background); border-color:var(--orca-foreground) }
 `;
 
 type SwipeSide = {
@@ -82,6 +87,18 @@ export type Swipe = {
 const layer = (side: 'before' | 'after'): HTMLElement => {
   const el = document.createElement('div');
   el.className = `zoom-swipe-layer ${side}`;
+  return el;
+};
+
+const clipElement = (): HTMLElement => {
+  const el = document.createElement('div');
+  el.className = 'zoom-swipe-clip';
+  return el;
+};
+
+const lineElement = (): HTMLElement => {
+  const el = document.createElement('div');
+  el.className = 'zoom-swipe-line';
   return el;
 };
 
@@ -129,12 +146,15 @@ export const createSwipe = (): Swipe => {
   knob.setAttribute('aria-hidden', 'true');
   handle.append(knob);
   const tags = { before: tag('before'), after: tag('after') };
-  element.append(before, after, tags.before, tags.after, handle);
+  const cut = clipElement();
+  cut.append(before, after, tags.before, tags.after, lineElement());
+  element.append(cut, handle);
 
   const apply = (): void => {
     const axis = axisOf(direction);
     element.dataset.direction = direction;
     element.dataset.axis = axis;
+    element.toggleAttribute('data-edge', lineAtEdge(direction, point));
     element.style.setProperty('--kx', String(point.x));
     element.style.setProperty('--ky', String(point.y));
     after.style.setProperty('--turn', `${angle}deg`);
@@ -161,12 +181,12 @@ export const createSwipe = (): Swipe => {
     tags.after.classList.toggle('gone', !shown.after);
   };
 
-  // Where the pointer is, as shares of the box.
+  // Where the pointer is, as shares of the box; past 0 and 100 outside it, so that the grab offset does not stop the knob short of an edge.
   const pointerAt = (e: PointerEvent): SwipePoint => {
     const box = element.getBoundingClientRect();
     return {
-      x: positionAt({ pointer: e.clientX, origin: box.left, length: box.width }),
-      y: positionAt({ pointer: e.clientY, origin: box.top, length: box.height }),
+      x: shareAt({ pointer: e.clientX, origin: box.left, length: box.width }),
+      y: shareAt({ pointer: e.clientY, origin: box.top, length: box.height }),
     };
   };
 

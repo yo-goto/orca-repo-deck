@@ -1,13 +1,13 @@
-import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseArgs, promisify } from 'node:util';
+import { parseArgs } from 'node:util';
+
+import { chrome, limit, run } from '../brand/chrome.ts';
 
 import { SCENARIOS } from './fixtures.ts';
 
-const run = promisify(execFile);
 const { values } = parseArgs({
   options: {
     out: { type: 'string', default: 'tools/preview/out/capture' },
@@ -18,18 +18,16 @@ const { values } = parseArgs({
   },
 });
 
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const page = pathToFileURL(fileURLToPath(new URL('./out/frame.html', import.meta.url))).href;
 const { width, height } = values;
-const limit = { timeout: 30_000, killSignal: 'SIGKILL' };
-const names = values.only ? values.only.split(',') : Object.keys(SCENARIOS);
+const names = values.only === undefined || values.only === '' ? Object.keys(SCENARIOS) : values.only.split(',');
 const unknown = names.filter((n) => !(n in SCENARIOS));
-if (unknown.length) throw new Error(`unknown scenario: ${unknown.join(', ')}`);
+if (unknown.length > 0) throw new Error(`unknown scenario: ${unknown.join(', ')}`);
 const out = resolve(values.out);
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'panel-preview-'));
 
-const capture = async (name, theme) => {
+const capture = async (name: string, theme: string): Promise<void> => {
   const base = [
     '--headless',
     '--disable-gpu',
@@ -41,9 +39,9 @@ const capture = async (name, theme) => {
   const url = `${page}?s=${name}&theme=${theme}&w=${width}&h=${height}`;
   if (values.styles) {
     const { stdout } = await run(chrome, [...base, '--dump-dom', `${url}&dump`], { ...limit, maxBuffer: 1 << 28 });
-    const m = /<pre id="dump" hidden="">([\s\S]*?)<\/pre>/.exec(stdout);
-    if (!m) throw new Error(`${name}/${theme}: no style dump`);
-    const json = m[1]
+    const dumped = /<pre id="dump" hidden="">([\s\S]*?)<\/pre>/.exec(stdout)?.[1];
+    if (dumped === undefined) throw new Error(`${name}/${theme}: no style dump`);
+    const json = dumped
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
       .replaceAll('&quot;', '"')

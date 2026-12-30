@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import { MATRIX_CASES } from '../fixtures/diff-controls';
 
 const ROOT = join(import.meta.dirname, '..', '..');
-const SCRIPT = join(ROOT, 'tools/testing/diff-matrix.mjs');
+const SCRIPT = join(ROOT, 'tools/testing/diff-matrix.ts');
 
 const runReport = (input: unknown, script = SCRIPT) => {
   const dir = mkdtempSync(join(tmpdir(), 'diff-matrix-'));
@@ -65,7 +65,7 @@ test('matrix: reports passed, failed, skipped, unexecuted and undefined cases', 
     const missing = fixture.replace(/^\s*\['text',\s*'both',\s*'text',\s*'whole',.*\n/m, '\n');
     assert.notEqual(missing, fixture);
     writeFileSync(join(dir, 'tests/fixtures/diff-controls.ts'), missing);
-    const script = join(dir, 'tools/testing/diff-matrix.mjs');
+    const script = join(dir, 'tools/testing/diff-matrix.ts');
     writeFileSync(script, readFileSync(SCRIPT));
     const undefinedReport = runReport({ success: true, testResults: [] }, script);
     assert.equal(undefinedReport.status, 0, undefinedReport.stderr);

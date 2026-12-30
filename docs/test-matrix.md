@@ -10,7 +10,7 @@ Use a worktree with installed dependencies, following the project's testing work
 
 ```sh
 pnpm exec vitest run tests/core/diff-controls.test.ts --reporter=default --reporter=json --outputFile.json=/tmp/repo-deck-diff-results.json
-node tools/testing/diff-matrix.mjs /tmp/repo-deck-diff-results.json /tmp/repo-deck-diff-matrix.md
+node tools/testing/diff-matrix.ts /tmp/repo-deck-diff-results.json /tmp/repo-deck-diff-matrix.md
 ```
 
 Run the second command even when the tests fail: the failed combinations belong in the report. Generate fresh results from the same checkout whenever reviewing a change. Existing reports describe their recorded run, not the current code.
