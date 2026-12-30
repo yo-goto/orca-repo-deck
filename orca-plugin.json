@@ -41,7 +41,7 @@
   ],
   "version": "0.15.0",
   "license": "MIT",
-  "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
+  "description": "See every git repo of a folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
   "engines": {
     "orca": ">=1.4.291"
