@@ -155,13 +155,9 @@ const markRows = (svg: Element, { rows, cls }: RowMarking): void => {
       .filter(({ entity: name }) => name === entity.getAttribute('data-id'))
       .map(({ index }) => index);
     if (indexes.length === 0) continue;
-    const drawn = Array.from(entity.querySelectorAll('.pele-er-attributes text')).reduce<Element[][]>((lines, text) => {
-      const last = lines[lines.length - 1];
-      if (last?.[0]?.getAttribute('y') === text.getAttribute('y')) last.push(text);
-      else lines.push([text]);
-      return lines;
-    }, []);
-    for (const [i, row] of drawn.entries()) if (indexes.includes(i)) for (const t of row) t.classList.add(cls);
+    const drawn = Map.groupBy(entity.querySelectorAll('.pele-er-attributes text'), (text) => text.getAttribute('y'));
+    for (const [i, row] of Array.from(drawn.values()).entries())
+      if (indexes.includes(i)) for (const text of row) text.classList.add(cls);
   }
 };
 

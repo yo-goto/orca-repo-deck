@@ -225,16 +225,17 @@ const relationshipKey = ({ entityA, role, entityB, cardA, relType, cardB }: ErRe
 
 // The rows that differ in the entities that both sides have, in the order of the entities of their own side; `undefined` when the attributes of one are too many to compare.
 const changedRows = (before: readonly ErEntity[], after: readonly ErEntity[]): ChangedRows | undefined => {
-  const compared = before.flatMap(({ name, attributes }) => {
-    const other = after.find((e) => e.name === name);
-    if (other === undefined) return [];
-    return [{ name, marks: changedStrings(attributes.map(attributeKey), other.attributes.map(attributeKey)) }];
-  });
-  if (compared.some(({ marks }) => marks === undefined)) return undefined;
+  const compared = new Map(
+    before.flatMap(({ name, attributes }) => {
+      const other = after.find((e) => e.name === name);
+      return other === undefined
+        ? []
+        : [[name, changedStrings(attributes.map(attributeKey), other.attributes.map(attributeKey))] as const];
+    }),
+  );
+  if ([...compared.values()].includes(undefined)) return undefined;
   const at = (own: readonly ErEntity[], side: 'before' | 'after'): readonly AttributeRow[] =>
-    own.flatMap(({ name }) =>
-      (compared.find((c) => c.name === name)?.marks?.[side] ?? []).map((index) => ({ entity: name, index })),
-    );
+    own.flatMap(({ name }) => (compared.get(name)?.[side] ?? []).map((index) => ({ entity: name, index })));
   return { before: at(before, 'before'), after: at(after, 'after') };
 };
 

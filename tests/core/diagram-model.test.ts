@@ -297,13 +297,9 @@ test('pele svg: draws an attribute as texts of the same y, in the order of the m
   const texts = [...group.matchAll(/<text class="(pele-er-[a-z]+)"[^>]* y="(-?[\d.]+)"[^>]*>([^<]*)<\/text>/g)].map(
     ([, cls = '', y = '', text = '']) => [cls, y, text],
   );
-  const rows = texts.reduce<string[][][]>((lines, text) => {
-    const last = lines.at(-1);
-    if (last === undefined || last[0]?.[1] !== text[1]) return [...lines, [text]];
-    return [...lines.slice(0, -1), [...last, text]];
-  }, []);
+  const rows = Map.groupBy(texts, ([, y]) => y);
   assert.deepEqual(
-    rows.map((row) => row.map(([cls, , text]) => `${cls}:${text}`)),
+    [...rows.values()].map((row) => row.map(([cls, , text]) => `${cls}:${text}`)),
     [
       ['pele-er-type:string', 'pele-er-name:name'],
       ['pele-er-type:int', 'pele-er-name:id', 'pele-er-keys:PK'],
