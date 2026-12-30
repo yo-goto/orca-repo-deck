@@ -4,22 +4,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import '../preview/build.mjs';
+import '../preview/build.ts';
 
 import { CANVAS, layoutProblems, pngSize, stampOf, withStamp } from './brand.ts';
-import { chrome, flags, limit, run } from './chrome.mjs';
+import { chrome, flags, limit, readBoxes, run } from './chrome.ts';
 import { SHOTS, shotHtml, shotSrc } from './shots.ts';
+import type { Shot } from './shots.ts';
 
-const root = (p) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
+const root = (p: string): string => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const out = pathToFileURL(root('tools/preview/out/')).href;
 const work = mkdtempSync(join(tmpdir(), 'shots-'));
 
-const dumpDom = async (url) => {
+const dumpDom = async (url: string): Promise<string> => {
   const args = [...flags(work, CANVAS), '--virtual-time-budget=4000', '--dump-dom', url];
   return (await run(chrome, args, { ...limit, maxBuffer: 1 << 28 })).stdout;
 };
 
-const render = async (shot) => {
+const render = async (shot: Shot): Promise<{ path: string; png: Buffer }> => {
   // The page in the frame is another origin for the composed page, so it is checked on its own.
   const drawn = (await dumpDom(out + shotSrc(shot))).replace(/<script[\s\S]*?<\/script>/g, '');
   if (!drawn.includes(shot.expect)) throw new Error(`${shot.scenario}: "${shot.expect}" was not drawn`);
@@ -41,10 +42,10 @@ document.body.append(pre);
 </script>`,
   );
   const url = pathToFileURL(page).href;
-  const dump = /<pre id="boxes" hidden="">([\s\S]*?)<\/pre>/.exec(await dumpDom(url));
-  if (!dump) throw new Error(`${shot.scenario}: could not measure the layout`);
-  const problems = layoutProblems(JSON.parse(dump[1]), CANVAS);
-  if (problems.length) throw new Error(`${shot.scenario}: ${problems.join(', ')}`);
+  const boxes = readBoxes(await dumpDom(url));
+  if (boxes === undefined) throw new Error(`${shot.scenario}: could not measure the layout`);
+  const problems = layoutProblems(boxes, CANVAS);
+  if (problems.length > 0) throw new Error(`${shot.scenario}: ${problems.join(', ')}`);
 
   const shotFile = join(work, `${shot.scenario}.png`);
   await run(chrome, [...flags(work, CANVAS), '--virtual-time-budget=4000', `--screenshot=${shotFile}`, url], limit);
@@ -56,7 +57,7 @@ document.body.append(pre);
 
 try {
   // Nothing is written unless every image renders.
-  const images = [];
+  const images: { path: string; png: Buffer }[] = [];
   for (const shot of SHOTS) images.push(await render(shot));
   for (const { path, png } of images) {
     writeFileSync(root(path), png);

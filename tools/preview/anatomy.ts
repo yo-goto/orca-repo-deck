@@ -8,7 +8,7 @@ import { page, screenTerms } from './anatomy-page.ts';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-execFileSync(process.execPath, [here('build.mjs')], { stdio: 'inherit' });
+execFileSync(process.execPath, [here('build.ts')], { stdio: 'inherit' });
 
 const bundle = await rolldown({ input: here('anatomy-client.ts'), platform: 'browser' });
 try {

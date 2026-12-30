@@ -4,7 +4,7 @@ import { rolldown } from 'rolldown';
 
 import { SCENARIOS } from './fixtures.ts';
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
 const out = here('./out/');
 
 const bundle = await rolldown({ input: here('entry.ts'), platform: 'browser' });

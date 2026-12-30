@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } fr
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
-import { isRecord } from './record.ts';
+import { isRecord } from '../record.ts';
 
 type Status = 'passed' | 'failed' | 'skipped';
 type LedgerRow = { readonly id: string; readonly file: string };

@@ -60,7 +60,7 @@ publishes nothing, when the section is missing, so write the section before tagg
 `plugins/material-icons` from [stablyai/orca-plugins](https://github.com/stablyai/orca-plugins), passing the commit:
 
 ```sh
-node tools/gen-fileicons.mjs <orca-plugins>/plugins/material-icons src/core/fileicon/data.ts <commit>
+node tools/gen-fileicons.ts <orca-plugins>/plugins/material-icons src/core/fileicon/data.ts <commit>
 ```
 
 It fails if an SVG contains scripts, event handlers or external references.

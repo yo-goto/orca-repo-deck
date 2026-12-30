@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import type { CallEntry, CallRecord, Outcome } from '../../tests/call-log/call-log.ts';
-
-import { isRecord } from './record.ts';
+import { isRecord } from '../record.ts';
 
 const isOutcome = (value: unknown): value is Outcome => value === 'ok' || value === 'refused' || value === 'threw';
 
