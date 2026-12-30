@@ -16,6 +16,16 @@ const readJson = (path: string): unknown => JSON.parse(readText(path));
 const missingPaths = (paths: readonly string[]): readonly string[] =>
   paths.filter((path) => !existsSync(join(root, path.replace(/^\.\//, ''))));
 
+// A path .gitignore excludes is a generated output (tools/preview/out/): a clean checkout does not have it yet.
+const isGenerated = (path: string): boolean => {
+  try {
+    execFileSync('git', ['check-ignore', '-q', '--', path], { cwd: root });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const looksLikePath = (token: string): boolean =>
   !token.startsWith('-') && (token.includes('/') || /\.[a-z]+$/.test(token));
 
@@ -139,7 +149,9 @@ test('paths: the dev scripts and the workflow name only paths that exist', () =>
       [...readText(file).matchAll(/(?<![\w./@-])((?:src|tests|tools|docs)\/[\w./-]*[\w/])/g)].map(
         (match) => match[1] ?? '',
       ),
-    ).map((path) => `${file}: ${path}`),
+    )
+      .filter((path) => !isGenerated(path))
+      .map((path) => `${file}: ${path}`),
   );
   assert.deepEqual(missing, []);
 });

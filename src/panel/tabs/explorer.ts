@@ -1,7 +1,13 @@
 import { type RepoStatus } from '../../protocol/protocol';
 
 import { filterDirs, filterFiles, sortFiles } from '../../core/panel/listquery';
-import { explorerFiles, folderStatusLetters, type ExplorerFile } from '../../core/repo/explorer';
+import {
+  explorerFiles,
+  folderStatusLetters,
+  ignoredFiles,
+  ignoredFolders,
+  type ExplorerFile,
+} from '../../core/repo/explorer';
 import { allFiles, buildTree, type TreeNode } from '../../core/repo/filetree';
 
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
@@ -10,6 +16,7 @@ import { addEntryBtn, entryMenu } from '../entry-menu';
 import { bookmarkBtn, explorerRow, repoFolderBtn } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
 import { type DirLook, remoteView, treeNodes, treeCapped } from '../file-list';
+import { ignoredDirLook } from '../ignored-dir';
 import { listTools, noMatch, searchScope } from '../list-tools';
 import { pathStageBtns } from '../stage';
 import { changedFiles, S, type FileTree } from '../state';
@@ -52,9 +59,12 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
   const files = explorerFiles(tree.paths, changedFiles());
   const statusLetters = folderStatusLetters(files);
   const query = pathQuery('explorer');
-  const shown = sortFiles(filterFiles(files, query), S.sort.explorer);
-  const dirs = filterDirs(tree.dirs, query);
+  const scope = searchScope('explorer', `${repo.path}:explorer`);
+  const ignoredDirs = new Set(ignoredFolders(tree.ignored));
+  const shown = sortFiles(filterFiles([...files, ...ignoredFiles(tree.ignored)], query), S.sort.explorer);
+  const dirs = filterDirs([...tree.dirs, ...ignoredDirs], query);
   const look = (_: TreeNode<ExplorerFile>, name: string, path: string): DirLook => {
+    if (ignoredDirs.has(path)) return ignoredDirLook({ repo, scope, name, path });
     return {
       open: !!query.trim(),
       title: letteredDirTitle(name, statusLetters.get(path.slice(0, -1))),
@@ -76,7 +86,7 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
           'div',
           { class: 'list', oncontextmenu: entryMenu(repo, '') },
           ...treeNodes(buildTree(shown, dirs), {
-            scope: searchScope('explorer', `${repo.path}:explorer`),
+            scope,
             row: (f) => [explorerRow(repo, f)],
             look,
           }),

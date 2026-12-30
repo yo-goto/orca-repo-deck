@@ -303,7 +303,7 @@ test('repo.tree: lists empty folders apart from the files, but not ignored ones'
   write(ws, 'withfile/a.md', 'a\n');
   const w = await mount(ws);
 
-  const tree = (await w.request('repo.tree', { path: ws })) as { paths: string[]; dirs: string[]; total: number };
+  const tree = (await w.request('repo.tree', { path: ws })) as unknown as { paths: string[]; dirs: string[] };
   assert.deepEqual(new Set(tree.paths), new Set(['.gitignore', 'a.txt', 'src/fresh/new.ts', 'withfile/a.md']));
   assert.deepEqual(tree.dirs.sort(), ['empty/', 'nest/']);
 });

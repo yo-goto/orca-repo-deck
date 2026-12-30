@@ -73,7 +73,7 @@ _Avoid_: severity, level
 
 **Hidden repo**:
 A repo the user took out of the list.
-_Avoid_: ignored, skipped
+_Avoid_: skipped
 
 **Skipped repo**:
 A repo the panel does not read because doing so is not safe.
@@ -180,6 +180,10 @@ _Avoid_: code
 **Staged mark**:
 The `S` before the status letter of a file in the Explorer and Bookmarks tabs: its changes are staged. It is dimmed when more changes are not staged.
 _Avoid_: staged badge
+
+**Ignored entry**:
+A file or folder that .gitignore excludes. Explorer lists it, dimmed, only while the **Show ignored files** setting is on; a folder is read when opened, and it cannot be staged. Not a **Hidden repo**.
+_Avoid_: hidden
 
 **Bookmark filter**:
 A toggle that narrows a list to what is bookmarked. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.

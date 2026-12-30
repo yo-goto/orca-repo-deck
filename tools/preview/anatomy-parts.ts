@@ -75,6 +75,16 @@ export const FIGURES: readonly Figure[] = [
     ],
   },
   {
+    name: 'ignored-entries',
+    title: 'Ignored entries (showIgnored on)',
+    scenario: 'explorerIgnored',
+    height: 900,
+    parts: [
+      { term: 'Ignored entry', selector: '.pane-repo details.dir:has(.dim) > summary', side: 'left' },
+      { term: 'Ignored entry', selector: '.pane-repo .row .fname.dim', side: 'right' },
+    ],
+  },
+  {
     name: 'summary',
     title: 'Summary chips',
     scenario: 'summaryCrowded',

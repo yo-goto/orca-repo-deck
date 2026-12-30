@@ -4,7 +4,7 @@ import type { ActionOutcome } from '../core/panel/model';
 import { PANE_KEYS } from '../core/panel/panes';
 import { loadsFor, type Load } from '../core/panel/selection';
 import { bookmarkedRepos, searchedPaths } from '../core/repo/bookmarks';
-import { explorerFiles, isListed } from '../core/repo/explorer';
+import { explorerFiles, ignoredFiles, ignoredFolders, isListed } from '../core/repo/explorer';
 import { scanReport } from '../core/repo/scan-change';
 
 import { ALL_KEY, folderKey, repoKey, showScanReport, tracked } from './action-progress';
@@ -316,6 +316,16 @@ const loadTree = async (path: string): Promise<void> => {
   }
 };
 
+/** Reads one level of an ignored folder the user opened. */
+export const loadIgnoredDir = async (path: string, dir: string): Promise<void> => {
+  dispatch({ type: 'ignoredLoading', path, dir });
+  try {
+    dispatch({ type: 'ignoredLoaded', path, dir, value: await req('repo.ignoredChildren', { path, dir }) });
+  } catch (e) {
+    dispatch({ type: 'ignoredFailed', path, dir, message: t('treeErr', { msg: msg(e) }) });
+  }
+};
+
 /** Runs the content search typed in the box of `tab`, in the selected repo (Bookmarks: only under the bookmarks). */
 export const searchContents = async (tab: SearchTab): Promise<void> => {
   const path = S.selected;
@@ -350,8 +360,9 @@ export const showInExplorer = async (repoPath: string, path: string): Promise<vo
   if (changed) void loadBranches(repoPath);
   await Promise.all([loadFiles(repoPath), loadTree(repoPath)]);
   if (S.selected !== repoPath || S.tree.type !== 'ready') return;
-  const files = explorerFiles(S.tree.value.paths, changedFiles());
-  if (!isListed(path, files, S.tree.value.dirs))
+  const { paths, dirs, ignored } = S.tree.value;
+  const files = [...explorerFiles(paths, changedFiles()), ...ignoredFiles(ignored)];
+  if (!isListed(path, files, [...dirs, ...ignoredFolders(ignored)]))
     dispatch({ type: 'notice', notice: t('revealNoFile', { file: path }) });
 };
 

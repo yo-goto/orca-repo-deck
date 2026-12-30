@@ -12,7 +12,7 @@ let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'bookmarks', {
     'repo.files': () => ({ files: [{ path: PATH, statusLetter: 'M', changeGroup: 'unstaged' }], total: 1 }),
-    'repo.tree': () => ({ paths: [PATH], dirs: [], total: 1 }),
+    'repo.tree': () => ({ paths: [PATH], dirs: [], ignored: [], total: 1 }),
   });
 });
 beforeEach(async () => {

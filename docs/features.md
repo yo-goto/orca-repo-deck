@@ -176,7 +176,8 @@ graph).
 
 ## Explorer
 
-- The tracked and untracked files of the repository are shown as a tree. Ignored and deleted files are left out.
+- The tracked and untracked files of the repository are shown as a tree. Deleted files are left out, and so are ignored files unless `showIgnored` is `on`.
+- With `showIgnored` set to `on`, the files and folders that `.gitignore` excludes are shown dimmed, closed and apart from the changes: no stage buttons, no star on a folder. A folder is read one level at a time when opened, up to 2000 files and folders, and says when it shows fewer. The files inside it have no star, and a content search leaves ignored files out. A bookmark of an ignored file stays saved while the setting is `off`, and is found again when it is `on`.
 - Empty folders are shown.
 - Folders start collapsed.
 - Changed files have the status colors and letters of the Changes tab. A folder takes the color of the strongest change inside it.
@@ -226,6 +227,7 @@ graph).
 | Key | Meaning |
 | --- | --- |
 | `pullRequests` | The experimental Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
+| `showIgnored` | Show the files and folders ignored by `.gitignore` in Explorer, dimmed: `on` or `off` (default). A change applies the next time the file list is read (a refresh, or the panel shown again). |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |

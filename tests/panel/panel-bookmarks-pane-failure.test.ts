@@ -9,7 +9,7 @@ beforeAll(async () => {
   panel = await mountPanel(Window, 'bookmarks-pane', {
     'repo.tree': (input) => {
       if ((input as { path: string }).path.endsWith('/web')) throw new Error('git ls-files exited with 128');
-      return { paths: ['README.md'], dirs: [], total: 1 };
+      return { paths: ['README.md'], dirs: [], ignored: [], total: 1 };
     },
   });
 });

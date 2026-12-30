@@ -35,7 +35,15 @@ export type Scan = {
 export type FileTree = {
   readonly paths: readonly string[];
   readonly dirs: readonly string[];
+  /** The ignored files and folders (`/` at the end), not read inside; none while showIgnored is off. */
+  readonly ignored: readonly string[];
   readonly total: number;
+};
+
+/** What was read inside an ignored folder, one level. */
+export type IgnoredChildren = {
+  readonly entries: readonly string[];
+  readonly truncated: boolean;
 };
 
 /** What was read of the selected repo. */

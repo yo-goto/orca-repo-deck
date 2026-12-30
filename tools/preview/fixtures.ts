@@ -216,7 +216,7 @@ export const base = (repos: RepoStatus[], over: Partial<Output<'repos.list'>> = 
   },
   'explorer.take': () => ({}),
   'trust.revocations': () => ({ ok: true, rules: [] }),
-  'repo.tree': () => ({ paths: TREE, dirs: ['assets/', 'src/legacy/old/'], total: TREE.length }),
+  'repo.tree': () => ({ paths: TREE, dirs: ['assets/', 'src/legacy/old/'], ignored: [], total: TREE.length }),
   'repo.grep': () => GREP,
   'repo.branches': () => ({ branches: BRANCHES }),
   'repo.graph': () => ({ commits: GRAPH, head: 'c9', hasMore: false }),
@@ -274,7 +274,10 @@ const bookmarkPaths = (bookmarkPathDisplay: string): Scenario => ({
   title: `Long bookmark paths (${bookmarkPathDisplay})`,
   storage: selected('api', 'bookmarks', { bookmarks: { [`${ROOT}/api`]: [...DEEP_DIRS, DEEP_FILE, DEEP_GONE] } }),
   settings: { bookmarkPathDisplay },
-  handlers: { ...base(REPOS), 'repo.tree': () => ({ paths: DEEP_PATHS, dirs: [], total: DEEP_PATHS.length }) },
+  handlers: {
+    ...base(REPOS),
+    'repo.tree': () => ({ paths: DEEP_PATHS, dirs: [], ignored: [], total: DEEP_PATHS.length }),
+  },
 });
 
 const BOOKMARKED_CHANGES = { [`${ROOT}/api`]: ['src/auth/session.ts', 'src/routes/'] };
@@ -535,6 +538,24 @@ export const SCENARIOS = {
     storage: selected('api', 'explorer', { bookmarks: { [`${ROOT}/api`]: ['src/auth/refresh.ts'] } }),
     settings: { fileIcons: 'material' },
     handlers: base(REPOS),
+  },
+  explorerIgnored: {
+    title: 'Explorer with ignored files and folders (showIgnored on)',
+    storage: selected('api', 'explorer'),
+    settings: { showIgnored: 'on' },
+    handlers: {
+      ...base(REPOS),
+      'repo.tree': () => ({
+        paths: TREE,
+        dirs: [],
+        ignored: ['.env', 'dist/', 'node_modules/', 'debug.log'],
+        total: TREE.length,
+      }),
+      'repo.ignoredChildren': ({ dir }) => ({
+        entries: [`${dir}.bin/`, `${dir}index.js`, `${dir}index.js.map`],
+        truncated: false,
+      }),
+    },
   },
   'tab-drop-before': {
     title: 'Tab drop marker before a target',
