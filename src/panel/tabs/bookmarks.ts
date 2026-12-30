@@ -7,7 +7,7 @@ import {
   REPO_FOLDER_BOOKMARK,
   type BookmarkView,
 } from '../../core/repo/bookmarks';
-import { explorerFiles, folderStatusLetters, type ExplorerFile } from '../../core/repo/explorer';
+import { explorerFiles, folderStatusLetters, ignoredFiles, type ExplorerFile } from '../../core/repo/explorer';
 import { buildTree, childDirs, subtree, type TreeNode } from '../../core/repo/filetree';
 import { folderFolds, type Fold } from '../../core/repo/folds';
 
@@ -92,7 +92,7 @@ const parentOf = (path: string): string => path.slice(0, Math.max(0, path.lastIn
 const shownPath = (b: BookmarkView): string => (b.dir || b.missing ? b.path : parentOf(b.path));
 
 export const bookmarkRows = ({ repo, list, tree, hits, sort, scope, ...search }: BookmarkList): HTMLElement => {
-  const files = explorerFiles(tree.paths, repoChanges(repo.path));
+  const files = [...explorerFiles(tree.paths, repoChanges(repo.path)), ...ignoredFiles(tree.ignored)];
   const statusLetters = folderStatusLetters(files);
   const query = hits ? '' : search.query;
   // Content search shows only the files with hits, so a folder button would reach further than what is listed.

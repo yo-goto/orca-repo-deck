@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.16.0] - 2026-12-30
+
+### Added
+
+- **ui**: Show running, done and failed on the Refresh buttons
+- Highlight changes inside diagrams by default
+- **explorer**: List ignored entries in repo.tree behind showIgnored
+- **explorer**: Read an ignored folder one level at a time
+- **explorer**: Show ignored files and folders dimmed, reading a folder when opened
+- **panel**: Lay out panes by a saved order
+- **panel**: Reorder panes with a grip, keys and a header menu
+- **panel**: Drop the "Select a repo" hint when nothing is selected
+- **swipe**: Keep the knob whole and mark it at the edges of the line
+- **diff**: Mark the changed parts of a sequence diagram in the rendered diff
+- **diff**: Mark the headers of the blocks of a sequence diagram and colour the text of labels
+
+### Fixed
+
+- Paint the label of a changed diagram edge with an opaque mark
+- **explorer**: No bookmark item in the menu inside an ignored folder
+
 ## [0.15.0] - 2026-12-29
 
 ### Added

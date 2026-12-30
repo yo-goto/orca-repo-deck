@@ -68,9 +68,9 @@ test('explorer: a new file from a file row goes next to it, then opens', async (
   await rightClick(row('session.ts'));
   assert.equal(menu()?.querySelector('.menu-head')?.textContent, 'src/auth/');
   await choose('New File…');
-  assert.equal(panel.document.activeElement, input());
+  assert.ok(panel.document.activeElement === input());
   await enter('lib/new.ts');
-  assert.equal(menu(), null);
+  assert.ok(menu() === null);
   assert.deepEqual(panel.requests('file.create'), [{ path: API, file: 'src/auth/lib/new.ts', kind: 'file' }]);
   assert.deepEqual(panel.requests('file.open'), [{ repoPath: API, file: 'src/auth/lib/new.ts' }]);
   assert.ok(panel.requests('repo.tree').length > 0, 'the tree is reloaded');
@@ -137,7 +137,7 @@ test('explorer: a bad name or a refusal is shown in the menu, which stays open',
   assert.deepEqual(panel.requests('file.open'), []);
   input().dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await settle();
-  assert.equal(menu(), null);
+  assert.ok(menu() === null);
 });
 
 test('bookmarks: a bookmarked folder creates inside it, a bookmarked file next to it', async () => {
@@ -161,7 +161,7 @@ test('explorer: deleting a file asks first, and Cancel sends nothing', async () 
   assert.match(menu()?.textContent ?? '', /Move README\.md to the Trash\?/);
   assert.equal(panel.document.activeElement?.textContent, 'Cancel');
   await press('Cancel');
-  assert.equal(menu(), null);
+  assert.ok(menu() === null);
   assert.deepEqual(panel.requests('file.trash'), []);
 });
 
@@ -170,7 +170,7 @@ test('explorer: a confirmed delete moves the file or folder to the Trash and rel
   await rightClick(row('README.md'));
   await choose('Delete');
   await press('Move to Trash');
-  assert.equal(menu(), null);
+  assert.ok(menu() === null);
   await rightClick(folder('docs'));
   await choose('Delete');
   assert.match(menu()?.textContent ?? '', /Move docs\/ to the Trash\?/);
@@ -216,7 +216,7 @@ const addBtn = (el: Element): HTMLElement =>
 test('explorer: the add button of a folder makes a file, or a folder when the name ends with /', async () => {
   await tab('Explorer');
   await panel.click(addBtn(folder('docs')));
-  assert.equal(panel.document.activeElement, input());
+  assert.ok(panel.document.activeElement === input());
   assert.equal((folder('docs') as HTMLDetailsElement).open, false, 'the button does not open the folder');
   await enter('guide.md');
   await panel.click(addBtn(folder('docs')));

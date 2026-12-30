@@ -111,6 +111,12 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | panes-below-repos-split-exactly | core/panes-properties.test.ts |
 | panes-collapsed-iff-closed | core/panes-properties.test.ts |
 | panes-splitter-between-open-only | core/panes-properties.test.ts |
+| panes-order-keeps-sizes | core/panes-properties.test.ts |
+| pane-order-is-permutation | core/pane-order-properties.test.ts |
+| pane-order-parse-idempotent | core/pane-order-properties.test.ts |
+| pane-move-keeps-panes | core/pane-order-properties.test.ts |
+| pane-move-lands-on-target | core/pane-order-properties.test.ts |
+| pane-shift-roundtrip | core/pane-order-properties.test.ts |
 | skipped-close-never-reopened-by-dismissed | core/skipped-properties.test.ts |
 | skipped-new-entry-opens-notice | core/skipped-properties.test.ts |
 | skipped-key-distinguishes-field-splits | core/skipped-properties.test.ts |
@@ -186,6 +192,10 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | diagram-highlight | dom/diff-rendered-properties.test.ts |
 | diagram-marks-identical-flowchart | core/diff-diagram-properties.test.ts |
 | diagram-marks-name-the-ids-of-their-side | core/diff-diagram-properties.test.ts |
+| diagram-marks-identical-sequence | core/diff-diagram-properties.test.ts |
+| diagram-marks-sequence-name-the-ids-of-their-side | core/diff-diagram-properties.test.ts |
+| diagram-marks-sequence-insertion | core/diff-diagram-properties.test.ts |
+| sequence-blocks-in-closing-order | core/diff-diagram-properties.test.ts |
 | cell-marks-identical-grid | core/diff-words-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
@@ -206,3 +216,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | swipe-labels-follow-the-line | core/zoom-swipe-properties.test.ts |
 | swipe-turn-comes-back-after-four | core/zoom-swipe-properties.test.ts |
 | swipe-line-moves-only-its-axis | core/zoom-swipe-properties.test.ts |
+| swipe-edge-is-the-ends-of-the-line | core/zoom-swipe-properties.test.ts |
+| scan-report-silent-iff-same | core/scan-change-properties.test.ts |
+| scan-report-counts-add-up | core/scan-change-properties.test.ts |
+| model-button-shows-one-state | core/model-properties.test.ts |

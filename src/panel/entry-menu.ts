@@ -186,6 +186,8 @@ export type FolderActions = {
   readonly bookmarkList?: boolean;
   /** Set where the row has a star. */
   readonly bookmark?: boolean;
+  /** Set inside an ignored folder: a bookmark there could not be found again. */
+  readonly noBookmark?: boolean;
   /** Set for the folders of a tree. */
   readonly folds?: () => RowActions;
 };
@@ -213,7 +215,8 @@ export const entryMenu = (repo: RepoStatus, path: string, folder: FolderActions 
       ...copyActions(repo, path),
       'show-in-changes': showChangesAction(repo, path),
       'show-in-details': folder.bookmarkList === true ? showInExplorerAction(repo, path) : undefined,
-      bookmark: isFile || folder.bookmark === true ? bookmarkAction(repo, path) : undefined,
+      bookmark:
+        folder.noBookmark !== true && (isFile || folder.bookmark === true) ? bookmarkAction(repo, path) : undefined,
       ...folder.folds?.(),
       'new-file': create('file'),
       'new-folder': create('dir'),

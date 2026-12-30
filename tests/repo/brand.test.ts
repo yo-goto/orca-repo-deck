@@ -34,7 +34,7 @@ test('the committed images were rendered from the current source and manifest na
     [manifest.icon, iconSvg()],
     [manifest.contributes.customEditors[0]?.icon ?? '', tabIconSvg()],
   ] as const)
-    assert.equal(readStamp(read(path)), stampOf(svg), `${path}: run node tools/brand/render.mjs`);
+    assert.equal(readStamp(read(path)), stampOf(svg), `${path}: run node tools/brand/render.ts`);
 });
 
 test('the manifest lists the screenshots, at most six, each with an alt text and a caption', () => {
@@ -59,7 +59,7 @@ test('the screenshots were rendered from the current headlines and layout', () =
     assert.equal(
       readStamp(read(shot.path)),
       stampOf(shotHtml(shot)),
-      `${shot.path}: run node tools/brand/screenshots.mjs`,
+      `${shot.path}: run node tools/brand/screenshots.ts`,
     );
 });
 

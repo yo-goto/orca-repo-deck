@@ -44,6 +44,9 @@ export const buildTree = <T extends { readonly path: string }>(
 export const emptyDirs = (untracked: readonly string[], paths: readonly string[]): readonly string[] =>
   untracked.filter((d) => d.endsWith('/') && !paths.some((p) => p.startsWith(d)));
 
+export const isInsideIgnoredDir = (ignored: readonly string[], dir: string): boolean =>
+  dir.endsWith('/') && ignored.some((entry) => entry.endsWith('/') && dir.startsWith(entry));
+
 export const allFiles = <T>(n: TreeNode<T>): readonly T[] => [...n.files, ...[...n.dirs.values()].flatMap(allFiles)];
 
 export const childDirs = <T>(node: TreeNode<T>): readonly TreeNode<T>[] =>

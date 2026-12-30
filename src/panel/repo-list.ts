@@ -11,6 +11,7 @@ import {
   type ReposBody,
 } from '../core/panel/repos-pane';
 
+import { folderKey, progressOf } from './action-progress';
 import { noticeError } from './actions';
 import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass, viewToggle } from './dom';
 import { searchBox } from './list-tools';
@@ -112,7 +113,12 @@ const folderGroupNodes = (g: FolderGroupView): Node[] => [
       // The hide button keeps its room while transparent, so it goes before both numbers, not between them.
       extra: [
         rowBtn(
-          { icon: 'refresh', title: t('tipRefreshFolder'), onclick: () => void refreshFolder(folderPath(f.path)) },
+          {
+            icon: 'refresh',
+            title: t('tipRefreshFolder'),
+            onclick: () => void refreshFolder(folderPath(f.path)),
+            progress: progressOf(folderKey(folderPath(f.path))),
+          },
           'sum-btn',
         ),
         hideBtn(f.hide.paths, f.hide.hidden, t(f.hide.tip, { n: f.hide.n, folder: f.hide.folder })),

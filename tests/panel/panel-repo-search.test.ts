@@ -73,7 +73,7 @@ test('panel: hiding a folder during a search hides only the matches', async () =
   await type('packages ui');
   await panel.click(folderGroup('packages').querySelector('summary .hide-btn'));
   await panel.click(searchButton());
-  assert.equal(row('ui'), undefined);
+  assert.ok(row('ui') === undefined);
   assert.equal(folderGroup('packages') !== undefined, true);
 });
 

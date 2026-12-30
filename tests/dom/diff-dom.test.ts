@@ -94,13 +94,13 @@ test('renderDiff: layout buttons mark the current mode and report clicks', () =>
 test('renderDiff: no layout buttons without a callback or for binary files', () => {
   const root = mountRoot(1000);
   renderDiff(root, { title: 't', file: 'x', diff: DIFF }, { mode: 'split' });
-  assert.equal(root.querySelector('.dl'), null);
+  assert.ok(root.querySelector('.dl') === null);
   renderDiff(
     root,
     { title: 't', file: 'x', diff: 'Binary files a/x and b/x differ' },
     { mode: 'split', onMode: () => undefined },
   );
-  assert.equal(root.querySelector('.dl'), null);
+  assert.ok(root.querySelector('.dl') === null);
 });
 
 const openBtn = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('button.open');
@@ -149,7 +149,7 @@ test('renderDiff: the open button also shows for binary files, and a failure is 
 test('renderDiff: no open button without a callback', () => {
   const root = mountRoot(1000);
   renderDiff(root, OPENABLE, { mode: 'split' });
-  assert.equal(openBtn(root), null);
+  assert.ok(openBtn(root) === null);
 });
 
 test('renderWithPierre: fixed layouts ignore the width', async () => {

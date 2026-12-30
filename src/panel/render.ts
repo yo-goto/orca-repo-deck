@@ -1,4 +1,5 @@
-import { paneLayout, type PaneLayout } from '../core/panel/panes';
+import { type MovablePane } from '../core/panel/pane-order';
+import { paneLayout } from '../core/panel/panes';
 import { themeOf, themeOfClasses } from '../core/panel/place';
 import { untrustedShown } from '../core/panel/untrusted';
 import { folderKey } from '../core/repo/folds';
@@ -14,7 +15,7 @@ import { viewReposPane } from './repo-list';
 import { viewCommitPane, viewRepoPane } from './repo-pane';
 import { isShown } from './shown';
 import { splitter } from './splitter';
-import { t, S, dispatchQuietly, activeRepos, selectedRepo } from './state';
+import { S, dispatchQuietly, activeRepos, selectedRepo } from './state';
 import { viewUntrustedList } from './untrusted-list';
 
 export const probe = h('div', { style: 'display:none' });
@@ -46,55 +47,56 @@ const viewPanes = (): HTMLElement => {
     repo && isReadable(repo) && S.tab === 'graph' && S.graph?.commit
       ? { repo, graph: S.graph, open: S.graph.commit }
       : undefined;
-  const layoutNow = (): PaneLayout =>
-    paneLayout({
-      closed: S.closed,
-      hasRepo: repo !== undefined,
-      hasCommit: commit !== undefined,
-      reposR: S.reposR,
-      bookmarksR: S.bookmarksR,
-      paneR: S.paneR,
-    });
-  const layout = layoutNow();
+  const layout = paneLayout({
+    order: S.paneOrder,
+    closed: S.closed,
+    hasRepo: repo !== undefined,
+    hasCommit: commit !== undefined,
+    reposR: S.reposR,
+    bookmarksR: S.bookmarksR,
+    paneR: S.paneR,
+  });
   const panes = h('div', { class: 'panes' });
-  const reposPane = viewReposPane(layout.repos);
-  const bookmarksPane = viewBookmarksPane(layout.bookmarks);
-  const shareSplitter = (pref: 'reposR' | 'bookmarksR', upper: HTMLElement): HTMLElement =>
+  const shareSplitter = (pref: 'reposR' | 'bookmarksR', pane: HTMLElement, placement: 'above' | 'below'): HTMLElement =>
     splitter({
       pref,
-      upper,
+      pane,
+      placement,
       total: () => panes.clientHeight,
       resize: () => {
-        upper.style.maxHeight = `${S[pref] * 100}%`;
+        pane.style.maxHeight = `${S[pref] * 100}%`;
       },
     });
-  panes.append(reposPane);
-  if (layout.reposSplitter) panes.append(shareSplitter('reposR', reposPane));
-  panes.append(bookmarksPane);
-  if (!repo || !layout.repo) {
-    panes.append(h('div', { class: 'muted pick-hint' }, t('pickRepo')));
-    return panes;
-  }
-  const repoPane = viewRepoPane(repo, layout.repo);
-  if (layout.bookmarksSplitter) panes.append(shareSplitter('bookmarksR', bookmarksPane));
-  panes.append(repoPane);
-  if (commit && layout.commit) {
+  const fitPane = (id: 'repos' | 'bookmarks', pane: HTMLElement): readonly HTMLElement[] => {
+    const placement = layout.splitters[id];
+    if (placement === undefined) return [pane];
+    const bar = shareSplitter(id === 'repos' ? 'reposR' : 'bookmarksR', pane, placement);
+    return placement === 'above' ? [bar, pane] : [pane, bar];
+  };
+  const repoAndCommitPanes = (): readonly HTMLElement[] => {
+    if (!repo || !layout.repo) return [];
+    const repoPane = viewRepoPane(repo, layout.repo);
+    if (!commit || !layout.commit) return [repoPane];
     const commitPane = viewCommitPane(commit, layout.commit);
-    if (layout.commitSplitter) {
-      panes.append(
-        splitter({
-          pref: 'paneR',
-          upper: repoPane,
-          total: () => repoPane.offsetHeight + commitPane.offsetHeight,
-          resize: () => {
-            repoPane.style.flex = `${S.paneR} 1 0`;
-            commitPane.style.flex = `${1 - S.paneR} 1 0`;
-          },
-        }),
-      );
-    }
-    panes.append(commitPane);
-  }
+    if (!layout.commitSplitter) return [repoPane, commitPane];
+    const bar = splitter({
+      pref: 'paneR',
+      pane: repoPane,
+      placement: 'below',
+      total: () => repoPane.offsetHeight + commitPane.offsetHeight,
+      resize: () => {
+        repoPane.style.flex = `${S.paneR} 1 0`;
+        commitPane.style.flex = `${1 - S.paneR} 1 0`;
+      },
+    });
+    return [repoPane, bar, commitPane];
+  };
+  const parts: Readonly<Record<MovablePane, () => readonly HTMLElement[]>> = {
+    repos: () => fitPane('repos', viewReposPane(layout.repos)),
+    bookmarks: () => fitPane('bookmarks', viewBookmarksPane(layout.bookmarks)),
+    repo: repoAndCommitPanes,
+  };
+  panes.append(...S.paneOrder.flatMap((id) => parts[id]()));
   return panes;
 };
 

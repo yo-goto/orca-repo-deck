@@ -8,6 +8,7 @@ import { isReadable } from '../core/repo/summary';
 
 import { hideTip } from '../dom/tooltip';
 
+import { progressOf, repoKey } from './action-progress';
 import { openRepo } from './actions';
 import { h, svgIcon, iconBtn, type ICONS } from './dom';
 import { refreshRepoManually, runLoads } from './loaders';
@@ -180,6 +181,7 @@ export const viewRepoPane = (repo: RepoStatus, size: PaneSize): HTMLElement =>
               icon: 'refresh',
               title: t('tipRefreshRepo'),
               onclick: () => void refreshRepoManually(repo.path),
+              progress: progressOf(repoKey(repo.path)),
             }),
             iconBtn({ icon: 'external', title: t('tipOpenWorkspace'), onclick: () => void openRepo(repo) }),
           ],

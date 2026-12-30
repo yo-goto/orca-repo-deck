@@ -46,7 +46,7 @@ test('panel: a repo row shows its branch, change counts, upstream state and stas
   assert.equal(row('api')?.querySelector('.arrows')?.textContent, '↑2 ↓0');
   assert.equal(row('web')?.querySelector('.arrows')?.textContent, '↑0 ↓4');
   assert.deepEqual(desc('docs'), ['main']);
-  assert.equal(row('docs')?.querySelector('.arrows'), null);
+  assert.ok(row('docs')?.querySelector('.arrows') === null);
   assert.deepEqual(desc('infra'), ['release/2026-12', '2 !', '1 M']);
   assert.deepEqual(desc('cli'), ['main', 'no upstream']);
   assert.deepEqual(desc('ui'), ['detached HEAD', '1 M']);
@@ -92,11 +92,11 @@ test('panel: hiding a folder hides its repos, and Fetch leaves hidden repos out'
   assert.match(hideTitle() ?? '', /^Hide the 2 repos in /);
   await panel.click(folderGroup('packages').querySelector(':scope > summary .hide-btn'));
   assert.deepEqual((panel.storage.get('hidden') as string[]).sort(), [`${ROOT}/packages/cli`, `${ROOT}/packages/ui`]);
-  assert.equal(row('ui'), undefined);
+  assert.ok(row('ui') === undefined);
   await panel.click(panel.document.querySelector('button[aria-label^="2 hidden"]'));
   assert.match(hideTitle() ?? '', /^Show the 2 repos in .* again$/);
   await panel.click(panel.document.querySelector('button[aria-label^="2 hidden"]'));
-  assert.equal(row('ui'), undefined);
+  assert.ok(row('ui') === undefined);
   await panel.click(panel.document.querySelector('.ico-btn[aria-label^="Fetch"]'));
   const fetched = (panel.requests('repo.fetch') as { path: string }[]).map((i) => i.path).sort();
   assert.deepEqual(

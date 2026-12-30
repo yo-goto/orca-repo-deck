@@ -1,4 +1,5 @@
 // The worker of the panel, mounted on Orca's mock host, over git repositories made in a temporary folder.
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -66,5 +67,8 @@ export const mount = async (
       ...results,
     },
   });
-  return mountWorker(worker, { host });
+  const mounted = await mountWorker(worker, { host });
+  // The worker scans on activation and reports it to the status bar: a test must not race that scan.
+  await vi.waitFor(() => assert.equal(host.callsOf('statusBar.update').length > 0, true), { timeout: 30_000 });
+  return mounted;
 };

@@ -1,6 +1,6 @@
 # Repo Deck
 
-The words used for what the panel shows and for the parts it is made of. New names in code and documents follow this list. `tests/repo/glossary.test.ts` fails when an identifier, a class name or a text on screen (the English dictionary and the manifest) uses an alias listed under `_Avoid_`. `DESIGN.md` covers how the parts look and behave. [`docs/anatomy.md`](docs/anatomy.md) shows the parts on the panel.
+The words used for what the panel shows and for the parts it is made of. New names in code and documents follow this list. `tests/repo/glossary.test.ts` fails when an identifier, a class name or a text on screen (the English dictionary and the manifest) uses an alias listed under `_Avoid_`. `DESIGN.md` covers how the parts look and behave. `nu tools/dev/preview.nu --anatomy` draws the parts on the panel with numbers (`tools/preview/out/anatomy.html`).
 
 ## Domain
 
@@ -73,7 +73,7 @@ _Avoid_: severity, level
 
 **Hidden repo**:
 A repo the user took out of the list.
-_Avoid_: ignored, skipped
+_Avoid_: skipped
 
 **Skipped repo**:
 A repo the panel does not read because doing so is not safe.
@@ -104,6 +104,9 @@ The fixed top of the panel: root name, repo total, summary chips, panel-wide act
 **Pane**:
 A vertical part of the panel that can be collapsed and scrolls on its own. There are three: the Repositories pane, the Repo pane (labeled Details, for the selected repo) and the Commit pane (the selected commit).
 _Avoid_: section, area, detail
+
+**Pane grip**:
+The ⋮⋮ handle at the start of a movable pane's header. Dragging it, or pressing Alt and an arrow key on it, moves the pane. The Commit pane has none: it follows the Repo pane.
 
 **Pane header**:
 The title row of a pane. It stays visible while the pane's content scrolls, and collapses the pane.
@@ -177,6 +180,10 @@ _Avoid_: code
 **Staged mark**:
 The `S` before the status letter of a file in the Explorer and Bookmarks tabs: its changes are staged. It is dimmed when more changes are not staged.
 _Avoid_: staged badge
+
+**Ignored entry**:
+A file or folder that .gitignore excludes. Explorer lists it, dimmed, only while the **Show ignored files** setting is on; a folder is read when opened, and it cannot be staged. Not a **Hidden repo**.
+_Avoid_: hidden
 
 **Bookmark filter**:
 A toggle that narrows a list to what is bookmarked. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.

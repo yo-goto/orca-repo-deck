@@ -35,7 +35,7 @@ test('panes: the repositories and the selected repo, then the commit once one is
 test('panes: a header collapses its pane and remembers it, and opens it again', async () => {
   await panel.click(toggle('repos'));
   assert.equal(toggle('repos').getAttribute('aria-expanded'), 'false');
-  assert.equal($('.row.repo'), null);
+  assert.ok($('.row.repo') === null);
   await saved();
   assert.ok(closed().includes('pane:repos'));
   await panel.click(toggle('repos'));
@@ -46,12 +46,12 @@ test('panes: a header collapses its pane and remembers it, and opens it again', 
 
 test('panes: picking a commit or a repo opens its pane again', async () => {
   await panel.click(toggle('commit'));
-  assert.equal($('.pane-commit > .pane-body'), null);
+  assert.ok($('.pane-commit > .pane-body') === null);
   assert.equal(el('.pane-commit .pane-title').textContent, 'Commit: c9');
   await panel.click(commit());
   assert.ok($('.pane-commit > .pane-body'));
   await panel.click(toggle('repo'));
-  assert.equal($('.tabs'), null);
+  assert.ok($('.tabs') === null);
   assert.equal(el('.pane-repo .pane-title').textContent, 'Details: api');
   assert.equal(el('.pane-repo .pane-path').getAttribute('title'), '/Users/dev/work/api');
   await panel.pick('api');

@@ -8,7 +8,7 @@ Use a worktree with installed development dependencies, following the project's 
 
 ```sh
 pnpm exec vitest run properties.test.ts --reporter=default --reporter=json --outputFile.json=/tmp/repo-deck-guarantees-results.json
-node tools/testing/test-guarantees.mjs /tmp/repo-deck-guarantees-results.json /tmp/repo-deck-guarantees.md
+node tools/testing/test-guarantees.ts /tmp/repo-deck-guarantees-results.json /tmp/repo-deck-guarantees.md
 ```
 
 `properties.test.ts` selects the property test files. You can also supply results from the full suite or a smaller selection. Run the renderer even if the test command fails: the report should show those failures. The renderer uses the existing TypeScript development dependency to read test declarations without executing test code. It adds no dependencies.

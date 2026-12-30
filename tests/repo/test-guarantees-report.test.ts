@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..', '..');
-const SCRIPT = join(ROOT, 'tools/testing/test-guarantees.mjs');
+const SCRIPT = join(ROOT, 'tools/testing/test-guarantees.ts');
 const FILE = 'core/sample-properties.test.ts';
 const TITLES = {
   alpha: 'invariant: alpha: keeps a | b <safe> & [label]',

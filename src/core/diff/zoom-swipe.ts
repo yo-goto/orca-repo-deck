@@ -44,15 +44,24 @@ export type PointerSpan = {
   readonly length: number;
 };
 
+/** Where the pointer is on the box as a share, past 0 and 100 when it is outside; a box with no length gives the start. */
+export const shareAt = ({ pointer, origin, length }: PointerSpan): number =>
+  length > 0 ? ((pointer - origin) / length) * SWIPE_MAX : SWIPE_MIN;
+
 /** The position of the line under the pointer; a box with no length puts it at the start. */
-export const positionAt = ({ pointer, origin, length }: PointerSpan): number =>
-  length > 0 ? clampPosition(((pointer - origin) / length) * SWIPE_MAX) : SWIPE_MIN;
+export const positionAt = (span: PointerSpan): number => clampPosition(shareAt(span));
 
 export const nudge = (position: number, by: number): number => clampPosition(position + by);
 
 /** Where the line is along its axis: the horizontal share of the knob for a line that runs up and down. */
 export const lineOf = (direction: SwipeDirection, point: SwipePoint): number =>
   clampPosition(axisOf(direction) === 'horizontal' ? point.x : point.y);
+
+/** True when the line is at the start or the end of its axis: it cannot go further. */
+export const lineAtEdge = (direction: SwipeDirection, point: SwipePoint): boolean => {
+  const line = lineOf(direction, point);
+  return line === SWIPE_MIN || line === SWIPE_MAX;
+};
 
 /** The knob moved so that the line is at `line`; the other share is kept. */
 export const withLine = (direction: SwipeDirection, point: SwipePoint, line: number): SwipePoint =>

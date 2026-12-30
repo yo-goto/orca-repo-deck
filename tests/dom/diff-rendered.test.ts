@@ -433,6 +433,30 @@ test('image diff: opens a larger view of a clicked picture', () => {
   assert.equal(zoomedSrc(), OLD);
 });
 
+test('image diff: offers the swipe mode in the larger view of an image file with two versions', () => {
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  click(root.querySelector('.img-side.after img'));
+  assert.equal(button('Swipe') === undefined, false);
+  button('Swipe')?.click();
+  assert.equal(button('Swipe')?.getAttribute('aria-pressed'), 'true');
+  const layers = [...(zoom()?.querySelectorAll('.zoom-swipe-layer img') ?? [])].map((e) => e.getAttribute('src'));
+  assert.deepEqual(layers, [OLD, PNG]);
+});
+
+test('image diff: offers no swipe mode for an image on one side only', () => {
+  for (const [before, after] of [
+    [undefined, PNG],
+    [OLD, undefined],
+  ] as const) {
+    pictured({ file: 'p.png', diff: BINARY, before, after });
+    click(root.querySelector('.img-side img'));
+    assert.equal(zoom() === null, false);
+    assert.equal(button('Swipe') === undefined, true);
+    assert.equal(button('Before') === undefined, true);
+    press(zoomed(), 'Escape');
+  }
+});
+
 const pressed = () => [button('Split'), button('Unified')].map((b) => b?.getAttribute('aria-pressed'));
 const stacked = () => root.querySelector('.md-doc, .img-diff')?.classList.contains('stacked');
 const switchesLayout = (): void => {
@@ -771,8 +795,30 @@ test('rendered diff: highlights the changed cells of a table', () => {
   assert.equal(sides('after')[0]!.querySelectorAll('tr').length, 3);
 });
 
-// Measured on a development machine: the whole render of the worst table; generous so that a slow machine does not fail it.
-const RENDER_BUDGET_MS = 5000;
+// The render of the worst table, in CPU time relative to a fixed reference run in the same process (measured: 23 idle,
+// 27 on a machine twice oversubscribed). Wall time would count the time the process waits for a core.
+const RENDER_BUDGET_RATIO = 35;
+const cpuMs = (run: () => void): number => {
+  const before = process.cpuUsage();
+  run();
+  const { user, system } = process.cpuUsage(before);
+  return (user + system) / 1000;
+};
+// A table fill of the same kind as the one the word diff does, of a fixed size.
+const referenceWork = (): void => {
+  const size = 700;
+  const width = size + 1;
+  const grid = new Int32Array(width * width);
+  const left = Array.from({ length: size }, (_, i) => (i * 7919) % 97);
+  const right = Array.from({ length: size }, (_, i) => (i * 104729) % 89);
+  for (let repeat = 0; repeat < 100; repeat += 1)
+    for (let i = size - 1; i >= 0; i -= 1)
+      for (let j = size - 1; j >= 0; j -= 1)
+        grid[i * width + j] =
+          left[i] === right[j]
+            ? (grid[(i + 1) * width + j + 1] ?? 0) + 1
+            : Math.max(grid[(i + 1) * width + j] ?? 0, grid[i * width + j + 1] ?? 0);
+};
 const tableDiff = (before: readonly string[], after: readonly string[]): void =>
   rendered([...before.map((l) => `-${l}`), ...after.map((l) => `+${l}`)]);
 const oneCell = (cell: string): string[] => ['| a | b |', '| - | - |', `| 1 | ${cell} |`];
@@ -828,11 +874,14 @@ test('rendered diff: marks a large table of long cells within the time budget', 
     '| - | - | - |',
     ...Array.from({ length: MAX_HIGHLIGHT_ROWS - 1 }, () => `| ${cell(seed)} | ${cell(seed)} | ${cell(seed)} |`),
   ];
-  const start = performance.now();
-  tableDiff(table('p'), table('q'));
-  const elapsed = performance.now() - start;
+  const reference = cpuMs(referenceWork);
+  const render = cpuMs(() => tableDiff(table('p'), table('q')));
   assert.equal(marked('after').length > 0, true);
-  assert.equal(elapsed < RENDER_BUDGET_MS, true, `took ${Math.round(elapsed)} ms`);
+  assert.equal(
+    render < RENDER_BUDGET_RATIO * reference,
+    true,
+    `took ${(render / reference).toFixed(1)}x the reference`,
+  );
 });
 
 test('rendered diff: skips word highlighting for a very long block', () => {
@@ -969,6 +1018,37 @@ test('rendered diff: highlights a changed edge label of a flowchart', () => {
   assert.deepEqual([edgeLabels('before'), edgeLabels('after')], [['go'], ['run']]);
 });
 
+test('rendered diff: draws the label of a changed edge over its line', () => {
+  rendered(edit(['  A -->|go| B'], ['  A -->|run| B']), { diagramHighlight: true });
+  for (const side of ['before', 'after'] as const) {
+    const svg = sides(side)[0]!;
+    const line = svg.querySelector(`.pele-edge${MARK[side]}`)!;
+    const label = svg.querySelector(`.pele-edge-label${MARK[side]}`)!;
+    // Later in the document is painted on top, so the label hides the thick line behind its text.
+    assert.equal(Boolean(line.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING), true);
+  }
+});
+
+const LABEL_COLOURS = [
+  'color-mix(in srgb, var(--diff-del) 65%, var(--orca-foreground))',
+  'color-mix(in srgb, var(--diff-add) 65%, var(--orca-foreground))',
+];
+const rulesOf = (selector: string): string[] =>
+  DIAGRAM_MARKS_CSS.trim()
+    .split('\n')
+    .filter((rule) => rule.startsWith(selector));
+
+test('rendered diff: colours the text of the label of a changed edge, not its background', () => {
+  const fills = rulesOf('.pele-edge-label').map((rule) => /text\s*{\s*fill:([^}]*?)\s*}/.exec(rule)?.[1]);
+  // the text takes the side colour mixed toward the foreground, so that it reads on light and on dark
+  assert.deepEqual(fills, LABEL_COLOURS);
+  // the box behind a label hides the line under it, and keeps the colour it was drawn with
+  assert.deepEqual(
+    rulesOf('.pele-edge-label').filter((rule) => rule.includes('rect')),
+    [],
+  );
+});
+
 test('rendered diff: keeps the structure of a flowchart it marked', () => {
   const draw = (highlight: boolean) => {
     rendered(edit(['  A[Start] --> B'], ['  A[Begin] --> B']), { diagramHighlight: highlight });
@@ -981,12 +1061,12 @@ test('rendered diff: marks other diagram types as a whole block', () => {
   rendered(
     [
       '-```mermaid',
-      '-sequenceDiagram',
-      '-A->>B: hi',
+      '-erDiagram',
+      '-CUSTOMER ||--o{ ORDER : places',
       '-```',
       '+```mermaid',
-      '+sequenceDiagram',
-      '+A->>B: hello',
+      '+erDiagram',
+      '+CUSTOMER ||--o{ ORDER : sends',
       '+```',
     ],
     { diagramHighlight: true },
@@ -1100,4 +1180,290 @@ test('rendered diff: keeps the side of a mark in the larger view of a diagram', 
   assert.deepEqual([inView('after'), inView('before')], [['Begin'], []]);
   click(button('Before'));
   assert.deepEqual([inView('before'), inView('after')], [['Start'], []]);
+});
+
+const sequence = (lines: readonly string[]): string[] => ['```mermaid', 'sequenceDiagram', ...lines, '```'];
+const editSequence = (before: readonly string[], after: readonly string[]): string[] => [
+  ...sequence(before).map((l) => `-${l}`),
+  ...sequence(after).map((l) => `+${l}`),
+];
+const PARTICIPANTS = ['  participant A', '  participant B'];
+const ids = (side: 'before' | 'after', selector: string) =>
+  [...sides(side)[0]!.querySelectorAll(`${selector}${MARK[side]}`)].map((e) => e.getAttribute('data-id'));
+const messageIds = (side: 'before' | 'after') => ids(side, '.pele-edge');
+
+test('rendered diff: highlights only the changed message of a sequence diagram', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  A->>B: one', '  B->>A: two'],
+      [...PARTICIPANTS, '  A->>B: one', '  B->>A: second'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([messageIds('before'), messageIds('after')], [['i1'], ['i1']]);
+  assert.deepEqual([ids('before', '.pele-edge-label'), ids('after', '.pele-edge-label')], [['i1'], ['i1']]);
+  assert.deepEqual([ids('before', '.pele-node'), ids('after', '.pele-node')], [[], []]);
+});
+
+test('rendered diff: does not shift the marks of a sequence diagram when a message is inserted', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  A->>B: one', '  B->>A: two', '  A->>B: three'],
+      [...PARTICIPANTS, '  A->>B: one', '  A->>B: new', '  B->>A: two', '  A->>B: three'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([messageIds('before'), messageIds('after')], [[], ['i1']]);
+});
+
+test('rendered diff: highlights a changed note of a sequence diagram', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  A->>B: hi', '  Note right of B: index scan'],
+      [...PARTICIPANTS, '  A->>B: hi', '  Note right of B: seq scan'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([ids('before', '.pele-note'), ids('after', '.pele-note')], [['i1'], ['i1']]);
+  assert.deepEqual([messageIds('before'), messageIds('after')], [[], []]);
+});
+
+const frameKinds = (side: 'before' | 'after') => marked(side, `.pele-frame-kind${MARK[side]}`);
+const frameLabels = (side: 'before' | 'after') => marked(side, `.pele-frame-label${MARK[side]}`);
+
+test('rendered diff: highlights the header of a block of a sequence diagram whose label changed', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  loop retry', '    A->>B: hi', '  end'],
+      [...PARTICIPANTS, '  loop again', '    A->>B: hi', '  end'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([frameKinds('before'), frameKinds('after')], [['loop'], ['loop']]);
+  assert.deepEqual([frameLabels('before'), frameLabels('after')], [['[retry]'], ['[again]']]);
+  assert.deepEqual([messageIds('before'), messageIds('after')], [[], []]);
+});
+
+const NESTED = (alt: string, branch: string): string[] => [
+  ...PARTICIPANTS,
+  '  loop retry',
+  `    alt ${alt}`,
+  '      A->>B: x',
+  `    else ${branch}`,
+  '      B->>A: y',
+  '    end',
+  '  end',
+  '  opt audit',
+  '    A->>B: log',
+  '  end',
+];
+
+test('rendered diff: marks the block whose label changed among nested ones, not the block around it', () => {
+  rendered(editSequence(NESTED('hit', 'miss'), NESTED('found', 'miss')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('before'), frameKinds('after')], [['alt'], ['alt']]);
+  assert.deepEqual([frameLabels('before'), frameLabels('after')], [['[hit]'], ['[found]']]);
+});
+
+test('rendered diff: marks the label of the branch of a block that changed, not the header of the block', () => {
+  rendered(editSequence(NESTED('hit', 'miss'), NESTED('hit', 'gone')), { diagramHighlight: true });
+  assert.deepEqual([frameLabels('before'), frameLabels('after')], [['[miss]'], ['[gone]']]);
+  assert.deepEqual([frameKinds('before'), frameKinds('after')], [[], []]);
+});
+
+test('rendered diff: marks the header of a block that was added, and the message in it', () => {
+  rendered(editSequence([...PARTICIPANTS, '  A->>B: hi'], [...PARTICIPANTS, '  opt audit', '    A->>B: hi', '  end']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual([frameKinds('before'), frameKinds('after')], [[], ['opt']]);
+  assert.deepEqual([frameLabels('before'), frameLabels('after')], [[], ['[audit]']]);
+});
+
+test('rendered diff: marks the header of a par, a critical and a break, and the branch of the first two', () => {
+  const blocks = (par: string, and: string, option: string, stop: string): string[] => [
+    ...PARTICIPANTS,
+    `  par ${par}`,
+    '    A->>B: x',
+    `  and ${and}`,
+    '    B->>A: y',
+    '  end',
+    '  critical C1',
+    '    A->>B: z',
+    `  option ${option}`,
+    '    B->>A: w',
+    '  end',
+    `  break ${stop}`,
+    '    A->>B: q',
+    '  end',
+  ];
+  rendered(editSequence(blocks('P1', 'P2', 'O1', 'stop'), blocks('Q1', 'P2', 'O2', 'halt')), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual(frameKinds('before'), ['par', 'break']);
+  assert.deepEqual(frameLabels('before'), ['[P1]', '[O1]', '[stop]']);
+  assert.deepEqual(frameLabels('after'), ['[Q1]', '[O2]', '[halt]']);
+});
+
+test('rendered diff: does not count a rect as a block, which has no frame drawn', () => {
+  const lines = (label: string): string[] => [
+    ...PARTICIPANTS,
+    '  rect rgb(0, 0, 255)',
+    '    A->>B: in the rect',
+    '  end',
+    `  loop ${label}`,
+    '    A->>B: hi',
+    '  end',
+  ];
+  rendered(editSequence(lines('retry'), lines('again')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('before'), frameLabels('before')], [['loop'], ['[retry]']]);
+  assert.deepEqual([frameKinds('after'), frameLabels('after')], [['loop'], ['[again]']]);
+});
+
+test('rendered diff: marks the tab of a block that got a label, where the side without a label has none to mark', () => {
+  const lines = (header: string): string[] => [...PARTICIPANTS, `  ${header}`, '    A->>B: hi', '  end'];
+  rendered(editSequence(lines('loop'), lines('loop retry')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('before'), frameLabels('before')], [['loop'], []]);
+  assert.deepEqual([frameKinds('after'), frameLabels('after')], [['loop'], ['[retry]']]);
+});
+
+test('rendered diff: does not take the label of a branch for the one of a block that has none', () => {
+  const lines = (header: string): string[] => [
+    ...PARTICIPANTS,
+    `  ${header}`,
+    '    A->>B: x',
+    '  else miss',
+    '    B->>A: y',
+    '  end',
+  ];
+  rendered(editSequence(lines('alt'), lines('alt hit')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('before'), frameLabels('before')], [['alt'], []]);
+  assert.deepEqual([frameKinds('after'), frameLabels('after')], [['alt'], ['[hit]']]);
+});
+
+test('rendered diff: marks the label a branch got, and leaves the block around it alone', () => {
+  const lines = (branch: string): string[] => [
+    ...PARTICIPANTS,
+    '  alt hit',
+    '    A->>B: x',
+    `  else${branch}`,
+    '    B->>A: y',
+    '  end',
+  ];
+  rendered(editSequence(lines(''), lines(' miss')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('after'), frameLabels('after')], [[], ['[miss]']]);
+  assert.deepEqual([frameKinds('before'), frameLabels('before')], [[], []]);
+});
+
+test('rendered diff: marks the label of the branch that changed among branches with the same label', () => {
+  const lines = (last: string): string[] => [
+    ...PARTICIPANTS,
+    '  alt hit',
+    '    A->>B: x',
+    '  else same',
+    '    B->>A: y',
+    `  else ${last}`,
+    '    A->>B: z',
+    '  end',
+  ];
+  rendered(editSequence(lines('same'), lines('other')), { diagramHighlight: true });
+  const position = (side: 'before' | 'after') =>
+    [...sides(side)[0]!.querySelectorAll('.pele-frame-label')].flatMap((label, i) =>
+      label.matches(MARK[side]) ? [`${i}:${label.textContent}`] : [],
+    );
+  // the labels are drawn the branches first, then the one of the block
+  assert.deepEqual([position('before'), position('after')], [['1:[same]'], ['1:[other]']]);
+});
+
+test('rendered diff: counts autonumber and an activation in the ids of the messages after them', () => {
+  const lines = (second: string): string[] => [
+    ...PARTICIPANTS,
+    '  autonumber',
+    '  A->>+B: one',
+    `  B-->>-A: ${second}`,
+    '  activate A',
+    '  A->>B: three',
+    '  deactivate A',
+  ];
+  rendered(editSequence(lines('two'), lines('second')), { diagramHighlight: true });
+  // autonumber is `i0`, `A->>+B` takes `i1` and the activation of B `i2`, so the answer comes after them
+  assert.deepEqual([messageIds('before'), messageIds('after')], [['i3'], ['i3']]);
+  assert.deepEqual(
+    [edgeLabels('before')[0]?.includes('two'), edgeLabels('after')[0]?.includes('second')],
+    [true, true],
+  );
+});
+
+test('rendered diff: marks the message inside a block by its position, counting the frame', () => {
+  rendered(
+    editSequence(
+      [...PARTICIPANTS, '  loop retry', '    A->>B: hi', '  end'],
+      [...PARTICIPANTS, '  loop retry', '    A->>B: hello', '  end'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([messageIds('before'), messageIds('after')], [['i1'], ['i1']]);
+});
+
+test('rendered diff: marks both drawings and the lifeline of an added participant', () => {
+  rendered(editSequence([...PARTICIPANTS, '  A->>B: hi'], [...PARTICIPANTS, '  participant C', '  A->>B: hi']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual(ids('after', '.pele-node'), ['C', 'C']);
+  assert.deepEqual(ids('after', '.pele-lifeline'), ['C']);
+  assert.deepEqual([ids('before', '.pele-node'), ids('before', '.pele-lifeline')], [[], []]);
+});
+
+test('rendered diff: marks the drawings of a participant that was removed on the before side', () => {
+  rendered(editSequence([...PARTICIPANTS, '  participant C', '  A->>B: hi'], [...PARTICIPANTS, '  A->>B: hi']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual([ids('before', '.pele-node'), ids('before', '.pele-lifeline')], [['C', 'C'], ['C']]);
+  assert.deepEqual(ids('after', '.pele-node'), []);
+});
+
+test('rendered diff: marks a participant that became an actor', () => {
+  rendered(editSequence([...PARTICIPANTS, '  A->>B: hi'], ['  actor A', '  participant B', '  A->>B: hi']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual(
+    [ids('before', '.pele-node'), ids('after', '.pele-node')],
+    [
+      ['A', 'A'],
+      ['A', 'A'],
+    ],
+  );
+});
+
+test('rendered diff: keeps the structure of a sequence diagram it marked', () => {
+  const draw = (highlight: boolean) => {
+    rendered(
+      editSequence(
+        [...PARTICIPANTS, '  A->>B: one', '  Note over A: n'],
+        ['  actor A', ...PARTICIPANTS.slice(1), '  participant C', '  A->>B: two', '  Note over A: m'],
+      ),
+      { diagramHighlight: highlight },
+    );
+    return [...sides('after')[0]!.querySelectorAll('svg *')].map((e) => `${e.localName}:${e.textContent}`);
+  };
+  assert.deepEqual(draw(true), draw(false));
+});
+
+test('rendered diff: colours the body of a marked actor figure, the frame of a marked note and the tab of a marked block', () => {
+  for (const [cls, colour] of [
+    ['md-diagram-del', '--diff-del'],
+    ['md-diagram-add', '--diff-add'],
+  ] as const) {
+    const rule = (target: string) => rulesOf(`.pele-${target}.${cls}`)[0] ?? '';
+    // an actor figure is a circle for the head and a path for the rest: the first child alone leaves the body unmarked
+    assert.match(rule('actor'), new RegExp(`path\\s*{[^}]*stroke:var\\(${colour}\\)`));
+    assert.match(rule('note'), new RegExp(`rect\\s*{[^}]*stroke:var\\(${colour}\\)`));
+    assert.match(rule('lifeline'), new RegExp(`stroke:var\\(${colour}\\)`));
+    // the tab of a block is a rect drawn right before the text of its kind
+    const tab = DIAGRAM_MARKS_CSS.split('\n').find((r) => r.startsWith(`rect:has(+ .pele-frame-kind.${cls})`)) ?? '';
+    assert.match(tab, new RegExp(`stroke:var\\(${colour}\\)`));
+  }
+});
+
+test('rendered diff: colours the text of the labels of a block and of a message like the label of an edge', () => {
+  const fills = (selector: string) => rulesOf(selector).map((rule) => /fill:([^}]*?)\s*}/.exec(rule)?.[1]);
+  assert.deepEqual(fills('.pele-frame-label'), LABEL_COLOURS);
 });

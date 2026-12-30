@@ -9,12 +9,12 @@ export def trace-step [calls: path, directory: string] {
   }
   mkdir $directory
   "*\n" | save --force ($directory | path join .gitignore)
-  let coverage = ^node tools/testing/protocol-coverage.mjs $calls ($directory | path join protocol-coverage.md)
+  let coverage = ^node tools/testing/protocol-coverage.ts $calls ($directory | path join protocol-coverage.md)
   print $coverage
   let unverified = $coverage | parse --regex 'Unverified: (?<n>\d+)' | get n.0 | into int
   if $unverified > 0 {
     print $"(ansi yellow)Warning: ($unverified) requests have no test that sends or names them. See ($directory)/protocol-coverage.md(ansi reset)"
   }
   print $"Report: ($directory)/trace-check.md"
-  ^node tools/testing/trace-check.mjs $calls ($directory | path join trace-check.md)
+  ^node tools/testing/trace-check.ts $calls ($directory | path join trace-check.md)
 }

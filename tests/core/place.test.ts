@@ -27,6 +27,12 @@ test('stepPane: arrows move the split within its limits, other keys do nothing',
   assert.equal(stepPane(0.5, 'Enter'), undefined);
 });
 
+test('stepPane: a pane below its splitter grows when the splitter moves up', () => {
+  assert.equal(stepPane(0.5, 'ArrowUp', 'above'), 0.55);
+  assert.equal(stepPane(0.5, 'ArrowDown', 'above'), 0.45);
+  assert.equal(stepPane(0.5, 'ArrowDown', 'below'), 0.55);
+});
+
 test('dragPane: keeps both panes at least the minimum height', () => {
   assert.equal(dragPane({ start: 200, moved: 100, total: 400, minPx: 80 }), 0.75);
   assert.equal(dragPane({ start: 200, moved: -500, total: 400, minPx: 80 }), 0.2);

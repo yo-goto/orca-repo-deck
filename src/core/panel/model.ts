@@ -33,6 +33,7 @@ import { losesSelection } from '../repo/repotree';
 import { replaceInFolder } from '../repo/rescan';
 
 import { DEFAULT_SORTS, type QueryTab, type SearchMode, type SearchTab, type Sorts } from './listquery';
+import { DEFAULT_PANE_ORDER, type MovablePane } from './pane-order';
 import { PANE_KEYS } from './panes';
 import type { PathDisplay } from './pathfit';
 import { TABS, type ListView, type Tab, type ViewSettings } from './prefs';
@@ -43,6 +44,7 @@ import { untrustedShown } from './untrusted';
 import {
   putWorkspace,
   type FileTree,
+  type IgnoredChildren,
   type PaneScroll,
   type Scan,
   type WorkspaceSession,
@@ -50,7 +52,7 @@ import {
   type WorkspaceState,
 } from './workspace-state';
 
-export { type FileTree, type Scan } from './workspace-state';
+export { type FileTree, type IgnoredChildren, type Scan } from './workspace-state';
 
 export const GRAPH_PAGE = 300;
 
@@ -106,6 +108,10 @@ export type PanelState = {
   readonly fetching: ReadonlySet<string>;
   /** Repos of the last scan whose status is still being read: their row shows the status of the scan before. */
   readonly reading: ReadonlySet<string>;
+  /** Buttons whose action is running (`all`, `repo:<path>`, `folder:<path>`). */
+  readonly busy: ReadonlySet<string>;
+  /** How an action ended, while its button still shows it. */
+  readonly finished: ReadonlyMap<string, ActionOutcome>;
   readonly onlyDirty: boolean;
   readonly reposBookmarked: boolean;
   readonly repoBookmarks: ReadonlySet<string>;
@@ -133,6 +139,8 @@ export type PanelState = {
   readonly graph: GraphView | undefined;
   readonly graphRemotes: boolean;
   readonly tree: Remote<FileTree>;
+  /** The ignored folders opened in Explorer of the selected repo, by path. */
+  readonly ignoredDirs: Readonly<Record<string, Remote<IgnoredChildren>>>;
   readonly fileView: ListView;
   readonly bookmarks: Bookmarks;
   readonly bookmarksChanged: boolean;
@@ -163,6 +171,7 @@ export type PanelState = {
   readonly reposR: number;
   readonly bookmarksR: number;
   readonly paneR: number;
+  readonly paneOrder: readonly MovablePane[];
   readonly graphLanesW: number | undefined;
   readonly restoreScroll: number | undefined;
   readonly restoreReposScroll: number | undefined;
@@ -225,6 +234,8 @@ export const initialState: PanelState = {
   notice: '',
   fetching: new Set(),
   reading: new Set(),
+  busy: new Set(),
+  finished: new Map(),
   onlyDirty: false,
   reposBookmarked: false,
   repoBookmarks: new Set(),
@@ -250,6 +261,7 @@ export const initialState: PanelState = {
   graph: undefined,
   graphRemotes: true,
   tree: LOADING,
+  ignoredDirs: {},
   fileView: 'tree',
   bookmarks: {},
   bookmarksChanged: false,
@@ -277,6 +289,7 @@ export const initialState: PanelState = {
   reposR: 0.4,
   bookmarksR: 0.3,
   paneR: 0.55,
+  paneOrder: DEFAULT_PANE_ORDER,
   graphLanesW: undefined,
   restoreScroll: undefined,
   restoreReposScroll: undefined,
@@ -302,6 +315,7 @@ export type Pref =
   | 'reposR'
   | 'bookmarksR'
   | 'paneR'
+  | 'paneOrder'
   | 'graphLanesW'
   | 'sort';
 
@@ -326,6 +340,7 @@ type Startup = Pick<
   | 'reposR'
   | 'bookmarksR'
   | 'paneR'
+  | 'paneOrder'
   | 'graphLanesW'
   | 'closed'
   | 'changesLayout'
@@ -351,6 +366,9 @@ export type Msg =
   | { readonly type: 'repoRead'; readonly repo: RepoStatus }
   | { readonly type: 'statusRead'; readonly repo: RepoStatus }
   | { readonly type: 'statusUnread'; readonly path: string }
+  | { readonly type: 'busyStart'; readonly key: string }
+  | { readonly type: 'busyEnd'; readonly key: string; readonly outcome: ActionOutcome }
+  | { readonly type: 'finishedExpired'; readonly key: string; readonly outcome: ActionOutcome }
   | ({ readonly type: 'folderScanned' } & FolderScan)
   | ({ readonly type: 'worktreesRead' } & WorktreeRead)
   | { readonly type: 'select'; readonly path: string | undefined }
@@ -359,6 +377,9 @@ export type Msg =
   | { readonly type: 'filesLoading' }
   | { readonly type: 'filesLoaded'; readonly path: string; readonly load: number; readonly value: { readonly files: readonly ChangedFile[]; readonly total: number } }
   | { readonly type: 'filesFailed'; readonly path: string; readonly load: number; readonly failure: string; readonly message: string }
+  | { readonly type: 'ignoredLoading'; readonly path: string; readonly dir: string }
+  | { readonly type: 'ignoredLoaded'; readonly path: string; readonly dir: string; readonly value: IgnoredChildren }
+  | { readonly type: 'ignoredFailed'; readonly path: string; readonly dir: string; readonly message: string }
   | { readonly type: 'treeLoading' }
   | { readonly type: 'treeLoaded'; readonly path: string; readonly load: number; readonly value: FileTree }
   | { readonly type: 'treeFailed'; readonly path: string; readonly load: number; readonly failure: string; readonly message: string }
@@ -457,6 +478,7 @@ const resetRepoPane = (s: PanelState, path: string | undefined): PanelState => (
   switchNotice: undefined,
   graph: undefined,
   tree: LOADING,
+  ignoredDirs: {},
   hist: undefined,
   grep: { explorer: undefined, bookmarks: undefined },
   reveal: undefined,
@@ -633,6 +655,11 @@ const scanned = (s: PanelState, { scan, pending, left }: ScanAnswer): PanelState
   // The first scan of a panel has nothing of another workspace to drop.
   return { ...(s.workspaceId === undefined ? kept : freshWorkspace(kept)), workspaces };
 };
+
+export type ActionOutcome = 'ok' | 'failed';
+
+const withoutKey = (m: ReadonlyMap<string, ActionOutcome>, key: string): ReadonlyMap<string, ActionOutcome> =>
+  new Map([...m].filter(([k]) => k !== key));
 
 /** The answer to a repo no longer waited for (another scan came) changes nothing. */
 const statusRead = (s: PanelState, repo: RepoStatus): PanelState =>
@@ -814,6 +841,16 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, repos: s.repos.map((r) => (r.path === msg.repo.path ? msg.repo : r)) };
     case 'statusRead':
       return statusRead(s, msg.repo);
+    case 'busyStart':
+      return { ...s, busy: new Set([...s.busy, msg.key]), finished: withoutKey(s.finished, msg.key) };
+    case 'busyEnd':
+      return {
+        ...s,
+        busy: new Set([...s.busy].filter((k) => k !== msg.key)),
+        finished: new Map([...s.finished, [msg.key, msg.outcome]]),
+      };
+    case 'finishedExpired':
+      return s.finished.get(msg.key) === msg.outcome ? { ...s, finished: withoutKey(s.finished, msg.key) } : s;
     case 'statusUnread':
       return s.reading.has(msg.path) ? { ...s, reading: without(s.reading, msg.path) } : s;
     case 'folderScanned':
@@ -844,7 +881,17 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
     case 'treeLoading':
       return { ...s, tree: reloading(s.tree), treeLoad: s.lastId + 1, lastId: s.lastId + 1 };
     case 'treeLoaded':
-      return s.selected === msg.path && s.treeLoad === msg.load ? { ...s, tree: loaded(msg.value) } : s;
+      return s.selected === msg.path && s.treeLoad === msg.load
+        ? { ...s, tree: loaded(msg.value), ignoredDirs: {} }
+        : s;
+    case 'ignoredLoading':
+      return s.selected === msg.path ? { ...s, ignoredDirs: { ...s.ignoredDirs, [msg.dir]: LOADING } } : s;
+    case 'ignoredLoaded':
+      return s.selected === msg.path ? { ...s, ignoredDirs: { ...s.ignoredDirs, [msg.dir]: loaded(msg.value) } } : s;
+    case 'ignoredFailed':
+      return s.selected === msg.path
+        ? { ...s, ignoredDirs: { ...s.ignoredDirs, [msg.dir]: { type: 'failed', message: msg.message } } }
+        : s;
     case 'treeFailed': {
       if (s.selected !== msg.path || s.treeLoad !== msg.load) return s;
       const [failure, tree] = failedLoad(s, s.tree, msg);

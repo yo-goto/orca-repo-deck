@@ -303,7 +303,7 @@ test('repo.tree: lists empty folders apart from the files, but not ignored ones'
   write(ws, 'withfile/a.md', 'a\n');
   const w = await mount(ws);
 
-  const tree = (await w.request('repo.tree', { path: ws })) as { paths: string[]; dirs: string[]; total: number };
+  const tree = (await w.request('repo.tree', { path: ws })) as unknown as { paths: string[]; dirs: string[] };
   assert.deepEqual(new Set(tree.paths), new Set(['.gitignore', 'a.txt', 'src/fresh/new.ts', 'withfile/a.md']));
   assert.deepEqual(tree.dirs.sort(), ['empty/', 'nest/']);
 });
@@ -668,10 +668,10 @@ test('file.diff.open: records in the preview whether to highlight the nodes of d
   const preview = (): { diagramHighlight?: boolean } =>
     JSON.parse(readFileSync(join(ws, '.repo-deck', 'a.txt.gitdiff'), 'utf8'));
   await (await mount(ws)).request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
-  assert.equal(preview().diagramHighlight, false);
-  const on = await mount(ws, { diagramHighlight: 'on' });
-  await on.request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
   assert.equal(preview().diagramHighlight, true);
+  const off = await mount(ws, { diagramHighlight: 'off' });
+  await off.request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
+  assert.equal(preview().diagramHighlight, false);
 });
 
 test('file.diff.open: never writes through a symlinked preview folder', async () => {

@@ -26,7 +26,7 @@ beforeAll(async () => {
     'repo.tree': (input) => {
       if (infraFails && (input as Input).path === `${ROOT}/infra`) throw new Error('boom');
       const paths = ['package.json', 'README.md', 'docs/auth.md', 'src/auth/session.ts'];
-      return { paths, dirs: [], total: paths.length };
+      return { paths, dirs: [], ignored: [], total: paths.length };
     },
     'file.open': () => ({ opened: true }),
     'file.stage': () => ({ ok: true }),
@@ -81,7 +81,7 @@ test('bookmarks pane: one heading for each repo with a bookmark, in the order of
 test('bookmarks pane: sits between the repositories and the details', () => {
   const panes = [...panel.document.querySelectorAll<HTMLElement>('.pane')].map((p) => p.dataset.pane);
   assert.deepEqual(panes, ['repos', 'bookmarks', 'repo']);
-  assert.equal(panel.document.querySelector('.header button[aria-label="Bookmarks of all repos"]'), null);
+  assert.ok(panel.document.querySelector('.header button[aria-label="Bookmarks of all repos"]') === null);
 });
 
 test('bookmarks pane: the header counts the bookmarks and their changes, also while collapsed', async () => {
@@ -138,9 +138,9 @@ test('bookmarks pane: stage takes the changes of the repo of the row and reads t
 test('bookmarks pane: a repo that cannot be read says so under its heading, the others stay', async () => {
   infraFails = true;
   await panel.click(panel.document.querySelector('.header button[aria-label="Refresh all repos"]'));
-  assert.notEqual(row('web', 'package.json'), undefined);
+  assert.ok(row('web', 'package.json') !== undefined);
   assert.equal(panel.document.querySelector('.header .notice.err')?.textContent, 'boom');
-  assert.notEqual(row('infra', 'README.md'), undefined, 'a failed reload keeps the rows');
+  assert.ok(row('infra', 'README.md') !== undefined, 'a failed reload keeps the rows');
 });
 
 test('bookmarks pane: the path filter leaves only the repos with a match', async () => {

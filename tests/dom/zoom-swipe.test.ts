@@ -16,6 +16,7 @@ g.window = win;
 g.document = win.document;
 
 const { markZoomable, zoomOnActivate } = await import('../../src/dom/zoom');
+const { imageDiff } = await import('../../src/dom/image-diff');
 
 const svg = (width: number, height: number, label: string): string =>
   `<svg viewBox="0 0 ${width} ${height}"><text>${label}</text></svg>`;
@@ -373,8 +374,106 @@ test('swipe: draws two images at one scale, sized by their natural sizes', () =>
   assert.equal(swipe()?.style.getPropertyValue('--natural'), '300px');
 });
 
+test('swipe: draws the two versions of an image file at one scale', () => {
+  const [oldUrl, newUrl] = ['data:image/png;base64,old', 'data:image/png;base64,new'];
+  const payload = {
+    title: 'unstaged',
+    file: 'p.png',
+    diff: '',
+    images: { data: { a: oldUrl, b: newUrl }, before: { 'p.png': 'a' }, after: { 'p.png': 'b' } },
+  };
+  host.replaceChildren(imageDiff(payload, false));
+  // The browser knows the size once the picture has loaded; a 2x screenshot has twice the pixels of the old one.
+  for (const [side, [width, height]] of [
+    ['before', [150, 100]],
+    ['after', [300, 200]],
+  ] as const) {
+    const img = host.querySelector<HTMLImageElement>(`.img-side.${side} img`);
+    if (!img) throw new Error(`no ${side} picture`);
+    Object.defineProperty(img, 'naturalWidth', { value: width });
+    Object.defineProperty(img, 'naturalHeight', { value: height });
+  }
+  click(host.querySelector('.img-side.after img'));
+  tab('Swipe')?.click();
+  const layer = (name: string) => swipe()?.querySelector<HTMLElement>(`.${name}`);
+  assert.equal(layer('before')?.querySelector('img')?.getAttribute('src'), oldUrl);
+  assert.equal(layer('after')?.querySelector('img')?.getAttribute('src'), newUrl);
+  assert.equal(layer('before')?.style.getPropertyValue('--share'), '0.5');
+  assert.equal(layer('after')?.style.getPropertyValue('--share'), '1');
+  assert.equal(swipe()?.style.getPropertyValue('--natural'), '300px');
+  assert.equal(Number(swipe()?.style.getPropertyValue('--ratio')), 3 / 2);
+});
+
 test('swipe: Escape still closes the view from the handle', () => {
   swiped();
   press(handle(), 'Escape');
   assert.equal(zoom() === null, true);
+});
+
+test('swipe edge: the box is marked only while the line is at an edge, for every direction', () => {
+  swiped();
+  const marked = () => swipe()?.hasAttribute('data-edge');
+  assert.equal(marked(), false);
+  press(handle(), 'End');
+  assert.equal(marked(), true);
+  press(handle(), 'ArrowLeft');
+  assert.equal(marked(), false);
+  press(handle(), 'Home');
+  assert.equal(marked(), true);
+  for (const _ of [1, 2, 3]) {
+    tap();
+    press(handle(), 'End');
+    assert.equal(marked(), true);
+    press(handle(), 'ArrowLeft');
+    assert.equal(marked(), false);
+    press(handle(), 'Home');
+    assert.equal(marked(), true);
+  }
+});
+
+test('swipe edge: the knob is outside the part that clips the pictures and the line', () => {
+  swiped();
+  const clip = swipe()?.querySelector('.zoom-swipe-clip');
+  assert.ok(clip);
+  const inside = (el: Element | null | undefined): boolean => el !== null && el !== undefined && clip.contains(el);
+  assert.equal(inside(swipe()?.querySelector('.zoom-swipe-layer.before')), true);
+  assert.equal(inside(swipe()?.querySelector('.zoom-swipe-layer.after')), true);
+  assert.equal(inside(swipe()?.querySelector('.zoom-swipe-line')), true);
+  assert.equal(inside(knob()), false);
+  assert.equal(inside(handle()), false);
+});
+
+test('swipe edge: dragging the line past either end of the box reaches the edge, wherever the line was taken', () => {
+  for (const taken of [292, 300, 308]) {
+    for (const [far, expected] of [
+      [-500, 0],
+      [9999, 100],
+    ] as const) {
+      swiped();
+      pointer(handle(), 'pointerdown', { x: taken, y: 80 });
+      pointer(handle(), 'pointermove', { x: far, y: 80 });
+      assert.equal(at(), expected);
+      assert.equal(swipe()?.hasAttribute('data-edge'), true);
+      pointer(handle(), 'pointerup', { x: far, y: 80 });
+      document.querySelector('dialog.zoom')?.remove();
+    }
+  }
+});
+
+test('swipe edge: the same past the top and the bottom for a line across', () => {
+  for (const taken of [192, 200, 208]) {
+    for (const [far, expected] of [
+      [-500, 0],
+      [9999, 100],
+    ] as const) {
+      swiped();
+      tap();
+      pointer(handle(), 'pointerdown', { x: 300, y: taken });
+      pointer(handle(), 'pointermove', { x: 300, y: far });
+      assert.equal(at(), expected);
+      assert.equal(swipe()?.hasAttribute('data-edge'), true);
+      pointer(handle(), 'pointerup', { x: 300, y: far });
+      document.querySelector('dialog.zoom')?.remove();
+    }
+  }
 });

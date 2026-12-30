@@ -11,7 +11,7 @@ const API = '/Users/dev/work/api';
 let panel: MountedPanel;
 let tree: string[] = ['README.md', 'docs/auth.md', 'src/auth/session.ts'];
 const extra = {
-  'repo.tree': () => ({ paths: tree, dirs: [], total: tree.length }),
+  'repo.tree': () => ({ paths: tree, dirs: [], ignored: [], total: tree.length }),
   'repo.files': ({ path }: { path: string }) => {
     const files = path === API ? [{ path: 'src/auth/session.ts', statusLetter: 'M', changeGroup: 'unstaged' }] : [];
     return { files, total: files.length };

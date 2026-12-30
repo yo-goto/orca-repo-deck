@@ -6,6 +6,7 @@ import { untrustedShown } from '../core/panel/untrusted';
 import { lastSegment } from '../core/repo/repotree';
 import { fetchReport, summarize } from '../core/repo/summary';
 
+import { NOTICE_OK_MS, ALL_KEY, progressOf } from './action-progress';
 import { pool } from './async';
 import { type Child, h, iconBtn, statusClass } from './dom';
 import { refresh, refreshManually } from './loaders';
@@ -16,8 +17,6 @@ import { restoreTrustButton } from './trust-menu';
 
 /** Concurrent fetches (like the worker's queue) and the limit per repo: the timer starts only when a fetch has started. */
 const FETCH_PARALLEL = 3;
-
-const NOTICE_OK_MS = 8_000;
 
 const FETCH_TIMEOUT_MS = 130_000;
 
@@ -89,7 +88,12 @@ export const viewHeader = (): Child[] => {
         'span',
         { class: 'header-actions' },
         untrustedShown(S) && untrustedButton(),
-        iconBtn({ icon: 'refresh', title: t('tipRefresh'), onclick: () => void refreshManually() }),
+        iconBtn({
+          icon: 'refresh',
+          title: t('tipRefresh'),
+          onclick: () => void refreshManually(),
+          progress: progressOf(ALL_KEY),
+        }),
         iconBtn({
           icon: 'download',
           title: t('tipFetch', { root: rootName(), n: activeRepos().length }),

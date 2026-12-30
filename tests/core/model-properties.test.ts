@@ -78,6 +78,13 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   readRepo.map((r): Msg => ({ type: 'repoRead', repo: r })),
   readRepo.map((r): Msg => ({ type: 'statusRead', repo: r })),
   path.map((p): Msg => ({ type: 'statusUnread', path: p })),
+  fc.constantFrom('all', 'repo:/w/a', 'folder:/w').map((key): Msg => ({ type: 'busyStart', key })),
+  fc
+    .tuple(fc.constantFrom('all', 'repo:/w/a', 'folder:/w'), fc.constantFrom('ok' as const, 'failed' as const))
+    .map(([key, outcome]): Msg => ({ type: 'busyEnd', key, outcome })),
+  fc
+    .tuple(fc.constantFrom('all', 'repo:/w/a', 'folder:/w'), fc.constantFrom('ok' as const, 'failed' as const))
+    .map(([key, outcome]): Msg => ({ type: 'finishedExpired', key, outcome })),
   fc
     .tuple(fc.constantFrom('/w', '/x'), fc.subarray(PATHS))
     .map(([folder, paths]): Msg => ({ type: 'folderScanned', folder, repos: paths.map(repo), skipped: [] })),
@@ -152,6 +159,15 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   fc.constantFrom('h1', 'h2').map((hash): Msg => ({ type: 'commitOpen', hash })),
   fc.constant<Msg>({ type: 'commitClose' }),
   fc.constant<Msg>({ type: 'scanFailed', failure: 'f' }),
+  fc
+    .tuple(path, fc.constantFrom('build/', 'src/dist/'))
+    .map(([p, dir]): Msg => ({ type: 'ignoredLoading', path: p, dir })),
+  fc
+    .tuple(path, fc.constantFrom('build/', 'src/dist/'))
+    .map(([p, dir]): Msg => ({ type: 'ignoredLoaded', path: p, dir, value: { entries: [], truncated: false } })),
+  fc
+    .tuple(path, fc.constantFrom('build/', 'src/dist/'))
+    .map(([p, dir]): Msg => ({ type: 'ignoredFailed', path: p, dir, message: 'm' })),
   fc
     .tuple(
       fc.constantFrom('changes' as const, 'explorer' as const, 'bookmarks' as const, 'branches' as const),
@@ -298,7 +314,7 @@ const toMsg = (s: PanelState, r: Requests, st: Step): Msg => {
         type: 'contentsLoaded',
         path: st.path,
         load: loadNumber(r.contents[st.path] ?? 1000, st.which),
-        value: { files: [...FILES], tree: { paths: [], dirs: [], total: 0 } },
+        value: { files: [...FILES], tree: { paths: [], dirs: [], ignored: [], total: 0 } },
       };
     case 'contentsFailed':
       return {
@@ -327,7 +343,7 @@ const toMsg = (s: PanelState, r: Requests, st: Step): Msg => {
         type: 'treeLoaded',
         path: st.path,
         load: loadNumber(r.tree, st.which),
-        value: { paths: [], dirs: [], total: 0 },
+        value: { paths: [], dirs: [], ignored: [], total: 0 },
       };
     case 'treeFailed':
       return { type: 'treeFailed', path: st.path, load: loadNumber(r.tree, st.which), failure: 'f', message: 'm' };
@@ -430,6 +446,10 @@ const checkAnswer = (prev: PanelState, next: PanelState, r: Requests, msg: Msg) 
   if (msg.type === 'filesFailed' && (msg.path !== prev.selected || !current(msg.load, r.files)))
     assert.equal(next, prev);
   if (msg.type === 'treeLoaded' && (msg.path !== prev.selected || !current(msg.load, r.tree))) assert.equal(next, prev);
+  if (msg.type === 'ignoredLoading' || msg.type === 'ignoredLoaded' || msg.type === 'ignoredFailed') {
+    if (msg.path !== prev.selected) assert.equal(next, prev);
+    else assert.ok(next.ignoredDirs[msg.dir] !== undefined, 'an answer about an opened ignored folder is kept');
+  }
   if (msg.type === 'contentsLoaded' || msg.type === 'contentsFailed') {
     if (msg.load !== r.contents[msg.path]) assert.equal(next, prev);
     else assert.notEqual(next.repoContents[msg.path]?.contents.type, 'loading');
@@ -877,6 +897,22 @@ test('invariant: pr-local-late-answers: only the active local request can replac
         value,
       });
       assert.equal(wrongRepo, current);
+    }),
+  );
+});
+
+test('invariant: model-button-shows-one-state: a button is never busy while it shows how it ended, whatever the order of starts, ends and expiries', () => {
+  const keys = ['all', 'repo:/w/a', 'folder:/w'] as const;
+  const outcome = fc.constantFrom('ok' as const, 'failed' as const);
+  const action = fc.oneof(
+    fc.constantFrom(...keys).map((key): Msg => ({ type: 'busyStart', key })),
+    fc.tuple(fc.constantFrom(...keys), outcome).map(([key, o]): Msg => ({ type: 'busyEnd', key, outcome: o })),
+    fc.tuple(fc.constantFrom(...keys), outcome).map(([key, o]): Msg => ({ type: 'finishedExpired', key, outcome: o })),
+  );
+  fc.assert(
+    fc.property(fc.array(action, { maxLength: 30 }), (msgs) => {
+      const s = msgs.reduce(update, initialState);
+      for (const key of s.busy) assert.equal(s.finished.has(key), false);
     }),
   );
 });

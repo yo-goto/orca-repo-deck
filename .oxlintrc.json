@@ -7,7 +7,7 @@
     "import"
   ],
   "jsPlugins": [
-    "./tools/oxlint/local.mjs"
+    "./tools/oxlint/local.ts"
   ],
   "rules": {
     "local/multiline-union": "error",
@@ -102,7 +102,7 @@
     },
     {
       "files": [
-        "**/*.mjs"
+        "eslint.config.mjs"
       ],
       "rules": {
         "typescript/strict-boolean-expressions": "off"

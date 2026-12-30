@@ -53,14 +53,14 @@ test('changes: the menu adds a bookmark, and the star removes it', async () => {
   assert.equal(marked(fileStar('session.ts')), true);
   assert.equal(marked(folderStar('routes')), true);
   // A file under a bookmarked folder has no mark of its own.
-  assert.equal(fileStar('login.ts'), null);
+  assert.ok(fileStar('login.ts') === null);
   await tab('Bookmarks');
   assert.ok(row('session.ts') !== undefined);
   assert.ok(folder('src/routes') !== undefined);
   await tab('Changes');
   await panel.click(fileStar('session.ts'));
   assert.deepEqual(stored(), ['src/routes/']);
-  assert.equal(fileStar('session.ts'), null);
+  assert.ok(fileStar('session.ts') === null);
 });
 
 test('changes: the filter lists the bookmarked changes, on top of the path search', async () => {

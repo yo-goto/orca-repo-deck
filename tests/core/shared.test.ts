@@ -88,11 +88,11 @@ test('settings: an unknown diffView falls back to rendered', () => {
   assert.equal(parseDocView('wide'), 'rendered');
 });
 
-test('settings: diagram highlighting is off unless the setting is on', () => {
+test('settings: diagram highlighting is on unless the setting is off', () => {
   assert.equal(parseDiagramHighlight('on'), true);
   assert.equal(parseDiagramHighlight('off'), false);
-  assert.equal(parseDiagramHighlight(undefined), false);
-  assert.equal(parseDiagramHighlight('nonsense'), false);
+  assert.equal(parseDiagramHighlight(undefined), true);
+  assert.equal(parseDiagramHighlight('nonsense'), true);
 });
 
 test('settings: math highlighting is on unless the setting is off', () => {

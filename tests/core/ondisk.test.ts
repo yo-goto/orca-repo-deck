@@ -10,7 +10,7 @@ const change = (path: string, changeGroup: ChangedFile['changeGroup'], statusLet
   changeGroup,
   statusLetter,
 });
-const tree = { paths: ['a/kept.ts', 'a/gone.ts', 'b/gone.ts'], dirs: ['empty/'], total: 3 };
+const tree = { paths: ['a/kept.ts', 'a/gone.ts', 'b/gone.ts'], dirs: ['empty/'], ignored: [], total: 3 };
 const changes = [change('a/gone.ts', 'unstaged', 'D'), change('b/gone.ts', 'staged', 'D')];
 
 test('onDisk: a deleted file is gone unless it was made again', () => {

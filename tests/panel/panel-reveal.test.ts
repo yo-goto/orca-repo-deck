@@ -8,7 +8,7 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 
 const FILE = 'src/deep/er/target.ts';
 const REPO = `${ROOT}/api`;
-const TREE = { paths: ['README.md', FILE, 'src/other.ts'], dirs: [], total: 3 };
+const TREE = { paths: ['README.md', FILE, 'src/other.ts'], dirs: [], ignored: [], total: 3 };
 
 let panel: MountedPanel;
 let waiting: { repoPath: string; file: string } | undefined;

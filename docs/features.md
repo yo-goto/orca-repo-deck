@@ -35,6 +35,8 @@ graph).
 
 - The header counts the repositories, and the ones that git cannot read or that have conflicts.
 - **Refresh all repos** scans the folder again. The list is updated first (repos found and gone); the status of each repo is then read one by one, and a row shows a spinner in place of its dot, with the status from before, until its own is read. A repo new to the list appears when its status is read, those new first. The status bar is updated once, when all are read.
+- A Refresh button (all repos, this repo, this folder) turns while it works, shows a check for about a second when it is done, and a warning mark if it failed. With reduced motion set in the system, three dots stand in for the turning.
+- After **Refresh all repos**, the header says what changed (`Refreshed: 2 changed · 1 new · 1 gone`) and goes away by itself after 8 seconds. It says nothing when no repo changed. A repo that could not be read stays in the message until it is clicked.
 - **Fetch** runs `git fetch` in every repository that is not hidden, without tags.
 - The result of Fetch has one line per repository. It goes away by itself only when every repository succeeded.
 - The panel scans again when the Orca workspaces change.
@@ -52,6 +54,8 @@ graph).
 ## Panes and tabs
 
 - A pane can be collapsed with its header.
+- The Repositories, Bookmarks and Details panes can be reordered: drag the grip (⋮⋮) at the start of a header onto another pane, press Alt+Up or Alt+Down on the grip, or right-click a header for **Move up**, **Move down** and **Reset pane order**. The Commit pane always stays right below Details. The order is the same for every repository and survives panel reloads.
+- The splitter of a pane that sits below Details resizes that pane (dragging it up makes the pane taller).
 - The splitter between two panes is a thin line with a knob in the middle. It resizes the panes, by dragging or with the arrow keys.
 - The panel reopens with the same repository, tab, pane sizes and collapsed sections.
 - **Refresh this repo** in the Details header reads only the selected repository.
@@ -121,8 +125,8 @@ graph).
 - A changed image file is shown as two pictures, before and after. When the diff has no lines to show, this is the only view.
 - Clicking a diagram or an image of the rendered view, or pressing **Enter** on it, enlarges it over the whole tab. The
   enlarged view has two sizes and, for a picture both versions have, switches between before and after, or to **Swipe**.
-- **Swipe** lays the After picture over the Before one, both at the scale of the larger and from the top-left corner, and cuts After at a comparison line through a knob; the line starts in the middle. Drag the line to move it, or the knob to move both. Click the knob (or press Enter on the line) to turn the line a quarter clockwise around the knob (the line, the Before / After split and the labels swing round together, unless the system asks for less motion): After goes from the right to the bottom, the left, the top. Focus the line and press the arrow keys to move it (Shift for a larger step, Home and End for the edges). Small Before and After labels say which side is which, and fade out when the line comes to them.
-- A diagram with marks (changed nodes and edges, in red and green) has a **Marks** button beside Before / After / Swipe in its enlarged view. Pressing it takes the colors off, to compare the pictures as drawn, in Swipe as well; pressing it again brings them back. It starts on each time the view opens, and does not change the marks in the block. An image, or a diagram without marks, has no button.
+- **Swipe** lays the After picture over the Before one, both at the scale of the larger and from the top-left corner, and cuts After at a comparison line through a knob; the line starts in the middle. Drag the line to move it, or the knob to move both. Click the knob (or press Enter on the line) to turn the line a quarter clockwise around the knob (the line, the Before / After split and the labels swing round together, unless the system asks for less motion): After goes from the right to the bottom, the left, the top. Focus the line and press the arrow keys to move it (Shift for a larger step, Home and End for the edges). At an edge the knob stays whole, and the knob swaps its colors so that the edge is plain. Small Before and After labels say which side is which, and fade out when the line comes to them.
+- A diagram with marks (changed nodes, edges, messages, participants, notes and blocks, in red and green) has a **Marks** button beside Before / After / Swipe in its enlarged view. Pressing it takes the colors off, to compare the pictures as drawn, in Swipe as well; pressing it again brings them back. It starts on each time the view opens, and does not change the marks in the block. An image, or a diagram without marks, has no button.
 - In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history
@@ -172,7 +176,8 @@ graph).
 
 ## Explorer
 
-- The tracked and untracked files of the repository are shown as a tree. Ignored and deleted files are left out.
+- The tracked and untracked files of the repository are shown as a tree. Deleted files are left out, and so are ignored files unless `showIgnored` is `on`.
+- With `showIgnored` set to `on`, the files and folders that `.gitignore` excludes are shown dimmed, closed and apart from the changes: no stage buttons, no star on a folder. A folder is read one level at a time when opened, up to 2000 files and folders, and says when it shows fewer. The files inside it have no star, and a content search leaves ignored files out. A bookmark of an ignored file stays saved while the setting is `off`, and is found again when it is `on`.
 - Empty folders are shown.
 - Folders start collapsed.
 - Changed files have the status colors and letters of the Changes tab. A folder takes the color of the strongest change inside it.
@@ -222,6 +227,7 @@ graph).
 | Key | Meaning |
 | --- | --- |
 | `pullRequests` | The experimental Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
+| `showIgnored` | Show the files and folders ignored by `.gitignore` in Explorer, dimmed: `on` or `off` (default). A change applies the next time the file list is read (a refresh, or the panel shown again). |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |
@@ -235,7 +241,7 @@ graph).
 | `diffView` | View of a Markdown, HTML or image diff when the Git Diff tab opens: `rendered` (default) or `text`. A diff that cannot be rendered (cut at the size limit, or only the lines around the changes) opens as text. The **Text** / **Rendered** buttons switch the open tab. |
 | `diffSplitMinWidth` | Narrowest tab width in pixels that still shows the split layout with `diffLayout` = `auto` (200-4000, default 800). |
 | `mathHighlight` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, mark the changed letters, numbers and operators inside a formula (the block is marked either way). Formulas of the two sides are compared in order, and only when both sides have as many; a long formula is marked whole. Applies to diffs opened after the change. |
-| `diagramHighlight` | Experimental. `off` (default) or `on`: in a rendered Markdown diff, mark the changed nodes and edges (and edge labels) inside a flowchart (the block is marked either way). Diagrams of the two sides are compared in order, and only when both sides have as many; other diagram types and a diagram with more than 200 nodes and edges are marked whole. Applies to diffs opened after the change. |
+| `diagramHighlight` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, mark the changed nodes and edges (and edge labels) inside a flowchart, and the changed participants (boxes, figures and lifelines), messages and notes inside a sequence diagram (the block is marked either way). Diagrams of the two sides are compared in order, and only when both sides have as many; the header of a changed block (`loop`, `alt` and its `else`, `opt`, `par`, `critical`, `break`) is marked, its outline is not; other diagram types and a diagram with more than 200 nodes and edges (or participants, messages and notes) are marked whole. Applies to diffs opened after the change. |
 | `fileIcons` | Icons of the file lists (Changes, Explorer and commit files): `off` (default, the generic file icon) or `material` (the file and folder icons of Orca's Material Icons theme, with its light variant on light themes). The icons are bundled with the plugin, so they do not follow the icon theme chosen in Orca. |
 | `bookmarkPathDisplay` | How a bookmark path that does not fit is shortened: `start` (default, `…/components/table`), `middle` (`packages/…/table`) or `initials` (`p/w/s/table`). Folders that tell two listed paths apart stay. Hovering shows the full path. |
 | `refreshSeconds` | Automatic refresh interval; `0` = manual. |

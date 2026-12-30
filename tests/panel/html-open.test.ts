@@ -20,7 +20,7 @@ const mount = async (settings: Record<string, string> = {}): Promise<MountedPane
     {
       'file.open': () => ({ opened: true }),
       'file.render': () => ({ opened: true }),
-      'repo.tree': () => ({ paths: ['README.md', 'report.html'], dirs: [], total: 2 }),
+      'repo.tree': () => ({ paths: ['README.md', 'report.html'], dirs: [], ignored: [], total: 2 }),
       'repo.files': () => ({
         files: [{ path: 'report.html', statusLetter: 'M', changeGroup: 'unstaged' }],
         total: 1,

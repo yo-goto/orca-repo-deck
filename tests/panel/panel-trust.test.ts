@@ -90,7 +90,7 @@ test('subtree revocation clears detail and a late scan cannot restore it; Trust 
     [...panel.document.querySelectorAll('.row.repo .fname')].some((r) => r.textContent === 'api'),
     false,
   );
-  assert.match(panel.document.body.textContent ?? '', /Select a repo/);
+  assert.doesNotMatch(panel.document.body.textContent ?? '', /Select a repo/);
   await panel.click(action('Trust again…'));
   assert.match(panel.document.querySelector('[role="dialog"]')?.textContent ?? '', /entire scope/);
   await panel.click(action('Trust again'));

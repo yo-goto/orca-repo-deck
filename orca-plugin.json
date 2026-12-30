@@ -39,9 +39,9 @@
       "caption": "See Mermaid diagrams, math, tables and images of a markdown diff drawn, before and after"
     }
   ],
-  "version": "0.15.0",
+  "version": "0.16.0",
   "license": "MIT",
-  "description": "Orca plugin for multi-repo folders: see and work on every git repository from one panel — status, diffs, history, stage and commit.",
+  "description": "See every git repo of a folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
   "engines": {
     "orca": ">=1.4.291"
@@ -64,6 +64,15 @@
         "key": "pullRequests",
         "title": "Pull requests",
         "description": "Experimental. Read GitHub pull requests with your gh login in trusted repositories, when opening the tab or refreshing manually. Off by default: the Pull request tab is hidden until turned on. A change applies when the panel is shown again.",
+        "type": "string",
+        "enum": ["on", "off"],
+        "enumLabels": ["On", "Off"],
+        "default": "off"
+      },
+      {
+        "key": "showIgnored",
+        "title": "Show ignored files",
+        "description": "Show the files and folders ignored by .gitignore in Explorer, dimmed. A folder is read when opened. Off by default. A change applies the next time the file list is read (a refresh, or the panel shown again).",
         "type": "string",
         "enum": ["on", "off"],
         "enumLabels": ["On", "Off"],
@@ -193,11 +202,11 @@
       {
         "key": "diagramHighlight",
         "title": "Highlight changes inside diagrams",
-        "description": "Experimental. In a rendered Markdown diff, mark the nodes and edges that changed inside a flowchart, instead of only marking the block. Off by default. Applies to diffs opened after the change.",
+        "description": "Experimental. In a rendered Markdown diff, mark what changed inside a flowchart or a sequence diagram, instead of only marking the block. On by default. Applies to diffs opened after the change.",
         "type": "string",
         "enum": ["on", "off"],
         "enumLabels": ["On", "Off"],
-        "default": "off"
+        "default": "on"
       },
       {
         "key": "fileIcons",

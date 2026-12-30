@@ -24,6 +24,22 @@ test('coalesce: calls made while running merge into one more run', async () => {
   assert.equal(runs, 2);
 });
 
+test('coalesce: a call made while running is done only when the run it asked for is done', async () => {
+  const gates = [gate(), gate()];
+  let runs = 0;
+  const go = coalesce(() => gates[runs++]!.wait);
+  let secondDone = false;
+
+  void go();
+  const second = go().then(() => (secondDone = true));
+  gates[0]!.open();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(secondDone, false, 'the run it asked for has not ended');
+  gates[1]!.open();
+  await second;
+  assert.equal(secondDone, true);
+});
+
 test('coalesce: a failed run does not block the next one', async () => {
   let runs = 0;
   const go = coalesce(async () => {

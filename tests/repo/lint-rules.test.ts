@@ -22,7 +22,7 @@ const diagnosticsOf = (rule: string, source: string): Diagnostic[] => {
     const config = join(dir, '.oxlintrc.json');
     writeFileSync(
       config,
-      JSON.stringify({ jsPlugins: [join(ROOT, 'tools/oxlint/local.mjs')], rules: { [`local/${rule}`]: 'error' } }),
+      JSON.stringify({ jsPlugins: [join(ROOT, 'tools/oxlint/local.ts')], rules: { [`local/${rule}`]: 'error' } }),
     );
     writeFileSync(join(dir, 'case.ts'), source);
     const run = (): string => {

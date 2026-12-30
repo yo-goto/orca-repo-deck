@@ -35,12 +35,12 @@ test('file.diff.find: tells whether to highlight the leaves of formulas: yes unl
   assert.equal((await off.request('file.diff.find', textDigest('x\n'))).mathHighlight, false);
 });
 
-test('file.diff.find: tells whether to highlight the nodes of diagrams: no unless the setting is on', async () => {
+test('file.diff.find: tells whether to highlight the nodes of diagrams: yes unless the setting is off', async () => {
   const ws = folder();
   repo(join(ws, 'one'));
-  assert.equal((await (await mount(ws)).request('file.diff.find', textDigest('x\n'))).diagramHighlight, false);
-  const on = await mount(ws, { diagramHighlight: 'on' });
-  assert.equal((await on.request('file.diff.find', textDigest('x\n'))).diagramHighlight, true);
+  assert.equal((await (await mount(ws)).request('file.diff.find', textDigest('x\n'))).diagramHighlight, true);
+  const off = await mount(ws, { diagramHighlight: 'off' });
+  assert.equal((await off.request('file.diff.find', textDigest('x\n'))).diagramHighlight, false);
 });
 
 test('file.diff.find: nothing for an unchanged file, unsaved text or a symlink', async () => {

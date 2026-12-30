@@ -31,7 +31,7 @@ def with-repo [body: closure] {
     do {
       cd $repo
       git init -q -b dev
-      for f in [.oxlintrc.json eslint.config.mjs tsconfig.json src/core/tsconfig.json tools/core-env.d.ts tools/oxlint/local.mjs vitest.config.mts tests/repo/imports.test.ts tests/repo/core-guard.test.ts tests/repo/glossary.test.ts src/a.ts] {
+      for f in [.oxlintrc.json eslint.config.mjs tsconfig.json src/core/tsconfig.json tools/core-env.d.ts tools/oxlint/local.ts vitest.config.mts tests/repo/imports.test.ts tests/repo/core-guard.test.ts tests/repo/glossary.test.ts src/a.ts] {
         write $f "before"
       }
       package {lint: "oxlint --deny-warnings", test: "vitest run"}
@@ -73,10 +73,10 @@ test "uncommitted changes are listed, staged or not" {
 
 test "untracked, deleted and moved files are listed" {
   with-repo {|repo|
-    write tools/oxlint/new.mjs "new"
+    write tools/oxlint/new.ts "new"
     rm eslint.config.mjs
     git mv tests/repo/core-guard.test.ts tests/repo/renamed.test.ts
-    assert equal (protected-changes $repo) [eslint.config.mjs tests/repo/core-guard.test.ts tools/oxlint/new.mjs]
+    assert equal (protected-changes $repo) [eslint.config.mjs tests/repo/core-guard.test.ts tools/oxlint/new.ts]
   }
 }
 

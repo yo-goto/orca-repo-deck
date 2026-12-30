@@ -37,7 +37,7 @@ test('workspaces: an answer asked before the switch does not fill the pane of th
     type: 'treeLoaded',
     path: repo.path,
     load: asked.treeLoad,
-    value: { paths: ['old'], dirs: [], total: 1 },
+    value: { paths: ['old'], dirs: [], ignored: [], total: 1 },
   });
   assert.equal(next.selected, repo.path);
   assert.equal(next.tree.type, 'loading');

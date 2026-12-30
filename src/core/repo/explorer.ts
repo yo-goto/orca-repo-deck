@@ -3,6 +3,8 @@ import type { ChangedFile } from '../../protocol/protocol';
 export type ExplorerFile = {
   readonly path: string;
   readonly statusLetter: string | undefined;
+  /** Excluded by .gitignore: it has no status and cannot be staged. */
+  readonly ignored?: true;
 };
 
 export const RANK: Readonly<Record<string, number>> = { U: 7, D: 6, A: 5, '?': 4, R: 3, C: 3, T: 2, M: 1 };
@@ -35,7 +37,12 @@ const gonePaths = (changes: readonly ChangedFile[]): ReadonlySet<string> => {
   ]);
 };
 
-type Listing = { readonly paths: readonly string[]; readonly dirs: readonly string[]; readonly total: number };
+type Listing = {
+  readonly paths: readonly string[];
+  readonly dirs: readonly string[];
+  readonly ignored: readonly string[];
+  readonly total: number;
+};
 
 /** Whether a file, or a folder (`path` ends with `/`), is still on disk. A cut-short listing cannot rule a folder out. */
 export const onDisk = (path: string, tree: Listing, changes: readonly ChangedFile[]): boolean => {
@@ -44,6 +51,7 @@ export const onDisk = (path: string, tree: Listing, changes: readonly ChangedFil
   return (
     tree.total > tree.paths.length ||
     tree.dirs.some((d) => d.startsWith(path)) ||
+    tree.ignored.some((d) => d.startsWith(path)) ||
     [...tree.paths, ...changes.map((c) => c.path)].some((p) => p.startsWith(path) && !gone.has(p))
   );
 };
@@ -58,6 +66,15 @@ export const explorerFiles = (paths: readonly string[], changes: readonly Change
     .map((path) => ({ path, statusLetter: statusLetters.get(path) }))
     .sort((a, b) => a.path.localeCompare(b.path));
 };
+
+/** The ignored files of a listing (a folder of it ends with `/`). */
+export const ignoredFiles = (ignored: readonly string[]): readonly ExplorerFile[] =>
+  ignored
+    .filter((entry) => !entry.endsWith('/'))
+    .map((path): ExplorerFile => ({ path, statusLetter: undefined, ignored: true }));
+
+export const ignoredFolders = (ignored: readonly string[]): readonly string[] =>
+  ignored.filter((entry) => entry.endsWith('/'));
 
 const ancestors = (path: string): readonly string[] =>
   path

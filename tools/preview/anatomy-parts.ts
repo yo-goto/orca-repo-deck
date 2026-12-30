@@ -1,4 +1,4 @@
-// What the annotated images of docs/anatomy.md show. Edit this table when a part is added or renamed.
+// What the figures of tools/preview/out/anatomy.html show. Edit this table when a part is added or renamed.
 import type { SCENARIOS } from './fixtures';
 
 export type Part = {
@@ -46,6 +46,7 @@ export const FIGURES: readonly Figure[] = [
       { term: 'Notice', selector: '.notice', side: 'left' },
       { term: 'Pane', selector: '.pane', side: 'right' },
       { term: 'Pane header', selector: '.pane-head', side: 'left' },
+      { term: 'Pane grip', selector: '.pane-repos .pane-grip', side: 'right' },
       { term: 'Splitter', selector: '.vsplit', side: 'right' },
       { term: 'Tab', selector: '.tab[data-tab="changes"]', side: 'left' },
       { term: 'Section', selector: '.pane-repo details:not(.dir)', side: 'right' },
@@ -71,6 +72,16 @@ export const FIGURES: readonly Figure[] = [
     parts: [
       { term: 'Section count', selector: '.pane-repo details:not(.dir) > summary .cnt', side: 'right' },
       { term: 'Status letter', selector: '.pane-repo .status-letter', side: 'right' },
+    ],
+  },
+  {
+    name: 'ignored-entries',
+    title: 'Ignored entries (showIgnored on)',
+    scenario: 'explorerIgnored',
+    height: 900,
+    parts: [
+      { term: 'Ignored entry', selector: '.pane-repo details.dir:has(.dim) > summary', side: 'left' },
+      { term: 'Ignored entry', selector: '.pane-repo .row .fname.dim', side: 'right' },
     ],
   },
   {
