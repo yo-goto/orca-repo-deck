@@ -1061,12 +1061,12 @@ test('rendered diff: marks other diagram types as a whole block', () => {
   rendered(
     [
       '-```mermaid',
-      '-erDiagram',
-      '-CUSTOMER ||--o{ ORDER : places',
+      '-classDiagram',
+      '-Animal <|-- Duck',
       '-```',
       '+```mermaid',
-      '+erDiagram',
-      '+CUSTOMER ||--o{ ORDER : sends',
+      '+classDiagram',
+      '+Animal <|-- Fish',
       '+```',
     ],
     { diagramHighlight: true },
@@ -1466,4 +1466,133 @@ test('rendered diff: colours the body of a marked actor figure, the frame of a m
 test('rendered diff: colours the text of the labels of a block and of a message like the label of an edge', () => {
   const fills = (selector: string) => rulesOf(selector).map((rule) => /fill:([^}]*?)\s*}/.exec(rule)?.[1]);
   assert.deepEqual(fills('.pele-frame-label'), LABEL_COLOURS);
+});
+
+const er = (lines: readonly string[]): string[] => ['```mermaid', 'erDiagram', ...lines, '```'];
+const editEr = (before: readonly string[], after: readonly string[]): string[] => [
+  ...er(before).map((l) => `-${l}`),
+  ...er(after).map((l) => `+${l}`),
+];
+const entityIds = (side: 'before' | 'after') => ids(side, '.pele-node.pele-entity');
+const relationshipPositions = (side: 'before' | 'after') =>
+  ids(side, '.pele-edge').map((id) => /_(\d+)$/.exec(id ?? '')?.[1]);
+const rowTexts = (side: 'before' | 'after') => marked(side, `.pele-er-attributes text${MARK[side]}`);
+const CUSTOMER = ['  CUSTOMER {', '    string name', '    int id PK', '  }'];
+
+test('rendered diff: highlights the changed attribute rows of an entity of an ER diagram, and not its frame', () => {
+  rendered(
+    editEr(
+      ['  CUSTOMER ||--o{ ORDER : places', ...CUSTOMER.slice(0, 3), '    string phone', '  }'],
+      ['  CUSTOMER ||--o{ ORDER : places', '  CUSTOMER {', '    text name', '    int id PK', '    string email', '  }'],
+    ),
+    { diagramHighlight: true },
+  );
+  // a row is its type, its name and its keys
+  assert.deepEqual(
+    [rowTexts('before'), rowTexts('after')],
+    [
+      ['string', 'name', 'string', 'phone'],
+      ['text', 'name', 'string', 'email'],
+    ],
+  );
+  assert.deepEqual([entityIds('before'), entityIds('after')], [[], []]);
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [[], []]);
+});
+
+test('rendered diff: marks the key of an attribute row that gained one', () => {
+  rendered(editEr(['  A {', '    int id', '  }'], ['  A {', '    int id PK', '  }']), { diagramHighlight: true });
+  assert.deepEqual(
+    [rowTexts('before'), rowTexts('after')],
+    [
+      ['int', 'id'],
+      ['int', 'id', 'PK'],
+    ],
+  );
+});
+
+test('rendered diff: highlights an added, removed and renamed entity of an ER diagram', () => {
+  rendered(
+    editEr(
+      [
+        '  CUSTOMER ||--o{ ORDER : places',
+        '  ORDER ||--|{ LINE-ITEM : contains',
+        '  LEGACY {',
+        '    string code',
+        '  }',
+      ],
+      ['  CUSTOMER ||--o{ ORDER : places', '  ORDER ||--|{ ITEM : contains', '  PRODUCT {', '    string title', '  }'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual(
+    [entityIds('before'), entityIds('after')],
+    [
+      ['LINE-ITEM', 'LEGACY'],
+      ['ITEM', 'PRODUCT'],
+    ],
+  );
+  // the attributes of an entity that came or went are not rows of their own
+  assert.deepEqual([rowTexts('before'), rowTexts('after')], [[], []]);
+  // the relationship of a renamed entity changes its end
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [['1'], ['1']]);
+});
+
+test('rendered diff: highlights an added relationship of an ER diagram, its line and its label', () => {
+  rendered(editEr(['  A ||--o{ B : has'], ['  A ||--o{ B : has', '  B ||--|{ C : owns']), { diagramHighlight: true });
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [[], ['1']]);
+  assert.deepEqual(
+    [ids('before', '.pele-edge-label'), ids('after', '.pele-edge-label').map((id) => id?.slice(-2))],
+    [[], ['_1']],
+  );
+  assert.deepEqual([entityIds('before'), entityIds('after')], [[], ['C']]);
+});
+
+test('rendered diff: highlights a relationship of an ER diagram whose cardinality changed', () => {
+  rendered(editEr(['  A ||--o{ B : has', '  B ||--o{ C : owns'], ['  A ||--o{ B : has', '  B ||--|{ C : owns']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [['1'], ['1']]);
+  assert.deepEqual([entityIds('before'), entityIds('after')], [[], []]);
+});
+
+test('rendered diff: does not shift the marks of an ER diagram when an entity is inserted', () => {
+  rendered(
+    editEr(
+      ['  A ||--o{ B : has', '  B ||--o{ C : owns'],
+      ['  X {', '    int id', '  }', '  A ||--o{ B : has', '  B ||--o{ C : owns'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [[], []]);
+  assert.deepEqual([entityIds('before'), entityIds('after')], [[], ['X']]);
+});
+
+test('rendered diff: marks an unreadable ER diagram as a whole block', () => {
+  rendered(editEr(['  A ||--o{ B : has'], ['  A ||--o{ : broken']), { diagramHighlight: true });
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: keeps the structure of an ER diagram it marked', () => {
+  const draw = (highlight: boolean) => {
+    rendered(
+      editEr(['  A ||--o{ B : has', ...CUSTOMER], ['  A ||--|{ C : has', '  CUSTOMER {', '    text name', '  }']),
+      { diagramHighlight: highlight },
+    );
+    return [...sides('after')[0]!.querySelectorAll('svg *')].map((e) => `${e.localName}:${e.textContent}`);
+  };
+  assert.deepEqual(draw(true), draw(false));
+});
+
+test('rendered diff: colours the text of a marked attribute row and the line of a marked relationship, but not its marks', () => {
+  for (const [cls, colour] of [
+    ['md-diagram-del', '--diff-del'],
+    ['md-diagram-add', '--diff-add'],
+  ] as const) {
+    const row = rulesOf(`.pele-er-attributes text.${cls}`)[0] ?? '';
+    assert.match(row, new RegExp(`fill:color-mix\\(in srgb, var\\(${colour}\\) 65%, var\\(--orca-foreground\\)\\)`));
+    // the marks of the cardinality are coloured like the line, but not thickened
+    const marker = rulesOf(`.pele-edge.${cls}`).find((rule) => rule.includes('.pele-marker')) ?? '';
+    assert.match(marker, new RegExp(`stroke-width:inherit`));
+  }
 });

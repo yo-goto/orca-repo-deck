@@ -116,7 +116,28 @@ const sequenceSource = fc
   )
   .map((lines) => ['sequenceDiagram', '  participant A', '  participant B', ...lines].join('\n'));
 
-const diagramSource = fc.oneof(flowchartSource, sequenceSource);
+const erSource = fc
+  .array(
+    fc.oneof(
+      fc
+        .tuple(
+          fc.constantFrom('A', 'B', 'C'),
+          fc.constantFrom('||--o{', '}|..||'),
+          fc.constantFrom('A', 'B', 'C'),
+          fc.constantFrom('has', 'owns'),
+        )
+        .map(([a, card, b, role]) => `  ${a} ${card} ${b} : ${role}`),
+      fc.constantFrom(
+        '  A {\n    int id PK\n  }',
+        '  B {\n    string name\n    int n\n  }',
+        '  C {\n    text note\n  }',
+      ),
+    ),
+    { minLength: 1, maxLength: 6 },
+  )
+  .map((lines) => ['erDiagram', ...lines].join('\n'));
+
+const diagramSource = fc.oneof(flowchartSource, sequenceSource, erSource);
 
 const drawn = (source: string): Element => {
   const el = document.createElement('div');
