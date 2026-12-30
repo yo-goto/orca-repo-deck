@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { cropOf, GUTTER, overlaySvg, screenTerms, spread } from '../../tools/preview/anatomy-page';
+import { cropOf, GUTTER, overlaySvg, spread } from '../../tools/preview/anatomy-layout';
+import { screenTerms } from '../../tools/preview/anatomy-page';
 import { EXCLUDED, FIGURES } from '../../tools/preview/anatomy-parts';
 
 const ROOT = join(import.meta.dirname, '..', '..');

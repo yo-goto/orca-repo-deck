@@ -8,7 +8,8 @@ import './build.mjs';
 
 import { chrome, flags, limit, run } from '../brand/chrome.mjs';
 
-import { cropOf, GUTTER, markdown, overlaySvg, SCALE, screenTerms } from './anatomy-page.ts';
+import { cropOf, GUTTER, overlaySvg, SCALE } from './anatomy-layout.ts';
+import { markdown, screenTerms } from './anatomy-page.ts';
 import { FIGURES, PANEL_WIDTH } from './anatomy-parts.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
