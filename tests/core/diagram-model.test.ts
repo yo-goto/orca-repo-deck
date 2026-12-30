@@ -147,3 +147,65 @@ test('pele svg: draws the frames in the order they close, the labels of the bran
   // the kind is drawn on a tab, a rect right before its text
   assert.match(frames[0]!, /<rect [^>]*fill="var\(--_s\)"[^>]*\/><text class="pele-frame-kind"/);
 });
+
+const OTHER_BLOCKS = [
+  'sequenceDiagram',
+  '  participant A',
+  '  participant B',
+  '  par P1',
+  '    A->>B: x',
+  '  and P2',
+  '    B->>A: y',
+  '  end',
+  '  critical C1',
+  '    A->>B: z',
+  '  option O1',
+  '    B->>A: w',
+  '  end',
+  '  break stop',
+  '    A->>B: q',
+  '  end',
+  '  rect rgb(0, 0, 255)',
+  '    A->>B: r',
+  '  end',
+  '  autonumber',
+  '  activate A',
+  '  A->>B: s',
+  '  deactivate A',
+].join('\n');
+
+test('pele model: gives par, critical and break the types the frame diff reads, and none to rect, autonumber or activation', () => {
+  const model = parse(OTHER_BLOCKS);
+  if (model.type !== 'sequence') throw new Error('not a sequence diagram');
+  const kinds = model.messages.map(({ type, from, to }) => [
+    type,
+    from === undefined ? '-' : 'from',
+    to === undefined ? '-' : 'to',
+  ]);
+  assert.deepEqual(
+    kinds.map(([type]) => type),
+    // par, and, end of par, critical, option, end, break, end, rect, rect end, autonumber, activate, deactivate
+    [19, 0, 20, 0, 21, 27, 0, 28, 0, 29, 30, 0, 31, 22, 0, 23, 26, 17, 0, 18],
+  );
+  // an activation names a participant but has no other end
+  assert.deepEqual(kinds[17], [17, 'from', '-']);
+  assert.deepEqual(kinds[16], [26, '-', '-']);
+});
+
+test('pele svg: draws par, critical and break as frames, and rect as none', () => {
+  const { svg } = render(OTHER_BLOCKS, { idPrefix: 'md-diagram-1', links: false, images: false });
+  assert.deepEqual(
+    [...svg.matchAll(/<g class="pele-frame (pele-frame-[a-z]+)"/g)].map((match) => match[1]),
+    ['pele-frame-par', 'pele-frame-critical', 'pele-frame-break'],
+  );
+  // the id of a message counts the lines of the blocks, the rect and the activation
+  assert.deepEqual(dataIds(svg, /class="pele-edge pele-message" data-id="([^"]*)"/g), [
+    'i1',
+    'i3',
+    'i6',
+    'i8',
+    'i11',
+    'i14',
+    'i18',
+  ]);
+});

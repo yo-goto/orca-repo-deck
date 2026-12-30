@@ -104,7 +104,7 @@ const markFrames = (svg: Element, frames: readonly SequenceFrame[], { ids, cls }
     const labels = Array.from(drawn[i]?.querySelectorAll('.pele-frame-label') ?? []);
     const text = (label: Element | undefined): string | undefined => label?.textContent ?? undefined;
     const last = labels[labels.length - 1];
-    const own = frame.text !== '' && text(last) === `[${frame.text}]` ? last : undefined;
+    const own = text(last) === `[${frame.text}]` ? last : undefined;
     if (ids.includes(frame.id)) {
       drawn[i]?.querySelector('.pele-frame-kind')?.classList.add(cls);
       own?.classList.add(cls);

@@ -1253,6 +1253,120 @@ test('rendered diff: marks the header of a block that was added, and the message
   assert.deepEqual([frameLabels('before'), frameLabels('after')], [[], ['[audit]']]);
 });
 
+test('rendered diff: marks the header of a par, a critical and a break, and the branch of the first two', () => {
+  const blocks = (par: string, and: string, option: string, stop: string): string[] => [
+    ...PARTICIPANTS,
+    `  par ${par}`,
+    '    A->>B: x',
+    `  and ${and}`,
+    '    B->>A: y',
+    '  end',
+    '  critical C1',
+    '    A->>B: z',
+    `  option ${option}`,
+    '    B->>A: w',
+    '  end',
+    `  break ${stop}`,
+    '    A->>B: q',
+    '  end',
+  ];
+  rendered(editSequence(blocks('P1', 'P2', 'O1', 'stop'), blocks('Q1', 'P2', 'O2', 'halt')), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual(frameKinds('before'), ['par', 'break']);
+  assert.deepEqual(frameLabels('before'), ['[P1]', '[O1]', '[stop]']);
+  assert.deepEqual(frameLabels('after'), ['[Q1]', '[O2]', '[halt]']);
+});
+
+test('rendered diff: does not count a rect as a block, which has no frame drawn', () => {
+  const lines = (label: string): string[] => [
+    ...PARTICIPANTS,
+    '  rect rgb(0, 0, 255)',
+    '    A->>B: in the rect',
+    '  end',
+    `  loop ${label}`,
+    '    A->>B: hi',
+    '  end',
+  ];
+  rendered(editSequence(lines('retry'), lines('again')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('before'), frameLabels('before')], [['loop'], ['[retry]']]);
+  assert.deepEqual([frameKinds('after'), frameLabels('after')], [['loop'], ['[again]']]);
+});
+
+test('rendered diff: marks the tab of a block that got a label, where the side without a label has none to mark', () => {
+  const lines = (header: string): string[] => [...PARTICIPANTS, `  ${header}`, '    A->>B: hi', '  end'];
+  rendered(editSequence(lines('loop'), lines('loop retry')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('before'), frameLabels('before')], [['loop'], []]);
+  assert.deepEqual([frameKinds('after'), frameLabels('after')], [['loop'], ['[retry]']]);
+});
+
+test('rendered diff: does not take the label of a branch for the one of a block that has none', () => {
+  const lines = (header: string): string[] => [
+    ...PARTICIPANTS,
+    `  ${header}`,
+    '    A->>B: x',
+    '  else miss',
+    '    B->>A: y',
+    '  end',
+  ];
+  rendered(editSequence(lines('alt'), lines('alt hit')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('before'), frameLabels('before')], [['alt'], []]);
+  assert.deepEqual([frameKinds('after'), frameLabels('after')], [['alt'], ['[hit]']]);
+});
+
+test('rendered diff: marks the label a branch got, and leaves the block around it alone', () => {
+  const lines = (branch: string): string[] => [
+    ...PARTICIPANTS,
+    '  alt hit',
+    '    A->>B: x',
+    `  else${branch}`,
+    '    B->>A: y',
+    '  end',
+  ];
+  rendered(editSequence(lines(''), lines(' miss')), { diagramHighlight: true });
+  assert.deepEqual([frameKinds('after'), frameLabels('after')], [[], ['[miss]']]);
+  assert.deepEqual([frameKinds('before'), frameLabels('before')], [[], []]);
+});
+
+test('rendered diff: marks the label of the branch that changed among branches with the same label', () => {
+  const lines = (last: string): string[] => [
+    ...PARTICIPANTS,
+    '  alt hit',
+    '    A->>B: x',
+    '  else same',
+    '    B->>A: y',
+    `  else ${last}`,
+    '    A->>B: z',
+    '  end',
+  ];
+  rendered(editSequence(lines('same'), lines('other')), { diagramHighlight: true });
+  const position = (side: 'before' | 'after') =>
+    [...sides(side)[0]!.querySelectorAll('.pele-frame-label')].flatMap((label, i) =>
+      label.matches(MARK[side]) ? [`${i}:${label.textContent}`] : [],
+    );
+  // the labels are drawn the branches first, then the one of the block
+  assert.deepEqual([position('before'), position('after')], [['1:[same]'], ['1:[other]']]);
+});
+
+test('rendered diff: counts autonumber and an activation in the ids of the messages after them', () => {
+  const lines = (second: string): string[] => [
+    ...PARTICIPANTS,
+    '  autonumber',
+    '  A->>+B: one',
+    `  B-->>-A: ${second}`,
+    '  activate A',
+    '  A->>B: three',
+    '  deactivate A',
+  ];
+  rendered(editSequence(lines('two'), lines('second')), { diagramHighlight: true });
+  // autonumber is `i0`, `A->>+B` takes `i1` and the activation of B `i2`, so the answer comes after them
+  assert.deepEqual([messageIds('before'), messageIds('after')], [['i3'], ['i3']]);
+  assert.deepEqual(
+    [edgeLabels('before')[0]?.includes('two'), edgeLabels('after')[0]?.includes('second')],
+    [true, true],
+  );
+});
+
 test('rendered diff: marks the message inside a block by its position, counting the frame', () => {
   rendered(
     editSequence(
