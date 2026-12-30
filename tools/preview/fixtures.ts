@@ -539,6 +539,24 @@ export const SCENARIOS = {
     settings: { fileIcons: 'material' },
     handlers: base(REPOS),
   },
+  explorerIgnored: {
+    title: 'Explorer with ignored files and folders (showIgnored on)',
+    storage: selected('api', 'explorer'),
+    settings: { showIgnored: 'on' },
+    handlers: {
+      ...base(REPOS),
+      'repo.tree': () => ({
+        paths: TREE,
+        dirs: [],
+        ignored: ['.env', 'dist/', 'node_modules/', 'debug.log'],
+        total: TREE.length,
+      }),
+      'repo.ignoredChildren': ({ dir }) => ({
+        entries: [`${dir}.bin/`, `${dir}index.js`, `${dir}index.js.map`],
+        truncated: false,
+      }),
+    },
+  },
   'tab-drop-before': {
     title: 'Tab drop marker before a target',
     storage: selected('api', 'bookmarks'),

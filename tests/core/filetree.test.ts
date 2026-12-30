@@ -86,4 +86,6 @@ test('isInsideIgnoredDir: accepts a folder at or below a listed ignored folder, 
   assert.equal(isInsideIgnoredDir(ignored, 'src/'), false);
   assert.equal(isInsideIgnoredDir(ignored, 'builder/'), false);
   assert.equal(isInsideIgnoredDir(ignored, '.env'), false);
+  assert.equal(isInsideIgnoredDir(ignored, 'build/out'), false);
+  assert.equal(isInsideIgnoredDir(['.env'], '.env/'), false);
 });
