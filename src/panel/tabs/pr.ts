@@ -18,8 +18,9 @@ import { unresolvedCount } from '../../core/pr-threads';
 import type { SemanticStatus } from '../../core/status';
 
 import { btn, h, iconBtn, keepFromRow, muted, statusClass } from '../dom';
-import { fileList, fileViewToggle, remoteView } from '../file-list';
+import { fileList, remoteView, treeSwitch } from '../file-list';
 import { duration, fmtDate } from '../format';
+import { viewMenu } from '../list-tools';
 import { assertNever } from '../never';
 import { call, req } from '../rpc';
 import { section } from '../section';
@@ -179,10 +180,10 @@ const lineCounts = ({ additions, deletions }: Pick<PrFile, 'additions' | 'deleti
     h('span', { class: statusClass('st', 'danger') }, `−${deletions}`),
   );
 
-const headerViewToggle = (): HTMLElement => {
-  const toggle = fileViewToggle();
-  for (const button of toggle.querySelectorAll('button')) keepFromRow(button);
-  return toggle;
+const headerViewMenu = (): HTMLElement => {
+  const menu = viewMenu([treeSwitch()]);
+  keepFromRow(menu);
+  return menu;
 };
 
 const isViewed = (pr: PullRequest, file: PrFile): boolean =>
@@ -243,13 +244,13 @@ const filesSection = (pr: PullRequest, local = false): HTMLElement =>
       title: t('prSectionFiles'),
       extra: [
         lineCounts(lineTotals(pr.files)),
-        headerViewToggle(),
         !local &&
           h(
             'span',
             { class: 'cnt' },
             t('prViewedCount', { n: pr.files.filter((file) => isViewed(pr, file)).length, total: pr.files.length }),
           ),
+        headerViewMenu(),
       ],
       content: () =>
         pr.files.length === 0

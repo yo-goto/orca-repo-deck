@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { switchView } from './view-menu';
 
 const PATHS = ['a/b/c/d/f.ts', 'a/b/e/g/h.ts', 'a/b/one.ts', 'a/x/y.ts', 'z/w/i.ts', 'solo/only/j.ts'];
 const FILES = [
@@ -177,7 +178,7 @@ const bookmarkButton = (within: Element): Element | null =>
 
 test('panel: a bookmarked repo folder shares its siblings with bookmarked folders', async () => {
   await tab('Explorer');
-  await panel.click(body().querySelector('button.repo-folder-bm'));
+  await switchView(panel, panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder');
   await tab('Bookmarks');
   // `a` and `z` are bookmarked above, and are listed again as folders of the repo.
   const folders = (): Element[] => childFolders(top());
