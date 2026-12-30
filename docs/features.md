@@ -54,6 +54,8 @@ graph).
 ## Panes and tabs
 
 - A pane can be collapsed with its header.
+- The Repositories, Bookmarks and Details panes can be reordered: drag the grip (⋮⋮) at the start of a header onto another pane, press Alt+Up or Alt+Down on the grip, or right-click a header for **Move up**, **Move down** and **Reset pane order**. The Commit pane always stays right below Details. The order is the same for every repository and survives panel reloads.
+- The splitter of a pane that sits below Details resizes that pane (dragging it up makes the pane taller).
 - The splitter between two panes is a thin line with a knob in the middle. It resizes the panes, by dragging or with the arrow keys.
 - The panel reopens with the same repository, tab, pane sizes and collapsed sections.
 - **Refresh this repo** in the Details header reads only the selected repository.

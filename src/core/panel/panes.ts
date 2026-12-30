@@ -1,3 +1,5 @@
+import { type MovablePane } from './pane-order';
+
 export const PANE_KEYS = {
   repos: 'pane:repos',
   bookmarks: 'pane:bookmarks',
@@ -15,6 +17,8 @@ export type PaneSize =
   | { readonly type: 'fill'; readonly weight: number };
 
 export type PaneInput = {
+  /** Top-to-bottom order of the panes that can be moved. The commit pane always follows the repo pane. */
+  readonly order: readonly MovablePane[];
   /** Keys of `PANE_KEYS` for the panes the user collapsed. */
   readonly closed: ReadonlySet<string>;
   readonly hasRepo: boolean;
@@ -27,13 +31,15 @@ export type PaneInput = {
   readonly paneR: number;
 };
 
+type FitPane = Exclude<MovablePane, 'repo'>;
+
 export type PaneLayout = {
   readonly repos: PaneSize;
   readonly bookmarks: PaneSize;
   readonly repo: PaneSize | undefined;
   readonly commit: PaneSize | undefined;
-  readonly reposSplitter: boolean;
-  readonly bookmarksSplitter: boolean;
+  /** The splitter of each pane that only fits its rows, on the side that faces the pane taking the rest. */
+  readonly splitters: Readonly<Partial<Record<FitPane, 'above' | 'below'>>>;
   readonly commitSplitter: boolean;
 };
 
@@ -41,30 +47,43 @@ const COLLAPSED: PaneSize = { type: 'collapsed' };
 
 const fill = (weight: number): PaneSize => ({ type: 'fill', weight });
 
-export const paneLayout = ({ closed, hasRepo, hasCommit, reposR, bookmarksR, paneR }: PaneInput): PaneLayout => {
-  const reposOpen = !closed.has(PANE_KEYS.repos);
-  const bookmarksOpen = !closed.has(PANE_KEYS.bookmarks);
-  const repoOpen = hasRepo && !closed.has(PANE_KEYS.repo);
+export const paneLayout = ({ order, closed, hasRepo, hasCommit, reposR, bookmarksR, paneR }: PaneInput): PaneLayout => {
+  const open: Readonly<Record<MovablePane, boolean>> = {
+    repos: !closed.has(PANE_KEYS.repos),
+    bookmarks: !closed.has(PANE_KEYS.bookmarks),
+    repo: hasRepo && !closed.has(PANE_KEYS.repo),
+  };
   const commitOpen = hasRepo && hasCommit && !closed.has(PANE_KEYS.commit);
-  const both = repoOpen && commitOpen;
-  const below = repoOpen || commitOpen;
+  const both = open.repo && commitOpen;
+  // The repo and commit panes take what is left; without them, the last open pane does.
+  const taker: MovablePane | undefined = open.repo || commitOpen ? 'repo' : [...order].reverse().find((id) => open[id]);
 
-  const reposSize = (): PaneSize => {
-    if (!reposOpen) return COLLAPSED;
-    return below || bookmarksOpen ? { type: 'fit', maxShare: reposR } : fill(1);
+  const share: Readonly<Record<FitPane, number>> = { repos: reposR, bookmarks: bookmarksR };
+  const sizeOf = (id: FitPane): PaneSize => {
+    if (!open[id]) return COLLAPSED;
+    return taker === id ? fill(1) : { type: 'fit', maxShare: share[id] };
   };
-  const bookmarksSize = (): PaneSize => {
-    if (!bookmarksOpen) return COLLAPSED;
-    return below ? { type: 'fit', maxShare: bookmarksR } : fill(1);
+  const splitterOf = (id: FitPane): 'above' | 'below' | undefined => {
+    if (!open[id] || taker === undefined || taker === id) return undefined;
+    const at = order.indexOf(id);
+    const takerAt = order.indexOf(taker);
+    const below = at < takerAt;
+    const facing = below ? order.slice(at + 1) : order.slice(0, at);
+    return facing.some((other) => open[other]) ? (below ? 'below' : 'above') : undefined;
   };
+  const splitters = Object.fromEntries(
+    (['repos', 'bookmarks'] as const).flatMap((id) => {
+      const side = splitterOf(id);
+      return side === undefined ? [] : [[id, side]];
+    }),
+  );
 
   return {
-    repos: reposSize(),
-    bookmarks: bookmarksSize(),
-    repo: hasRepo ? (repoOpen ? fill(both ? paneR : 1) : COLLAPSED) : undefined,
+    repos: sizeOf('repos'),
+    bookmarks: sizeOf('bookmarks'),
+    repo: hasRepo ? (open.repo ? fill(both ? paneR : 1) : COLLAPSED) : undefined,
     commit: hasRepo && hasCommit ? (commitOpen ? fill(both ? 1 - paneR : 1) : COLLAPSED) : undefined,
-    reposSplitter: reposOpen && (bookmarksOpen || repoOpen),
-    bookmarksSplitter: bookmarksOpen && repoOpen,
+    splitters,
     commitSplitter: both,
   };
 };

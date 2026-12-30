@@ -111,6 +111,12 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | panes-below-repos-split-exactly | core/panes-properties.test.ts |
 | panes-collapsed-iff-closed | core/panes-properties.test.ts |
 | panes-splitter-between-open-only | core/panes-properties.test.ts |
+| panes-order-keeps-sizes | core/panes-properties.test.ts |
+| pane-order-is-permutation | core/pane-order-properties.test.ts |
+| pane-order-parse-idempotent | core/pane-order-properties.test.ts |
+| pane-move-keeps-panes | core/pane-order-properties.test.ts |
+| pane-move-lands-on-target | core/pane-order-properties.test.ts |
+| pane-shift-roundtrip | core/pane-order-properties.test.ts |
 | skipped-close-never-reopened-by-dismissed | core/skipped-properties.test.ts |
 | skipped-new-entry-opens-notice | core/skipped-properties.test.ts |
 | skipped-key-distinguishes-field-splits | core/skipped-properties.test.ts |

@@ -3,6 +3,7 @@ import type { ChangesLayout } from '../repo/changes';
 import { isRecord } from '../unknown';
 
 import { parseSorts, type Sorts } from './listquery';
+import { parsePaneOrder, type MovablePane } from './pane-order';
 import { PATH_DISPLAYS, type PathDisplay } from './pathfit';
 
 export const TABS = ['explorer', 'bookmarks', 'changes', 'branches', 'graph', 'pr'] as const;
@@ -35,6 +36,7 @@ export type StoredPrefs = {
   readonly reposR: number;
   readonly bookmarksR: number;
   readonly paneR: number;
+  readonly paneOrder: readonly MovablePane[];
   /** `undefined` until the user drags it: the column then takes its width from the graph. */
   readonly graphLanesW: number | undefined;
   readonly selected: string | undefined;
@@ -106,6 +108,7 @@ export const parsePrefs = (raw: Readonly<Record<string, unknown>>): StoredPrefs 
     reposR: share(raw.reposR, 0.4),
     bookmarksR: share(raw.bookmarksR, 0.3),
     paneR: share(raw.paneR, 0.55),
+    paneOrder: parsePaneOrder(raw.paneOrder),
     graphLanesW: lanesWidth(raw.graphLanesW),
     selected: typeof view.selected === 'string' && view.selected ? view.selected : undefined,
     scroll: typeof view.scroll === 'number' ? view.scroll : undefined,
