@@ -6,11 +6,15 @@ How Rendered (the view of a Markdown, HTML or image diff) decides what to mark. 
 
 Rendered does not compare the drawings. It compares the two versions of the file in steps, from the whole document down to the part that changed, and stops as soon as a step cannot give a trustworthy answer.
 
-```text
-document ──→ blocks ──→ paired blocks ──→ inside a changed block
-(git lines)  (headings,   (same, changed,    words · table cells ·
-              paragraphs,  removed, added)     formula leaves · diagram parts
-              tables…)
+```mermaid
+flowchart LR
+  doc["Document<br/>(lines kept by git)"] --> blocks["Blocks<br/>heading, paragraph, table…"]
+  blocks --> pairs["Paired blocks<br/>same · changed · removed · added"]
+  pairs --> inside["Inside a changed block"]
+  inside --> words["Words"]
+  inside --> cells["Table cells"]
+  inside --> leaves["Formula leaves"]
+  inside --> parts["Diagram parts"]
 ```
 
 - A block that cannot be compared more finely is marked whole. A mark on the whole block is always safe; a mark on a part is shown only when the part can be told with confidence.
@@ -38,6 +42,18 @@ A replaced image file changes the block that shows it, even when the Markdown ar
 3. A block that pairs with nothing is `removed` (old side only) or `added` (new side only). A pair that is not the same is `changed`.
 4. When the blocks between two anchors would make over 40,000 candidate pairs, likeness is not measured: each block takes the next block of its kind.
 
+```mermaid
+flowchart TD
+  b["Block of the old version"] --> a{"Git kept its first line,<br/>and the block there has the<br/>same kind and key?"}
+  a -- yes --> same["same (anchor)"]
+  a -- no --> gap["Left over between two anchors"]
+  gap --> big{"Over 40,000<br/>candidate pairs?"}
+  big -- yes --> order["Take the next block of its kind"]
+  big -- no --> like{"Likeness 0.4 or more,<br/>same kind?"}
+  like -- yes --> changed["changed (best in-order pairs)"]
+  like -- no --> rm["removed / added"]
+```
+
 Rendered then folds what did not change: it keeps each changed block, one block around it and the heading above it.
 
 ## Step 4: inside a changed block
@@ -47,7 +63,7 @@ Only a `changed` pair is compared further. What is compared depends on the kind 
 | Block | Unit | How | Marked whole instead when |
 |---|---|---|---|
 | Paragraph, list, quote, heading | Word | The text is cut into words (a Japanese-aware segmenter) and the two lists are matched by longest common subsequence. Changed runs of words get a mark. | either side is over 2000 characters |
-| Table | Cell | Columns are matched by their headings, and by position where no heading matches. Rows both sides share are the fixed points; the cells of paired columns between them are compared. A row with no counterpart is marked whole. A changed cell of 40 characters or more also gets its changed words marked. | the table has over 400 rows; word marks stop after the first 20,000 characters of such cells |
+| Table | Cell | Columns are matched by their headings, and by position where no heading matches. Rows both sides share are the fixed points; the cells of paired columns between them are compared. A row with no counterpart is marked whole. An inserted or removed column is marked whole and the cells beside it stay unmarked. A changed cell of 40 characters or more also gets its changed words marked, on top of a lighter mark of the whole cell. | the table has over 400 rows; word marks stop after the first 20,000 characters of such cells |
 | Formula | Leaf (`mi`, `mn`, `mo`, `mtext`) | The leaves of the two drawings are matched in order. Changes are put on the left where they could stand in more than one place, so a sign stays with its term. | the two sides have different numbers of formulas, or a formula has over 2000 leaves; `mathHighlight` is `off` |
 | Diagram | Part (see below) | The two sources are read by Pele and the models compared. | see below |
 | Image | The file | The block is marked when the file differs. | — |
@@ -62,7 +78,21 @@ A diagram is not compared by its drawing. The source is parsed with Pele (`parse
 |---|---|---|---|
 | flowchart | nodes, edges, edge labels | id | A node or edge is marked when it is added, removed, or its text or type changed. An edge id is built from its two ends, so moving an edge to another node is a removal and an addition. |
 | sequence | participants (box, figure, lifeline), messages, notes, the header of a block (`loop`, `alt` and its `else`, `opt`, `par`, `critical`, `break`) | participants by name; messages, notes and block headers as a list | Messages are matched as a list of their contents, never by id: the id counts the statements, so a message inserted in the middle would otherwise mark every message after it. The outline of a block is not marked, its header is. |
-| ER | entities, attribute rows, relationships (line and label) | entities by name; rows by position within an entity; relationships as a list | An entity that is added, removed or renamed is marked whole. A changed attribute marks its row only. A relationship is told by its position in the source, which is the end of the id of its drawing. |
+| ER | entities, attribute rows, relationships (line and label) | entities by name; rows by position within an entity; relationships as a list | An entity that is added, removed or renamed is marked whole. A changed attribute marks its row only. A relationship is told by its position in the source, which is the end of the id of its drawing. The marks of its cardinality take the colour of its line. |
+
+```mermaid
+flowchart TD
+  start["Diagram of a changed block"] --> off{"diagramHighlight<br/>on?"}
+  off -- no --> whole
+  off -- yes --> same{"Same number of<br/>diagrams on both sides?"}
+  same -- no --> whole
+  same -- yes --> kind{"Both parse, and are a<br/>flowchart, sequence or ER<br/>of the same kind?"}
+  kind -- no --> whole
+  kind -- yes --> size{"200 parts or fewer<br/>on each side?"}
+  size -- no --> whole
+  size -- yes --> parts["Mark the changed parts"]
+  whole["Mark the whole block"]
+```
 
 A diagram is marked **whole** instead when:
 
