@@ -25,7 +25,7 @@ beforeEach(async () => {
 });
 afterAll(() => panel.close());
 
-const menuButton = (): Element => panel.document.querySelector('.list-tools button[aria-label="View"]')!;
+const menuButton = (): Element => panel.document.querySelector('.pane-repo .list-tools button[aria-label="View"]')!;
 const item = (): Element => panel.document.querySelector('.menu-item[role="menuitemcheckbox"]')!;
 const names = (): (string | null | undefined)[] =>
   [...panel.document.querySelectorAll('.pane-repo .row .fname')].map((e) => e.textContent);

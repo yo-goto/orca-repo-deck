@@ -87,7 +87,7 @@ graph).
 - Discarding an unstaged change brings back the staged (or committed) content.
 - Discarding an untracked file deletes it.
 - The star on a file or folder bookmarks it, as in the Explorer. The star of a bookmarked path stays visible.
-- **Only bookmarked**, next to the path search, lists the changes of bookmarked files and of files under bookmarked folders. It works with the path search, and is remembered.
+- **Only bookmarked**, in the View menu after the sort, lists the changes of bookmarked files and of files under bookmarked folders. It works with the path search, and is remembered.
 - While filtered, the folder and section buttons act on the listed files only.
 - When the filter hides staged files, a line under **Commit** says they are committed too.
 
@@ -200,7 +200,7 @@ graph).
 - A folder bookmark shows its files as a tree. A file bookmark shows the file with its folder.
 - **Bookmark the repo folder**, at the top of the Explorer (and, while on, of the Bookmarks tab), lists all of the repository's files directly in Bookmarks, including ones created later. While it is on, the other bookmarks of that repository are not listed; they stay saved and come back when it is turned off.
 - Status colors and letters, stage, unstage, the context menu and Show in Changes work as in the Explorer.
-- **Only with changes** keeps the changed files of each bookmark and hides clean file bookmarks.
+- **Only with changes**, in the View menu after the sort, keeps the changed files of each bookmark and hides clean file bookmarks.
 - A bookmark whose path no longer exists is struck through, and can be removed with its star.
 - A path that does not fit is shortened (see `bookmarkPathDisplay`). Hovering shows the full path.
 
@@ -218,7 +218,8 @@ graph).
 
 - The Changes, Explorer and Bookmarks lists can be filtered by path. Every word typed must match. **Esc** clears the box.
 - They can be sorted by path, file name, extension or status. The choice is kept per tab.
-- In Explorer and Bookmarks, the box can search the file contents instead. **Enter** runs a search of two characters or more.
+- The bar above each of these lists (and the Bookmarks pane) has the search box, the sort, the View menu and a few actions, in that order. The View menu holds the switches that narrow or widen the list, checked while on: Show ignored files in Explorer, Only bookmarked in Changes, Only with changes in Bookmarks. A dot on the View button means a switch differs from what it starts as.
+- In Explorer and Bookmarks, the button at the end of the search box makes it search the file contents instead. **Enter** runs a search of two characters or more.
 - A content search lists the files that hold every word, with the lines found. Clicking a line opens the file.
 - With `fileIcons` set to `material`, files and folders in Changes, Explorer and commit files have the icons of Orca's Material Icons theme.
 

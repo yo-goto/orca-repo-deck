@@ -7,7 +7,7 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'bookmarks', {
-    'repo.files': () => ({ files: [], total: 0 }),
+    'repo.files': () => ({ files: [{ path: 'README.md', statusLetter: 'M', changeGroup: 'unstaged' }], total: 1 }),
     'repo.tree': () => ({ paths: ['README.md'], dirs: [], ignored: [], total: 1 }),
   });
 });
@@ -34,6 +34,22 @@ test('list toolbar: Explorer has a search box with modifiers, a sort, a view men
   assert.deepEqual(slots.slice(0, 3), ['search', 'sort', 'view']);
   assert.ok(slots.slice(3).every((s) => s === 'action'));
   assert.ok(tools().querySelector('.search-box > input.search'), 'the box holds the input');
+});
+
+const tab = (label: string) => panel.click(panel.document.querySelector(`button.tab[aria-label="${label}"]`));
+
+test('list toolbar: Changes, Bookmarks and the Bookmarks pane keep the same slots as Explorer', async () => {
+  const check = (bar: Element | null): void => {
+    assert.ok(bar, 'the list has a toolbar');
+    const slots = [...bar.children].map(slot);
+    assert.deepEqual(slots.slice(0, 3), ['search', 'sort', 'view']);
+    assert.ok(slots.slice(3).every((s) => s === 'action'));
+  };
+  await tab('Changes');
+  check(panel.document.querySelector('.pane-repo .list-tools'));
+  await tab('Bookmarks');
+  check(panel.document.querySelector('.pane-repo .list-tools'));
+  check(panel.document.querySelector('.pane-bookmarks .list-tools'));
 });
 
 test('list toolbar: the content search toggle sits inside the search box and shows its state', async () => {

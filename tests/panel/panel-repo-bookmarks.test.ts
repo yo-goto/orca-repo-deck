@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, test, vi } from 'vitest';
 import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { switchView, viewChecked } from './view-menu';
 
 const API = '/Users/dev/work/api';
 
@@ -24,7 +25,7 @@ beforeAll(async () => {
   panel = await mount();
 });
 beforeEach(async () => {
-  if (onlyChanged()?.getAttribute('aria-pressed') === 'true') await panel.click(onlyChanged());
+  if (hasView() && (await viewChecked(panel, toolsScope(), 'Only with changes'))) await toggleChanged();
   await panel.pick('api');
   await openTab('Explorer');
   if (folderButton()?.getAttribute('aria-pressed') === 'true') await panel.click(folderButton());
@@ -54,9 +55,10 @@ const pressFolderButton = async (name: string): Promise<void> => {
 };
 const body = (): Element => find('.pane-repo > .pane-body')!;
 const allView = (): Element | null => find('.pane-bookmarks > .pane-body');
-const onlyChanged = (): Element | null =>
-  find('.pane-bookmarks button[aria-label="Only with changes"]') ??
-  find('.pane-repo button[aria-label="Only with changes"]');
+const toolsScope = (): Element =>
+  (find('.pane-bookmarks button[aria-label="View"]') ? find('.pane-bookmarks') : find('.pane-repo'))!;
+const hasView = (): boolean => toolsScope().querySelector('button[aria-label="View"]') !== null;
+const toggleChanged = (): Promise<void> => switchView(panel, toolsScope(), 'Only with changes');
 const openTab = (label: string) => panel.click(find(`button.tab[aria-label="${label}"]`));
 const fileNames = (root: Element): string[] =>
   [...root.querySelectorAll('.row .fname')].map((e) => e.textContent ?? '');
@@ -123,7 +125,7 @@ test('panel: only with changes narrows a bookmarked repo folder to its changes',
   await pressFolderButton('web');
   await pressFolderButton('api');
   await openTab('Bookmarks');
-  await panel.click(onlyChanged());
+  await toggleChanged();
   assert.deepEqual(fileNames(body()), ['session.ts']);
   assert.deepEqual(fileNames(allView()!), ['session.ts']);
   const headings = [...allView()!.querySelectorAll(':scope > .list > details > summary .stitle')].map(

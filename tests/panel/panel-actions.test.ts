@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { switchView } from './view-menu';
 
 const ROOT = '/Users/dev/work';
 const API = `${ROOT}/api`;
@@ -121,10 +122,10 @@ test('panel: bookmarks can be added, listed, filtered and removed', async () => 
   await tab('Bookmarks');
   assert.ok(folder('src') !== undefined);
   assert.ok(rowNamed('README.md') !== undefined);
-  await panel.click(button('Only with changes', $('.pane-repo')!));
+  await switchView(panel, $('.pane-repo')!, 'Only with changes');
   assert.equal(panel.storage.get('bookmarksChanged'), true);
   assert.ok(rowNamed('README.md') === undefined);
-  await panel.click(button('Only with changes', $('.pane-repo')!));
+  await switchView(panel, $('.pane-repo')!, 'Only with changes');
   await panel.click(button('Remove the bookmark', rowNamed('README.md')));
   await panel.click(button('Remove the bookmark', folder('src')));
   assert.deepEqual(panel.storage.get('bookmarks'), {});

@@ -83,7 +83,7 @@ export const FIGURES: readonly Figure[] = [
       { term: 'Ignored entry', selector: '.pane-repo details.dir:has(.dim) > summary', side: 'left' },
       { term: 'Ignored entry', selector: '.pane-repo .row .fname.dim', side: 'right' },
       { term: 'Ignored mark', selector: '.pane-repo .row .status-letter.dim', side: 'right' },
-      { term: 'View menu', selector: '.list-tools button[aria-label="View"]', side: 'left' },
+      { term: 'View menu', selector: '.pane-repo .list-tools button[aria-label="View"]', side: 'left' },
     ],
   },
   {
@@ -118,7 +118,7 @@ export const FIGURES: readonly Figure[] = [
     title: 'Bookmark filter',
     scenario: 'changes-bookmark-filter',
     height: 1000,
-    parts: [{ term: 'Bookmark filter', selector: '.pane-repo button[aria-label="Only bookmarked"]', side: 'right' }],
+    parts: [{ term: 'Bookmark filter', selector: '.pane-repos button[aria-label="Only bookmarked"]', side: 'right' }],
   },
   {
     name: 'branch-filter',
