@@ -1,42 +1,36 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import type { CallRecord } from '../../tests/call-log/call-log.ts';
 import { RULES, checkTrace } from '../../tests/panel/write-refresh-model.ts';
+import type { Verdict } from '../../tests/panel/write-refresh-model.ts';
+
+import { readCallEntries } from './call-records.ts';
 
 const [input, output] = process.argv.slice(2);
 if (input === undefined || output === undefined || process.argv.length !== 4) {
-  throw new Error('Usage: node tools/testing/trace-check.mjs <calls.jsonl> <report.md>');
+  throw new Error('Usage: node tools/testing/trace-check.ts <calls.jsonl> <report.md>');
 }
 if (resolve(input) === resolve(output)) throw new Error('Input and output must be different files');
 
-const entries = [];
-for (const [index, line] of readFileSync(input, 'utf8').split('\n').entries()) {
-  if (line.trim() === '') continue;
-  const entry = JSON.parse(line);
-  if (typeof entry.file !== 'string' || typeof entry.test !== 'string' || !Array.isArray(entry.requests)) {
-    throw new Error(`Invalid call record at line ${index + 1}`);
-  }
-  if (!entry.requests.every((r) => typeof r === 'object' && r !== null && typeof r.name === 'string')) {
-    throw new Error(`Invalid call record at line ${index + 1}: requests must be {name, path?, outcome?} objects`);
-  }
-  entries.push(entry);
-}
+const entries = readCallEntries(input);
 
 const checked = entries.map((entry) => ({ entry, verdicts: checkTrace(entry.requests) }));
 const all = checked.flatMap(({ verdicts }) => verdicts);
-const count = (type) => all.filter((verdict) => verdict.type === type).length;
-const escape = (text) => text.replaceAll('|', '\\|');
-const label = ({ name, path, outcome }) =>
+const count = (type: Verdict['type']): number => all.filter((verdict) => verdict.type === type).length;
+const escape = (text: string): string => text.replaceAll('|', '\\|');
+const label = ({ name, path, outcome }: CallRecord): string =>
   `${name}${path === undefined ? '' : `(${path})`}${outcome === undefined || outcome === 'ok' ? '' : `[${outcome}]`}`;
-const byText = (a, b) => a.localeCompare(b);
+const byText = (a: string, b: string): number => a.localeCompare(b);
 
 const perWrite = RULES.map(({ write }) => {
   const own = all.filter((verdict) => verdict.write === write);
-  const of = (type) => own.filter((verdict) => verdict.type === type).length;
+  const of = (type: Verdict['type']): number => own.filter((verdict) => verdict.type === type).length;
   return `| \`${write}\` | ${own.length} | ${of('allowed')} | ${of('forbidden')} | ${of('undetermined')} |`;
 });
 
-const compareProblems = (a, b) => {
+type Problem = { readonly entry: (typeof entries)[number]; readonly verdict: Verdict };
+const compareProblems = (a: Problem, b: Problem): number => {
   const byType = byText(a.verdict.type, b.verdict.type);
   return byType !== 0 ? byType : byText(a.entry.file, b.entry.file);
 };
