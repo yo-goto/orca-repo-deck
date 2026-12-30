@@ -50,11 +50,13 @@ For the file and folder rows of the Explorer, Bookmarks and Changes tabs.
 
 ## List toolbar
 
-The bar above a list (Explorer, Bookmarks, Changes) has four slots, in this order: the search box, the sort, the View menu, and actions.
+The bar above a list (Explorer, Bookmarks, Changes) has three slots, in this order: the search box, the sort, and the View menu. A list of files in the Details without a bar of its own (a commit, a pull request) has the View menu alone.
 
 - A button that changes the search itself (content search) goes inside the search box, at its end
 - A switch that narrows or widens what the list shows goes into the View menu, checked while on. Do not add a button for it to the bar. The View button carries a dot while a switch differs from what it starts as
-- Only an action (something pressed to do a thing, such as the star of the repo folder) goes after the View menu
+- A choice of how the list is drawn (flat or tree) is a switch of the View menu too, but it never marks the View button: the dot is for what narrows or changes the list
+- An action that shows its state (the bookmark of the repo folder) is an item of the View menu, after a separator below the switches. A new action goes there, not on the bar
+- Do not add a button to the bar. If one is truly needed, it goes after the View menu
 
 ## Do / Don't
 

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
-import { switchView } from './view-menu';
+import { switchView, setTree } from './view-menu';
 
 const ROOT = '/Users/dev/work';
 const API = `${ROOT}/api`;
@@ -74,10 +74,10 @@ test('panel: the open button asks for the repo workspace', async () => {
 });
 
 test('panel: the list and tree buttons are remembered for files and repos', async () => {
-  await panel.click(button('Flat list'));
+  await setTree(panel, false);
   assert.equal(panel.storage.get('fileView'), 'flat');
   assert.equal(rowNamed('session.ts').querySelector('.desc')?.textContent, 'src/auth');
-  await panel.click(button('Tree by folder'));
+  await setTree(panel, true);
   assert.equal(panel.storage.get('fileView'), 'tree');
   await panel.click(button('Flat list of repos'));
   assert.equal(panel.storage.get('repoView'), 'flat');

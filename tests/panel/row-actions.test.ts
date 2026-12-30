@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import type { ChangedFile } from '../../src/protocol/protocol';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { setTree } from './view-menu';
 
 const API = '/Users/dev/work/api';
 
@@ -214,8 +215,7 @@ test('panel: the menu asks before discarding, and asking twice keeps the questio
 
 test('panel: a folder menu runs the same actions as its buttons', async () => {
   await tab('Changes');
-  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
-    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  await setTree(panel, true);
   const changes = (): Element =>
     [...body().querySelectorAll('details')].find(
       (d) => d.querySelector(':scope > summary .stitle')?.textContent === 'Changes',
@@ -253,7 +253,7 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
   await panel.fromMenu(src().querySelector('summary'), 'Discard Folder Changes');
   assert.ok(body().querySelector('.confirm') !== null);
   assert.deepEqual(panel.requests('file.discard'), []);
-  await panel.click(panel.document.querySelector('button[aria-label="Flat list"]'));
+  await setTree(panel, false);
 
   await tab('Explorer');
   await rightClick(folder('src').querySelector('summary')!);
@@ -310,10 +310,9 @@ test('panel: a folder menu reveals the folder in Finder', async () => {
   await openExplorer();
   await panel.fromMenu(folder('src').querySelector('summary'), FINDER);
   await tab('Changes');
-  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
-    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  await setTree(panel, true);
   await panel.fromMenu(body().querySelector('details.dir > summary'), FINDER);
-  await panel.click(panel.document.querySelector('button[aria-label="Flat list"]'));
+  await setTree(panel, false);
   const input = { path: API, file: 'src' };
   assert.deepEqual(panel.requests('file.revealInFinder'), [input, input]);
 });
@@ -455,15 +454,14 @@ test('panel: a Changes file menu shows the file in the Details Explorer tab', as
 
 test('panel: a Changes folder menu shows the folder in the Details Explorer tab only', async () => {
   await tab('Changes');
-  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
-    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  await setTree(panel, true);
   const dir = (): Element => body().querySelector('details.dir > summary')!;
   await rightClick(dir());
   assert.equal(menu().includes('Reveal in Explorer'), false);
   await panel.fromMenu(dir(), 'Show in Details');
   assert.equal(shownTab(), 'explorer');
   await tab('Changes');
-  await panel.click(panel.document.querySelector('button[aria-label="Flat list"]'));
+  await setTree(panel, false);
 });
 
 test("panel: a deleted file's Changes row has no reveal items", async () => {

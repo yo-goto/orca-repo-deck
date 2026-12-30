@@ -300,7 +300,6 @@ const en = {
   tipStageFolder: 'Stage folder',
   tipUnstageFolder: 'Unstage folder',
   lblStage: 'Stage',
-  tipFlat: 'Flat list',
   tipTree: 'Tree by folder',
   searchFiles: 'Filter by path',
   searchContents: 'Search file contents (Enter)',

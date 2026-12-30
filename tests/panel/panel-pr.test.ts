@@ -5,6 +5,7 @@ import { afterAll, beforeAll, test } from 'vitest';
 import type { PrOutcome, ReviewThread } from '../../src/protocol/protocol';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { setTree } from './view-menu';
 
 let threads: readonly ReviewThread[] = [];
 
@@ -222,12 +223,18 @@ test('pr: the files switch between a tree and a flat list like the changes', asy
   answer = () => pr();
   await reload();
   const folders = (): number => panel.document.querySelectorAll('.pr-files details.dir').length;
-  const view = (name: string) => panel.document.querySelector(`.pr-files > summary button[aria-label="${name}"]`);
   assert.equal(folders(), 1);
-  await panel.click(view('Flat list'));
+  await setTree(panel, false, '.pr-files');
   assert.equal(folders(), 0);
-  await panel.click(view('Tree by folder'));
+  await setTree(panel, true, '.pr-files');
   assert.equal(folders(), 1);
+});
+
+test('pr: the View menu of the files sits at the right end of the heading', async () => {
+  answer = () => pr();
+  await reload();
+  const heading = panel.document.querySelector('.pr-files > summary')!;
+  assert.ok(heading.lastElementChild?.getAttribute('aria-label') === 'View');
 });
 
 test('pr: the commits are listed closed, with the unpushed count on the heading', async () => {

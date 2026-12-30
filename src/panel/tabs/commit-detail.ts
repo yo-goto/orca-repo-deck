@@ -5,8 +5,9 @@ import { type CommitDetail, type OpenCommit } from '../../core/graph/state';
 
 import { previewDiff } from '../actions';
 import { h, muted } from '../dom';
-import { fileList, fileViewToggle } from '../file-list';
+import { fileList, treeSwitch } from '../file-list';
 import { fmtDate } from '../format';
+import { viewMenu } from '../list-tools';
 import { assertNever } from '../never';
 import { section } from '../section';
 import { t, type GraphView, dispatch } from '../state';
@@ -55,7 +56,12 @@ const commitBody = (repo: RepoStatus, open: OpenCommit, detail: CommitDetail): N
     rest
       ? section({ key: 'cmsg', title: subject, content: h('pre', { class: 'cmsg' }, rest), openByDefault: false })
       : h('div', { class: 'cmsg-one' }, subject),
-    h('div', { class: 'hstack between' }, h('b', {}, t('nFiles', { n: detail.files.length })), fileViewToggle()),
+    h(
+      'div',
+      { class: 'hstack between' },
+      h('b', {}, t('nFiles', { n: detail.files.length })),
+      viewMenu([treeSwitch()]),
+    ),
     fileList(detail.files, {
       scope: `c:${open.hash}`,
       isSelected: (f) => open.fileSel === f,

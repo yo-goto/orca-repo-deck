@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, platform, arch } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
+import { budgetWarnings, parseBudget, type Totals } from './test-budget.ts';
+
 export type VitestResult = {
   readonly testResults: readonly {
     readonly name: string;
@@ -16,6 +18,9 @@ export type Conditions = Readonly<Record<string, string | number | undefined>>;
 export type Report = {
   readonly measuredAt: string;
   readonly conditions: Conditions;
+  readonly totals: Totals;
+  // Set only when the previous run was measured under the same conditions
+  readonly previousTotals?: Totals;
   readonly files: readonly {
     readonly file: string;
     readonly tests: number;
@@ -35,10 +40,28 @@ export const summarize = (result: VitestResult, conditions: Conditions, baseline
       return previous ? { ...entry, deltaMs: durationMs - previous.durationMs } : entry;
     })
     .sort((a, b) => b.durationMs - a.durationMs);
-  return { measuredAt: new Date().toISOString(), conditions, files };
+  const totals = {
+    tests: files.reduce((sum, file) => sum + file.tests, 0),
+    durationMs: files.reduce((sum, file) => sum + file.durationMs, 0),
+  };
+  const previousTotals = comparable ? baseline.totals : undefined;
+  return { measuredAt: new Date().toISOString(), conditions, totals, ...(previousTotals && { previousTotals }), files };
 };
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
+
+const BUDGET_PATH = join(import.meta.dirname, 'test-budget.json');
+
+const budgetLines = (report: Report): readonly string[] => {
+  const parsed = parseBudget(readJson<unknown>(BUDGET_PATH));
+  if (!parsed.ok) return ['Budget: tools/dev/test-budget.json is invalid'];
+  const warnings = budgetWarnings(report.totals, report.previousTotals, parsed.budget);
+  if (warnings.length === 0) return [];
+  return warnings.map(
+    (warning) =>
+      `Budget warning: ${warning.metric} grew ${warning.growthPercent}% (threshold ${warning.thresholdPercent}%)`,
+  );
+};
 
 const main = (args: readonly string[]): void => {
   const [input = '', directory = '', selection = '', coverage = '', timeout = ''] = args;
@@ -80,7 +103,12 @@ const main = (args: readonly string[]): void => {
         `| ${relative(process.cwd(), file.file)} | ${file.tests} | ${file.durationMs} | ${file.deltaMs ?? 'unknown'} |`,
     ),
   ];
-  writeFileSync(join(directory, 'latest.md'), lines.join('\n') + '\n');
+  const budget = budgetLines(report);
+  writeFileSync(
+    join(directory, 'latest.md'),
+    [...lines, ...(budget.length > 0 ? ['', ...budget] : [])].join('\n') + '\n',
+  );
+  for (const line of budget) console.log(line);
   console.log(`Test cost report: ${join(directory, 'latest.md')}`);
 };
 

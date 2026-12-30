@@ -2,6 +2,7 @@ import { type RepoStatus } from '../../protocol/protocol';
 
 import { filterDirs, filterFiles, sortFiles } from '../../core/panel/listquery';
 import { showsIgnored } from '../../core/panel/model';
+import { REPO_FOLDER_BOOKMARK } from '../../core/repo/bookmarks';
 import {
   explorerFiles,
   folderStatusLetters,
@@ -11,10 +12,11 @@ import {
 } from '../../core/repo/explorer';
 import { allFiles, buildTree, type TreeNode } from '../../core/repo/filetree';
 
+import { isBookmarked, toggleBookmark } from '../actions';
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
 import { h } from '../dom';
 import { addEntryBtn, entryMenu } from '../entry-menu';
-import { bookmarkBtn, explorerRow, repoFolderBtn } from '../explorer-row';
+import { bookmarkBtn, explorerRow } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
 import { type DirLook, remoteView, treeNodes, treeCapped } from '../file-list';
 import { ignoredDirLook } from '../ignored-dir';
@@ -46,11 +48,20 @@ const foundTree =
     return h('div', { class: 'list' }, ...treeNodes(buildTree(files), { scope: `${repo.path}:explorer?`, row, look }));
   };
 
-const viewIgnored = (): HTMLElement => {
+const viewOptions = (repo: RepoStatus): HTMLElement => {
   const on = showsIgnored(S);
-  return viewMenu([
-    { label: t('viewIgnored'), checked: on, changed: on !== S.ignoredByDefault, toggle: () => setShowIgnored(!on) },
-  ]);
+  const bookmarked = isBookmarked(repo, REPO_FOLDER_BOOKMARK);
+  return viewMenu(
+    [{ label: t('viewIgnored'), checked: on, changed: on !== S.ignoredByDefault, toggle: () => setShowIgnored(!on) }],
+    [
+      {
+        label: t('bookmarkRepoFolder'),
+        checked: bookmarked,
+        changed: false,
+        toggle: () => toggleBookmark(repo, REPO_FOLDER_BOOKMARK),
+      },
+    ],
+  );
 };
 
 const listRest = (repo: RepoStatus): HTMLElement =>
@@ -61,7 +72,7 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
     return h(
       'div',
       { class: 'stack stack-fill' },
-      listTools('explorer', viewIgnored(), repoFolderBtn(repo, true)),
+      listTools('explorer', viewOptions(repo)),
       contentView('explorer', repo, foundTree(repo)),
       listRest(repo),
     );
@@ -88,7 +99,7 @@ const explorerList = (repo: RepoStatus, tree: FileTree): HTMLElement => {
   return h(
     'div',
     { class: 'stack stack-fill' },
-    listTools('explorer', viewIgnored(), repoFolderBtn(repo, true)),
+    listTools('explorer', viewOptions(repo)),
     contentHint('explorer'),
     shown.length || dirs.length || !query.trim()
       ? h(
