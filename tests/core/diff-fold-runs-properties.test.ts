@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { FOLD_STEP, MIN_FOLD_RUN, foldRuns, revealRun, type Run } from '../../src/core/diff/fold-runs';
+import { FOLD_STEP, MIN_FOLD_RUN, alignUnits, foldRuns, revealRun, type Run } from '../../src/core/diff/fold-runs';
 
 const blocks = fc.integer({ min: 0, max: 80 }).chain((count) =>
   fc.record({
@@ -53,5 +53,51 @@ test('invariant: fold-runs-reveal-keeps-units: opening a folded run keeps its un
         }
       },
     ),
+  );
+});
+
+// Two sides with the same number of unchanged units: between the unchanged ones, each side has some changed ones.
+const sides = fc
+  .integer({ min: 0, max: 8 })
+  .chain((anchors) =>
+    fc.array(fc.record({ before: fc.integer({ min: 0, max: 3 }), after: fc.integer({ min: 0, max: 3 }) }), {
+      minLength: anchors + 1,
+      maxLength: anchors + 1,
+    }),
+  )
+  .map((gaps) => {
+    const side = (pick: 'before' | 'after') => {
+      const layout = gaps.flatMap((gap, k) => [
+        ...Array.from({ length: gap[pick] }, () => true),
+        ...(k < gaps.length - 1 ? [false] : []),
+      ]);
+      return { count: layout.length, changed: layout.flatMap((c, i) => (c ? [i] : [])) };
+    };
+    return { before: side('before'), after: side('after') };
+  });
+
+test('invariant: align-units-keep-order: every unit of each side stands in the list once, in order, and only the unchanged ones are paired by position', () => {
+  fc.assert(
+    fc.property(sides, (both) => {
+      const units = alignUnits(both);
+      assert.ok(units !== undefined);
+      for (const key of ['before', 'after'] as const) {
+        const seen: readonly number[] = units.flatMap((u) => (u[key] === undefined ? [] : [u[key]]));
+        assert.deepEqual(
+          seen,
+          Array.from({ length: both[key].count }, (_, i) => i),
+        );
+      }
+      assert.ok(
+        units.every(
+          (u) =>
+            u.changed ===
+            (u.before === undefined ||
+              u.after === undefined ||
+              both.before.changed.includes(u.before) ||
+              both.after.changed.includes(u.after)),
+        ),
+      );
+    }),
   );
 });

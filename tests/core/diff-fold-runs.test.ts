@@ -6,9 +6,11 @@ import {
   FOLD_STEP,
   MIN_FOLD_RUN,
   MIN_FOLD_UNITS,
+  alignUnits,
   foldRuns,
   revealRun,
   type Run,
+  type Unit,
 } from '../../src/core/diff/fold-runs';
 
 const shape = (runs: readonly Run[]): string[] => runs.map((r) => `${r.folded ? 'fold' : 'show'}:${r.start}-${r.end}`);
@@ -92,4 +94,31 @@ test('reveal run: keeps a rest of exactly the minimum run folded', () => {
 test('reveal run: opens the whole run for "all"', () => {
   const run: Run = { folded: true, start: 3, end: 30 };
   assert.deepEqual(shape(revealRun(run, { edge: 'all', step: FOLD_STEP })), ['show:3-30']);
+});
+
+const unitShape = (units: readonly Unit[] | undefined): string[] | undefined =>
+  units?.map((u) => `${u.before ?? '-'}/${u.after ?? '-'}${u.changed ? '*' : ''}`);
+
+test('align units: pairs the rows of two untouched sides one to one', () => {
+  const units = alignUnits({ before: { count: 3, changed: [] }, after: { count: 3, changed: [] } });
+  assert.deepEqual(unitShape(units), ['0/0', '1/1', '2/2']);
+});
+
+test('align units: pairs a row edited in place', () => {
+  const units = alignUnits({ before: { count: 4, changed: [2] }, after: { count: 4, changed: [2] } });
+  assert.deepEqual(unitShape(units), ['0/0', '1/1', '2/2*', '3/3']);
+});
+
+test('align units: leaves a deleted row without a partner and keeps the later rows paired', () => {
+  const units = alignUnits({ before: { count: 5, changed: [2] }, after: { count: 4, changed: [] } });
+  assert.deepEqual(unitShape(units), ['0/0', '1/1', '2/-*', '3/2', '4/3']);
+});
+
+test('align units: pairs rows changed on both sides between the same unchanged rows, and leaves the rest alone', () => {
+  const units = alignUnits({ before: { count: 4, changed: [2] }, after: { count: 5, changed: [2, 3] } });
+  assert.deepEqual(unitShape(units), ['0/0', '1/1', '2/2*', '-/3*', '3/4']);
+});
+
+test('align units: gives up when the two sides have different numbers of unchanged rows', () => {
+  assert.equal(alignUnits({ before: { count: 3, changed: [] }, after: { count: 4, changed: [] } }), undefined);
 });

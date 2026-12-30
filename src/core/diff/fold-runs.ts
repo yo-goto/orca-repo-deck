@@ -67,3 +67,53 @@ export const revealRun = (run: Run, { edge, step }: Reveal): readonly Run[] => {
     { folded: false, start: run.end - step, end: run.end },
   ];
 };
+
+type SideUnits = {
+  readonly count: number;
+  /** Indexes of the changed units, ascending. */
+  readonly changed: readonly number[];
+};
+
+type Sides = {
+  readonly before: SideUnits;
+  readonly after: SideUnits;
+};
+
+/** What one place of the block holds: a unit of each side, or of one side only, and whether it changed. */
+export type Unit = {
+  readonly before: number | undefined;
+  readonly after: number | undefined;
+  readonly changed: boolean;
+};
+
+const unchangedOf = ({ count, changed }: SideUnits): readonly number[] => {
+  const marked = new Set(changed);
+  return span(0, count).filter((i) => !marked.has(i));
+};
+
+// The changed units of one side that sit between two unchanged ones (`from` up to, not including, `to`).
+const between = (side: SideUnits, from: number, to: number): readonly number[] =>
+  side.changed.filter((i) => i >= from && i < to);
+
+/**
+ * Puts the two sides of an edited block on one list: the unchanged units stand for one another in order, and the changed ones
+ * between the same two of them stand for one another in order, the rest on their own.
+ * `undefined` when the sides have different numbers of unchanged units, which no list of places can show.
+ */
+export const alignUnits = ({ before, after }: Sides): readonly Unit[] | undefined => {
+  const [anchorsB, anchorsA] = [unchangedOf(before), unchangedOf(after)];
+  if (anchorsB.length !== anchorsA.length) return undefined;
+  const ends = anchorsB.length;
+  return span(0, ends + 1).flatMap((k) => {
+    const [fromB, toB] = [k === 0 ? 0 : (anchorsB[k - 1] ?? 0) + 1, anchorsB[k] ?? before.count];
+    const [fromA, toA] = [k === 0 ? 0 : (anchorsA[k - 1] ?? 0) + 1, anchorsA[k] ?? after.count];
+    const [changedB, changedA] = [between(before, fromB, toB), between(after, fromA, toA)];
+    const edited = span(0, Math.max(changedB.length, changedA.length)).map((i): Unit => ({
+      before: changedB[i],
+      after: changedA[i],
+      changed: true,
+    }));
+    const anchor: readonly Unit[] = k < ends ? [{ before: anchorsB[k], after: anchorsA[k], changed: false }] : [];
+    return [...edited, ...anchor];
+  });
+};
