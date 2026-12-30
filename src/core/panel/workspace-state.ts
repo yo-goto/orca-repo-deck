@@ -35,7 +35,7 @@ export type Scan = {
 export type FileTree = {
   readonly paths: readonly string[];
   readonly dirs: readonly string[];
-  /** The ignored files and folders (`/` at the end), not read inside; none while showIgnored is off. */
+  /** The ignored files and folders (`/` at the end), not read inside; none when it was read without showIgnored. */
   readonly ignored: readonly string[];
   readonly total: number;
 };

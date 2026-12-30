@@ -29,6 +29,8 @@ export type StoredPrefs = {
   readonly tab: Tab;
   readonly tabOrder: readonly Tab[];
   readonly graphRemotes: boolean;
+  /** `undefined` until the user presses the button: Explorer then follows the setting. */
+  readonly showIgnored: boolean | undefined;
   readonly bookmarks: Bookmarks;
   readonly bookmarksChanged: boolean;
   readonly changesBookmarked: boolean;
@@ -52,6 +54,8 @@ export type ViewSettings = {
   readonly rendersHtml: boolean;
   readonly fileIcons: boolean;
   readonly bookmarkPathDisplay: PathDisplay;
+  /** The setting: what Explorer shows until the button is pressed. */
+  readonly ignoredByDefault: boolean;
 };
 
 const share = (v: unknown, fallback: number): number =>
@@ -101,6 +105,7 @@ export const parsePrefs = (raw: Readonly<Record<string, unknown>>): StoredPrefs 
     tabOrder: parseTabOrder(raw.tabOrder),
     tab: TABS.find((tab) => tab === raw.tab) ?? 'changes',
     graphRemotes: raw.graphRemotes !== false,
+    showIgnored: typeof raw.showIgnored === 'boolean' ? raw.showIgnored : undefined,
     bookmarks: parseBookmarks(raw.bookmarks),
     bookmarksChanged: raw.bookmarksChanged === true,
     changesBookmarked: raw.changesBookmarked === true,
@@ -125,6 +130,7 @@ export const parseViewSettings = (raw: Readonly<Record<string, unknown>>): ViewS
     rendersHtml: raw.htmlClick === 'render',
     fileIcons: raw.fileIcons === 'material',
     bookmarkPathDisplay: PATH_DISPLAYS.find((d) => d === raw.bookmarkPathDisplay) ?? 'start',
+    ignoredByDefault: raw.showIgnored === 'on',
   };
 };
 

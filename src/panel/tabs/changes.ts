@@ -20,11 +20,11 @@ import { folderKey } from '../../core/repo/folds';
 
 import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
 import { confirmRow } from '../confirm';
-import { type Child, h, iconBtn, rowBtn, muted } from '../dom';
+import { type Child, h, rowBtn, muted } from '../dom';
 import { bookmarkAction, finderAction, otherWayAction } from '../entry-menu';
 import { bookmarkBtn } from '../explorer-row';
 import { fileList, fileViewToggle, remoteView } from '../file-list';
-import { listTools, noMatch } from '../list-tools';
+import { listTools, noMatch, viewMenu } from '../list-tools';
 import { refreshRepo } from '../loaders';
 import { setPref } from '../persist';
 import { closing, openRowMenu, type MenuAction, type RowActions } from '../row-menu';
@@ -215,15 +215,15 @@ export const viewChanges = (repo: ReadableRepo): HTMLElement => {
   );
 };
 
-const bookmarkedToggle = (): HTMLElement =>
-  iconBtn({
-    icon: 'star',
-    title: t('tipBookmarkedOnly'),
-    onclick: () => {
-      setPref('changesBookmarked', !S.changesBookmarked);
+const changesView = (): HTMLElement =>
+  viewMenu([
+    {
+      label: t('tipBookmarkedOnly'),
+      checked: S.changesBookmarked,
+      changed: S.changesBookmarked,
+      toggle: () => setPref('changesBookmarked', !S.changesBookmarked),
     },
-    active: S.changesBookmarked,
-  });
+  ]);
 
 const emptyList = (repo: RepoStatus, files: readonly ChangedFile[]): HTMLElement =>
   S.changesBookmarked && filterBookmarked(files, S.bookmarks[repo.path] ?? []).length === 0
@@ -234,7 +234,7 @@ const changesList = (repo: RepoStatus, files: readonly ChangedFile[], total: num
   if (files.length === 0) return [muted(t('noChanges'))];
   const nodes: Node[] = [
     h('div', { class: 'hstack between' }, h('b', {}, t('nFiles', { n: files.length })), fileViewToggle()),
-    listTools('changes', bookmarkedToggle()),
+    listTools('changes', changesView()),
   ];
   const sections = changeSections(shownChanges(repo, files), S.changesLayout, S.sort.changes);
   if (sections.length === 0) nodes.push(emptyList(repo, files));

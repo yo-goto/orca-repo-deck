@@ -1,6 +1,6 @@
 import { CURRENT_BRANCH } from '../core/graph/layout';
 import { type SearchTab } from '../core/panel/listquery';
-import type { ActionOutcome } from '../core/panel/model';
+import { showsIgnored, type ActionOutcome } from '../core/panel/model';
 import { PANE_KEYS } from '../core/panel/panes';
 import { loadsFor, type Load } from '../core/panel/selection';
 import { bookmarkedRepos, searchedPaths } from '../core/repo/bookmarks';
@@ -9,7 +9,7 @@ import { scanReport } from '../core/repo/scan-change';
 
 import { ALL_KEY, folderKey, repoKey, showScanReport, tracked } from './action-progress';
 import { coalesce, latest, pool } from './async';
-import { paneScroll, saveView, setPref } from './persist';
+import { paneScroll, saveView, setIgnoredPref, setPref } from './persist';
 import { req, invalidateRequests } from './rpc';
 import { t, GRAPH_PAGE, S, dispatch, msg, changedFiles } from './state';
 
@@ -29,7 +29,10 @@ const loadContents = async (paths: readonly string[]): Promise<void> => {
   const loads = paths.map((path) => ({ path, load: S.repoContents[path]?.load ?? 0 }));
   await pool(loads, CONTENTS_PARALLEL, async ({ path, load }) => {
     try {
-      const [{ files }, tree] = await Promise.all([req('repo.files', { path }), req('repo.tree', { path })]);
+      const [{ files }, tree] = await Promise.all([
+        req('repo.files', { path }),
+        req('repo.tree', { path, showIgnored: showsIgnored(S) }),
+      ]);
       dispatch({ type: 'contentsLoaded', path, load, value: { files, tree } });
     } catch (e) {
       dispatch({ type: 'contentsFailed', path, load, failure: msg(e), message: t('treeErr', { msg: msg(e) }) });
@@ -309,11 +312,18 @@ const loadTree = async (path: string): Promise<void> => {
   dispatch({ type: 'treeLoading' });
   const load = S.treeLoad;
   try {
-    const value = await req('repo.tree', { path });
+    const value = await req('repo.tree', { path, showIgnored: showsIgnored(S) });
     dispatch({ type: 'treeLoaded', path, load, value });
   } catch (e) {
     dispatch({ type: 'treeFailed', path, load, failure: msg(e), message: t('treeErr', { msg: msg(e) }) });
   }
+};
+
+/** Shows or hides the ignored entries, and reads again what lists them: Explorer and the Bookmarks pane. */
+export const setShowIgnored = (on: boolean): void => {
+  setIgnoredPref(on);
+  if (S.selected !== undefined) void loadTree(S.selected);
+  void loadBookmarked();
 };
 
 /** Reads one level of an ignored folder the user opened. */

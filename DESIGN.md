@@ -20,6 +20,7 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 - The star of a bookmarked repo is `--c-repo-mark`, apart from the `--c-warn` star of a bookmarked path: the two bookmarks do different things
 - Name the meaning of a state in `src/core/` with `SemanticStatus` (`src/core/status.ts`). Only the panel turns it into a class name, with `statusClass`
 - Build surfaces and lines from Orca's `--orca-background` and `--orca-foreground` with `color-mix` (`--surface`, `--line`, `--hover`, `--sel`, `--dim`). They follow the theme automatically. Orca's `--orca-card`, `--orca-border` and `--orca-muted-foreground` are not used, so that there is one way to build them
+- An ignored entry is `--dim`, in italics, with ⊘ in the column of the status letter. `--dim` alone is also the color of `.muted` notes, so the italics keep the two apart; no other color means "ignored"
 - Make the background of a notice from its state color (`--bg-*`)
 - Leave the accent (`--accent`) to Orca's `--orca-primary`. In the default theme it is black and white, so the panel looks like Orca's own UI. Do not pin it to a custom blue or similar
 - Use `--radius` (6px) for corners, not Orca's `--orca-radius` (10px by default), which is too round for dense rows and small buttons
@@ -46,6 +47,14 @@ For the file and folder rows of the Explorer, Bookmarks and Changes tabs.
 - Every action of a row button is also in the menu of that row
 - The menu is separated into open, git, other, create and destroy, in that order (`src/core/panel/rowmenu.ts`). What cannot be undone comes last
 - An item that does not apply to the row is left out, not dimmed
+
+## List toolbar
+
+The bar above a list (Explorer, Bookmarks, Changes) has four slots, in this order: the search box, the sort, the View menu, and actions.
+
+- A button that changes the search itself (content search) goes inside the search box, at its end
+- A switch that narrows or widens what the list shows goes into the View menu, checked while on. Do not add a button for it to the bar. The View button carries a dot while a switch differs from what it starts as
+- Only an action (something pressed to do a thing, such as the star of the repo folder) goes after the View menu
 
 ## Do / Don't
 

@@ -72,7 +72,7 @@
       {
         "key": "showIgnored",
         "title": "Show ignored files",
-        "description": "Show the files and folders ignored by .gitignore in Explorer, dimmed. A folder is read when opened. Off by default. A change applies the next time the file list is read (a refresh, or the panel shown again).",
+        "description": "Whether Explorer lists the files and folders ignored by .gitignore at first: dimmed, in italics, with a ⊘. Show ignored files in the View menu of the list turns them on and off, and once switched it decides. A folder is read when opened. Off by default. A change applies when the panel is shown again.",
         "type": "string",
         "enum": ["on", "off"],
         "enumLabels": ["On", "Off"],

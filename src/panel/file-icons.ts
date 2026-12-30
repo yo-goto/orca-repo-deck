@@ -35,6 +35,10 @@ export const viewStatusLetter = (statusLetter: string): HTMLElement => {
   return h('span', { class: `status-letter ${stCls(statusLetter)}`, title: key ? t(key) : statusLetter }, statusLetter);
 };
 
+/** Takes the place of the status letter of an entry .gitignore excludes. */
+export const ignoredMark = (): HTMLElement =>
+  h('span', { class: 'status-letter ignored-mark dim', title: t('tipIgnored'), 'aria-label': t('tipIgnored') }, '⊘');
+
 const STATUS_KEY: Record<string, Key> = {
   M: 'stM',
   A: 'stA',
