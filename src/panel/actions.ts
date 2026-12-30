@@ -1,4 +1,4 @@
-import { type ChangeGroup, type OpenOutcome, type RepoStatus } from '../protocol/protocol';
+import { type ChangeGroup, type CopyPathInput, type OpenOutcome, type RepoStatus } from '../protocol/protocol';
 
 import { type Key } from '../core/i18n/i18n';
 import { agentChoice, openOutcomeNotice } from '../core/panel/present';
@@ -82,9 +82,15 @@ export const revealInFinder = async (repo: RepoStatus, path: string): Promise<vo
   if (r && !r.ok) noticeError('lblRevealInFinder', r.error);
 };
 
-export const copyPath = async (repo: RepoStatus, path: string, form: 'absolute' | 'relative'): Promise<void> => {
+type CopyForm = CopyPathInput['form'];
+
+export const copyPath = async (repo: RepoStatus, path: string, form: CopyForm): Promise<void> => {
   const file = path.replace(/\/$/, '');
-  const r = await call('file.copyPath', { path: repo.path, file, form }, { label: t('lblCopyPath') });
+  const input: CopyPathInput =
+    form === 'workspace'
+      ? { path: repo.path, file, form, workspacePath: S.workspacePath }
+      : { path: repo.path, file, form };
+  const r = await call('file.copyPath', input, { label: t('lblCopyPath') });
   if (r && !r.ok) noticeError('lblCopyPath', r.error);
 };
 

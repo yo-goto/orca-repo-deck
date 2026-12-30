@@ -197,6 +197,7 @@ test('explorer: the repository root cannot be deleted', async () => {
     'Reveal in Finder',
     'Copy Absolute Path',
     'Copy Relative Path',
+    'Copy Path in Workspace',
     'New File…',
     'New Folder…',
   ]);

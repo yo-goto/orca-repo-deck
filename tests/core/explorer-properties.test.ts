@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { isListed } from '../../src/core/repo/explorer';
+import { isListed, workspaceRelative } from '../../src/core/repo/explorer';
 
 test('invariant: listed-files-and-their-folders: every file of Explorer is listed, and so is each folder above it', () => {
   fc.assert(
@@ -20,5 +20,23 @@ test('invariant: listed-files-and-their-folders: every file of Explorer is liste
         );
       }
     }),
+  );
+});
+
+test('invariant: workspace-relative-roundtrip: the workspace joined with its relative path is the path again', () => {
+  const segment = fc.stringMatching(/^[a-z0-9]{1,4}$/);
+  fc.assert(
+    fc.property(
+      fc.array(segment, { minLength: 1, maxLength: 3 }),
+      fc.array(segment, { maxLength: 3 }),
+      (base, rest) => {
+        const workspace = `/${base.join('/')}`;
+        const absolute = [workspace, ...rest].join('/');
+        const relative = workspaceRelative(workspace, absolute);
+        assert.equal(relative, rest.length === 0 ? '.' : rest.join('/'));
+        assert.equal(workspaceRelative(`${workspace}/`, absolute), relative);
+        assert.equal(workspaceRelative(`${workspace}x`, absolute), undefined);
+      },
+    ),
   );
 });

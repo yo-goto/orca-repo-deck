@@ -189,7 +189,7 @@ graph).
 - Hovering a file offers **Send to agent**, which types the file's path into an agent terminal.
 - Hovering a file offers **Reveal in Orca's Explorer**.
 - **Reveal in Finder** in the context menu of a file, a folder or the empty area of the list (the repository) selects it in Finder. macOS only.
-- **Copy Absolute Path** and **Copy Relative Path** in the context menu of a file or a folder in Explorer, Bookmarks and Changes (and of the empty area of the Explorer list) put the path on the clipboard. The relative path is from the repository root. macOS only.
+- **Copy Absolute Path**, **Copy Relative Path** and **Copy Path in Workspace** in the context menu of a file or a folder in Explorer, Bookmarks and Changes (and of the empty area of the Explorer list) put the path on the clipboard. The relative path is from the repository root, the workspace path from the folder opened in Orca (left out for a repository outside it). macOS only.
 - Dragging a file gives its path (an `@` mention inside the workspace).
 - A new file or folder can be created from the context menu or the add button of a folder. A name ending in `/` makes a folder.
 - **Delete** in the context menu asks first, then moves the file or folder to the Trash.

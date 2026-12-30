@@ -240,6 +240,8 @@ const en = {
   menuRevealInFinder: 'Reveal in Finder',
   menuCopyPath: 'Copy Absolute Path',
   menuCopyRelativePath: 'Copy Relative Path',
+  menuCopyWorkspacePath: 'Copy Path in Workspace',
+  copyOutsideWorkspace: 'The repository is outside the workspace',
   copyUnavailable: 'Copying a path is only available on macOS',
   finderUnavailable: 'Revealing in Finder is only available on macOS',
   menuStage: 'Stage',
