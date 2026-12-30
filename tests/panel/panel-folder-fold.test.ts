@@ -18,7 +18,7 @@ let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'bookmarks', {
     'repo.files': () => ({ files: FILES, total: FILES.length }),
-    'repo.tree': () => ({ paths: [...PATHS, 'a/s.ts', 'q/s.ts'], dirs: [], total: PATHS.length + 2 }),
+    'repo.tree': () => ({ paths: [...PATHS, 'a/s.ts', 'q/s.ts'], dirs: [], ignored: [], total: PATHS.length + 2 }),
   });
 });
 beforeEach(async () => {

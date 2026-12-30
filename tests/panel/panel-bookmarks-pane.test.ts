@@ -26,7 +26,7 @@ beforeAll(async () => {
     'repo.tree': (input) => {
       if (infraFails && (input as Input).path === `${ROOT}/infra`) throw new Error('boom');
       const paths = ['package.json', 'README.md', 'docs/auth.md', 'src/auth/session.ts'];
-      return { paths, dirs: [], total: paths.length };
+      return { paths, dirs: [], ignored: [], total: paths.length };
     },
     'file.open': () => ({ opened: true }),
     'file.stage': () => ({ ok: true }),

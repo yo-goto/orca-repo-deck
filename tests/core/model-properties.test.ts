@@ -160,6 +160,15 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   fc.constant<Msg>({ type: 'commitClose' }),
   fc.constant<Msg>({ type: 'scanFailed', failure: 'f' }),
   fc
+    .tuple(path, fc.constantFrom('build/', 'src/dist/'))
+    .map(([p, dir]): Msg => ({ type: 'ignoredLoading', path: p, dir })),
+  fc
+    .tuple(path, fc.constantFrom('build/', 'src/dist/'))
+    .map(([p, dir]): Msg => ({ type: 'ignoredLoaded', path: p, dir, value: { entries: [], truncated: false } })),
+  fc
+    .tuple(path, fc.constantFrom('build/', 'src/dist/'))
+    .map(([p, dir]): Msg => ({ type: 'ignoredFailed', path: p, dir, message: 'm' })),
+  fc
     .tuple(
       fc.constantFrom('changes' as const, 'explorer' as const, 'bookmarks' as const, 'branches' as const),
       fc.constantFrom('', ' ', 'a', 'ab'),
@@ -305,7 +314,7 @@ const toMsg = (s: PanelState, r: Requests, st: Step): Msg => {
         type: 'contentsLoaded',
         path: st.path,
         load: loadNumber(r.contents[st.path] ?? 1000, st.which),
-        value: { files: [...FILES], tree: { paths: [], dirs: [], total: 0 } },
+        value: { files: [...FILES], tree: { paths: [], dirs: [], ignored: [], total: 0 } },
       };
     case 'contentsFailed':
       return {
@@ -334,7 +343,7 @@ const toMsg = (s: PanelState, r: Requests, st: Step): Msg => {
         type: 'treeLoaded',
         path: st.path,
         load: loadNumber(r.tree, st.which),
-        value: { paths: [], dirs: [], total: 0 },
+        value: { paths: [], dirs: [], ignored: [], total: 0 },
       };
     case 'treeFailed':
       return { type: 'treeFailed', path: st.path, load: loadNumber(r.tree, st.which), failure: 'f', message: 'm' };
@@ -437,6 +446,10 @@ const checkAnswer = (prev: PanelState, next: PanelState, r: Requests, msg: Msg) 
   if (msg.type === 'filesFailed' && (msg.path !== prev.selected || !current(msg.load, r.files)))
     assert.equal(next, prev);
   if (msg.type === 'treeLoaded' && (msg.path !== prev.selected || !current(msg.load, r.tree))) assert.equal(next, prev);
+  if (msg.type === 'ignoredLoading' || msg.type === 'ignoredLoaded' || msg.type === 'ignoredFailed') {
+    if (msg.path !== prev.selected) assert.equal(next, prev);
+    else assert.ok(next.ignoredDirs[msg.dir] !== undefined, 'an answer about an opened ignored folder is kept');
+  }
   if (msg.type === 'contentsLoaded' || msg.type === 'contentsFailed') {
     if (msg.load !== r.contents[msg.path]) assert.equal(next, prev);
     else assert.notEqual(next.repoContents[msg.path]?.contents.type, 'loading');

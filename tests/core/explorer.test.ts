@@ -3,7 +3,15 @@ import { test } from 'vitest';
 
 import type { ChangedFile, ChangeGroup } from '../../src/protocol/protocol';
 
-import { agentRef, explorerFiles, folderStatusLetters, isListed } from '../../src/core/repo/explorer';
+import {
+  agentRef,
+  explorerFiles,
+  folderStatusLetters,
+  ignoredFiles,
+  ignoredFolders,
+  isListed,
+  onDisk,
+} from '../../src/core/repo/explorer';
 
 const change = (path: string, statusLetter: string, changeGroup: ChangeGroup, origPath?: string): ChangedFile => ({
   path,
@@ -122,4 +130,20 @@ test('isListed: a file by its path, a folder by what is under it, also when it i
 
 test('isListed: a folder that only holds empty folders is listed', () => {
   assert.equal(isListed('empty/', [], ['empty/deep/']), true);
+});
+
+test('ignoredFiles and ignoredFolders: split the ignored entries by the trailing slash', () => {
+  const ignored = ['.env', 'build/', 'src/dist/', 'debug.log'];
+  assert.deepEqual(ignoredFiles(ignored), [
+    { path: '.env', statusLetter: undefined, ignored: true },
+    { path: 'debug.log', statusLetter: undefined, ignored: true },
+  ]);
+  assert.deepEqual(ignoredFolders(ignored), ['build/', 'src/dist/']);
+});
+
+test('onDisk: a folder that holds an ignored folder is on disk', () => {
+  const tree = { paths: [], dirs: [], ignored: ['src/dist/'], total: 0 };
+  assert.equal(onDisk('src/dist/', tree, []), true);
+  assert.equal(onDisk('src/', tree, []), true);
+  assert.equal(onDisk('docs/', tree, []), false);
 });

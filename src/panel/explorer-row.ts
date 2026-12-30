@@ -57,14 +57,16 @@ type RowPlace = {
   readonly withDir?: boolean;
   /** A row of a list of bookmarks. */
   readonly bookmarked?: boolean;
+  /** Whether the row has a star: not inside an ignored folder, which a bookmark could not find again. */
+  readonly star?: boolean;
 };
 
 export const explorerRow = (
   repo: RepoStatus,
   f: ExplorerFile,
-  { withDir = false, bookmarked = false }: RowPlace = {},
+  { withDir = false, bookmarked = false, star = true }: RowPlace = {},
 ): HTMLElement => {
-  const cls = f.statusLetter !== undefined ? stCls(f.statusLetter) : '';
+  const cls = f.ignored === true ? 'dim' : f.statusLetter !== undefined ? stCls(f.statusLetter) : '';
   const i = f.path.lastIndexOf('/');
   return h(
     'div',
@@ -86,7 +88,7 @@ export const explorerRow = (
       rowIcon(f.path, cls),
       h('span', { class: `fname ${cls}` }, f.path.slice(i + 1)),
       ...diffBtns(repo, f.path),
-      bookmarkBtn(repo, f.path, 'act-btn'),
+      star && bookmarkBtn(repo, f.path, 'act-btn'),
       ...pathStageBtns(repo, f.path, { cls: 'act-btn' }),
       stagedMark(repo.path, f.path),
       f.statusLetter !== undefined && viewStatusLetter(f.statusLetter),

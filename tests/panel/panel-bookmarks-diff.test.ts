@@ -30,7 +30,7 @@ let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'bookmarks-pane', {
     'repo.files': (input) => ({ files: filesOf(input), total: filesOf(input).length }),
-    'repo.tree': () => ({ paths: PATHS, dirs: [], total: PATHS.length }),
+    'repo.tree': () => ({ paths: PATHS, dirs: [], ignored: [], total: PATHS.length }),
     'file.diff.open': () => ({ opened: true }),
     'file.open': () => ({ opened: true }),
     'file.revision': () => ({ ok: true, hash: 'abc1234', file: 'src/auth/user.ts' }),

@@ -339,6 +339,7 @@ const en = {
   first200: 'Showing the first 200 commits',
   filesCapped: 'Showing the first {n} of {total} changed files',
   treeCapped: 'Showing the first {n} of {total} files',
+  ignoredCapped: 'Showing the first {n} files and folders of this folder',
   // branches
   current: 'current',
   switchTo: 'Switch to {name}?',

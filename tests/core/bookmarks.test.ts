@@ -11,6 +11,7 @@ import {
   toggleBookmark,
   toggleRepoBookmark,
 } from '../../src/core/repo/bookmarks';
+import { ignoredFiles } from '../../src/core/repo/explorer';
 import type { ExplorerFile } from '../../src/core/repo/explorer';
 
 const file = (path: string, statusLetter?: string): ExplorerFile => ({ path, statusLetter });
@@ -114,4 +115,14 @@ test('bookmarkViews: a folder holding only empty folders is not missing', () => 
 test('the changed count of bookmarks takes a file once, and only what they cover', () => {
   const changes = [{ path: 'docs/a.md' }, { path: 'docs/a.md' }, { path: 'README.md' }, { path: 'src/x.ts' }];
   assert.equal(bookmarkedChangeCount(['docs/', 'README.md'], changes), 2);
+});
+
+test('bookmarkViews: a bookmarked ignored file is found while listed, and the bookmark stays when it is not', () => {
+  const list = ['.env'];
+  const [on] = bookmarkViews(list, { files: ignoredFiles(['.env']) }, false);
+  assert.equal(on?.missing, false);
+  assert.deepEqual(on?.files, [{ path: '.env', statusLetter: undefined, ignored: true }]);
+  const [off] = bookmarkViews(list, { files: [] }, false);
+  assert.equal(off?.missing, true);
+  assert.deepEqual(list, ['.env']);
 });

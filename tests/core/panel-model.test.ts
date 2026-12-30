@@ -48,7 +48,7 @@ test('update: an answer for a replaced file load is dropped', () => {
 
 test('update: an answer for another repo is dropped', () => {
   const s = run(initialState, { type: 'select', path: '/w/a' }, { type: 'treeLoading' });
-  const value = { paths: ['x'], dirs: [], total: 1 };
+  const value = { paths: ['x'], dirs: [], ignored: [], total: 1 };
   const moved = update(s, { type: 'select', path: '/w/b' });
   assert.equal(update(moved, { type: 'treeLoaded', path: '/w/a', load: s.treeLoad, value }).tree.type, 'loading');
   const late = update(moved, { type: 'branchesLoaded', path: '/w/a', load: moved.branchesLoad, branches: [] });
@@ -328,7 +328,7 @@ test('update: showing a path in Changes filters by it and opens what was folded 
   assert.deepEqual([...next.closed], ['t:/w/a:explorer:src/', 't:/w/b:unstaged:src/', 'bm:/w/a:src/']);
 });
 
-const tree = { paths: ['a'], dirs: [], total: 1 };
+const tree = { paths: ['a'], dirs: [], ignored: [], total: 1 };
 const contentsOf = (path: string, load: number): Msg => ({
   type: 'contentsLoaded',
   path,
@@ -558,4 +558,38 @@ test('update: ending or expiring one button leaves the others as they were', () 
   assert.deepEqual([...s.busy], ['all']);
   const expired = update(s, { type: 'finishedExpired', key: 'repo:/w/a', outcome: 'ok' });
   assert.deepEqual([...expired.finished], [['folder:/w', 'failed']]);
+});
+
+test('update: an ignored folder is read once per tree and the answer fills only the selected repo', () => {
+  const s = run(
+    initialState,
+    { type: 'select', path: '/w/a' },
+    { type: 'ignoredLoading', path: '/w/a', dir: 'build/' },
+  );
+  assert.deepEqual(s.ignoredDirs, { 'build/': { type: 'loading' } });
+  const value = { entries: ['build/out/', 'build/a.o'], truncated: false };
+  const filled = update(s, { type: 'ignoredLoaded', path: '/w/a', dir: 'build/', value });
+  assert.deepEqual(filled.ignoredDirs['build/'], { type: 'ready', value });
+  assert.equal(
+    update(filled, { type: 'ignoredLoaded', path: '/w/b', dir: 'build/', value: { entries: [], truncated: true } }),
+    filled,
+  );
+  const failed = update(s, { type: 'ignoredFailed', path: '/w/a', dir: 'build/', message: 'm' });
+  assert.deepEqual(failed.ignoredDirs['build/'], { type: 'failed', message: 'm' });
+});
+
+test('update: a new tree and another repo drop what was read inside ignored folders', () => {
+  const loading = run(initialState, { type: 'select', path: '/w/a' }, { type: 'treeLoading' });
+  const filled = update(loading, {
+    type: 'ignoredLoaded',
+    path: '/w/a',
+    dir: 'build/',
+    value: { entries: [], truncated: false },
+  });
+  const tree = { paths: [], dirs: [], ignored: ['build/'], total: 0 };
+  assert.deepEqual(
+    update(filled, { type: 'treeLoaded', path: '/w/a', load: loading.treeLoad, value: tree }).ignoredDirs,
+    {},
+  );
+  assert.deepEqual(update(filled, { type: 'select', path: '/w/b' }).ignoredDirs, {});
 });

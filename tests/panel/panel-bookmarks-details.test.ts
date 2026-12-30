@@ -11,7 +11,7 @@ beforeAll(async () => {
   panel = await mountPanel(Window, 'bookmarks-pane', {
     'repo.tree': () => {
       const paths = ['package.json', 'README.md', 'docs/auth.md', 'src/auth/session.ts'];
-      return { paths, dirs: [], total: paths.length };
+      return { paths, dirs: [], ignored: [], total: paths.length };
     },
     'repo.files': () => ({ files: [], total: 0 }),
   });

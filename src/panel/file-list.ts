@@ -20,6 +20,8 @@ export type DirLook = {
   count?: number;
   extra?: Child[];
   head?: Node | undefined;
+  /** Fills the folder when opened, in place of the folders and files of the tree (an ignored folder is read then). */
+  children?: () => Node[];
   /** Builds the context menu handler; `folds` are the fold items of the folder. */
   menu?: (folds: () => RowActions) => (e: MouseEvent) => void;
 };
@@ -57,11 +59,12 @@ export const treeNodes = <T extends { path: string }>(
   for (const cur of dirs) {
     const { name } = cur;
     const path = `${prefix}${name}/`;
-    const { open, title, count, extra, head, menu } = look(cur, name, path);
+    const { open, title, count, extra, head, menu, children } = look(cur, name, path);
     const d = folderDisclosure({
       key: folderKey(scope, path),
       title,
-      content: () => h('div', { class: 'tree' }, head, ...treeNodes(cur, render, { prefix: path })),
+      content: () =>
+        h('div', { class: 'tree' }, head, ...(children ? children() : treeNodes(cur, render, { prefix: path }))),
       openByDefault: open,
       count,
       extra,

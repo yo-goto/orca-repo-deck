@@ -43,6 +43,7 @@ import { untrustedShown } from './untrusted';
 import {
   putWorkspace,
   type FileTree,
+  type IgnoredChildren,
   type PaneScroll,
   type Scan,
   type WorkspaceSession,
@@ -50,7 +51,7 @@ import {
   type WorkspaceState,
 } from './workspace-state';
 
-export { type FileTree, type Scan } from './workspace-state';
+export { type FileTree, type IgnoredChildren, type Scan } from './workspace-state';
 
 export const GRAPH_PAGE = 300;
 
@@ -137,6 +138,8 @@ export type PanelState = {
   readonly graph: GraphView | undefined;
   readonly graphRemotes: boolean;
   readonly tree: Remote<FileTree>;
+  /** The ignored folders opened in Explorer of the selected repo, by path. */
+  readonly ignoredDirs: Readonly<Record<string, Remote<IgnoredChildren>>>;
   readonly fileView: ListView;
   readonly bookmarks: Bookmarks;
   readonly bookmarksChanged: boolean;
@@ -256,6 +259,7 @@ export const initialState: PanelState = {
   graph: undefined,
   graphRemotes: true,
   tree: LOADING,
+  ignoredDirs: {},
   fileView: 'tree',
   bookmarks: {},
   bookmarksChanged: false,
@@ -368,6 +372,9 @@ export type Msg =
   | { readonly type: 'filesLoading' }
   | { readonly type: 'filesLoaded'; readonly path: string; readonly load: number; readonly value: { readonly files: readonly ChangedFile[]; readonly total: number } }
   | { readonly type: 'filesFailed'; readonly path: string; readonly load: number; readonly failure: string; readonly message: string }
+  | { readonly type: 'ignoredLoading'; readonly path: string; readonly dir: string }
+  | { readonly type: 'ignoredLoaded'; readonly path: string; readonly dir: string; readonly value: IgnoredChildren }
+  | { readonly type: 'ignoredFailed'; readonly path: string; readonly dir: string; readonly message: string }
   | { readonly type: 'treeLoading' }
   | { readonly type: 'treeLoaded'; readonly path: string; readonly load: number; readonly value: FileTree }
   | { readonly type: 'treeFailed'; readonly path: string; readonly load: number; readonly failure: string; readonly message: string }
@@ -466,6 +473,7 @@ const resetRepoPane = (s: PanelState, path: string | undefined): PanelState => (
   switchNotice: undefined,
   graph: undefined,
   tree: LOADING,
+  ignoredDirs: {},
   hist: undefined,
   grep: { explorer: undefined, bookmarks: undefined },
   reveal: undefined,
@@ -868,7 +876,17 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
     case 'treeLoading':
       return { ...s, tree: reloading(s.tree), treeLoad: s.lastId + 1, lastId: s.lastId + 1 };
     case 'treeLoaded':
-      return s.selected === msg.path && s.treeLoad === msg.load ? { ...s, tree: loaded(msg.value) } : s;
+      return s.selected === msg.path && s.treeLoad === msg.load
+        ? { ...s, tree: loaded(msg.value), ignoredDirs: {} }
+        : s;
+    case 'ignoredLoading':
+      return s.selected === msg.path ? { ...s, ignoredDirs: { ...s.ignoredDirs, [msg.dir]: LOADING } } : s;
+    case 'ignoredLoaded':
+      return s.selected === msg.path ? { ...s, ignoredDirs: { ...s.ignoredDirs, [msg.dir]: loaded(msg.value) } } : s;
+    case 'ignoredFailed':
+      return s.selected === msg.path
+        ? { ...s, ignoredDirs: { ...s.ignoredDirs, [msg.dir]: { type: 'failed', message: msg.message } } }
+        : s;
     case 'treeFailed': {
       if (s.selected !== msg.path || s.treeLoad !== msg.load) return s;
       const [failure, tree] = failedLoad(s, s.tree, msg);
