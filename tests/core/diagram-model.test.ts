@@ -209,3 +209,100 @@ test('pele svg: draws par, critical and break as frames, and rect as none', () =
     'i18',
   ]);
 });
+
+const ER = [
+  'erDiagram',
+  '  CUSTOMER ||--o{ ORDER : places',
+  '  ORDER }|..|| LINE-ITEM : contains',
+  '  CUSTOMER {',
+  '    string name',
+  '    int id PK',
+  '  }',
+  '  p["Person"] {',
+  '    int age',
+  '  }',
+].join('\n');
+
+test('pele model: has the shape the ER diff reads', () => {
+  const model = parse(ER);
+  assert.equal(model.type, 'er');
+  if (model.type !== 'er') return;
+  // `entities` is a Map: `Object.keys` of it is empty
+  assert.ok(model.entities instanceof Map);
+  assert.deepEqual(
+    [...model.entities.entries()].map(([name, { id, alias }]) => [name, id, alias]),
+    [
+      ['CUSTOMER', 'entity-CUSTOMER-0', ''],
+      ['ORDER', 'entity-ORDER-1', ''],
+      ['LINE-ITEM', 'entity-LINE-ITEM-2', ''],
+      ['p', 'entity-p-3', 'Person'],
+    ],
+  );
+  assert.deepEqual(
+    model.entities.get('CUSTOMER')?.attributes.map(({ type, name, keys }) => ({ type, name, keys })),
+    [
+      { type: 'string', name: 'name', keys: [] },
+      { type: 'int', name: 'id', keys: ['PK'] },
+    ],
+  );
+  // `cardA` is the mark at the end of `entityB`, and `cardB` the one at the end of `entityA`
+  assert.deepEqual(
+    model.relationships.map(({ entityA, roleA, entityB, relSpec }) => ({ entityA, roleA, entityB, relSpec })),
+    [
+      {
+        entityA: 'entity-CUSTOMER-0',
+        roleA: 'places',
+        entityB: 'entity-ORDER-1',
+        relSpec: { cardA: 'ZERO_OR_MORE', relType: 'IDENTIFYING', cardB: 'ONLY_ONE' },
+      },
+      {
+        entityA: 'entity-ORDER-1',
+        roleA: 'contains',
+        entityB: 'entity-LINE-ITEM-2',
+        relSpec: { cardA: 'ONLY_ONE', relType: 'NON_IDENTIFYING', cardB: 'ONE_OR_MORE' },
+      },
+    ],
+  );
+});
+
+test('pele svg: numbers the relationships of an ER diagram by their position', () => {
+  const { svg } = render(ER, { idPrefix: 'md-diagram-1', links: false, images: false });
+  assert.deepEqual(dataIds(svg, /class="pele-node pele-entity" data-id="([^"]*)"/g), [
+    'CUSTOMER',
+    'ORDER',
+    'LINE-ITEM',
+    'p',
+  ]);
+  // the serial numbers of the entities are in the front, and the position of the relationship is the last
+  const edges = ['entity-CUSTOMER-0_entity-ORDER-1_0', 'entity-ORDER-1_entity-LINE-ITEM-2_1'].map((id) => `id_${id}`);
+  assert.deepEqual(dataIds(svg, /class="pele-edge pele-er-[a-z-]+" data-id="([^"]*)"/g), edges);
+  assert.deepEqual(dataIds(svg, /class="pele-edge-label" data-id="([^"]*)"/g), edges);
+});
+
+test('pele svg: keeps the position of a relationship when an entity is put before it', () => {
+  const { svg } = render(['erDiagram', '  X ||--o{ CUSTOMER : new', ...ER.split('\n').slice(1)].join('\n'), {
+    idPrefix: 'md-diagram-1',
+    links: false,
+    images: false,
+  });
+  const last = dataIds(svg, /class="pele-edge pele-er-[a-z-]+" data-id="([^"]*)"/g).map(
+    (id) => /_(\d+)$/.exec(id)?.[1],
+  );
+  assert.deepEqual(last, ['0', '1', '2']);
+});
+
+test('pele svg: draws an attribute as texts of the same y, in the order of the model', () => {
+  const { svg } = render(ER, { idPrefix: 'md-diagram-1', links: false, images: false });
+  const group = /<g class="pele-er-attributes"[^>]*>(.*?)<\/g>/.exec(svg)?.[1] ?? '';
+  const texts = [...group.matchAll(/<text class="(pele-er-[a-z]+)"[^>]* y="(-?[\d.]+)"[^>]*>([^<]*)<\/text>/g)].map(
+    ([, cls = '', y = '', text = '']) => [cls, y, text],
+  );
+  const rows = Map.groupBy(texts, ([, y]) => y);
+  assert.deepEqual(
+    [...rows.values()].map((row) => row.map(([cls, , text]) => `${cls}:${text}`)),
+    [
+      ['pele-er-type:string', 'pele-er-name:name'],
+      ['pele-er-type:int', 'pele-er-name:id', 'pele-er-keys:PK'],
+    ],
+  );
+});

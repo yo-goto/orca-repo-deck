@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import {
+  changedEr,
   changedFlowchart,
   changedSequence,
   MAX_DIAGRAM_PARTS,
+  erOf,
   sequenceOf,
+  type ErModel,
   type FlowModel,
   type SequenceStatement,
   type SequenceModel,
@@ -335,4 +338,221 @@ test('diagram diff: reading a sequence keeps a block open across the messages in
 test('diagram diff: reading a sequence takes the end of a block once', () => {
   const lines = [statement(0, 10, 'a'), statement(1, 13, 'b'), statement(2, 11, ''), statement(3, 11, '')];
   assert.deepEqual(sequenceOf([], lines).frames, [{ id: 'i0', text: 'a', branches: [{ id: 'i1', text: 'b' }] }]);
+});
+
+const attr = (type: string, name: string, keys: readonly string[] = []) => ({ type, name, keys });
+const entity = (name: string, attributes: ErModel['entities'][number]['attributes'] = []) => ({ name, attributes });
+const rel = (
+  entityA: string,
+  entityB: string,
+  role = 'has',
+  cardA = 'ZERO_OR_MORE',
+  relType = 'IDENTIFYING',
+  cardB = 'ONLY_ONE',
+) => ({
+  entityA,
+  entityB,
+  role,
+  cardA,
+  relType,
+  cardB,
+});
+const er = (entities: ErModel['entities'], relationships: ErModel['relationships'] = []): ErModel => ({
+  entities,
+  relationships,
+});
+const NONE = { nodes: [], edges: [], rows: [] };
+
+test('diagram diff: an ER diagram that did not change has nothing to mark', () => {
+  const m = er([entity('A', [attr('int', 'id', ['PK'])]), entity('B')], [rel('A', 'B')]);
+  assert.equal(changedEr(m, m), undefined);
+});
+
+test('diagram diff: an added entity is marked on the after side only, and a removed one on the before side only', () => {
+  assert.deepEqual(changedEr(er([entity('A')]), er([entity('A'), entity('B')])), {
+    before: NONE,
+    after: { ...NONE, nodes: ['B'] },
+  });
+  assert.deepEqual(changedEr(er([entity('A'), entity('B')]), er([entity('A')])), {
+    before: { ...NONE, nodes: ['B'] },
+    after: NONE,
+  });
+});
+
+test('diagram diff: a renamed entity is a removed one and an added one', () => {
+  assert.deepEqual(changedEr(er([entity('LINE-ITEM')]), er([entity('ITEM')])), {
+    before: { ...NONE, nodes: ['LINE-ITEM'] },
+    after: { ...NONE, nodes: ['ITEM'] },
+  });
+});
+
+test('diagram diff: an added attribute marks its row only, not the entity', () => {
+  const before = er([entity('A', [attr('string', 'name'), attr('int', 'id', ['PK'])])]);
+  const after = er([entity('A', [attr('string', 'name'), attr('int', 'id', ['PK']), attr('string', 'email')])]);
+  assert.deepEqual(changedEr(before, after), {
+    before: NONE,
+    after: { ...NONE, rows: [{ entity: 'A', index: 2 }] },
+  });
+});
+
+test('diagram diff: a removed attribute marks its row on the before side only', () => {
+  const before = er([entity('A', [attr('string', 'name'), attr('string', 'phone')])]);
+  const after = er([entity('A', [attr('string', 'name')])]);
+  assert.deepEqual(changedEr(before, after), {
+    before: { ...NONE, rows: [{ entity: 'A', index: 1 }] },
+    after: NONE,
+  });
+});
+
+test('diagram diff: an attribute whose type or key changed is marked on both sides', () => {
+  const [type, key] = [
+    changedEr(er([entity('A', [attr('string', 'name')])]), er([entity('A', [attr('text', 'name')])])),
+    changedEr(er([entity('A', [attr('int', 'id')])]), er([entity('A', [attr('int', 'id', ['PK'])])])),
+  ];
+  for (const changed of [type, key]) {
+    assert.deepEqual(changed, {
+      before: { ...NONE, rows: [{ entity: 'A', index: 0 }] },
+      after: { ...NONE, rows: [{ entity: 'A', index: 0 }] },
+    });
+  }
+});
+
+test('diagram diff: an attribute inserted in the middle does not shift the marks of the rows after it', () => {
+  const before = er([entity('A', [attr('int', 'a'), attr('int', 'b'), attr('int', 'c')])]);
+  const after = er([entity('A', [attr('int', 'a'), attr('int', 'new'), attr('int', 'b'), attr('int', 'c')])]);
+  assert.deepEqual(changedEr(before, after), { before: NONE, after: { ...NONE, rows: [{ entity: 'A', index: 1 }] } });
+});
+
+test('diagram diff: the attributes of an added or removed entity are not marked as rows', () => {
+  const m = er([entity('A', [attr('int', 'id')])]);
+  assert.deepEqual(changedEr(er([]), m), { before: NONE, after: { ...NONE, nodes: ['A'] } });
+  assert.deepEqual(changedEr(m, er([])), { before: { ...NONE, nodes: ['A'] }, after: NONE });
+});
+
+test('diagram diff: an attribute of the same name in another entity is told apart', () => {
+  const before = er([entity('A', [attr('int', 'id')]), entity('B', [attr('int', 'id')])]);
+  const after = er([entity('A', [attr('int', 'id')]), entity('B', [attr('text', 'id')])]);
+  assert.deepEqual(changedEr(before, after)?.after.rows, [{ entity: 'B', index: 0 }]);
+});
+
+test('diagram diff: a relationship whose cardinality, kind or role changed is marked on both sides by its position', () => {
+  const entities = [entity('A'), entity('B')];
+  const base = er(entities, [rel('A', 'B', 'has'), rel('B', 'A', 'owns')]);
+  for (const changed of [
+    rel('B', 'A', 'owns', 'ONE_OR_MORE'),
+    rel('B', 'A', 'owns', undefined, 'NON_IDENTIFYING'),
+    rel('B', 'A', 'own'),
+    rel('B', 'A', 'owns', undefined, undefined, 'ZERO_OR_MORE'),
+  ]) {
+    assert.deepEqual(changedEr(base, er(entities, [rel('A', 'B', 'has'), changed])), {
+      before: { ...NONE, edges: ['1'] },
+      after: { ...NONE, edges: ['1'] },
+    });
+  }
+});
+
+test('diagram diff: a relationship written the other way round is another relationship', () => {
+  const entities = [entity('A'), entity('B')];
+  assert.deepEqual(changedEr(er(entities, [rel('A', 'B')]), er(entities, [rel('B', 'A')])), {
+    before: { ...NONE, edges: ['0'] },
+    after: { ...NONE, edges: ['0'] },
+  });
+});
+
+test('diagram diff: an added relationship is marked on the after side only, and a removed one on the before side only', () => {
+  const entities = [entity('A'), entity('B')];
+  assert.deepEqual(changedEr(er(entities, []), er(entities, [rel('A', 'B')])), {
+    before: NONE,
+    after: { ...NONE, edges: ['0'] },
+  });
+  assert.deepEqual(changedEr(er(entities, [rel('A', 'B')]), er(entities, [])), {
+    before: { ...NONE, edges: ['0'] },
+    after: NONE,
+  });
+});
+
+test('diagram diff: a relationship inserted in the middle does not shift the marks of the ones after it', () => {
+  const entities = [entity('A'), entity('B'), entity('C')];
+  const before = er(entities, [rel('A', 'B', 'x'), rel('B', 'C', 'y')]);
+  const after = er(entities, [rel('A', 'B', 'x'), rel('A', 'C', 'new'), rel('B', 'C', 'y')]);
+  assert.deepEqual(changedEr(before, after), { before: NONE, after: { ...NONE, edges: ['1'] } });
+});
+
+test('diagram diff: two relationships alike are told apart by their position', () => {
+  const entities = [entity('A'), entity('B')];
+  const before = er(entities, [rel('A', 'B'), rel('A', 'B', 'has', 'ONE_OR_MORE')]);
+  const after = er(entities, [rel('A', 'B'), rel('A', 'B', 'has', 'ONE_OR_MORE'), rel('A', 'B')]);
+  assert.deepEqual(changedEr(before, after), { before: NONE, after: { ...NONE, edges: ['2'] } });
+});
+
+test('diagram diff: a relationship of a renamed entity is marked too', () => {
+  const before = er([entity('A'), entity('LINE-ITEM')], [rel('A', 'LINE-ITEM')]);
+  const after = er([entity('A'), entity('ITEM')], [rel('A', 'ITEM')]);
+  assert.deepEqual(changedEr(before, after), {
+    before: { ...NONE, nodes: ['LINE-ITEM'], edges: ['0'] },
+    after: { ...NONE, nodes: ['ITEM'], edges: ['0'] },
+  });
+});
+
+test('diagram diff: an ER diagram is marked up to the limit and not beyond it, counting entities and relationships', () => {
+  const names = Array.from({ length: MAX_DIAGRAM_PARTS }, (_, i) => `E${i}`);
+  const full = er(names.map((n) => entity(n)));
+  assert.notEqual(changedEr(full, er(full.entities.slice(1))), undefined);
+  assert.equal(changedEr(full, er([...full.entities, entity('X')])), undefined);
+  const withRelationship = er(full.entities, [rel('E1', 'E2')]);
+  assert.equal(changedEr(full, withRelationship), undefined);
+});
+
+test('diagram diff: an ER diagram is not marked when either side is beyond the limit', () => {
+  const names = Array.from({ length: MAX_DIAGRAM_PARTS }, (_, i) => `E${i}`);
+  const full = er(names.map((n) => entity(n)));
+  const over = er([...full.entities, entity('X')]);
+  assert.equal(changedEr(over, full), undefined);
+  assert.equal(changedEr(full, over), undefined);
+  assert.notEqual(changedEr(er(full.entities.slice(1)), full), undefined);
+});
+
+test('diagram diff: an entity with more attributes than can be compared leaves the whole diagram unmarked', () => {
+  const attributes = Array.from({ length: 2001 }, (_, i) => attr('int', `a${i}`));
+  // the entity that came is a change that could be marked, but the diagram is not trusted once a comparison fails
+  assert.equal(changedEr(er([entity('A', attributes)]), er([entity('A', attributes), entity('B')])), undefined);
+});
+
+test('diagram diff: a changed row and a changed relationship on different sides are both marked', () => {
+  const entities = (type: string) => [entity('A', [attr(type, 'id')]), entity('B')];
+  const result = changedEr(er(entities('int'), [rel('A', 'B')]), er(entities('text'), [rel('A', 'B'), rel('B', 'A')]));
+  assert.deepEqual(result, {
+    before: { ...NONE, rows: [{ entity: 'A', index: 0 }] },
+    after: { ...NONE, rows: [{ entity: 'A', index: 0 }], edges: ['1'] },
+  });
+});
+
+test('diagram diff: reading an ER diagram names the entities by their key, not by the serial number of Pele', () => {
+  const entities = [
+    { name: 'X', id: 'entity-X-0', attributes: [] },
+    { name: 'A', id: 'entity-A-1', attributes: [{ type: 'int', name: 'id', keys: ['PK'] }] },
+    { name: 'B', id: 'entity-B-2', attributes: [] },
+  ];
+  const relationships = [
+    {
+      entityA: 'entity-A-1',
+      roleA: 'has',
+      entityB: 'entity-B-2',
+      relSpec: { cardA: 'ONLY_ONE', relType: 'IDENTIFYING', cardB: 'ZERO_OR_MORE' },
+    },
+  ];
+  assert.deepEqual(erOf(entities, relationships), {
+    entities: [
+      { name: 'X', attributes: [] },
+      { name: 'A', attributes: [{ type: 'int', name: 'id', keys: ['PK'] }] },
+      { name: 'B', attributes: [] },
+    ],
+    relationships: [
+      { entityA: 'A', role: 'has', entityB: 'B', cardA: 'ONLY_ONE', relType: 'IDENTIFYING', cardB: 'ZERO_OR_MORE' },
+    ],
+  });
+  // the same relationship, after an entity was put before the others, reads the same
+  const shifted = entities.map(({ id, ...rest }, i) => ({ ...rest, id: id.replace(/-\d$/, `-${i + 1}`) }));
+  const moved = relationships.map((r) => ({ ...r, entityA: 'entity-A-2', entityB: 'entity-B-3' }));
+  assert.deepEqual(erOf(shifted, moved).relationships, erOf(entities, relationships).relationships);
 });

@@ -202,7 +202,7 @@
       {
         "key": "diagramHighlight",
         "title": "Highlight changes inside diagrams",
-        "description": "Experimental. In a rendered Markdown diff, mark what changed inside a flowchart or a sequence diagram, instead of only marking the block. On by default. Applies to diffs opened after the change.",
+        "description": "Experimental. In a rendered Markdown diff, mark what changed inside a flowchart, a sequence diagram or an ER diagram, instead of only marking the block. On by default. Applies to diffs opened after the change.",
         "type": "string",
         "enum": ["on", "off"],
         "enumLabels": ["On", "Off"],
