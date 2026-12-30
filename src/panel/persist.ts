@@ -39,7 +39,7 @@ export const saveView = (): void => {
   }, 250);
 };
 
-export const setPref = <K extends Exclude<Pref, 'tabOrder' | 'paneOrder' | 'graphLanesW'>>(
+export const setPref = <K extends Exclude<Pref, 'tabOrder' | 'paneOrder' | 'graphLanesW' | 'showIgnored'>>(
   key: K,
   value: (typeof S)[K],
 ): void => {
@@ -47,6 +47,12 @@ export const setPref = <K extends Exclude<Pref, 'tabOrder' | 'paneOrder' | 'grap
   dispatch({ type: 'pref', values });
   void orca.storage.set(key, value);
   if (key === 'tab') saveView();
+};
+
+/** The button of Explorer: once pressed, it decides over the setting. */
+export const setIgnoredPref = (on: boolean): void => {
+  dispatch({ type: 'pref', values: { showIgnored: on } });
+  void orca.storage.set('showIgnored', on);
 };
 
 /** Saves a share of the splitter without redrawing, which would replace the bar being held or focused. */

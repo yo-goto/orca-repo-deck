@@ -86,9 +86,9 @@ declare module 'orca' {
       input: { path: string };
       output: { files: readonly ChangedFile[]; total: number };
     };
-    /** `ignored` holds the ignored files and folders (trailing `/`, not read inside) while showIgnored is on, else none. */
+    /** `ignored` holds the ignored files and folders (trailing `/`, not read inside) when `showIgnored` is set, else none. */
     'repo.tree': {
-      input: { path: string };
+      input: { path: string; showIgnored: boolean };
       output: { paths: readonly string[]; dirs: readonly string[]; ignored: readonly string[]; total: number };
     };
     /** The direct entries of an ignored folder (`dir` ends with `/`), folders with a trailing `/`, read when it is opened. */

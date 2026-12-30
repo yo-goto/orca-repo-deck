@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import {
+  type Cell,
   changedCells,
   changedStrings,
   changedWords,
@@ -196,4 +197,165 @@ test('changedStrings: identical lists have no marks, and a list too long to comp
   const long = Array.from({ length: MAX_HIGHLIGHT_LENGTH + 1 }, () => 'x');
   assert.equal(changedStrings(long, ['x']), undefined);
   assert.equal(changedStrings(['x'], long), undefined);
+});
+
+const column = (col: number, rows: readonly number[]) => rows.map((row) => ({ row, col }));
+
+type Marked = { readonly before: readonly Cell[]; readonly after: readonly Cell[] };
+
+const byPosition = (cells: readonly Cell[]): readonly Cell[] =>
+  [...cells].sort((x, y) => x.row - y.row || x.col - y.col);
+
+const assertMarks = (actual: Marked | undefined, expected: Marked): void => {
+  assert.notEqual(actual, undefined);
+  assert.deepEqual(
+    { before: byPosition(actual?.before ?? []), after: byPosition(actual?.after ?? []) },
+    { before: byPosition(expected.before), after: byPosition(expected.after) },
+  );
+};
+
+test('changedCells: an inserted column is marked whole on the after side, and the cells to its right stay unmarked', () => {
+  const before = [
+    ['name', 'type', 'default'],
+    ['a', 'string', 'x'],
+    ['b', 'number', '0'],
+  ];
+  const after = [
+    ['name', 'type', 'required', 'default'],
+    ['a', 'string', 'yes', 'x'],
+    ['b', 'number', 'yes', '0'],
+  ];
+  assertMarks(changedCells(before, after), { before: [], after: column(2, [0, 1, 2]) });
+});
+
+test('changedCells: a removed column is marked whole on the before side', () => {
+  const before = [
+    ['name', 'required', 'default'],
+    ['a', 'yes', 'x'],
+  ];
+  const after = [
+    ['name', 'default'],
+    ['a', 'x'],
+  ];
+  assertMarks(changedCells(before, after), { before: column(1, [0, 1]), after: [] });
+});
+
+test('changedCells: a removed column and an edited cell in another column are marked apart', () => {
+  const before = [
+    ['name', 'required', 'type'],
+    ['a', 'yes', 'string'],
+    ['b', 'yes', 'number'],
+  ];
+  const after = [
+    ['name', 'type'],
+    ['a', 'string'],
+    ['b', 'int'],
+  ];
+  assertMarks(changedCells(before, after), {
+    before: [...column(1, [0, 1, 2]), { row: 2, col: 2 }],
+    after: [{ row: 2, col: 1 }],
+  });
+});
+
+test('changedCells: rows still match when a column is inserted and a row is added in the same change', () => {
+  const before = [
+    ['name', 'default'],
+    ['a', 'x'],
+    ['c', 'z'],
+  ];
+  const after = [
+    ['name', 'required', 'default'],
+    ['a', 'yes', 'x'],
+    ['b', 'no', 'y'],
+    ['c', 'yes', 'z'],
+  ];
+  assertMarks(changedCells(before, after), {
+    before: [],
+    after: [...column(1, [0, 1, 2, 3]), { row: 2, col: 0 }, { row: 2, col: 2 }],
+  });
+});
+
+test('changedCells: tables whose headings share nothing are compared by column position, as before', () => {
+  const before = [
+    ['Key', 'Value'],
+    ['a', '1'],
+  ];
+  const after = [
+    ['キー', '値'],
+    ['a', '2'],
+  ];
+  assertMarks(changedCells(before, after), {
+    before: [...column(0, [0]), ...column(1, [0, 1])],
+    after: [...column(0, [0]), ...column(1, [0, 1])],
+  });
+});
+
+test('editedCells: compares the words of the same column after a column is inserted', () => {
+  const [b, a] = [long('old'), long('new')];
+  const before = [
+    ['name', 'note'],
+    ['a', b],
+  ];
+  const after = [
+    ['name', 'required', 'note'],
+    ['a', 'yes', a],
+  ];
+  assert.deepEqual(editedCells(before, after), [{ before: { row: 1, col: 1 }, after: { row: 1, col: 2 } }]);
+});
+
+test('changedCells: a cell a short row lacks is marked on the side that has it, and an empty cell is not a missing one', () => {
+  const heading = ['h1', 'h2'];
+  assertMarks(changedCells([heading, ['a']], [heading, ['a', 'b']]), { before: [], after: [{ row: 1, col: 1 }] });
+  assertMarks(changedCells([heading, ['a', 'b']], [heading, ['a']]), { before: [{ row: 1, col: 1 }], after: [] });
+  assertMarks(changedCells([heading, ['a']], [heading, ['a', '']]), { before: [], after: [{ row: 1, col: 1 }] });
+});
+
+test('changedCells: cells are told apart by their columns, not by the text they add up to', () => {
+  const heading = ['h1', 'h2'];
+  assertMarks(changedCells([heading, ['a', 'b']], [heading, ['ab', '']]), {
+    before: [
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+    ],
+    after: [
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+    ],
+  });
+});
+
+test('changedCells: a column only the wider table has is marked in the rows that reach it', () => {
+  assertMarks(changedCells([['h1', 'h2'], ['a']], [['h1'], ['a']]), { before: [{ row: 0, col: 1 }], after: [] });
+});
+
+test('editedCells: leaves out a cell a short row lacks, on either side', () => {
+  const [heading, text] = [['h1', 'h2'], long('text')];
+  assert.deepEqual(editedCells([heading, ['a']], [heading, ['a', text]]), []);
+  assert.deepEqual(editedCells([heading, ['a', text]], [heading, ['a']]), []);
+});
+
+test('editedCells: lists the pairs in the order of the columns, also when a column stands by position in a gap', () => {
+  const [b, a] = [long('old'), long('new')];
+  const before = [
+    ['k', 'x', 'z'],
+    ['1', b, b],
+  ];
+  const after = [
+    ['k', 'y', 'z'],
+    ['1', a, a],
+  ];
+  assert.deepEqual(editedCells(before, after), [
+    { before: { row: 1, col: 1 }, after: { row: 1, col: 1 } },
+    { before: { row: 1, col: 2 }, after: { row: 1, col: 2 } },
+  ]);
+});
+
+test('changedCells: a table against an empty one is marked whole, once per cell', () => {
+  const table = [
+    ['h1', 'h2'],
+    ['a', 'b'],
+  ];
+  const cells = [0, 1].flatMap((row) => [0, 1].map((col) => ({ row, col })));
+  assertMarks(changedCells([], table), { before: [], after: cells });
+  assertMarks(changedCells(table, []), { before: cells, after: [] });
 });

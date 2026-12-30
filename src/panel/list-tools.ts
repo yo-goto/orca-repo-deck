@@ -3,6 +3,7 @@ import { SORT_KEYS, type ListTab, type QueryTab, type SearchTab, type SortKey } 
 
 import { type Child, h, iconBtn, muted, svgIcon } from './dom';
 import { searchContents } from './loaders';
+import { openPopup } from './menu';
 import { setPref } from './persist';
 import { t, S, dispatch, dispatchQuietly, renderNow } from './state';
 
@@ -49,6 +50,47 @@ const contentsToggle = (id: string, contents: NonNullable<SearchTools['contents'
     },
   });
 
+export type ViewSwitch = {
+  readonly label: string;
+  readonly checked: boolean;
+  /** Whether it differs from what a panel that was never touched shows: the button then carries a dot. */
+  readonly changed: boolean;
+  readonly toggle: () => void;
+};
+
+/** The View menu of a list: the switches that narrow or widen what it shows, checked while on. */
+export const viewMenu = (switches: readonly ViewSwitch[]): HTMLElement => {
+  const button = iconBtn({
+    icon: 'view',
+    title: t('tipView'),
+    onclick: () => {
+      const popup = openPopup(
+        { anchor: button },
+        t('tipView'),
+        switches.map((sw) =>
+          h(
+            'button',
+            {
+              class: 'menu-item',
+              role: 'menuitemcheckbox',
+              'aria-checked': String(sw.checked),
+              onclick: () => {
+                popup.close();
+                sw.toggle();
+              },
+            },
+            h('span', { class: 'menu-check' }, sw.checked ? '✓' : ''),
+            h('span', { class: 'menu-label' }, sw.label),
+          ),
+        ),
+      );
+    },
+  });
+  button.setAttribute('aria-haspopup', 'menu');
+  if (switches.some((s) => s.changed)) button.classList.add('has-dot');
+  return button;
+};
+
 export type SearchBox = {
   readonly id: string;
   readonly query: string;
@@ -57,13 +99,23 @@ export type SearchBox = {
   readonly onEnter?: (() => void) | undefined;
   /** Escape on an empty box. */
   readonly onDismiss?: (() => void) | undefined;
+  /** Buttons for what changes the search itself, inside the box at its end. */
+  readonly modifiers?: readonly Child[] | undefined;
 };
 
-export const searchBox = ({ id, query, label, onQuery, onEnter, onDismiss }: SearchBox): HTMLElement => {
+export const searchBox = ({
+  id,
+  query,
+  label,
+  onQuery,
+  onEnter,
+  onDismiss,
+  modifiers = [],
+}: SearchBox): HTMLElement => {
   const input = (e: Event): void => {
     if (e.target instanceof HTMLInputElement) onQuery(e.target.value, 'isComposing' in e && e.isComposing === true);
   };
-  return h('input', {
+  const field = h('input', {
     id,
     'data-key': id,
     class: 'search',
@@ -90,6 +142,7 @@ export const searchBox = ({ id, query, label, onQuery, onEnter, onDismiss }: Sea
       }
     },
   });
+  return h('div', { class: 'search-box' }, field, ...modifiers);
 };
 
 export const searchTools = (tools: SearchTools, ...extra: Child[]): HTMLElement => {
@@ -97,13 +150,13 @@ export const searchTools = (tools: SearchTools, ...extra: Child[]): HTMLElement 
   return h(
     'div',
     { class: 'hstack list-tools' },
-    contents && contentsToggle(id, contents),
     searchBox({
       id,
       query,
       label: contents?.on === true ? t('searchContents') : t('searchFiles'),
       onQuery,
       onEnter: contents?.on === true ? contents.search : undefined,
+      modifiers: contents ? [contentsToggle(id, contents)] : [],
     }),
     sortSelect(sort, onSort),
     ...extra,

@@ -200,6 +200,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | diagram-marks-er-insertion | core/diff-diagram-properties.test.ts |
 | sequence-blocks-in-closing-order | core/diff-diagram-properties.test.ts |
 | cell-marks-identical-grid | core/diff-words-properties.test.ts |
+| cell-marks-inserted-column | core/diff-words-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
 | diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
@@ -223,3 +224,6 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | scan-report-silent-iff-same | core/scan-change-properties.test.ts |
 | scan-report-counts-add-up | core/scan-change-properties.test.ts |
 | model-button-shows-one-state | core/model-properties.test.ts |
+| ignored-toggle-wins-over-setting | core/ignored-toggle-properties.test.ts |
+| ignored-toggle-reads-only-its-own-values | core/ignored-toggle-properties.test.ts |
+| ignored-setting-is-on-only-when-on | core/ignored-toggle-properties.test.ts |
