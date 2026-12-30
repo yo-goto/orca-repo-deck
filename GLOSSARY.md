@@ -105,6 +105,9 @@ The fixed top of the panel: root name, repo total, summary chips, panel-wide act
 A vertical part of the panel that can be collapsed and scrolls on its own. There are three: the Repositories pane, the Repo pane (labeled Details, for the selected repo) and the Commit pane (the selected commit).
 _Avoid_: section, area, detail
 
+**Pane grip**:
+The ⋮⋮ handle at the start of a movable pane's header. Dragging it, or pressing Alt and an arrow key on it, moves the pane. The Commit pane has none: it follows the Repo pane.
+
 **Pane header**:
 The title row of a pane. It stays visible while the pane's content scrolls, and collapses the pane.
 

@@ -613,6 +613,21 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
+  'pane-order': {
+    title: 'Panes in a saved order: Bookmarks, Details, Repositories',
+    storage: selected('api', 'changes', {
+      paneOrder: ['bookmarks', 'repo', 'repos'],
+      bookmarks: { [`${ROOT}/api`]: ['README.md'] },
+    }),
+    settings: {},
+    handlers: base(REPOS),
+  },
+  'pane-order-no-repo': {
+    title: 'Saved pane order with no repository selected',
+    storage: { paneOrder: ['repo', 'bookmarks', 'repos'], bookmarks: { [`${ROOT}/api`]: ['README.md'] } },
+    settings: {},
+    handlers: base(REPOS),
+  },
   'repo-bookmarks': {
     title: 'The repo folder bookmarked',
     storage: selected('api', 'bookmarks', { bookmarks: { [`${ROOT}/api`]: ['/'] } }),

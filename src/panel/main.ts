@@ -101,6 +101,7 @@ void (async () => {
         'reposR',
         'bookmarksR',
         'paneR',
+        'paneOrder',
         'graphLanesW',
         'view',
       ],

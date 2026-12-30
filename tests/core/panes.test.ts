@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
+import { DEFAULT_PANE_ORDER } from '../../src/core/panel/pane-order';
 import { PANE_KEYS, paneLayout, type PaneInput } from '../../src/core/panel/panes';
 
 const input = (over: Partial<PaneInput> = {}): PaneInput => ({
+  order: DEFAULT_PANE_ORDER,
   closed: new Set(),
   hasRepo: false,
   hasCommit: false,
@@ -19,8 +21,7 @@ test('without a selected repo the bookmarks pane takes the height the repositori
     bookmarks: { type: 'fill', weight: 1 },
     repo: undefined,
     commit: undefined,
-    reposSplitter: true,
-    bookmarksSplitter: false,
+    splitters: { repos: 'below' },
     commitSplitter: false,
   });
 });
@@ -31,8 +32,7 @@ test('with a selected repo the repositories pane only fits its rows, up to its s
     bookmarks: { type: 'fit', maxShare: 0.3 },
     repo: { type: 'fill', weight: 1 },
     commit: undefined,
-    reposSplitter: true,
-    bookmarksSplitter: true,
+    splitters: { repos: 'below', bookmarks: 'below' },
     commitSplitter: false,
   });
 });
@@ -54,7 +54,7 @@ test('a collapsed pane leaves its height to the others and loses its splitter', 
   assert.deepEqual(layout.repo, { type: 'collapsed' });
   assert.deepEqual(layout.commit, { type: 'fill', weight: 1 });
   // The repositories and the open bookmarks pane still have a boundary between them.
-  assert.deepEqual([layout.reposSplitter, layout.bookmarksSplitter, layout.commitSplitter], [true, false, false]);
+  assert.deepEqual([layout.splitters, layout.commitSplitter], [{ repos: 'below' }, false]);
 });
 
 test('the repositories pane takes the whole height when the others are collapsed', () => {
@@ -66,7 +66,35 @@ test('a collapsed bookmarks pane leaves the splitter of the repositories with th
   const closed = new Set([PANE_KEYS.bookmarks]);
   const layout = paneLayout(input({ hasRepo: true, closed }));
   assert.deepEqual(layout.bookmarks, { type: 'collapsed' });
-  assert.deepEqual([layout.reposSplitter, layout.bookmarksSplitter], [true, false]);
+  assert.deepEqual(layout.splitters, { repos: 'below' });
+});
+
+test('a pane moved below Details still fits its rows, and its splitter faces Details', () => {
+  const layout = paneLayout(input({ hasRepo: true, order: ['repos', 'repo', 'bookmarks'] }));
+  assert.deepEqual(layout.bookmarks, { type: 'fit', maxShare: 0.3 });
+  assert.deepEqual(layout.repo, { type: 'fill', weight: 1 });
+  assert.deepEqual(layout.splitters, { repos: 'below', bookmarks: 'above' });
+});
+
+test('with Details first, both panes below it have their splitter above them', () => {
+  const layout = paneLayout(input({ hasRepo: true, order: ['repo', 'repos', 'bookmarks'] }));
+  assert.deepEqual(layout.splitters, { repos: 'above', bookmarks: 'above' });
+});
+
+test('without a selected repo the last open pane in the order takes the height', () => {
+  const layout = paneLayout(input({ order: ['bookmarks', 'repo', 'repos'] }));
+  assert.deepEqual(layout.repos, { type: 'fill', weight: 1 });
+  assert.deepEqual(layout.bookmarks, { type: 'fit', maxShare: 0.3 });
+  assert.deepEqual(layout.splitters, { bookmarks: 'below' });
+});
+
+test('the commit pane stays right below Details wherever Details is, with the same split', () => {
+  const layout = paneLayout(
+    input({ hasRepo: true, hasCommit: true, paneR: 0.75, order: ['repos', 'repo', 'bookmarks'] }),
+  );
+  assert.deepEqual(layout.repo, { type: 'fill', weight: 0.75 });
+  assert.deepEqual(layout.commit, { type: 'fill', weight: 0.25 });
+  assert.equal(layout.commitSplitter, true);
 });
 
 // The keys are stored with the view: renaming one opens the panes users collapsed.

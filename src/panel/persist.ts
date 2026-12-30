@@ -1,4 +1,5 @@
 import { type Pref, type Prefs } from '../core/panel/model';
+import { type MovablePane } from '../core/panel/pane-order';
 import { type PaneId } from '../core/panel/panes';
 import { type Tab } from '../core/panel/prefs';
 import { storedWorkspaces, type PaneScroll } from '../core/panel/workspace-state';
@@ -38,7 +39,10 @@ export const saveView = (): void => {
   }, 250);
 };
 
-export const setPref = <K extends Exclude<Pref, 'tabOrder' | 'graphLanesW'>>(key: K, value: (typeof S)[K]): void => {
+export const setPref = <K extends Exclude<Pref, 'tabOrder' | 'paneOrder' | 'graphLanesW'>>(
+  key: K,
+  value: (typeof S)[K],
+): void => {
   const values: Prefs = { [key]: value };
   dispatch({ type: 'pref', values });
   void orca.storage.set(key, value);
@@ -55,6 +59,11 @@ export const setPaneShare = (key: 'reposR' | 'bookmarksR' | 'paneR', value: numb
 export const setLanesWidth = (width: number): void => {
   dispatchQuietly({ type: 'pref', values: { graphLanesW: width } });
   void orca.storage.set('graphLanesW', width);
+};
+
+export const setPaneOrder = (order: readonly MovablePane[]): void => {
+  dispatch({ type: 'pref', values: { paneOrder: order } });
+  void orca.storage.set('paneOrder', [...order]);
 };
 
 export const setTabOrder = (order: readonly Tab[]): void => {
