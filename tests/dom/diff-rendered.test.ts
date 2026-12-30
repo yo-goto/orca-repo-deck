@@ -433,6 +433,30 @@ test('image diff: opens a larger view of a clicked picture', () => {
   assert.equal(zoomedSrc(), OLD);
 });
 
+test('image diff: offers the swipe mode in the larger view of an image file with two versions', () => {
+  pictured({ file: 'p.png', diff: BINARY, before: OLD, after: PNG });
+  click(root.querySelector('.img-side.after img'));
+  assert.equal(button('Swipe') === undefined, false);
+  button('Swipe')?.click();
+  assert.equal(button('Swipe')?.getAttribute('aria-pressed'), 'true');
+  const layers = [...(zoom()?.querySelectorAll('.zoom-swipe-layer img') ?? [])].map((e) => e.getAttribute('src'));
+  assert.deepEqual(layers, [OLD, PNG]);
+});
+
+test('image diff: offers no swipe mode for an image on one side only', () => {
+  for (const [before, after] of [
+    [undefined, PNG],
+    [OLD, undefined],
+  ] as const) {
+    pictured({ file: 'p.png', diff: BINARY, before, after });
+    click(root.querySelector('.img-side img'));
+    assert.equal(zoom() === null, false);
+    assert.equal(button('Swipe') === undefined, true);
+    assert.equal(button('Before') === undefined, true);
+    press(zoomed(), 'Escape');
+  }
+});
+
 const pressed = () => [button('Split'), button('Unified')].map((b) => b?.getAttribute('aria-pressed'));
 const stacked = () => root.querySelector('.md-doc, .img-diff')?.classList.contains('stacked');
 const switchesLayout = (): void => {
