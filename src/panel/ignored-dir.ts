@@ -48,5 +48,5 @@ export const ignoredDirLook = ({ repo, scope, name, path }: IgnoredDir): DirLook
   open: false,
   title: dimmed(name),
   children: () => ignoredEntries(repo, scope, path),
-  menu: (folds) => entryMenu(repo, path, { folds }),
+  menu: (folds) => entryMenu(repo, path, { folds, noBookmark: true }),
 });

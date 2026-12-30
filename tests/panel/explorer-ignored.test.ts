@@ -62,3 +62,21 @@ test('explorer: an ignored file is not dimmed when showIgnored lists nothing', a
   await tab('Explorer');
   assert.ok(row('README.md').querySelector('.fname:not(.dim)'));
 });
+
+const menuLabels = async (el: Element): Promise<string[]> => {
+  const MouseEvent = panel.document.defaultView!.MouseEvent;
+  el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }));
+  await new Promise((r) => setTimeout(r, 0));
+  return [...panel.document.querySelectorAll('.menu-item')].map((b) => b.textContent ?? '');
+};
+
+test('explorer: only a listed ignored file offers a bookmark, not one inside an ignored folder', async () => {
+  await tab('Explorer');
+  await open(folder('build'));
+  assert.ok((await menuLabels(row('.env'))).includes('Bookmark'));
+  panel.document.dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape' }));
+  const inside = await menuLabels(row('main.js'));
+  assert.ok(inside.length > 0, 'the menu opened');
+  assert.ok(!inside.includes('Bookmark'));
+  assert.ok(!inside.includes('Remove Bookmark'));
+});

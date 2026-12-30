@@ -75,7 +75,10 @@ export const explorerRow = (
       'data-key': `file:${JSON.stringify([repo.path, f.path])}`,
       draggable: 'true',
       onclick: () => void clickFile(repo, f),
-      oncontextmenu: entryMenu(repo, f.path, bookmarked ? { bookmarkList: true } : {}),
+      oncontextmenu: entryMenu(repo, f.path, {
+        ...(bookmarked ? { bookmarkList: true } : {}),
+        ...(star ? {} : { noBookmark: true }),
+      }),
       ondragstart: (e: DragEvent) => {
         if (!e.dataTransfer) return;
         e.dataTransfer.setData('text/plain', agentRef(S.workspacePath, `${repo.path}/${f.path}`));
