@@ -12,13 +12,13 @@ import { buildTree, childDirs, subtree, type TreeNode } from '../../core/repo/fi
 import { folderFolds, type Fold } from '../../core/repo/folds';
 
 import { contentHint, contentView, pathQuery, searchingContents, type HitRows } from '../content-search';
-import { h, iconBtn, muted } from '../dom';
+import { h, muted } from '../dom';
 import { addEntryBtn, entryMenu, missingMenu } from '../entry-menu';
 import { bookmarkBtn, diffBtns, explorerRow, repoFolderBtn } from '../explorer-row';
 import { letteredDirTitle } from '../file-icons';
 import { type DirLook, type PeerFolds, remoteView, treeNodes, treeCapped } from '../file-list';
 import { foldActions } from '../folds';
-import { listTools, noMatch, searchScope } from '../list-tools';
+import { listTools, noMatch, searchScope, viewMenu } from '../list-tools';
 import { shortenPath } from '../path-fit';
 import { setPref } from '../persist';
 import { type RowActions } from '../row-menu';
@@ -26,19 +26,20 @@ import { folderDisclosure } from '../section';
 import { pathStageBtns } from '../stage';
 import { repoChanges, t, S, type FileTree } from '../state';
 
+/** The View menu of the Bookmarks tab and pane. */
+export const bookmarksView = (): HTMLElement =>
+  viewMenu([
+    {
+      label: t('onlyDirty'),
+      checked: S.bookmarksChanged,
+      changed: S.bookmarksChanged,
+      toggle: () => setPref('bookmarksChanged', !S.bookmarksChanged),
+    },
+  ]);
+
 export const viewBookmarks = (repo: RepoStatus): HTMLElement => {
   const list = S.bookmarks[repo.path] ?? [];
-  const toggle = listTools(
-    'bookmarks',
-    iconBtn({
-      icon: 'filter',
-      title: t('onlyDirty'),
-      onclick: () => {
-        setPref('bookmarksChanged', !S.bookmarksChanged);
-      },
-      active: S.bookmarksChanged,
-    }),
-  );
+  const toggle = listTools('bookmarks', bookmarksView());
   if (list.length === 0) return muted(t('noBookmarks'));
   const folderToggle = isRepoFolderBookmarked(list) && repoFolderBtn(repo);
   if (searchingContents('bookmarks'))

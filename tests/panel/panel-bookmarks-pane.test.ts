@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import type { ChangedFile } from '../../src/protocol/protocol';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { switchView } from './view-menu';
 
 const ROOT = '/Users/dev/work';
 const DOCS = `${ROOT}/docs`;
@@ -132,7 +133,7 @@ test('bookmarks pane: a row opens the file of its own repo, not of the selected 
 test('bookmarks pane: stage takes the changes of the repo of the row and reads that repo again', async () => {
   await panel.click(button(row('infra', 'README.md'), 'Stage (git add)'));
   assert.deepEqual(panel.requests('file.stage'), [{ path: `${ROOT}/infra`, files: ['README.md'], op: 'stage' }]);
-  assert.deepEqual(panel.requests('repo.tree'), [{ path: `${ROOT}/infra` }]);
+  assert.deepEqual(panel.requests('repo.tree'), [{ path: `${ROOT}/infra`, showIgnored: false }]);
 });
 
 test('bookmarks pane: a repo that cannot be read says so under its heading, the others stay', async () => {
@@ -156,7 +157,7 @@ test('bookmarks pane: the path filter leaves only the repos with a match', async
 });
 
 test('bookmarks pane: Only with changes drops the clean bookmarks', async () => {
-  const onlyChanged = () => panel.click(button(view(), 'Only with changes'));
+  const onlyChanged = () => switchView(panel, view(), 'Only with changes');
   await onlyChanged();
   // web's file is clean and goes; a clean folder bookmark stays, as in the tab
   assert.deepEqual(headings().map(title), ['api', 'docs', 'infra']);

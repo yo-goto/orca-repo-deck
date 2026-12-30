@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { switchView, viewChecked } from './view-menu';
 
 const API = '/Users/dev/work/api';
 const EXTRA = { 'file.stage': () => ({ ok: true }) };
@@ -14,7 +15,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await panel.pick('api');
   await tab('Changes');
-  if (filterToggle()?.getAttribute('aria-pressed') === 'true') await panel.click(filterToggle());
+  if (await viewChecked(panel, body(), 'Only bookmarked')) await toggleFilter();
   await panel.type(body().querySelector('#q-changes'), '');
   const unmark = (): Element | null => body().querySelector('button[aria-label="Remove the bookmark"]');
   while (unmark() !== null) await panel.click(unmark());
@@ -24,7 +25,7 @@ afterAll(() => panel.close());
 
 const body = (): Element => panel.document.querySelector('.pane-repo > .pane-body')!;
 const tab = (label: string) => panel.click(panel.document.querySelector(`button.tab[aria-label="${label}"]`));
-const filterToggle = (): Element | null => body().querySelector('button[aria-label="Only bookmarked"]');
+const toggleFilter = (): Promise<void> => switchView(panel, body(), 'Only bookmarked');
 const names = (): string[] => [...body().querySelectorAll('.row .fname')].map((e) => e.textContent ?? '').sort();
 const row = (name: string): Element | undefined =>
   [...body().querySelectorAll('.row')].find((r) => r.querySelector('.fname')?.textContent === name);
@@ -66,7 +67,7 @@ test('changes: the menu adds a bookmark, and the star removes it', async () => {
 test('changes: the filter lists the bookmarked changes, on top of the path search', async () => {
   await markFile('session.ts');
   await panel.click(folderStar('routes'));
-  await panel.click(filterToggle());
+  await toggleFilter();
   assert.deepEqual(names(), ['login.ts', 'session.ts']);
   assert.equal(panel.storage.get('changesBookmarked'), true);
   await panel.type(body().querySelector('#q-changes'), 'login');
@@ -74,14 +75,14 @@ test('changes: the filter lists the bookmarked changes, on top of the path searc
 });
 
 test('changes: says so when no change is bookmarked', async () => {
-  await panel.click(filterToggle());
+  await toggleFilter();
   assert.deepEqual(names(), []);
   assert.match(body().textContent ?? '', /No bookmarked changes\./);
 });
 
 test('changes: staging a filtered section leaves hidden files alone', async () => {
   await markFile('session.ts');
-  await panel.click(filterToggle());
+  await toggleFilter();
   await panel.click(section('Changes')?.querySelector(':scope > summary button[aria-label="Stage all"]') ?? null);
   assert.deepEqual(panel.requests('file.stage'), [{ path: API, files: ['src/auth/session.ts'], op: 'stage' }]);
 });
@@ -89,12 +90,12 @@ test('changes: staging a filtered section leaves hidden files alone', async () =
 test('changes: warns when the filter hides staged changes', async () => {
   assert.equal(hiddenNotice(), undefined);
   await markFile('refresh.ts');
-  await panel.click(filterToggle());
+  await toggleFilter();
   assert.equal(hiddenNotice(), '1 staged file is hidden by the filter. Commit includes it.');
-  await panel.click(filterToggle());
+  await toggleFilter();
   assert.equal(hiddenNotice(), undefined);
   await markFile('token.test.ts');
-  await panel.click(filterToggle());
+  await toggleFilter();
   assert.equal(hiddenNotice(), undefined);
   await panel.type(body().querySelector('#q-changes'), 'session');
   assert.equal(hiddenNotice(), '2 staged files are hidden by the filter. Commit includes them.');

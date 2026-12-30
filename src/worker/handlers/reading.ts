@@ -33,7 +33,7 @@ const LOG_LIMIT = 200;
 const list = async (repo: RepoDir, args: readonly GitArg[]): Promise<string[]> =>
   (await git(repo, ['-c', 'core.quotepath=false', 'ls-files', '-z', ...args])).split('\0').filter(Boolean);
 
-export const registerReading = ({ orca, registry }: HandlerContext): void => {
+export const registerReading = ({ registry }: HandlerContext): void => {
   const { assertRepo } = registry;
 
   registry.handle('repo.files', async ({ path }) => {
@@ -51,15 +51,12 @@ export const registerReading = ({ orca, registry }: HandlerContext): void => {
     return capChanges(files, MAX_FILES);
   });
 
-  registry.handle('repo.tree', async ({ path }) => {
+  registry.handle('repo.tree', async ({ path, showIgnored }) => {
     const repo = await assertRepo(path);
     const paths = await list(repo, ['--cached', '--others', '--exclude-standard', '--deduplicate']);
     const untracked = await list(repo, ['--others', '--exclude-standard', '--directory']);
     const dirs = emptyDirs(untracked, paths);
-    const ignored =
-      (await orca.settings.get('showIgnored')) === 'on'
-        ? await list(repo, ['--others', '--ignored', '--exclude-standard', '--directory'])
-        : [];
+    const ignored = showIgnored ? await list(repo, ['--others', '--ignored', '--exclude-standard', '--directory']) : [];
     return {
       paths: paths.slice(0, MAX_TREE),
       dirs: dirs.slice(0, MAX_TREE),

@@ -80,7 +80,7 @@ test('file.create: creates an empty file or a folder, with the folders in betwee
   assert.deepEqual(await w.request('file.create', { path: ws, file: 'src/lib/new.ts', kind: 'file' }), { ok: true });
   assert.equal(readFileSync(join(ws, 'src/lib/new.ts'), 'utf8'), '');
   assert.deepEqual(await w.request('file.create', { path: ws, file: 'docs/notes', kind: 'dir' }), { ok: true });
-  const tree = await w.request('repo.tree', { path: ws });
+  const tree = await w.request('repo.tree', { showIgnored: false, path: ws });
   assert.deepEqual([...tree.paths].sort(), ['a.txt', 'src/lib/new.ts']);
   assert.deepEqual(tree.dirs, ['docs/']);
 });
@@ -303,7 +303,10 @@ test('repo.tree: lists empty folders apart from the files, but not ignored ones'
   write(ws, 'withfile/a.md', 'a\n');
   const w = await mount(ws);
 
-  const tree = (await w.request('repo.tree', { path: ws })) as unknown as { paths: string[]; dirs: string[] };
+  const tree = (await w.request('repo.tree', { showIgnored: false, path: ws })) as unknown as {
+    paths: string[];
+    dirs: string[];
+  };
   assert.deepEqual(new Set(tree.paths), new Set(['.gitignore', 'a.txt', 'src/fresh/new.ts', 'withfile/a.md']));
   assert.deepEqual(tree.dirs.sort(), ['empty/', 'nest/']);
 });
@@ -1244,7 +1247,7 @@ test('repo.tree: lists at most 5000 files and keeps the real total', async () =>
   const ws = repo(join(folder(), 'ws'));
   for (let i = 0; i < 5000; i++) write(ws, `f${i}`, '');
   const w = await mount(ws);
-  const tree = await w.request('repo.tree', { path: ws });
+  const tree = await w.request('repo.tree', { showIgnored: false, path: ws });
   assert.equal(tree.paths.length, 5000);
   assert.equal(tree.total, 5001);
 });

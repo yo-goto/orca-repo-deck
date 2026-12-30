@@ -540,15 +540,15 @@ export const SCENARIOS = {
     handlers: base(REPOS),
   },
   explorerIgnored: {
-    title: 'Explorer with ignored files and folders (showIgnored on)',
+    title: 'Explorer with ignored files and folders (Show ignored files on)',
     storage: selected('api', 'explorer'),
     settings: { showIgnored: 'on' },
     handlers: {
       ...base(REPOS),
-      'repo.tree': () => ({
+      'repo.tree': ({ showIgnored }) => ({
         paths: TREE,
         dirs: [],
-        ignored: ['.env', 'dist/', 'node_modules/', 'debug.log'],
+        ignored: showIgnored ? ['.env', 'dist/', 'node_modules/', 'debug.log'] : [],
         total: TREE.length,
       }),
       'repo.ignoredChildren': ({ dir }) => ({

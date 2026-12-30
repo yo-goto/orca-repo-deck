@@ -7,7 +7,7 @@ import { agentRef, type ExplorerFile } from '../core/repo/explorer';
 import { isBookmarked, clickFile, previewDiff, toggleBookmark } from './actions';
 import { h, iconBtn, rowBtn } from './dom';
 import { entryMenu } from './entry-menu';
-import { stCls, rowIcon, viewStatusLetter } from './file-icons';
+import { ignoredMark, stCls, rowIcon, viewStatusLetter } from './file-icons';
 import { pathStageBtns } from './stage';
 import { t, S, repoChanges } from './state';
 
@@ -66,7 +66,7 @@ export const explorerRow = (
   f: ExplorerFile,
   { withDir = false, bookmarked = false, star = true }: RowPlace = {},
 ): HTMLElement => {
-  const cls = f.ignored === true ? 'dim' : f.statusLetter !== undefined ? stCls(f.statusLetter) : '';
+  const cls = f.ignored === true ? 'dim ignored' : f.statusLetter !== undefined ? stCls(f.statusLetter) : '';
   const i = f.path.lastIndexOf('/');
   return h(
     'div',
@@ -95,6 +95,7 @@ export const explorerRow = (
       ...pathStageBtns(repo, f.path, { cls: 'act-btn' }),
       stagedMark(repo.path, f.path),
       f.statusLetter !== undefined && viewStatusLetter(f.statusLetter),
+      f.ignored === true && ignoredMark(),
     ),
     withDir && i >= 0 && h('div', { class: 'desc' }, f.path.slice(0, i)),
   );
