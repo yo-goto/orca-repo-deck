@@ -80,7 +80,7 @@ export const parseDocView = (v: unknown): DocView => (v === 'text' ? 'text' : 'r
 
 export const parseMathHighlight = (v: unknown): boolean => v !== 'off';
 
-export const parseDiagramHighlight = (v: unknown): boolean => v === 'on';
+export const parseDiagramHighlight = (v: unknown): boolean => v !== 'off';
 
 export const parseSplitMinWidth = (v: unknown): number => {
   const n = v === null || v === undefined || v === '' ? NaN : Number(v);
