@@ -93,6 +93,7 @@ export const FIGURES: readonly Figure[] = [
     height: 260,
     parts: [
       { term: 'Attention button', selector: '.pane-repos .attn-btn', side: 'left' },
+      { term: 'Refresh menu', selector: '.pane-repos .pane-head .split-arrow', side: 'right' },
       { term: 'Source line', selector: '.header .root-source', side: 'left' },
     ],
   },
@@ -164,6 +165,7 @@ export const FIGURES: readonly Figure[] = [
 /** Terms under Screen and Markers in GLOSSARY.md that no image shows, each with the reason. */
 export const EXCLUDED: Readonly<Record<string, string>> = {
   'Repo search': 'shown only after its header button is pressed',
+  'More actions menu': 'shown only while the Repositories header is too narrow for its buttons',
   'Editor diff view': "Chosen in Orca's editor, which the preview does not draw.",
   'Rendered diff': 'Shown in the Git Diff tab, which these images do not cover.',
   Block: 'A part of a rendered document, not of the panel.',
