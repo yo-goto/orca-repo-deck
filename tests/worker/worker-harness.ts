@@ -28,6 +28,20 @@ export const write = (dir: string, file: string, text: string): void => {
   writeFileSync(join(dir, file), text);
 };
 
+// Stacks `count` commits that each rewrite `file` with its index, in one git process (a commit per process takes seconds).
+export const commitSeries = (dir: string, file: string, count: number): void => {
+  const data = (text: string): string => `data ${Buffer.byteLength(text)}\n${text}\n`;
+  const tip = git(dir, 'rev-parse', 'HEAD');
+  const stream = Array.from(
+    { length: count },
+    (_, i) =>
+      `commit refs/heads/main\ncommitter t <t@example.invalid> ${1_700_000_000 + i} +0000\n${data(`change ${i}`)}` +
+      `${i === 0 ? `from ${tip}\n` : ''}M 100644 inline ${file}\n${data(`${i}\n`)}`,
+  ).join('');
+  execFileSync('git', ['fast-import', '--quiet'], { cwd: dir, input: stream });
+  git(dir, 'reset', '-q', '--hard');
+};
+
 export const repo = (dir: string): string => {
   mkdirSync(dir, { recursive: true });
   git(dir, 'init', '-q', '-b', 'main');
