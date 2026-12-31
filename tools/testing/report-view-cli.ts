@@ -8,7 +8,7 @@ import type { CostFile, KillMatrixReport } from './set-cover-input.ts';
 
 // Usage: report-view-cli.ts [<out.html>] [--matrix <mutation.json[.gz]>] [--costs <.test-cost/latest.json>] (from the repo root)
 // The default output is ignored by git. A source that is not given, or not found, is drawn as missing.
-const DEFAULT_OUT = 'tools/testing/out/report-view.html';
+const DEFAULT_OUT = 'out/report/report-view.html';
 const args = process.argv.slice(2);
 const out = args[0] === undefined || args[0].startsWith('--') ? DEFAULT_OUT : args[0];
 const option = (name: string): string | undefined => args[args.indexOf(name) + 1];
