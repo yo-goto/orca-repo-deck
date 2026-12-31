@@ -1,17 +1,7 @@
-import { alignUnits } from '../core/diff/fold-runs';
-import { changedStrings } from '../core/diff/words';
-
 import { addFoldTools, foldUnits, type Folder, type SideView } from './fold-units';
+import { liOf, listsIn, listUnits } from './list-units';
 
 // Folds the unchanged items of a long list of an edited block, on both sides together; a nested list folds on its own.
-
-export const liOf = (list: Element): readonly HTMLLIElement[] =>
-  Array.from(list.children).filter((child): child is HTMLLIElement => child instanceof HTMLLIElement);
-
-export const listsIn = (item: Element): readonly Element[] =>
-  Array.from(item.children).filter((child) => child.localName === 'ul' || child.localName === 'ol');
-
-export const textOf = (item: Element): string => item.textContent.trim();
 
 // An item that is hidden does not count in the numbering, so an ordered list says its numbers.
 const numbered = (list: Element, items: readonly HTMLLIElement[]): void => {
@@ -29,13 +19,7 @@ const viewOf = (items: readonly HTMLLIElement[]): SideView => ({
 
 const foldersOf = (before: Element, after: Element): readonly Folder[] => {
   const [ib, ia] = [liOf(before), liOf(after)];
-  const marks = changedStrings(ib.map(textOf), ia.map(textOf));
-  const units =
-    marks &&
-    alignUnits({
-      before: { count: ib.length, changed: marks.before },
-      after: { count: ia.length, changed: marks.after },
-    });
+  const units = listUnits(ib, ia);
   if (!units) return [];
   numbered(before, ib);
   numbered(after, ia);

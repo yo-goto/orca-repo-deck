@@ -1,5 +1,7 @@
 import { changedCells, changedStrings, changedWords, editedCells, type Range } from '../core/diff/words';
 
+import { liOf, listsIn, listUnits } from './list-units';
+
 // Marks inside the two drawings of a block that was edited: the changed words, or the changed cells of a table.
 
 export const INLINE_MARKS_CSS = `
@@ -12,11 +14,13 @@ export const INLINE_MARKS_CSS = `
 `;
 
 // Text inside a diagram or a formula is not marked: a mark cannot sit in an SVG or in MathML.
-const textNodes = (node: Node): readonly Text[] => {
+const textNodes = (node: Node, skip: (el: Element) => boolean = () => false): readonly Text[] => {
   if (node instanceof Text) return [node];
-  if (node instanceof Element && (node.localName === 'svg' || node.localName === 'math')) return [];
-  return Array.from(node.childNodes).flatMap(textNodes);
+  if (node instanceof Element && (node.localName === 'svg' || node.localName === 'math' || skip(node))) return [];
+  return Array.from(node.childNodes).flatMap((child) => textNodes(child, skip));
 };
+
+const isList = (el: Element): boolean => el.localName === 'ul' || el.localName === 'ol';
 
 // The text nodes are told apart by a line break, so that the last word of one item does not join the first of the next.
 const SEPARATOR = '\n';
@@ -42,13 +46,40 @@ const wrapRanges = (nodes: readonly Text[], ranges: readonly Range[]): void => {
   }, 0);
 };
 
-const markWords = (before: Element, after: Element): void => {
-  const nodes = [textNodes(before), textNodes(after)];
+const markWords = (before: Element, after: Element, skip?: (el: Element) => boolean): void => {
+  const nodes = [textNodes(before, skip), textNodes(after, skip)];
   const [b, a] = nodes.map((list) => list.map((n) => n.data).join(SEPARATOR));
   const marks = changedWords(b ?? '', a ?? '');
   if (!marks) return;
   wrapRanges(nodes[0] ?? [], marks.before);
   wrapRanges(nodes[1] ?? [], marks.after);
+};
+
+// An item with no counterpart is marked from its first word to its last.
+const markWhole = (item: Element): void => {
+  const nodes = textNodes(item, isList);
+  const length = nodes.reduce((sum, n) => sum + n.data.length + SEPARATOR.length, 0) - SEPARATOR.length;
+  if (length > 0) wrapRanges(nodes, [[0, length]]);
+};
+
+// A list is compared item by item, so that the limit on the length applies to an item and not to the whole list.
+const markList = (before: Element, after: Element): void => {
+  const [ib, ia] = [liOf(before), liOf(after)];
+  const units = listUnits(ib, ia);
+  if (!units) return;
+  for (const unit of units) {
+    const [b, a] = [
+      unit.before === undefined ? undefined : ib[unit.before],
+      unit.after === undefined ? undefined : ia[unit.after],
+    ];
+    if (!unit.changed) continue;
+    if (b && a) {
+      markWords(b, a, isList);
+      const [lb, la] = [listsIn(b), listsIn(a)];
+      if (lb.length === la.length) for (const [i, list] of lb.entries()) markList(list, la[i] ?? list);
+    } else if (b) markWhole(b);
+    else if (a) markWhole(a);
+  }
 };
 
 const rowsOf = (el: Element): readonly Element[] => Array.from(el.querySelectorAll('tr'));
@@ -74,7 +105,9 @@ const markCells = (before: Element, after: Element): void => {
 
 /** Marks what differs between the drawings of a block and its edited version, in the drawings themselves. */
 export const markChanges = (kind: string, before: Element, after: Element): void => {
+  const [lb, la] = [before.querySelector('ul, ol'), after.querySelector('ul, ol')];
   if (kind === 'table') markCells(before, after);
+  else if ((kind === 'bullet_list' || kind === 'ordered_list') && lb && la) markList(lb, la);
   else markWords(before, after);
 };
 

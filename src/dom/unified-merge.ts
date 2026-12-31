@@ -1,8 +1,7 @@
 import { MAX_MERGE_LENGTH, alignUnits, type Unit } from '../core/diff/fold-runs';
-import { changedStrings } from '../core/diff/words';
 
-import { liOf, listsIn, textOf } from './fold-list';
 import { addFoldTools, foldUnits, type Bar, type Folder } from './fold-units';
+import { liOf, listUnits, listsIn } from './list-units';
 
 // The Unified layout of an edited table or list: one drawing in which what is unchanged shows once and
 // a changed row or item shows as the old one and the new one in turn. The two drawings stay for Split.
@@ -175,13 +174,7 @@ const mergedUnit = (b: Element, a: Element, folding: boolean): NestedMerge | und
 
 const mergeLists = ({ before, after, fold: folding }: Pair): Merged | undefined => {
   const [ib, ia] = [liOf(before), liOf(after)];
-  const marks = changedStrings(ib.map(textOf), ia.map(textOf));
-  const units = marks
-    ? alignUnits({
-        before: { count: ib.length, changed: marks.before },
-        after: { count: ia.length, changed: marks.after },
-      })
-    : undefined;
+  const units = listUnits(ib, ia);
   const shell = after.cloneNode(false);
   if (!units || !(shell instanceof Element)) return undefined;
   const start = after instanceof HTMLOListElement ? after.start : undefined;
