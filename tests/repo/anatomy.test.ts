@@ -101,3 +101,51 @@ test('anatomy: the script cannot close the page early', () => {
   const html = page({ terms, script: 'const s = "</script>";' });
   assert.equal(html.split('</script>').length, 2);
 });
+
+const partKeys = (html: string, pattern: RegExp) => [...html.matchAll(pattern)].map((m) => m[1]);
+
+test('anatomy: each numbered shape has a table row with the same part key', () => {
+  const html = page({ terms, script: '' });
+  for (const figure of FIGURES) {
+    const rect = { x: 10, y: 10, width: 50, height: 30 };
+    const svg = overlaySvg(
+      figure.parts.map((part) => ({ part, rect })),
+      200,
+    );
+    const section = html.slice(html.indexOf(`data-figure="${figure.name}"`)).split('</section>')[0] ?? '';
+    const shapes = partKeys(svg, /<g class="part" data-part="(\d+)"/g);
+    const rows = partKeys(section, /<tr data-part="(\d+)"/g);
+    assert.deepEqual(
+      shapes,
+      figure.parts.map((_, i) => String(i + 1)),
+      figure.name,
+    );
+    assert.deepEqual(rows, shapes, figure.name);
+  }
+});
+
+test('anatomy: a shape is a button named by its term, kept out of the tab order', () => {
+  const part = { term: 'Row "A" & <B>', selector: '.row', side: 'right' } as const;
+  const svg = overlaySvg([{ part, rect: { x: 10, y: 10, width: 50, height: 30 } }], 100);
+  assert.ok(svg.includes('role="button" tabindex="-1" aria-label="Row &quot;A&quot; &amp; &lt;B&gt;"'));
+});
+
+test('anatomy: a table row is focusable and starts unpressed', () => {
+  const html = page({ terms, script: '' });
+  const rows = html.match(/<tr data-part="\d+"[^>]*>/g) ?? [];
+  assert.ok(rows.length > 0);
+  assert.ok(rows.every((row) => row.includes('tabindex="0"') && row.includes('aria-pressed="false"')));
+});
+
+test('anatomy: a part inside another is drawn after it, so that the smaller one is on top', () => {
+  const big = { x: 0, y: 0, width: 300, height: 100 };
+  const small = { x: 20, y: 20, width: 30, height: 30 };
+  const svg = overlaySvg(
+    [
+      { part: { term: 'Small', selector: '.s', side: 'left' }, rect: small },
+      { part: { term: 'Big', selector: '.b', side: 'right' }, rect: big },
+    ],
+    200,
+  );
+  assert.deepEqual(partKeys(svg, /<g class="part" data-part="(\d+)"/g), ['2', '1']);
+});
