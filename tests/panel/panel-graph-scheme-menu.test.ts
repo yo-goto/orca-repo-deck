@@ -44,12 +44,8 @@ test('graph scheme menu: lists every scheme with its name and the lane colours o
     const el = item(scheme);
     assert.ok(el?.textContent?.includes(GRAPH_SCHEME_LABELS[scheme]) === true);
     const shown = swatches(el);
-    assert.ok(shown.length > 0);
     const lanes = paletteFor(scheme, 'dark').lanes;
-    assert.deepEqual(
-      shown.map((c) => c.toLowerCase()),
-      lanes.slice(0, shown.length),
-    );
+    assert.deepEqual(shown, lanes.slice(0, 6));
   }
 });
 
@@ -83,4 +79,41 @@ test('graph scheme menu: a scheme chosen in the Settings screen redraws the grap
   panel.changeSetting('graphScheme');
   await settled();
   assert.equal(firstLaneColour(), paletteFor('gruvbox', 'dark').lanes[0]);
+});
+
+test('graph scheme menu: the swatches follow the theme of Orca', async () => {
+  panel.document.documentElement.dataset.theme = 'light';
+  await panel.click(button());
+  assert.deepEqual(swatches(item('muted')), paletteFor('muted', 'light').lanes.slice(0, 6));
+  assert.ok(swatches(item('muted'))[0] !== paletteFor('muted', 'dark').lanes[0]);
+});
+
+test('graph scheme menu: the button shows the swatches and the name of the current scheme', async () => {
+  panel.settings.graphScheme = 'gruvbox';
+  panel.changeSetting('graphScheme');
+  await settled();
+  assert.deepEqual(swatches(button()), paletteFor('gruvbox', 'dark').lanes.slice(0, 6));
+  assert.ok(button()?.getAttribute('title')?.includes(GRAPH_SCHEME_LABELS.gruvbox) === true);
+});
+
+test('graph scheme menu: a scheme the setting does not offer falls back to the default scheme', async () => {
+  panel.settings.graphScheme = 'vivid';
+  panel.changeSetting('graphScheme');
+  await settled();
+  panel.settings.graphScheme = 'no-such-scheme';
+  panel.changeSetting('graphScheme');
+  await settled();
+  assert.equal(firstLaneColour(), paletteFor('default', 'dark').lanes[0]);
+});
+
+test('graph scheme menu: the scheme chosen last is the one marked when the menu opens again', async () => {
+  await panel.click(button());
+  await panel.click(item('tableau'));
+  await panel.click(button());
+  assert.deepEqual(
+    items()
+      .filter((i) => i.getAttribute('aria-checked') === 'true')
+      .map((i) => i.dataset.scheme),
+    ['tableau'],
+  );
 });
