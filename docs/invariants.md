@@ -190,6 +190,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | fold-runs-cover-block | core/diff-fold-runs-properties.test.ts |
+| fold-runs-keep-pinned | core/diff-fold-runs-properties.test.ts |
 | fold-runs-reveal-keeps-units | core/diff-fold-runs-properties.test.ts |
 | align-units-keep-order | core/diff-fold-runs-properties.test.ts |
 | fold-pieces-stay-tiled | core/diff-fold-runs-properties.test.ts |
