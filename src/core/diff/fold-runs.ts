@@ -12,6 +12,9 @@ export const MIN_FOLD_RUN = 3;
 /** How many units one press of a fold's button opens. */
 export const FOLD_STEP = 5;
 
+/** Past this many characters on either side, the Unified layout does not merge an edited table or list: it keeps the two drawings. */
+export const MAX_MERGE_LENGTH = 100_000;
+
 /** The units `start` up to, not including, `end`. */
 export type Run = {
   readonly folded: boolean;

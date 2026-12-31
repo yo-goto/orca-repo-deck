@@ -250,3 +250,41 @@ test('invariant: fold-block-button-round-trip: the block button opens every row,
     }),
   );
 });
+
+// The items of a list before and after an edit: each is kept, deleted or edited, and may have a new one inserted after it.
+const itemEdits = fc.array(fc.tuple(fc.constantFrom('keep', 'delete', 'edit'), fc.boolean()), {
+  minLength: 1,
+  maxLength: 10,
+});
+
+const listOf = (items: readonly string[]): HTMLElement => {
+  const el = document.createElement('div');
+  el.innerHTML = `<ul>${items.map((t) => `<li>${t}<strong>bold</strong><a title="t">link</a></li>`).join('')}</ul>`;
+  return el;
+};
+
+const listAfterEdits = (edits: readonly (readonly [string, boolean])[]): readonly string[] =>
+  edits.flatMap(([op, insert], i) => [
+    ...(op === 'delete' ? [] : [op === 'edit' ? `item ${i} gamma beta` : `item ${i} alpha beta`]),
+    ...(insert ? [`new ${i} text`] : []),
+  ]);
+
+test('invariant: word-highlight-list: marking a list never changes its text or structure, and never marks an unchanged item', () => {
+  fc.assert(
+    fc.property(itemEdits, (edits) => {
+      const [before, after] = [listOf(edits.map((_, i) => `item ${i} alpha beta`)), listOf(listAfterEdits(edits))];
+      const keep = [before.textContent, after.textContent];
+      const tags = (el: Element) =>
+        [...el.querySelectorAll('*')].filter((e) => e.localName !== 'mark').map((e) => e.localName);
+      const shape = [tags(before), tags(after)];
+      markChanges('bullet_list', before, after);
+      assert.deepEqual([before.textContent, after.textContent], keep);
+      assert.deepEqual([tags(before), tags(after)], shape);
+      const kept = new Set(edits.flatMap(([op], i) => (op === 'keep' ? [`item ${i} alpha beta`] : [])));
+      for (const side of [before, after])
+        for (const li of side.querySelectorAll('li'))
+          if ([...kept].some((text) => li.textContent.startsWith(text)))
+            assert.equal(li.querySelector('mark') === null, true);
+    }),
+  );
+});
