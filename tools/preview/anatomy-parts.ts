@@ -87,11 +87,14 @@ export const FIGURES: readonly Figure[] = [
     ],
   },
   {
-    name: 'summary',
-    title: 'Summary chips',
-    scenario: 'summaryCrowded',
+    name: 'header',
+    title: 'Header',
+    scenario: 'headerSetting',
     height: 260,
-    parts: [{ term: 'Summary chip', selector: '.header .chip', side: 'left' }],
+    parts: [
+      { term: 'Attention button', selector: '.header .attn-btn', side: 'left' },
+      { term: 'Source line', selector: '.header .root-source', side: 'left' },
+    ],
   },
   {
     name: 'graph',

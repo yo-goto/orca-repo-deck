@@ -13,7 +13,7 @@ import {
   repoCounts,
   sourceLine,
   sourceText,
-  summaryChips,
+  attentionParts,
 } from '../../src/core/panel/present';
 import { keepSelected } from '../../src/core/repo/changes';
 import { lastSegment, losesSelection } from '../../src/core/repo/repotree';
@@ -30,13 +30,13 @@ const summary = (over: Partial<Summary>): Summary => ({
   branches: 1,
   ...over,
 });
-const keys = (over: Partial<Summary>) => summaryChips(summary(over)).map((c) => c.key);
+const keys = (over: Partial<Summary>) => attentionParts(summary(over)).map((c) => c.key);
 
-test('summaryChips: shows only nonzero unreadable and conflict repo counts', () => {
+test('attentionParts: shows only nonzero unreadable and conflict repo counts', () => {
   assert.deepEqual(keys({}), []);
   assert.deepEqual(keys({ total: 0, branches: 0 }), []);
   assert.deepEqual(keys({ dirty: 2, ahead: 1, behind: 1, branches: 2 }), []);
-  assert.deepEqual(summaryChips(summary({ errors: 1, conflicts: 2, dirty: 2, behind: 1 })), [
+  assert.deepEqual(attentionParts(summary({ errors: 1, conflicts: 2, dirty: 2, behind: 1 })), [
     { key: 'sumErrors', n: 1, status: 'danger' },
     { key: 'sumConflicts', n: 2, status: 'danger' },
   ]);

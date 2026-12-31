@@ -601,3 +601,9 @@ test('onlyAttention: the message sets the filter and keeps the selection', () =>
   assert.equal(on.selected, s.selected);
   assert.equal(update(on, { type: 'onlyAttention', on: false }).onlyAttention, false);
 });
+
+test('onlyAttention: a new panel lists every repo', () => {
+  assert.equal(initialState.onlyAttention, false);
+  const scanned = update(initialState, { type: 'scanned', scan: scan('/w/a') });
+  assert.equal(scanned.onlyAttention, false);
+});

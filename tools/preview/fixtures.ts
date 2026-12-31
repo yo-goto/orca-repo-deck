@@ -252,7 +252,7 @@ const many: RepoStatus[] = Array.from({ length: 24 }, (_, i) =>
   }),
 );
 
-const summaryCrowded: RepoStatus[] = Array.from({ length: 300 }, (_, i) =>
+const headerCrowded: RepoStatus[] = Array.from({ length: 300 }, (_, i) =>
   i < 100
     ? { name: `unreadable-${i}`, path: `${ROOT}/unreadable-${i}`, error: 'fatal: bad object HEAD' }
     : repo(`repo-${i}`, { conflicts: i < 200 ? 3 : 0 }),
@@ -357,17 +357,43 @@ const PULL_REQUEST = {
 } as const;
 
 export const SCENARIOS = {
-  summaryCrowded: {
-    title: 'Three-digit repo total and exception counts',
+  headerCrowded: {
+    title: 'Header with a three-digit attention count',
     storage: {},
     settings: {},
-    handlers: base(summaryCrowded),
+    handlers: base(headerCrowded),
   },
-  summaryClean: {
-    title: 'Repo total without exception chips',
+  headerClean: {
+    title: 'Header with no repo that needs attention',
     storage: {},
     settings: {},
     handlers: base([repo('docs')]),
+  },
+  headerSetting: {
+    title: 'Header while the rootDir setting is listed, not a workspace',
+    storage: {},
+    settings: {},
+    handlers: base(REPOS, { source: 'setting' }),
+  },
+  headerAmbiguous: {
+    title: 'Header while several workspaces share the name and branch',
+    storage: {},
+    settings: {},
+    handlers: base(REPOS, { source: 'ambiguous' }),
+  },
+  headerAttentionOn: {
+    title: 'Repositories narrowed to the repos that need attention',
+    storage: {},
+    settings: {},
+    handlers: base(REPOS),
+    click: '.header .attn-btn',
+  },
+  headerAllIndicators: {
+    title: 'Header and Repositories header with attention, skipped and hidden repos',
+    storage: { hidden: [`${ROOT}/docs`, `${ROOT}/web`] },
+    settings: {},
+    handlers: base(REPOS, { skipped: SKIPPED }),
+    click: '.notice.warn button[aria-label="Dismiss"]',
   },
   changes: {
     title: 'Changes of a dirty repo',

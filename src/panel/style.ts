@@ -95,11 +95,13 @@ hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0 }
 .commit-box { gap:6px } .commit-actions { align-items:stretch } .commit-actions .primary { flex:1 } .commit-actions .ico-btn { flex:none; aspect-ratio:1 }
 .commit-msg { font:inherit; font-size:var(--text-sm); padding:4px 6px; border-radius:var(--radius); resize:vertical; color:inherit; background:transparent; border:1px solid var(--line) }
 .commit-msg:focus { outline:1px solid var(--ring); outline-offset:-1px }
-.root-title { display:flex; flex-direction:column; gap:1px; min-width:0 } .root-title b { font-size:var(--text-base) }
-.summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0 }
-.summary-total { font-size:var(--text-2xs); color:var(--dim); white-space:nowrap }
 .chip { font-size:var(--text-2xs); padding:1px 8px; border-radius:var(--radius-pill); border:1px solid var(--line); color:var(--dim); white-space:nowrap }
-.chip.c-danger { color:var(--c-danger); border-color:color-mix(in srgb, var(--c-danger) 50%, transparent) }
+.root-block { display:flex; flex-direction:column; gap:1px; min-width:0 }
+.root-head { gap:4px; min-height:var(--pane-action) } .root-name { font-size:var(--text-base) }
+.root-source { gap:4px; min-width:0; color:var(--dim); font-size:var(--text-sm) } .root-source.warn { color:var(--c-warn) }
+.root-source-icon { display:inline-flex; flex:none }
+.header-actions .btn.attn-btn { color:var(--c-danger); font-size:var(--text-2xs); font-weight:600 }
+.header-actions .btn.attn-btn.primary { background:var(--sel) }
 .list { display:flex; flex-direction:column }
 .row { padding:4px 8px; cursor:pointer } .row:hover { background:var(--hover) }
 .row.cur { background:var(--sel) }

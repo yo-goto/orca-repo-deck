@@ -31,15 +31,15 @@ type Attention = { readonly n: number; readonly title: string };
 
 /** Repos that are unreadable or in conflict, counted once each, with the two counts named for a tooltip. */
 export const attentionOf = (s: Summary, t: Translate): Attention | undefined => {
-  const chips = summaryChips(s);
-  return chips.length === 0
+  const parts = attentionParts(s);
+  return parts.length === 0
     ? undefined
-    : { n: chips.reduce((sum, c) => sum + c.n, 0), title: chips.map((c) => t(c.key, { n: c.n })).join(', ') };
+    : { n: parts.reduce((sum, c) => sum + c.n, 0), title: parts.map((c) => t(c.key, { n: c.n })).join(', ') };
 };
 
-type Chip = { readonly key: Key; readonly n: number; readonly status: SemanticStatus };
+type AttentionPart = { readonly key: Key; readonly n: number; readonly status: SemanticStatus };
 
-export const summaryChips = (s: Summary): readonly Chip[] => [
+export const attentionParts = (s: Summary): readonly AttentionPart[] => [
   ...(s.errors > 0 ? [{ key: 'sumErrors', n: s.errors, status: 'danger' } as const] : []),
   ...(s.conflicts > 0 ? [{ key: 'sumConflicts', n: s.conflicts, status: 'danger' } as const] : []),
 ];
