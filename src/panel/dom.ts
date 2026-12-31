@@ -202,5 +202,3 @@ export const checkbox = (label: string, checked: boolean, onChange: (checked: bo
   const input: HTMLInputElement = h('input', { type: 'checkbox', checked, onchange: () => onChange(input.checked) });
   return h('label', { class: 'hstack' }, input, label);
 };
-
-/** One button for both views: the icon is the view shown now, and the tooltip names the one a press brings. */
