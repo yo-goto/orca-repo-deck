@@ -270,6 +270,14 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
 
 const foundClass = (found: Found): string => ({ none: '', miss: 'gmiss', hit: 'ghit', focus: 'ghit gfocus' })[found];
 
+/** One band across both columns for each line the search marks, so a marked line reads as one rectangle. */
+const stripes = (lines: readonly GraphTabLine[]): HTMLElement[] =>
+  lines.flatMap((line, i) => {
+    if (line.type !== 'commit' || (line.found !== 'hit' && line.found !== 'focus')) return [];
+    const cls = line.found === 'focus' ? 'ghit gfocus' : 'ghit';
+    return [h('div', { class: `gstripe ${cls}`, style: `top:${i * GRAPH_ROW}px;height:${GRAPH_ROW}px` })];
+  });
+
 const linePair = (children: Child[], { cls, hash, onclick, onmenu, title }: LineOptions): LinePair => {
   const style = `height:${GRAPH_ROW}px`;
   const text = h('div', { class: 'grow ' + cls, style, title, onclick }, ...children);
@@ -357,6 +365,7 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
       h(
         'div',
         { class: 'ginner' },
+        ...stripes(v.lines),
         lanes,
         column.resizable ? columnSplitter(lanes, layout.width) : h('div', { class: 'gline' }),
         texts,

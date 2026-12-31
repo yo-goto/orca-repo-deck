@@ -30,6 +30,9 @@ test('panel: searching the graph marks the matching commits and keeps every row'
   assert.equal($$('.grow:not(.unc)').length, total);
   assert.equal($$('.grow.gmiss').length, total - found.length);
   assert.match($('.gcount')!.textContent, /1 \/ 2/);
+  // One band across both columns for each match, and the current one is marked apart.
+  assert.equal($$('.gstripe').length, found.length);
+  assert.equal($$('.gstripe.gfocus').length, 1);
 });
 
 test('panel: Enter and Shift+Enter move the current match and wrap around', async () => {
