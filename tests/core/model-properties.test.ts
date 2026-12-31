@@ -137,6 +137,7 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
   fc.constantFrom(...TABS).map((tab): Msg => ({ type: 'pref', values: { tab } })),
   fc.tuple(fc.subarray(PATHS), fc.boolean()).map(([paths, hide]): Msg => ({ type: 'hide', paths, hide })),
   fc.boolean().map((on): Msg => ({ type: 'showHidden', on })),
+  fc.boolean().map((on): Msg => ({ type: 'onlyAttention', on })),
   fileSel.map((file): Msg => ({ type: 'selectFile', file })),
   fileSel.map((file): Msg => ({ type: 'discardAsk', file })),
   fc.constantFrom('a', 'b').map((key): Msg => ({ type: 'discardAskDir', key, section: 'changes' })),
@@ -188,6 +189,7 @@ const visibilityMsg: fc.Arbitrary<Msg> = fc.oneof(
     .tuple(fc.subarray(PATHS, { minLength: 1 }), fc.boolean())
     .map(([paths, hide]): Msg => ({ type: 'hide', paths, hide })),
   fc.boolean().map((on): Msg => ({ type: 'showHidden', on })),
+  fc.boolean().map((on): Msg => ({ type: 'onlyAttention', on })),
 );
 
 // Messages that start and end a content search, often enough to meet the answers in one run

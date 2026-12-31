@@ -3,7 +3,7 @@ import type { RepoStatus } from '../../protocol/protocol';
 import { groupBy } from '../group';
 import type { SemanticStatus } from '../status';
 
-import { dirtyCount } from './summary';
+import { dirtyCount, needsAttention } from './summary';
 
 export type FolderGroup = {
   readonly name: string;
@@ -112,18 +112,23 @@ type RepoFilter = {
   readonly hidden: ReadonlySet<string>;
   readonly showHidden: boolean;
   readonly onlyDirty: boolean;
+  readonly onlyAttention: boolean;
   readonly reposBookmarked: boolean;
   readonly repoBookmarks: ReadonlySet<string>;
 };
 
 export const shownRepos = (
   repos: readonly RepoStatus[],
-  { hidden, showHidden, onlyDirty, reposBookmarked, repoBookmarks }: RepoFilter,
+  { hidden, showHidden, onlyDirty, onlyAttention, reposBookmarked, repoBookmarks }: RepoFilter,
 ): readonly RepoStatus[] => {
-  return repos
+  const bookmarked = repos
     .filter((r) => showHidden || !hidden.has(r.path))
+    .filter((r) => !reposBookmarked || repoBookmarks.has(r.path));
+  // With nothing to attend to, the filter would empty the list and its button is gone: it lists everything instead.
+  const attentionOnly = onlyAttention && bookmarked.some(needsAttention);
+  return bookmarked
+    .filter((r) => !attentionOnly || needsAttention(r))
     .filter((r) => !onlyDirty || dirtyCount(r) > 0)
-    .filter((r) => !reposBookmarked || repoBookmarks.has(r.path))
     .sort(byDirtyThenName);
 };
 

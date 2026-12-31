@@ -5,6 +5,9 @@ import type { Translate } from '../i18n/i18n';
 
 export const isReadable = (r: RepoStatus): r is ReadableRepo => r.error === undefined;
 
+/** A repo git could not read, or one with a conflict: the ones the header's attention button counts. */
+export const needsAttention = (r: RepoStatus): boolean => !isReadable(r) || r.conflicts > 0;
+
 export const dirtyCount = (r: RepoStatus): number =>
   isReadable(r) ? r.staged + r.unstaged + r.untracked + r.conflicts : 0;
 

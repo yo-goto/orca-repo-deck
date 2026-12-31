@@ -35,6 +35,7 @@ const state = (over: Partial<ReposPaneState> = {}): ReposPaneState => ({
   hidden: new Set(),
   showHidden: false,
   onlyDirty: false,
+  onlyAttention: false,
   reposBookmarked: false,
   repoBookmarks: new Set(),
   repoView: 'flat',
@@ -303,4 +304,47 @@ test('only bookmarked combines with only with changes', () => {
     type: 'no-bookmarked',
     changedOnly: false,
   });
+});
+
+const broken = (name: string) => ({ name, path: `/w/${name}`, error: 'fatal: bad object HEAD' });
+
+test('the count label is the total alone, and shown over total only while the list is narrowed', () => {
+  const repos = [repo('a'), repo('b', { unstaged: 1 }), repo('c'), repo('d')];
+  const label = (over: Partial<ReposPaneState>) => reposPaneView(state({ repos, ...over }), false).countLabel;
+  assert.equal(label({}), '4');
+  assert.equal(label({ onlyDirty: true }), '1 / 4');
+  assert.equal(label({ repoSearch: { type: 'open', query: 'c' } }), '1 / 4');
+  assert.equal(label({ repoSearch: { type: 'open', query: '' } }), '4');
+  assert.equal(label({ hidden: new Set(['/w/a']) }), '3');
+  assert.equal(label({ hidden: new Set(['/w/a']), onlyDirty: true }), '1 / 3');
+  assert.equal(label({ hidden: new Set(['/w/a']), showHidden: true }), '4');
+});
+
+test('the attention filter lists only the unreadable and conflicted repos', () => {
+  const repos = [repo('a'), repo('b', { conflicts: 1 }), broken('c'), repo('d', { unstaged: 1 })];
+  const view = reposPaneView(state({ repos, onlyAttention: true }), false);
+  assert.deepEqual(view.body.type === 'flat' && view.body.repos.map((r) => r.name).sort(), ['b', 'c']);
+  assert.equal(view.countLabel, '2 / 4');
+});
+
+test('the attention filter lists everything while no repo needs attention', () => {
+  const repos = [repo('a'), repo('d', { unstaged: 1 })];
+  const view = reposPaneView(state({ repos, onlyAttention: true }), false);
+  assert.equal(view.count, 2);
+  assert.equal(view.countLabel, '2');
+});
+
+test('the attention filter does not count a hidden repo that needs attention', () => {
+  const repos = [repo('a'), repo('d'), broken('c')];
+  const view = reposPaneView(state({ repos, onlyAttention: true, hidden: new Set(['/w/c']) }), false);
+  assert.equal(view.count, 2);
+});
+
+test('the attention filter looks only at the repos the bookmark filter leaves', () => {
+  const repos = [broken('a'), repo('b')];
+  const view = reposPaneView(
+    state({ repos, onlyAttention: true, reposBookmarked: true, repoBookmarks: new Set(['/w/b']) }),
+    false,
+  );
+  assert.deepEqual(view.body.type === 'flat' && view.body.repos.map((r) => r.name), ['b']);
 });

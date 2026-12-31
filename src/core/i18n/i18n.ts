@@ -82,6 +82,7 @@ const en = {
   tipRepoFlat: 'Flat list of repos',
   tipRepoTree: 'Repos grouped by folder (collapsible)',
   tipRefresh: 'Refresh all repos',
+  tipAttentionOnly: 'show only these repos',
   tipRefreshRepo: 'Refresh this repo',
   tipRefreshFolder: 'Refresh this folder',
   tipFetch: 'Fetch every repo in {root} ({n}): git fetch, writes remote refs',
@@ -109,8 +110,6 @@ const en = {
   fetchOk: 'Fetch ok on {total} repos in {ms} ms',
   fetchOk1: 'Fetch ok on 1 repo in {ms} ms',
   // summary and status bar
-  sumRepos: '{n} repos',
-  sumRepos1: '1 repo',
   sumDirty: '{n} with changes',
   sumConflicts: '{n} in conflict',
   sumErrors: '{n} unreadable',

@@ -1,6 +1,6 @@
 import { type FetchResult, type RepoStatus } from '../protocol/protocol';
 
-import { sourceText, summaryChips } from '../core/panel/present';
+import { attentionOf, sourceLine, sourceText } from '../core/panel/present';
 import { noticeOpen } from '../core/panel/skipped';
 import { untrustedShown } from '../core/panel/untrusted';
 import { lastSegment } from '../core/repo/repotree';
@@ -8,7 +8,7 @@ import { fetchReport, summarize } from '../core/repo/summary';
 
 import { NOTICE_OK_MS, ALL_KEY, progressOf } from './action-progress';
 import { pool } from './async';
-import { type Child, h, iconBtn, statusClass } from './dom';
+import { type Child, h, iconBtn, svgIcon } from './dom';
 import { refresh, refreshManually } from './loaders';
 import { SKIP_KEYS, dismissSkipped, trustBtn } from './repo-list';
 import { req } from './rpc';
@@ -67,39 +67,65 @@ const untrustedButton = (): HTMLElement => {
   return button;
 };
 
+const attentionButton = (): HTMLElement | undefined => {
+  const attention = attentionOf(summarize(activeRepos()), t);
+  if (attention === undefined) return undefined;
+  const title = `${attention.title}: ${t('tipAttentionOnly')}`;
+  return h(
+    'button',
+    {
+      class: 'btn attn-btn count-btn' + (S.onlyAttention ? ' primary' : ''),
+      title,
+      'aria-label': title,
+      'aria-pressed': String(S.onlyAttention),
+      onclick: () => dispatch({ type: 'onlyAttention', on: !S.onlyAttention }),
+    },
+    `!${attention.n}`,
+  );
+};
+
+const viewSource = (): HTMLElement => {
+  const line = sourceLine(S.source, t);
+  return h(
+    'div',
+    {
+      class: `root-source hstack${line.tone === 'warn' ? ' warn' : ''}`,
+      title: t('tipRootDir', { root: S.root, source: sourceText(S.source, t) }),
+    },
+    line.tone === 'warn' && svgIcon('warning', 'root-source-icon'),
+    h('span', { class: 'trunc' }, line.text),
+  );
+};
+
 export const viewHeader = (): Child[] => {
   const skippedOpen = noticeOpen(S);
   return [
-    S.root &&
-      h(
-        'div',
-        {
-          class: 'root-title',
-          title: t('tipRootDir', { root: S.root, source: sourceText(S.source, t) }),
-        },
-        h('b', { class: 'trunc' }, rootName()),
-        h('span', { class: 'muted trunc' }, sourceText(S.source, t)),
-      ),
     h(
       'div',
-      { class: 'hstack between' },
-      viewSummary(),
+      { class: 'root-block' },
       h(
-        'span',
-        { class: 'header-actions' },
-        untrustedShown(S) && untrustedButton(),
-        iconBtn({
-          icon: 'refresh',
-          title: t('tipRefresh'),
-          onclick: () => void refreshManually(),
-          progress: progressOf(ALL_KEY),
-        }),
-        iconBtn({
-          icon: 'download',
-          title: t('tipFetch', { root: rootName(), n: activeRepos().length }),
-          onclick: () => void fetchAll(),
-        }),
+        'div',
+        { class: 'hstack between root-head' },
+        h('b', { class: 'trunc root-name', title: S.root }, rootName()),
+        h(
+          'span',
+          { class: 'header-actions' },
+          untrustedShown(S) && untrustedButton(),
+          attentionButton(),
+          iconBtn({
+            icon: 'refresh',
+            title: t('tipRefresh'),
+            onclick: () => void refreshManually(),
+            progress: progressOf(ALL_KEY),
+          }),
+          iconBtn({
+            icon: 'download',
+            title: t('tipFetch', { root: rootName(), n: activeRepos().length }),
+            onclick: () => void fetchAll(),
+          }),
+        ),
       ),
+      S.root && viewSource(),
     ),
     S.failure !== undefined && h('div', { class: 'notice err' }, S.failure),
     skippedOpen &&
@@ -142,28 +168,4 @@ export const viewHeader = (): Child[] => {
         S.notice,
       ),
   ];
-};
-
-/** Repo total and counts of unreadable or conflicted repos. */
-const viewSummary = (): HTMLElement => {
-  const repos = activeRepos();
-  const s = summarize(repos);
-  const chips = summaryChips(s).map((c) =>
-    h(
-      'span',
-      {
-        class: `chip ${statusClass('c', c.status)}`,
-      },
-      t(c.key, { n: c.n }),
-    ),
-  );
-  return h(
-    'div',
-    {
-      class: 'summary',
-      title: t('tipRootDir', { root: S.root, source: sourceText(S.source, t) }),
-    },
-    h('span', { class: 'summary-total' }, t(s.total === 1 ? 'sumRepos1' : 'sumRepos', { n: s.total })),
-    ...chips,
-  );
 };

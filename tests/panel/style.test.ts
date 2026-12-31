@@ -5,7 +5,8 @@ import { test } from 'vitest';
 
 import type { ReadableRepo } from '../../src/protocol/protocol';
 
-import { summaryChips, repoCounts } from '../../src/core/panel/present';
+import { t } from '../../src/core/i18n/i18n';
+import { attentionOf, repoCounts } from '../../src/core/panel/present';
 import { statusOfLetter } from '../../src/core/status';
 
 import { STYLE } from '../../src/panel/style';
@@ -59,7 +60,7 @@ test('every status the panel can show has a color for the place that shows it', 
   const nothing = { total: 2, dirty: 0, behind: 0, ahead: 0, conflicts: 0, errors: 0, branches: 1 };
   const repo = { conflicts: 1, staged: 1, unstaged: 1, untracked: 1 } as ReadableRepo;
   const classes = [
-    ...[...summaryChips(everything), ...summaryChips(nothing)].map((c) => c.status && `.chip.c-${c.status}`),
+    ...[attentionOf(everything, t), attentionOf(nothing, t)].map((a) => a && '.attn-btn'),
     ...repoCounts(repo).map((c) => c.status && `.p-${c.status}`),
     ...['M', 'A', '?', 'D', 'R', 'C', 'U', 'T'].map((code) => `.st-${statusOfLetter(code)}`),
     // The values of RepoState other than 'err', which has its own .d-err.
@@ -75,4 +76,8 @@ test('a box that scrolls on one axis sets the other axis too, so it does not gro
   const rules = STYLE.split('}').filter((rule) => /overflow-x\s*:\s*(auto|scroll)/.test(rule));
   const unpaired = rules.filter((rule) => !/overflow-y\s*:/.test(rule));
   assert.deepEqual(unpaired, []);
+});
+
+test('the status labels of the Pull request tab keep their chip rule', () => {
+  assert.match(STYLE, /\.chip \{/);
 });

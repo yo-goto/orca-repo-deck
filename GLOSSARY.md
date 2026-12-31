@@ -99,7 +99,7 @@ The pane between the Repositories pane and the Repo pane. It lists the bookmarks
 _Avoid_: global bookmarks, all bookmarks
 
 **Header**:
-The fixed top of the panel: root name, repo total, summary chips, panel-wide actions and notices.
+The fixed top of the panel: two rows (the root name with the panel-wide actions, then the **Source line**) and the notices below them.
 
 **Pane**:
 A vertical part of the panel that can be collapsed and scrolls on its own. There are three: the Repositories pane, the Repo pane (labeled Details, for the selected repo) and the Commit pane (the selected commit).
@@ -208,9 +208,11 @@ The box at the top of the Branches tab. It narrows the local and remote branches
 **Repo search**:
 The search box of the Repositories pane. It lists the repos whose name or branch matches.
 
-**Summary chip**:
-A bordered count of unreadable or conflicted repos in the header. The repo total is plain text.
-_Avoid_: badge, pill
+**Attention button**:
+The red `!N` button in the first row of the header. N counts the repos that are unreadable or in conflict, each once, and its tooltip names the two counts. It is not shown at zero. Pressing it narrows the Repositories pane to those repos, and pressing it again lists every repo.
+
+**Source line**:
+The second row of the header. It names the workspace the panel lists. When the panel lists the `rootDir` setting instead, or cannot tell which workspace is active, it says so in the warning color, with a warning mark.
 
 **Count pill**:
 A filled counter on a repo row, such as the number of modified files.

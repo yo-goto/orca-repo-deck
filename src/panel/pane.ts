@@ -18,7 +18,7 @@ export type Pane = {
   readonly id: PaneId;
   readonly size: PaneSize;
   readonly title: string | HTMLElement;
-  readonly count?: number;
+  readonly count?: number | string;
   /** Stays next to the count, also while the pane is collapsed. */
   readonly aside?: Child;
   /** Buttons at the end of the pane header. */

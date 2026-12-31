@@ -286,7 +286,7 @@ export const viewReposPane = (size: PaneSize): HTMLElement => {
     id: 'repos',
     size,
     title: t('paneRepos'),
-    count: v.count,
+    count: v.countLabel,
     actions: repoActions(v.actions),
     ...(query !== undefined && { lead: () => [repoSearchRow(query)] }),
     body: () => viewRepos(v.body),

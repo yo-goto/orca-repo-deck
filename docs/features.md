@@ -33,7 +33,10 @@ graph).
 
 ## Header and status bar
 
-- The header counts the repositories, and the ones that git cannot read or that have conflicts.
+- The header has two rows. The first has the name of the scanned folder and the buttons: **Refresh all repos**, **Fetch**, the Untrusted button when there is one, and the attention button.
+- The second row (the source line) names the active workspace. When the panel lists the `rootDir` setting instead (no workspace found, or none with a repository), or cannot tell which workspace is active, the row is in the warning color with a mark, and its tooltip tells the folder listed.
+- The attention button (`!2`, red) counts the repositories that git cannot read or that have conflicts, each once, with the two counts in its tooltip. Pressing it lists only those repositories, and pressing it again lists them all. It is not shown when none needs attention, and the list shows every repository again at that point. The filter is not kept when the panel is reopened.
+- The count in the Repositories header is the number of repositories listed. While a filter or the search leaves some out, it reads `shown / total` (`2 / 7`). Hidden repositories are not part of the total, unless the hidden repositories are shown.
 - **Refresh all repos** scans the folder again. The list is updated first (repos found and gone); the status of each repo is then read one by one, and a row shows a spinner in place of its dot, with the status from before, until its own is read. A repo new to the list appears when its status is read, those new first. The status bar is updated once, when all are read.
 - A Refresh button (all repos, this repo, this folder) turns while it works, shows a check for about a second when it is done, and a warning mark if it failed. With reduced motion set in the system, three dots stand in for the turning.
 - After **Refresh all repos**, the header says what changed (`Refreshed: 2 changed · 1 new · 1 gone`) and goes away by itself after 8 seconds. It says nothing when no repo changed. A repo that could not be read stays in the message until it is clicked.

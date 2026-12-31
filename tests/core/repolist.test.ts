@@ -28,6 +28,7 @@ const names = (opts: { hidden?: string[]; showHidden?: boolean; onlyDirty?: bool
     hidden: new Set(opts.hidden),
     showHidden: opts.showHidden ?? false,
     onlyDirty: opts.onlyDirty ?? false,
+    onlyAttention: false,
     reposBookmarked: false,
     repoBookmarks: new Set(),
   }).map((r) => r.name);
