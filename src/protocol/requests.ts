@@ -3,6 +3,7 @@ import type {
   Branch,
   ChangeGroup,
   ChangedFile,
+  CopyHashForm,
   CopyPathInput,
   DiffCandidate,
   DiffImages,
@@ -264,6 +265,11 @@ declare module 'orca' {
     'commit.detail': {
       input: { path: string; hash: string };
       output: { body: string; files: readonly FileEntry[] };
+    };
+    /** Puts the full hash of a commit of the repository, or its first 7 characters, on the clipboard. macOS only. */
+    'commit.copyHash': {
+      input: { path: string; hash: string; form: CopyHashForm };
+      output: WriteOutcome;
     };
     'commit.diff': {
       input: { path: string; hash: string; file: string; origFile?: string };
