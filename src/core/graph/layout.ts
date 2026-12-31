@@ -15,7 +15,11 @@ export type GraphInput = {
   readonly parents: readonly string[];
 };
 
-export type GraphRow = GraphInput & { readonly uncommitted?: boolean };
+export type GraphRow = GraphInput & {
+  readonly uncommitted?: boolean;
+  /** For a parent whose link skips commits that are not shown: how many it skips. */
+  readonly gaps?: Readonly<Record<string, number>>;
+};
 
 export type GraphGrid = {
   readonly x: number;
@@ -45,6 +49,8 @@ export type GraphPath = {
   readonly d: string;
   readonly colour: number;
   readonly committed: boolean;
+  /** The link skips commits that are not shown. */
+  readonly gapped: boolean;
 };
 
 export type GraphNode = {
@@ -67,6 +73,8 @@ export type GraphLayout = {
 type Incoming = {
   readonly from: number;
   readonly committed: boolean;
+  /** How many commits the link skips: 0 for a link that skips none. */
+  readonly gap: number;
 };
 
 type Lane = {
@@ -86,6 +94,7 @@ type Segment = {
   readonly row: number;
   readonly colour: number;
   readonly committed: boolean;
+  readonly gap: number;
 };
 
 type Row = {
@@ -105,6 +114,7 @@ type Run = {
   readonly y2: number;
   readonly colour: number;
   readonly committed: boolean;
+  readonly gapped: boolean;
 };
 
 type Trace = {
@@ -141,10 +151,17 @@ const flushIncoming = (
           row: row - 1,
           colour: lane.colour,
           committed: inc.committed,
+          gap: inc.gap,
         }))
       : [],
   ),
-  lanes: lanes.map((lane, x) => lane && { ...lane, incoming: [{ from: x, committed: true }] }),
+  lanes: lanes.map(
+    (lane, x) =>
+      lane && {
+        ...lane,
+        incoming: [{ from: x, committed: true, gap: Math.min(...lane.incoming.map((i) => i.gap)) }],
+      },
+  ),
 });
 
 type ScanContext = { readonly headHash: string | undefined; readonly grid: GraphGrid };
@@ -173,16 +190,22 @@ const scanRow =
       (acc, p, i) => {
         const at = acc.lanes.findIndex((l) => l?.hash === p);
         const existing = at < 0 ? undefined : acc.lanes[at];
+        const gap = c.gaps?.[p] ?? 0;
+        const link = { from: lane, committed, gap };
         if (existing)
           return {
-            lanes: setAt(acc.lanes, at, { ...existing, incoming: [...existing.incoming, { from: lane, committed }] }),
+            // A link that skips nothing makes the lane solid from here, even where an earlier one gapped.
+            lanes: setAt(acc.lanes, at, {
+              ...existing,
+              incoming: [...existing.incoming.map((i) => ({ ...i, gap: Math.min(i.gap, gap) })), link],
+            }),
             maxLane: acc.maxLane,
           };
         const target = i === 0 ? lane : freeLane(acc.lanes);
         const next = {
           hash: p,
           colour: i === 0 ? colour : freeColour(acc.lanes),
-          incoming: [{ from: lane, committed }],
+          incoming: [link],
         };
         return { lanes: setAt(acc.lanes, target, next), maxLane: Math.max(acc.maxLane, target) };
       },
@@ -215,6 +238,7 @@ export const layoutGraph = (
     d: `M${px(r.x)},${py(r.y1)}L${px(r.x)},${py(r.y2)}`,
     colour: r.colour,
     committed: r.committed,
+    gapped: r.gapped,
   });
   const bend = grid.y * 0.6;
   const trace = [...segments]
@@ -224,13 +248,20 @@ export const layoutGraph = (
         if (s.x1 !== s.x2) {
           const [xa, ya, xb, yb] = [px(s.x1), py(s.row), px(s.x2), py(s.row + 1)];
           const d = `M${xa},${ya}C${xa},${ya + bend} ${xb},${yb - bend} ${xb},${yb}`;
-          return { runs, paths: [...paths, { d, colour: s.colour, committed: s.committed }] };
+          return { runs, paths: [...paths, { d, colour: s.colour, committed: s.committed, gapped: s.gap > 0 }] };
         }
-        const key = `${s.x1}|${s.colour}|${s.committed}`;
+        const key = `${s.x1}|${s.colour}|${s.committed}|${s.gap > 0}`;
         const run = runs.get(key);
         if (run && run.y2 === s.row)
           return { runs: new Map([...runs].map(([k, r]) => [k, k === key ? { ...r, y2: s.row + 1 } : r])), paths };
-        const started = { x: s.x1, y1: s.row, y2: s.row + 1, colour: s.colour, committed: s.committed };
+        const started = {
+          x: s.x1,
+          y1: s.row,
+          y2: s.row + 1,
+          colour: s.colour,
+          committed: s.committed,
+          gapped: s.gap > 0,
+        };
         return {
           runs: new Map([...[...runs].filter(([k]) => k !== key), [key, started] as const]),
           paths: run ? [...paths, runPath(run)] : paths,

@@ -26,6 +26,7 @@ export const renderGraphSvg = (layout: GraphLayout): SVGSVGElement => {
         stroke: colourOf(p.colour, p.committed),
         'stroke-width': '2',
         ...(p.committed ? {} : { 'stroke-dasharray': '2px' }),
+        ...(p.committed && p.gapped ? { 'stroke-dasharray': '3px 4px' } : {}),
       }),
     );
   }
