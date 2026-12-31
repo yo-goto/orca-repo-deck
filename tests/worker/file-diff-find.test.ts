@@ -43,6 +43,14 @@ test('file.diff.find: tells whether to highlight the nodes of diagrams: yes unle
   assert.equal((await off.request('file.diff.find', textDigest('x\n'))).diagramHighlight, false);
 });
 
+test('file.diff.find: tells whether to fold inside long blocks: yes unless the setting is off', async () => {
+  const ws = folder();
+  repo(join(ws, 'one'));
+  assert.equal((await (await mount(ws)).request('file.diff.find', textDigest('x\n'))).foldInBlock, true);
+  const off = await mount(ws, { foldInBlock: 'off' });
+  assert.equal((await off.request('file.diff.find', textDigest('x\n'))).foldInBlock, false);
+});
+
 test('file.diff.find: nothing for an unchanged file, unsaved text or a symlink', async () => {
   const ws = folder();
   const one = repo(join(ws, 'one'));

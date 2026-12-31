@@ -63,6 +63,7 @@ type Versions = {
 export type RenderedOptions = {
   readonly mathHighlight?: boolean;
   readonly diagramHighlight?: boolean;
+  readonly foldInBlock?: boolean;
 };
 
 const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOptions): HTMLDivElement => {
@@ -76,8 +77,10 @@ const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOpt
     markChanges(row.after.kind, before, after);
     if (options.mathHighlight === true) markMath(before, after);
     if (options.diagramHighlight === true) markDiagrams(before, after);
-    if (row.after.kind === 'table') foldTable(before, after);
-    if (row.after.kind === 'bullet_list' || row.after.kind === 'ordered_list') foldList(before, after);
+    if (options.foldInBlock === true) {
+      if (row.after.kind === 'table') foldTable(before, after);
+      if (row.after.kind === 'bullet_list' || row.after.kind === 'ordered_list') foldList(before, after);
+    }
   }
   return el;
 };

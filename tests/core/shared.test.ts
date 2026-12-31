@@ -5,6 +5,7 @@ import {
   parseDocView,
   parseLayout,
   parseDiagramHighlight,
+  parseFoldInBlock,
   parseMathHighlight,
   parseSplitMinWidth,
   parseUnified,
@@ -100,4 +101,11 @@ test('settings: math highlighting is on unless the setting is off', () => {
   assert.equal(parseMathHighlight('on'), true);
   assert.equal(parseMathHighlight(undefined), true);
   assert.equal(parseMathHighlight('nonsense'), true);
+});
+
+test('settings: folding inside long blocks is on unless the setting is off', () => {
+  assert.equal(parseFoldInBlock('on'), true);
+  assert.equal(parseFoldInBlock('off'), false);
+  assert.equal(parseFoldInBlock(undefined), true);
+  assert.equal(parseFoldInBlock('nonsense'), true);
 });

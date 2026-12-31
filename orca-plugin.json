@@ -209,6 +209,15 @@
         "default": "on"
       },
       {
+        "key": "foldInBlock",
+        "title": "Fold inside long tables and lists",
+        "description": "Experimental. In a rendered Markdown diff, fold what did not change in a long table or list, keeping what is around each change, instead of showing the whole block. On by default. Applies to diffs opened after the change.",
+        "type": "string",
+        "enum": ["on", "off"],
+        "enumLabels": ["On", "Off"],
+        "default": "on"
+      },
+      {
         "key": "fileIcons",
         "title": "File icons",
         "description": "Icons of the file lists (Changes, Explorer and commit files). Material Icon Theme shows the file and folder icons of Orca's Material Icons theme, with its light variant on light themes. They are bundled with this plugin, so they do not follow the icon theme chosen in Orca. Takes effect when the panel is shown again.",

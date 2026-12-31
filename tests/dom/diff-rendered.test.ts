@@ -39,6 +39,7 @@ type Shown = {
   readonly view?: 'text' | 'rendered';
   readonly mathHighlight?: boolean;
   readonly diagramHighlight?: boolean;
+  readonly foldInBlock?: boolean;
 };
 
 const root = document.createElement('div');
@@ -46,7 +47,7 @@ document.body.append(root);
 
 const show = (
   lines: readonly string[],
-  { file = 'doc.md', truncated = false, view, mathHighlight, diagramHighlight }: Shown = {},
+  { file = 'doc.md', truncated = false, view, mathHighlight, diagramHighlight, foldInBlock }: Shown = {},
 ): void =>
   renderWithPierre(root, {
     title: 'unstaged',
@@ -57,6 +58,7 @@ const show = (
     ...(view && { view }),
     ...(mathHighlight !== undefined && { mathHighlight }),
     ...(diagramHighlight !== undefined && { diagramHighlight }),
+    ...(foldInBlock !== undefined && { foldInBlock }),
   });
 
 const button = (name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === name);
@@ -1754,6 +1756,17 @@ test('rendered diff: an opened run folds back toward the fold that remains of it
   pressIn('after', 1, 'down');
   const downward = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]')!;
   assert.equal(downward.dataset['toward'], 'down');
+});
+
+test('rendered diff: folds nothing, and adds no button, when the setting to fold is off', () => {
+  const table = [...longTable(40).map((l) => `-${l}`), ...longTable(40, { 20: 'changed' }).map((l) => `+${l}`)];
+  rendered(table, { foldInBlock: false });
+  assert.equal(foldBars('after').length, 0);
+  assert.equal(shownRows('after').length, 40);
+  assert.equal(sides('after')[0]!.querySelectorAll('.md-fold-tools').length, 0);
+  const list = [...bulletList(24).map((l) => `-${l}`), ...bulletList(24, { 12: 'item 12 edited' }).map((l) => `+${l}`)];
+  rendered(list, { foldInBlock: false });
+  assert.equal(itemsShown('after').length, 24);
 });
 
 test('rendered diff: folds the same unchanged rows on both sides when a row was added', () => {
