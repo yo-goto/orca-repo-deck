@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { setCover, type CoverInput } from '../../tools/testing/set-cover.ts';
+import { setCover, substitutesFor, type CoverInput } from '../../tools/testing/set-cover.ts';
 
 // The example from the idea note: R1..R6 are targets, the numbers are the cost in ms.
 const COSTS = new Map([
@@ -75,4 +75,24 @@ test('set cover: a protected test keeps its place when it is not needed to kill 
   const result = solved(input({ costs, protectedTests: new Set(['T8']) }));
   assert.ok(result.kept.includes('T8'));
   assert.ok(!result.candidates.includes('T8'));
+});
+
+test('set cover: a candidate lists the kept tests that kill the same targets, most shared first', () => {
+  const { kept } = solved(input());
+  const t6 = substitutesFor({ targets: TARGETS, kept, candidate: 'T6', limit: 2 });
+  assert.equal(t6.kills, 5);
+  assert.deepEqual(t6.substitutes, [
+    { test: 'T1', shared: 2 },
+    { test: 'T4', shared: 2 },
+  ]);
+  const t2 = substitutesFor({ targets: TARGETS, kept, candidate: 'T2', limit: 3 });
+  assert.equal(t2.kills, 2);
+  assert.deepEqual(t2.substitutes, [{ test: 'T1', shared: 2 }]);
+});
+
+test('set cover: a candidate whose targets no kept test shares has no substitute', () => {
+  const targets = new Map([...TARGETS, ['R8', ['T9']]]);
+  const found = substitutesFor({ targets, kept: ['T1'], candidate: 'T9', limit: 3 });
+  assert.equal(found.kills, 1);
+  assert.deepEqual(found.substitutes, []);
 });

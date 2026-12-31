@@ -4,13 +4,16 @@ import { gunzipSync } from 'node:zlib';
 
 import { parseLedger } from './ledger-coverage.ts';
 import { coverInput, type CostFile, type KillMatrixReport } from './set-cover-input.ts';
-import { setCover } from './set-cover.ts';
+import { setCover, substitutesFor } from './set-cover.ts';
 
-// Usage: set-cover-candidates.ts <mutation.json[.gz]> [--costs <.test-cost/latest.json>] [--list]
+// Usage: set-cover-candidates.ts <mutation.json[.gz]> [--costs <.test-cost/latest.json>] [--list] [--file <tests/...test.ts>]
 const args = process.argv.slice(2);
 const [reportPath = ''] = args;
 const costsAt = args.indexOf('--costs');
 const costsPath = costsAt >= 0 ? (args[costsAt + 1] ?? '') : join(process.cwd(), '.test-cost', 'latest.json');
+
+const fileAt = args.indexOf('--file');
+const onlyFile = fileAt >= 0 ? args[fileAt + 1] : undefined;
 
 const readReport = (path: string): KillMatrixReport => {
   const raw = readFileSync(path);
@@ -42,9 +45,20 @@ console.log(
     'A candidate is a place to look, not a test to delete.',
 );
 const perFile = Map.groupBy(result.candidates, (test) => test.split('#')[0] ?? '');
-if (args.includes('--list')) {
-  for (const test of result.candidates) console.log(`  candidate: ${test}`);
+const nameOf = (test: string): string => test.slice(test.indexOf('#') + 1);
+if (args.includes('--list') || onlyFile !== undefined) {
+  for (const test of result.candidates.filter((t) => onlyFile === undefined || t.startsWith(`${onlyFile}#`))) {
+    const { kills, substitutes } = substitutesFor({
+      targets: input.targets,
+      kept: result.kept,
+      candidate: test,
+      limit: 3,
+    });
+    console.log(`  candidate: ${test} (kills ${kills})`);
+    for (const s of substitutes) console.log(`    shares ${s.shared}: ${s.test}`);
+    if (substitutes.length === 0) console.log(`    no kept test shares its targets: ${nameOf(test)}`);
+  }
 } else {
   for (const [file, tests] of perFile) console.log(`  candidate: ${file} (${tests.length})`);
-  console.log('  Pass --list to print every test name.');
+  console.log('  Pass --list (all) or --file <test file> to see what kills the same targets.');
 }

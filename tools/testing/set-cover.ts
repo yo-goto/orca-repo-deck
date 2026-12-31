@@ -65,3 +65,26 @@ export const setCover = ({ targets, costs, protectedTests }: CoverInput): CoverR
     uncovered,
   };
 };
+
+export type SubstitutesInput = {
+  readonly targets: CoverInput['targets'];
+  readonly kept: readonly string[];
+  readonly candidate: string;
+  readonly limit: number;
+};
+
+export type Substitutes = {
+  readonly kills: number;
+  readonly substitutes: readonly { readonly test: string; readonly shared: number }[];
+};
+
+// The kept tests that kill the most of the targets the candidate kills. They are what makes the candidate replaceable.
+export const substitutesFor = ({ targets, kept, candidate, limit }: SubstitutesInput): Substitutes => {
+  const killed = [...targets.values()].filter((killers) => killers.includes(candidate));
+  const substitutes = kept
+    .map((test) => ({ test, shared: killed.filter((killers) => killers.includes(test)).length }))
+    .filter((entry) => entry.shared > 0)
+    .sort((a, b) => b.shared - a.shared || a.test.localeCompare(b.test))
+    .slice(0, limit);
+  return { kills: killed.length, substitutes };
+};
