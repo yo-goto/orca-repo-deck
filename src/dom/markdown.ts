@@ -9,6 +9,7 @@ import { MarkdownIt, renderDiagram } from '../../vendor/markdown.js';
 
 import { blockKey } from './block-key';
 import { DIAGRAM_SOURCE } from './diagram-marks';
+import { liKeys, keepLiKeys } from './li-key';
 import { useLinks } from './links';
 import { drawMath, useMath } from './math';
 
@@ -183,12 +184,24 @@ export const markdownBlocks = (text: string, image: ImageLookup): readonly Markd
       .slice(skip + from, skip + to)
       .join('\n')
       .trimEnd();
-    const draw = () => html(md.renderer.render(own, md.options, env), image);
-    const images = imageSources(own)
-      .map((src) => image(src)?.id ?? '')
-      .join(' ');
+    const imagesOf = (part: Readonly<typeof own>): string =>
+      imageSources(part)
+        .map((src) => image(src)?.id ?? '')
+        .join(' ');
+    const draw = () => {
+      const drawing = html(md.renderer.render(own, md.options, env), image);
+      keepLiKeys(drawing, liKeys(own, imagesOf));
+      return drawing;
+    };
     return [
-      { line: skip + from + 1, kind: first.type.replace(/_open$/, ''), source, key: blockKey(own), images, draw },
+      {
+        line: skip + from + 1,
+        kind: first.type.replace(/_open$/, ''),
+        source,
+        key: blockKey(own),
+        images: imagesOf(own),
+        draw,
+      },
     ];
   });
   if (skip === 0) return blocks;

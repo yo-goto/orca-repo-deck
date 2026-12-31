@@ -182,6 +182,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | rendered-blocks-complete | core/diff-blocks-properties.test.ts |
 | rendered-folds-keep-changes | core/diff-blocks-properties.test.ts |
 | block-key | core/diff-blocks-properties.test.ts |
+| pair-by-key-complete | core/diff-blocks-properties.test.ts |
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | fold-runs-cover-block | core/diff-fold-runs-properties.test.ts |
@@ -193,6 +194,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | word-highlight | dom/diff-rendered-properties.test.ts |
 | word-highlight-table-cells | dom/diff-rendered-properties.test.ts |
 | word-highlight-list | dom/diff-rendered-properties.test.ts |
+| list-item-marks | dom/diff-rendered-properties.test.ts |
 | word-marks-identical-text | core/diff-words-properties.test.ts |
 | word-marks-leave-the-rest | core/diff-words-properties.test.ts |
 | string-marks-identical-list | core/diff-words-properties.test.ts |
