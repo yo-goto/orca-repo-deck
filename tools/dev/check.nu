@@ -69,6 +69,8 @@ def main [
     ^node tools/dev/test-cost-report.ts $cost_input .test-cost ($selected | sort | str join ",") ($coverage | into string) ($file_timeout | into string)
   } catch { print "Test cost report unavailable" }
   rm $cost_input $calls_file
+  # Only reports; orphans and unverified invariants never change the exit code
+  try { ^node tools/testing/ledger-orphans.ts } catch { print "Ledger coverage unavailable" }
 
   print ""
   print ($results | update ok {|r| if $r.ok { "ok" } else { "FAIL" } })
