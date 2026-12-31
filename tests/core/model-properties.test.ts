@@ -7,6 +7,7 @@ import type { ChangedFile, ReadableRepo, RepoStatus } from '../../src/protocol/p
 import type { Revocation } from '../../src/protocol/trust';
 
 import { isSearchable } from '../../src/core/git/grep';
+import { GRAPH_SCHEMES } from '../../src/core/graph/palette';
 import { initialState, update, type Msg, type PanelState } from '../../src/core/panel/model';
 import { TABS } from '../../src/core/panel/prefs';
 import { LOADING } from '../../src/core/remote';
@@ -77,6 +78,7 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
       ignoredByDefault: fc.boolean(),
     })
     .map((values): Msg => ({ type: 'viewSettings', values })),
+  fc.constantFrom(...GRAPH_SCHEMES).map((scheme): Msg => ({ type: 'graphScheme', scheme })),
   readRepo.map((r): Msg => ({ type: 'repoRead', repo: r })),
   readRepo.map((r): Msg => ({ type: 'statusRead', repo: r })),
   path.map((p): Msg => ({ type: 'statusUnread', path: p })),
@@ -917,6 +919,16 @@ test('invariant: model-button-shows-one-state: a button is never busy while it s
     fc.property(fc.array(action, { maxLength: 30 }), (msgs) => {
       const s = msgs.reduce(update, initialState);
       for (const key of s.busy) assert.equal(s.finished.has(key), false);
+    }),
+  );
+});
+
+test('invariant: graph-scheme-msg-sets-only-scheme: the graphScheme message changes the scheme and nothing else', () => {
+  fc.assert(
+    fc.property(fc.constantFrom(...GRAPH_SCHEMES), (scheme) => {
+      const after = update(initialState, { type: 'graphScheme', scheme });
+      assert.deepEqual({ ...after, graphScheme: initialState.graphScheme }, initialState);
+      assert.equal(after.graphScheme, scheme);
     }),
   );
 });

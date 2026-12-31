@@ -1,4 +1,5 @@
 // HTML panel (DOM) of Repo Deck: repos, changes with side-by-side diff, branches, history.
+import { parseGraphScheme } from '../core/graph/palette';
 import { parsePrefs, parseViewSettings, type ViewSettings } from '../core/panel/prefs';
 import { parseWorkspaces } from '../core/panel/workspace-state';
 
@@ -87,6 +88,14 @@ const shownChanged = async (shown: boolean): Promise<void> => {
   restartAutoRefresh(sec);
   await refresh();
 };
+
+// The Settings screen and the menu of the Graph tab write the same setting.
+orca.settings.onDidChange(({ key }) => {
+  if (key !== 'graphScheme') return;
+  void orca.settings.get('graphScheme').then((raw) => {
+    dispatch({ type: 'graphScheme', scheme: parseGraphScheme(raw) });
+  });
+});
 
 // startup: saved preferences, first load, events, auto-refresh
 void (async () => {

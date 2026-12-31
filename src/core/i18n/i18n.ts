@@ -382,6 +382,8 @@ const en = {
   allBranches: 'All branches',
   currentBranch: 'Current ({name})',
   remotesLabel: 'Remotes',
+  tipGraphColours: 'Graph colours: {name}',
+  graphColoursMenu: 'Graph colours',
   uncommitted: 'Uncommitted changes',
   tipOpenChanges: 'Open the Changes tab',
   loadMore: 'Load {n} more',

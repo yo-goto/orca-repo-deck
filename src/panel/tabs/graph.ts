@@ -2,7 +2,7 @@ import { type GraphCommit, type ReadableRepo } from '../../protocol/protocol';
 
 import { focusScroll } from '../../core/graph/focus';
 import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
-import { paletteFor } from '../../core/graph/palette';
+import { GRAPH_SCHEMES, GRAPH_SCHEME_LABELS, paletteFor, type GraphScheme } from '../../core/graph/palette';
 import { stepMatch } from '../../core/graph/search';
 import {
   graphTabView,
@@ -16,7 +16,7 @@ import {
 import { PANE_KEYS } from '../../core/panel/panes';
 import { lanesColumn } from '../../core/panel/place';
 
-import { renderGraphSvg } from '../../dom/graph-svg';
+import { renderGraphSvg, renderSwatches } from '../../dom/graph-svg';
 
 import { copyHash } from '../actions';
 import { type Child, h, btn, muted, checkbox } from '../dom';
@@ -114,6 +114,59 @@ const branchOptionLabel = (label: BranchOption['label']): string => {
   return t('currentBranch', { name: label.branch.type === 'detached' ? t('detached') : label.branch.name });
 };
 
+const currentTheme = (): 'light' | 'dark' => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+
+const SWATCH_COUNT = 6;
+
+const swatches = (scheme: GraphScheme): SVGElement =>
+  renderSwatches(paletteFor(scheme, currentTheme()).lanes.slice(0, SWATCH_COUNT));
+
+// The setting is the one source: the Settings screen and this menu write and read the same value.
+const chooseScheme = (scheme: GraphScheme): void => {
+  dispatch({ type: 'graphScheme', scheme });
+  void orca.settings.set('graphScheme', scheme);
+};
+
+const openSchemeMenu = (anchor: HTMLElement): void => {
+  const { close } = openPopup(
+    { anchor },
+    t('graphColoursMenu'),
+    GRAPH_SCHEMES.map((scheme) =>
+      h(
+        'button',
+        {
+          class: 'menu-item',
+          role: 'menuitemradio',
+          'aria-checked': String(scheme === S.graphScheme),
+          'data-scheme': scheme,
+          onclick: () => {
+            close();
+            chooseScheme(scheme);
+          },
+        },
+        swatches(scheme),
+        h('span', { class: 'menu-label' }, GRAPH_SCHEME_LABELS[scheme]),
+      ),
+    ),
+  );
+};
+
+const schemeButton = (): HTMLElement => {
+  const title = t('tipGraphColours', { name: GRAPH_SCHEME_LABELS[S.graphScheme] });
+  const button = h(
+    'button',
+    {
+      class: 'btn scheme-btn',
+      title,
+      'aria-label': title,
+      'aria-haspopup': 'menu',
+      onclick: () => openSchemeMenu(button),
+    },
+    swatches(S.graphScheme),
+  );
+  return button;
+};
+
 const toolbar = (repo: ReadableRepo, v: ReadyView): HTMLElement =>
   h(
     'div',
@@ -150,6 +203,7 @@ const toolbar = (repo: ReadableRepo, v: ReadyView): HTMLElement =>
       setPref('graphRemotes', on);
       void loadGraph(repo.path, v.limit);
     }),
+    schemeButton(),
   );
 
 const graphRef = (hash: string, ref: GraphCommit['refs'][number]): HTMLElement => {
@@ -325,7 +379,7 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
   root.append(toolbar(repo, v), ...switchPrompt(repo));
   if (v.notice !== undefined) root.append(h('div', { class: 'notice warn' }, v.notice));
 
-  const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  const theme = currentTheme();
   const paletteKey = `${S.graphScheme}/${theme}`;
   if (drawn?.key !== v.layout.key || drawn.paletteKey !== paletteKey) {
     const layout = drawn?.key === v.layout.key ? drawn.layout : layoutGraph(v.layout.rows, v.layout.head);
