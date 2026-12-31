@@ -800,6 +800,14 @@ test('rendered: a short common word between two changed words is marked with the
   assert.deepEqual([marked('before'), marked('after')], [[before], [after]]);
 });
 
+test('rendered: joined marks go on through bold text, code and links without moving them', () => {
+  const doc = (a: string, b: string, c: string) => `Every day ${a} **of the** ${b} \`and\` [${c}](x.md) together`;
+  rendered([`-${doc('brown foxes', 'forest', 'jump')}`, `+${doc('green birds', 'meadow', 'sing')}`]);
+  assert.equal(marked('before').join(''), 'brown foxes of the forest and jump');
+  assert.equal(marked('after').join(''), 'green birds of the meadow and sing');
+  assert.deepEqual(marked('after', 'strong .md-word, code .md-word, a .md-word'), ['of the', 'and', 'sing']);
+});
+
 test('rendered diff: highlights the changed cells of a table', () => {
   const table = (cell: string) => [`| a | b |`, `| - | - |`, `| 1 | 2 |`, `| 3 | ${cell} |`];
   rendered([...table('4').map((l) => `-${l}`), ...table('5').map((l) => `+${l}`)]);
