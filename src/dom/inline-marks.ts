@@ -1,6 +1,6 @@
 import { changedCells, changedStrings, changedWords, editedCells, type Range } from '../core/diff/words';
 
-import { liOf, listsIn, listUnits } from './list-units';
+import { liOf, listsIn, listUnits, sameOwn } from './list-units';
 
 // Marks inside the two drawings of a block that was edited: the changed words, or the changed cells of a table.
 
@@ -9,6 +9,8 @@ export const INLINE_MARKS_CSS = `
 .md-block.after .md-word { background:var(--diff-add-mark) }
 .md-cell-changed { background:var(--diff-del-cell) }
 .md-block.after .md-cell-changed { background:var(--diff-add-cell) }
+.md-li-changed { background:var(--diff-del-cell) }
+.md-block.after .md-li-changed { background:var(--diff-add-cell) }
 .md-leaf-changed { background:var(--diff-del-mark); border-radius:.2em; box-shadow:0 0 0 .2em var(--diff-del-mark) }
 .md-block.after .md-leaf-changed { background:var(--diff-add-mark); box-shadow:0 0 0 .2em var(--diff-add-mark) }
 `;
@@ -46,38 +48,52 @@ const wrapRanges = (nodes: readonly Text[], ranges: readonly Range[]): void => {
   }, 0);
 };
 
-const markWords = (before: Element, after: Element, skip?: (el: Element) => boolean): void => {
+// Whether a word was marked on either side.
+const markWords = (before: Element, after: Element, skip?: (el: Element) => boolean): boolean => {
   const nodes = [textNodes(before, skip), textNodes(after, skip)];
   const [b, a] = nodes.map((list) => list.map((n) => n.data).join(SEPARATOR));
   const marks = changedWords(b ?? '', a ?? '');
-  if (!marks) return;
+  if (!marks) return false;
   wrapRanges(nodes[0] ?? [], marks.before);
   wrapRanges(nodes[1] ?? [], marks.after);
+  return marks.before.length + marks.after.length > 0;
 };
+
+// A lighter mark, for an item that changed in a way no word shows.
+const tint = (item: Element): void => item.classList.add('md-li-changed');
+
+// The line breaks between the elements of an item are its markup, not its text.
+const isMarkupBreak = (node: Text): boolean => node.data.includes('\n') && node.data.trim() === '';
 
 // An item with no counterpart is marked from its first word to its last.
 const markWhole = (item: Element): void => {
-  const nodes = textNodes(item, isList);
-  const length = nodes.reduce((sum, n) => sum + n.data.length + SEPARATOR.length, 0) - SEPARATOR.length;
-  if (length > 0) wrapRanges(nodes, [[0, length]]);
+  const nodes = textNodes(item, isList).filter((node) => !isMarkupBreak(node));
+  if (nodes.every((node) => node.data.trim() === '')) return tint(item);
+  for (const node of nodes) wrapRanges([node], [[0, node.data.length]]);
+};
+
+const markPair = (before: Element, after: Element): void => {
+  if (!sameOwn(before, after) && !markWords(before, after, isList)) for (const item of [before, after]) tint(item);
+  const [lb, la] = [listsIn(before), listsIn(after)];
+  for (const [i, list] of lb.entries()) {
+    const other = la[i];
+    if (other) markList(list, other);
+    else for (const item of liOf(list)) markWhole(item);
+  }
+  for (const list of la.slice(lb.length)) for (const item of liOf(list)) markWhole(item);
 };
 
 // A list is compared item by item, so that the limit on the length applies to an item and not to the whole list.
 const markList = (before: Element, after: Element): void => {
   const [ib, ia] = [liOf(before), liOf(after)];
-  const units = listUnits(ib, ia);
-  if (!units) return;
-  for (const unit of units) {
+  for (const unit of listUnits(ib, ia) ?? []) {
+    if (!unit.changed) continue;
     const [b, a] = [
       unit.before === undefined ? undefined : ib[unit.before],
       unit.after === undefined ? undefined : ia[unit.after],
     ];
-    if (!unit.changed) continue;
-    if (b && a) {
-      markWords(b, a, isList);
-      const [lb, la] = [listsIn(b), listsIn(a)];
-      if (lb.length === la.length) for (const [i, list] of lb.entries()) markList(list, la[i] ?? list);
-    } else if (b) markWhole(b);
+    if (b && a) markPair(b, a);
+    else if (b) markWhole(b);
     else if (a) markWhole(a);
   }
 };

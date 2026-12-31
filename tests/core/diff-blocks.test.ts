@@ -7,10 +7,12 @@ import {
   frontmatterLength,
   isMarkdownPath,
   pairBlocks,
+  pairByKey,
   type Block,
   type BlockRow,
 } from '../../src/core/diff/blocks';
 import { parseUnified } from '../../src/core/diff/diff';
+import { MAX_HIGHLIGHT_LENGTH } from '../../src/core/diff/words';
 
 const blocks = (...sources: string[]): Block[] =>
   sources.map((source, i) => ({ line: i + 1, kind: source.startsWith('#') ? 'heading' : 'paragraph', source }));
@@ -187,4 +189,41 @@ test('blocks: a block pairs with the closer of two candidates, and the other is 
     '+a loosely related note about the plugin',
     `${near}>install the plugin with a command line`,
   ]);
+});
+
+test('blocks: pairing by key keeps an edited block with its own version when another is inserted before it', () => {
+  const rows = pairByKey({
+    before: blocks('first item', 'the quick brown fox', 'last item'),
+    after: blocks('first item', 'unrelated 12345', 'the quick red fox', 'last item'),
+  });
+  assert.deepEqual(rows?.map(label), [
+    'first item',
+    '+unrelated 12345',
+    'the quick brown fox>the quick red fox',
+    'last item',
+  ]);
+});
+
+test('blocks: pairing by key refuses more blocks than can be compared', () => {
+  const many = (count: number) => blocks(...Array.from({ length: count }, () => 'a'));
+  assert.equal(
+    pairByKey({ before: many(MAX_HIGHLIGHT_LENGTH), after: many(MAX_HIGHLIGHT_LENGTH) })?.length,
+    MAX_HIGHLIGHT_LENGTH,
+  );
+  assert.equal(pairByKey({ before: many(MAX_HIGHLIGHT_LENGTH + 1), after: many(1) }), undefined);
+});
+
+// The likenesses of the two edits add up to more than the one unchanged block.
+const ALIKE = {
+  before: blocks('item one alpha', 'item one beta'),
+  after: blocks('item one beta', 'item one gamma'),
+};
+
+test('blocks: pairing by key keeps an unchanged block rather than two edits that are more alike in sum', () => {
+  assert.deepEqual(pairByKey(ALIKE)?.map(label), ['-item one alpha', 'item one beta', '+item one gamma']);
+});
+
+test('blocks: a line git kept anchors its block rather than two edits that are more alike in sum', () => {
+  const rows = pairBlocks(ALIKE, lines(['-item one alpha', ' item one beta', '+item one gamma']));
+  assert.deepEqual(rows.map(label), ['-item one alpha', 'item one beta', '+item one gamma']);
 });

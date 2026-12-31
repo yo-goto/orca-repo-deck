@@ -19,6 +19,8 @@ g.document = win.document;
 const { markChanges, markMath } = await import('../../src/dom/inline-marks');
 const { markDiagrams } = await import('../../src/dom/diagram-marks');
 const { foldTable } = await import('../../src/dom/fold-table');
+const { listUnits, liOf, sameOwn } = await import('../../src/dom/list-units');
+const { markdownBlocks } = await import('../../src/dom/markdown');
 const { renderDiagram } = await import('../../vendor/markdown.js');
 
 const word = fc.constantFrom('alpha', 'beta', '東京', '大阪', 'x', ' ', ', ');
@@ -285,6 +287,48 @@ test('invariant: word-highlight-list: marking a list never changes its text or s
         for (const li of side.querySelectorAll('li'))
           if ([...kept].some((text) => li.textContent.startsWith(text)))
             assert.equal(li.querySelector('mark') === null, true);
+    }),
+  );
+});
+
+// Items whose text, link target, checkbox and nested list are picked apart, so that any of them may be all that differs.
+const markdownItem = fc
+  .record({
+    box: fc.constantFrom('', '[ ] ', '[x] '),
+    text: fc.constantFrom('alpha beta', 'alpha gamma', '東京で会議', 'x'),
+    link: fc.constantFrom('', ' [doc](a.md)', ' [doc](b.md)'),
+    nested: fc.constantFrom('', '\n  - child one', '\n  - child two', '\n  - child one\n  - child two'),
+  })
+  .map(({ box, text: words, link, nested }) => `- ${box}${words}${link}${nested}`);
+
+const drawnList = (items: readonly string[]): HTMLElement => {
+  const el = document.createElement('div');
+  for (const drawing of markdownBlocks(items.join('\n'), () => undefined)) el.append(drawing.draw());
+  return el;
+};
+
+const MARKED = '.md-word, .md-li-changed';
+
+test('invariant: list-item-marks: every changed list item carries a mark on one of its sides, and an unchanged one carries none', () => {
+  const markdownItems = fc.array(markdownItem, { minLength: 1, maxLength: 7 });
+  fc.assert(
+    fc.property(markdownItems, markdownItems, (a, b) => {
+      const [before, after] = [drawnList(a), drawnList(b)];
+      const [ib, ia] = [liOf(before.querySelector('ul')!), liOf(after.querySelector('ul')!)];
+      const units = listUnits(ib, ia) ?? [];
+      markChanges('bullet_list', before, after);
+      assert.deepEqual(listUnits(ib, ia), units);
+      for (const unit of units) {
+        const items = [ib[unit.before ?? -1], ia[unit.after ?? -1]].flatMap((li) => li ?? []);
+        const hasMark = items.some((li) => li.matches(MARKED) || li.querySelector(MARKED) !== null);
+        assert.equal(hasMark, unit.changed);
+        const [x, y] = items;
+        if (!x || !y || sameOwn(x, y)) continue;
+        const ownMark = items.some((li) =>
+          [li, ...li.querySelectorAll('.md-word')].some((el) => el.matches(MARKED) && el.closest('li') === li),
+        );
+        assert.ok(ownMark);
+      }
     }),
   );
 });

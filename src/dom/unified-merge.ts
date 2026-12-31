@@ -1,7 +1,7 @@
 import { MAX_MERGE_LENGTH, alignUnits, type Unit } from '../core/diff/fold-runs';
 
 import { addFoldTools, foldUnits, type Bar, type Folder } from './fold-units';
-import { liOf, listUnits, listsIn } from './list-units';
+import { liOf, listUnits, listsIn, sameOwn } from './list-units';
 
 // The Unified layout of an edited table or list: one drawing in which what is unchanged shows once and
 // a changed row or item shows as the old one and the new one in turn. The two drawings stay for Split.
@@ -29,6 +29,8 @@ export const MERGED_CSS = `
 .md-merged li[data-merge=add] { box-shadow:inset 3px 0 0 var(--diff-add) }
 .md-merged [data-merge=add] .md-word { background:var(--diff-add-mark) }
 .md-merged [data-merge=add] .md-cell-changed { background:var(--diff-add-cell) }
+.md-merged li[data-merge=del].md-li-changed, .md-merged [data-merge=del] .md-li-changed { background:var(--diff-del-cell) }
+.md-merged li[data-merge=add].md-li-changed, .md-merged [data-merge=add] .md-li-changed { background:var(--diff-add-cell) }
 .md-merged [data-merge=add] .md-leaf-changed { background:var(--diff-add-mark); box-shadow:0 0 0 .2em var(--diff-add-mark) }
 `;
 
@@ -137,25 +139,14 @@ const mergeTable = ({ before, after, fold: folding }: Pair): Merged | undefined 
   return { el: table, folders: folder ? [folder] : [], changed: true };
 };
 
-const isList = (node: Node): node is Element =>
-  node instanceof Element && (node.localName === 'ul' || node.localName === 'ol');
-
-// What the item says apart from its nested lists.
-const ownText = (item: Element): string =>
-  Array.from(item.childNodes)
-    .filter((node) => !isList(node))
-    .map((node) => node.textContent)
-    .join('')
-    .trim();
-
 type NestedMerge = {
   readonly li: HTMLElement;
   readonly folders: readonly Folder[];
 };
 
-// A changed item whose own text did not change and whose nested lists can be merged shows once, with those lists merged.
+// A changed item that did not change itself and whose nested lists can be merged shows once, with those lists merged.
 const mergedUnit = (b: Element, a: Element, folding: boolean): NestedMerge | undefined => {
-  if (ownText(b) !== ownText(a)) return undefined;
+  if (!sameOwn(b, a)) return undefined;
   const [lb, la] = [listsIn(b), listsIn(a)];
   if (lb.length === 0 || lb.length !== la.length) return undefined;
   const nested = lb.map((list, i) => mergeLists({ before: list, after: la[i] ?? list, fold: folding }));
