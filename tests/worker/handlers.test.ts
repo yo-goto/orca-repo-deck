@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'vitest';
 
-import { folder, git, mount, repo, worker, write } from './worker-harness';
+import { commitSeries, folder, git, mount, repo, worker, write } from './worker-harness';
 
 const staged = (dir: string): string[] => git(dir, 'diff', '--cached', '--name-only').split('\n').filter(Boolean);
 
@@ -1244,10 +1244,7 @@ test('repo.grep: past the cap, says lines are missing and keeps long lines short
 
 test('file.log: lists the newest 200 commits and says when there are more', async () => {
   const ws = repo(join(folder(), 'ws'));
-  for (let i = 0; i < 200; i++) {
-    write(ws, 'a.txt', `${i}\n`);
-    git(ws, 'commit', '-q', '-a', '-m', `change ${i}`);
-  }
+  commitSeries(ws, 'a.txt', 200);
   const w = await mount(ws);
   const log = await w.request('file.log', { path: ws, file: 'a.txt' });
   assert.equal(log.commits.length, 200);
