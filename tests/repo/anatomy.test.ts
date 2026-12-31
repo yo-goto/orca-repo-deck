@@ -185,3 +185,9 @@ test('anatomy: the page keeps a margin at its sides, narrow or wide', () => {
   const html = page({ terms, script: '' });
   assert.match(html, /body \{[^}]*padding:0 24px[^}]*box-sizing:border-box/);
 });
+
+test('anatomy: pressing a shape leaves no focus ring on it, but a table row keeps its own', () => {
+  const html = page({ terms, script: '' });
+  assert.match(html, /\.part:focus \{[^}]*outline:none/);
+  assert.match(html, /tr\[data-part\]:focus-visible \{[^}]*outline:2px solid/);
+});

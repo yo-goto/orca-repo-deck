@@ -45,6 +45,8 @@ body { margin:24px auto; padding:0 24px; box-sizing:border-box; max-width:760px;
 /* The overlay lets the panel through, and only the outline and the number are pressed. */
 .canvas svg { pointer-events:none }
 .part { cursor:pointer }
+/* A shape is pressed by the pointer and is not in the tab order, so the browser's ring would only trace its box. */
+.part:focus { outline:none }
 .part rect { pointer-events:stroke }
 .part circle, .part text { pointer-events:all }
 .part .ring { display:none }
