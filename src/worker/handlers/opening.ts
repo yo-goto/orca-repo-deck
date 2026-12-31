@@ -171,11 +171,13 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
 
   registry.handle('commit.copyHash', async ({ path, hash, form }): Promise<WriteOutcome> => {
     const repo = await assertRepo(path);
-    const commit = assertHash(hash);
-    const kind = await git(repo, ['cat-file', '-t', commit]).catch(() => '');
-    if (kind.trim() !== 'commit') return { ok: false, error: t('copyUnknownCommit') };
+    const given = assertHash(hash);
+    // `rev-parse` turns an abbreviation into the full hash; `cat-file -t` keeps trees, blobs and tags out.
+    const full = (await git(repo, ['rev-parse', '--verify', '--quiet', given]).catch(() => '')).trim();
+    const kind = full === '' ? '' : (await git(repo, ['cat-file', '-t', assertHash(full)]).catch(() => '')).trim();
+    if (kind !== 'commit') return { ok: false, error: t('copyUnknownCommit') };
     try {
-      await system.copy(form === 'full' ? commit : commit.slice(0, SHORT_HASH));
+      await system.copy(form === 'full' ? full : full.slice(0, SHORT_HASH));
     } catch (e) {
       return { ok: false, error: errorMessage(e) };
     }
