@@ -62,7 +62,7 @@ Only a `changed` pair is compared further. What is compared depends on the kind 
 
 | Block | Unit | How | Marked whole instead when |
 |---|---|---|---|
-| Paragraph, quote, heading | Word | The text is cut into words (a Japanese-aware segmenter) and the two lists are matched by longest common subsequence. Changed runs of words get a mark. | either side is over 2000 characters |
+| Paragraph, quote, heading | Word | The text is cut into words (a Japanese-aware segmenter) and the two lists are matched by longest common subsequence. Changed runs of words get a mark, and marks close to each other are [joined](#joining-the-marks-of-words). | either side is over 2000 characters |
 | List | Item, then word | The items of the two sides are paired as blocks are in steps 2 and 3: the ones that show the same, in order, are the fixed points, and those between them are paired by likeness (of their own text, without the lists nested in them). The words of each pair of changed items are compared as above, and a nested list is compared the same way. An item with no counterpart, or of a nested list with none, is marked whole. An item that changed in a way no word shows (a link target, a checkbox) gets a lighter mark as a whole. The folds and Unified use the same pairs. | an item is over 2000 characters (that item only, with the lighter mark); a list has over 2000 items |
 | Table | Cell | Columns are matched by their headings, and by position where no heading matches. Rows both sides share are the fixed points; the cells of paired columns between them are compared. A row with no counterpart is marked whole. An inserted or removed column is marked whole and the cells beside it stay unmarked. A changed cell of 40 characters or more also gets its changed words marked, on top of a lighter mark of the whole cell. | the table has over 400 rows; word marks stop after the first 20,000 characters of such cells |
 | Formula | Leaf (`mi`, `mn`, `mo`, `mtext`) | The leaves of the two drawings are matched in order. Changes are put on the left where they could stand in more than one place, so a sign stays with its term. | the two sides have different numbers of formulas, or a formula has over 2000 leaves; `mathHighlight` is `off` |
@@ -70,6 +70,17 @@ Only a `changed` pair is compared further. What is compared depends on the kind 
 | Image | The file | The block is marked when the file differs. | — |
 
 A changed block always carries a mark of its own, so when no finer mark is given the reader still sees which block changed. A code fence is compared by words like a paragraph.
+
+### Joining the marks of words
+
+Two versions of a rewritten sentence still share words such as `a`, `the` or `of`. Left unmarked, they would cut the mark into pieces. So the common words between two changes are marked with them when they are, together and without the blanks around them:
+
+- no longer than the change before them, and no longer than the change after them (a change counts by its longer side), and
+- at most 20 characters.
+
+Joining makes the change longer, so the common words next to it are checked again until nothing more joins. The rule compares lengths in characters, not words, so it is the same for Japanese, and the same for a paragraph, a list item and a table cell. A small change stays precise: in `one X two Y three`, `two` is longer than the changes beside it and stays unmarked.
+
+Word marks are kept even when most of the text changed. Blocks and items that have little in common are not paired in the first place (step 3), and once joined, the marks of a rewritten text are few and long.
 
 ## Diagrams
 
@@ -130,6 +141,7 @@ The behaviour above is held by tests, and the limits are constants you can read:
 | Limit | Value | Where |
 |---|---|---|
 | Characters compared by words | 2000 | `MAX_HIGHLIGHT_LENGTH` in `src/core/diff/words.ts` |
+| Common characters joined with the changes around them | 20 | `MAX_JOINED_GAP` |
 | Cell length that also gets word marks | 40 | `MIN_CELL_WORDS_LENGTH` |
 | Characters of table cells compared by words | 20,000 | `MAX_TABLE_WORDS_LENGTH` |
 | Rows of a table compared | 400 | `MAX_HIGHLIGHT_ROWS` |
