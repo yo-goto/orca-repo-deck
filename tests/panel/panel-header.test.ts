@@ -58,6 +58,8 @@ test('header: the refresh button and its menu arrow sit at the end of the Reposi
   assert.ok(menuButton());
   assert.ok(buttons.at(-2) === refreshButton() && buttons.at(-1) === menuButton());
   assert.equal(menuButton()?.getAttribute('aria-haspopup'), 'menu');
+  // Tab follows the document order, so the two parts are reached one after the other
+  for (const part of [refreshButton(), menuButton()]) assert.ok(part?.getAttribute('tabindex') === null);
   assert.ok($('.pane-repos button[aria-label^="Fetch every repo"]') === null);
 });
 
