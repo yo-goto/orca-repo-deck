@@ -434,6 +434,13 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
+  'graph-scheme-menu': {
+    title: 'Graph colours menu, open',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'muted' },
+    click: '.gtools .scheme-btn',
+    handlers: base(REPOS),
+  },
   'graph-colour-blind': {
     title: 'Commit graph in the colour-blind safe scheme',
     storage: selected('api', 'graph'),
