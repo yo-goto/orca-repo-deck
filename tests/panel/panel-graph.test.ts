@@ -9,19 +9,21 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 const API = '/Users/dev/work/api';
 
 let refuse = false;
+let copyFails = false;
 let more = false;
 let commits = GRAPH;
 let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'graph', {
     'repo.graph': () => ({ commits, head: 'c9', hasMore: more }),
-    'commit.copyHash': () => ({ ok: true }),
+    'commit.copyHash': () => (copyFails ? { ok: false, error: 'no clipboard' } : { ok: true }),
     'repo.switch': () =>
       refuse ? { ok: false, message: 'local changes would be overwritten' } : { ok: true, message: 'Now on main' },
   });
 });
 beforeEach(async () => {
   refuse = false;
+  copyFails = false;
   more = false;
   commits = GRAPH;
   await panel.pick('api');
@@ -274,4 +276,20 @@ test('graph: the uncommitted row has no copy menu', () => {
 test('graph: copying a hash does not open the commit', async () => {
   await panel.fromMenu(commitRow('c7'), 'Copy Commit Hash');
   assert.deepEqual(panel.requests('commit.detail'), []);
+});
+
+test('graph: a failed copy of a hash shows the error', async () => {
+  copyFails = true;
+  await panel.fromMenu(commitRow('c7'), 'Copy Commit Hash');
+  assert.match(text(), /Copy commit hash: no clipboard/);
+});
+
+test('graph: the copy menu closes after an item is chosen', async () => {
+  await panel.fromMenu(commitRow('c7'), 'Copy Short Hash');
+  assert.deepEqual(menuItems(), []);
+});
+
+test('graph: the copy menu opens for the commit that was clicked', async () => {
+  await panel.fromMenu(commitRow('c3'), 'Copy Commit Hash');
+  assert.deepEqual(panel.requests('commit.copyHash'), [{ path: API, hash: 'c3', form: 'full' }]);
 });
