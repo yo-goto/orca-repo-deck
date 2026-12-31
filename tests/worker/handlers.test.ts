@@ -665,6 +665,18 @@ test('file.diff.open: records in the preview whether to highlight the leaves of 
   assert.equal(preview().mathHighlight, false);
 });
 
+test('file.diff.open: records in the preview whether to fold inside long blocks', async () => {
+  const ws = repo(join(folder(), 'ws'));
+  write(ws, 'a.txt', 'changed\n');
+  const preview = (): { foldInBlock?: boolean } =>
+    JSON.parse(readFileSync(join(ws, '.repo-deck', 'a.txt.gitdiff'), 'utf8'));
+  await (await mount(ws)).request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
+  assert.equal(preview().foldInBlock, true);
+  const off = await mount(ws, { foldInBlock: 'off' });
+  await off.request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
+  assert.equal(preview().foldInBlock, false);
+});
+
 test('file.diff.open: records in the preview whether to highlight the nodes of diagrams', async () => {
   const ws = repo(join(folder(), 'ws'));
   write(ws, 'a.txt', 'changed\n');

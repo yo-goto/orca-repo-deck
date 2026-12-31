@@ -21,11 +21,17 @@ const later = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 let listing = async (): Promise<{ repos: readonly RepoStatus[] }> => ({ repos: scan.repos });
 let statusGate: Gate | undefined;
+let rescanGate: Gate | undefined;
 let panel: MountedPanel;
 
 beforeAll(async () => {
   panel = await mountPanel(Window, 'changes', {
     'repos.list': async () => ({ ...scan, pending: [], ...(await listing()) }),
+    'repos.rescan': async (input) => {
+      await rescanGate?.wait;
+      const folder = (input as { folder: string }).folder;
+      return { repos: scan.repos.filter((r) => r.path.startsWith(`${folder}/`)), skipped: [] };
+    },
     'repo.status': async (input) => {
       await statusGate?.wait;
       return scan.repos.find((r) => r.path === (input as { path: string }).path)!;
@@ -36,6 +42,7 @@ afterAll(() => panel.close());
 beforeEach(async () => {
   listing = async () => ({ repos: scan.repos });
   statusGate = undefined;
+  rescanGate = undefined;
   await panel.pick('api');
   panel.calls.length = 0;
   await later(1100); // an outcome still on show from the test before
@@ -145,4 +152,31 @@ test('panel: with reduced motion the busy button stops turning and shows still d
     /@media \(prefers-reduced-motion: reduce\) \{ \.ico-btn\.busy \.ico-turn \{ display:none \} \.ico-btn\.busy \.ico-still \{ display:inline-flex \} \}/,
   );
   assert.match(STYLE, /\.ico-btn\.busy \.ico-still \{ display:none \}/);
+});
+
+const folderRefresh = (): HTMLElement | null =>
+  [...panel.document.querySelectorAll('.pane-repos summary')]
+    .find((s) => s.querySelector('.stitle')?.textContent === 'packages')
+    ?.querySelector<HTMLElement>('button[aria-label="Refresh this folder"]') ?? null;
+const opacityOf = (el: HTMLElement | null): string => panel.document.defaultView!.getComputedStyle(el!).opacity;
+
+test('panel: a folder Refresh button stays visible without hover while busy and until its finished mark goes', async () => {
+  assert.equal(opacityOf(folderRefresh()), '0', 'hidden while idle and not hovered');
+  rescanGate = gate();
+  const pressed = panel.click(folderRefresh());
+  await later(30);
+  assert.equal(state(folderRefresh()).includes('busy'), true);
+  assert.equal(opacityOf(folderRefresh()), '1');
+  rescanGate.open();
+  await pressed;
+  await later(30);
+  assert.equal(state(folderRefresh()).includes('done-ok'), true);
+  assert.equal(opacityOf(folderRefresh()), '1');
+});
+
+test('panel: a folder Refresh button hides again without hover once it is idle', async () => {
+  await panel.click(folderRefresh());
+  await later(1100);
+  assert.equal(state(folderRefresh()).includes('done'), false);
+  assert.equal(opacityOf(folderRefresh()), '0');
 });
