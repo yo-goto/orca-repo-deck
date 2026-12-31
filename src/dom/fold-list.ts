@@ -5,13 +5,13 @@ import { addFoldTools, foldUnits, type Folder, type SideView } from './fold-unit
 
 // Folds the unchanged items of a long list of an edited block, on both sides together; a nested list folds on its own.
 
-const liOf = (list: Element): readonly HTMLLIElement[] =>
+export const liOf = (list: Element): readonly HTMLLIElement[] =>
   Array.from(list.children).filter((child): child is HTMLLIElement => child instanceof HTMLLIElement);
 
-const listsIn = (item: Element): readonly Element[] =>
+export const listsIn = (item: Element): readonly Element[] =>
   Array.from(item.children).filter((child) => child.localName === 'ul' || child.localName === 'ol');
 
-const textOf = (item: Element): string => item.textContent.trim();
+export const textOf = (item: Element): string => item.textContent.trim();
 
 // An item that is hidden does not count in the numbering, so an ordered list says its numbers.
 const numbered = (list: Element, items: readonly HTMLLIElement[]): void => {
@@ -59,5 +59,5 @@ const foldersOf = (before: Element, after: Element): readonly Folder[] => {
  */
 export const foldList = (before: Element, after: Element): void => {
   const [lb, la] = [before.querySelector('ul, ol'), after.querySelector('ul, ol')];
-  if (lb && la) addFoldTools({ before, after }, foldersOf(lb, la));
+  if (lb && la) addFoldTools([before, after], foldersOf(lb, la));
 };

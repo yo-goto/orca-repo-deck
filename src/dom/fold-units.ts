@@ -230,19 +230,16 @@ export const foldUnits = ({ units, sides }: Folding): Folder | undefined => {
   };
 };
 
-/** The cells of the two sides of a block. */
-export type BlockCells = Readonly<Record<Side, Element>>;
-
 /**
- * One button above each side that opens all the folds of the block while any remains folded,
- * and folds them all again once none does.
+ * One button above each cell of the block (each side of an edited block, or its one merged drawing) that opens
+ * all the folds of the block while any remains folded, and folds them all again once none does.
  */
-export const addFoldTools = (cells: BlockCells, folders: readonly Folder[]): void => {
+export const addFoldTools = (cells: readonly Element[], folders: readonly Folder[]): void => {
   if (folders.length === 0) return;
-  const holders = SIDES.map((side) => {
+  const holders = cells.map((cell) => {
     const tools = document.createElement('div');
     tools.className = 'md-fold-tools';
-    cells[side].prepend(tools);
+    cell.prepend(tools);
     return tools;
   });
   const draw = (): void => {
