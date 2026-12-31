@@ -7,6 +7,7 @@ import type { RepoStatus } from '../../src/protocol/protocol';
 import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { setView, switchView, viewChecked } from './view-menu';
 
 const ROOT = '/Users/dev/work';
 const base = SCENARIOS.changes.handlers['repos.list']!(undefined);
@@ -59,21 +60,20 @@ test('panel: a folder group shows how many of its repos have changes, and collap
   assert.equal(group.open, true);
   group.open = false;
   group.dispatchEvent(new panel.document.defaultView!.Event('toggle'));
-  await panel.click(panel.document.querySelector('button[aria-label="Flat list of repos"]'));
-  await panel.click(panel.document.querySelector('button[aria-label="Repos grouped by folder (collapsible)"]'));
+  await setView(panel, reposHead(), 'Tree by folder', false);
+  await setView(panel, reposHead(), 'Tree by folder', true);
   assert.equal(folderGroup('packages').open, false);
 });
 
-test('panel: one button switches between the list and the tree', async () => {
-  const toggles = (): string[] =>
-    [...panel.document.querySelectorAll('.pane-repos > .pane-head button[aria-label*="repos" i]')]
-      .map((b) => b.getAttribute('aria-label') ?? '')
-      .filter((label) => /^(Flat list of repos|Repos grouped by folder)/.test(label));
-  assert.deepEqual(toggles(), ['Flat list of repos']);
-  await panel.click(panel.document.querySelector('button[aria-label="Flat list of repos"]'));
-  assert.deepEqual(toggles(), ['Repos grouped by folder (collapsible)']);
-  await panel.click(panel.document.querySelector('button[aria-label="Repos grouped by folder (collapsible)"]'));
-  assert.deepEqual(toggles(), ['Flat list of repos']);
+test('panel: the View menu switches between the tree and the flat list', async () => {
+  const folders = (): number => all('.pane-repos details.dir').length;
+  assert.equal(await viewChecked(panel, reposHead(), 'Tree by folder'), true);
+  assert.ok(folders() > 0);
+  await switchView(panel, reposHead(), 'Tree by folder');
+  assert.equal(await viewChecked(panel, reposHead(), 'Tree by folder'), false);
+  assert.equal(folders(), 0);
+  await switchView(panel, reposHead(), 'Tree by folder');
+  assert.ok(folders() > 0);
 });
 
 test('panel: the hide button of a folder heading does not sit between its counts', () => {
@@ -97,7 +97,11 @@ test('panel: hiding a folder hides its repos, and Fetch leaves hidden repos out'
   assert.match(hideTitle() ?? '', /^Show the 2 repos in .* again$/);
   await panel.click(panel.document.querySelector('button[aria-label^="2 hidden"]'));
   assert.ok(row('ui') === undefined);
-  await panel.click(panel.document.querySelector('.ico-btn[aria-label^="Fetch"]'));
+  await panel.click(panel.document.querySelector('button[aria-label="Refresh and fetch menu"]'));
+  await panel.click(
+    [...panel.document.querySelectorAll('.menu [role="menuitem"]')].find((el) => el.textContent.startsWith('Fetch')) ??
+      null,
+  );
   const fetched = (panel.requests('repo.fetch') as { path: string }[]).map((i) => i.path).sort();
   assert.deepEqual(
     fetched,
@@ -125,7 +129,8 @@ test('panel: nested repo rows are drawn under the parent row and hiding the pare
   );
 });
 
-const press = (label: string) => panel.click(panel.document.querySelector(`.pane-repos button[aria-label="${label}"]`));
+const reposHead = (): Element => panel.document.querySelector('.pane-repos .pane-head')!;
+const press = (label: string) => switchView(panel, reposHead(), label);
 const starOf = (name: string): Element | null =>
   row(name)?.querySelector('button[aria-label*="repo bookmark"], button[aria-label="Bookmark this repo"]') ?? null;
 const names = (): string[] => all('.pane-repos .row.repo .fname').map((e) => e.textContent ?? '');
@@ -147,9 +152,7 @@ const reset = async (): Promise<void> => {
       await panel.click(panel.document.querySelector('.row.repo.hidden .hide-btn'));
   }
   openFolderGroups();
-  const filter = (label: string) => panel.document.querySelector(`.pane-repos button[aria-label="${label}"]`);
-  for (const label of ['Only bookmarked', 'Only with changes'])
-    if (filter(label)?.getAttribute('aria-pressed') === 'true') await panel.click(filter(label));
+  for (const label of ['Only bookmarked', 'Only with changes']) await setView(panel, reposHead(), label, false);
   const marked = () => panel.document.querySelector('.pane-repos button[aria-label="Remove the repo bookmark"]');
   while (marked() !== null) await panel.click(marked());
 };
@@ -195,8 +198,10 @@ test('panel: only bookmarked survives a reload', async () => {
   await press('Only bookmarked');
   Object.assign(SCENARIOS.changes.storage, Object.fromEntries(panel.storage));
   const reloaded = await mountPanel(Window, 'changes', { 'repos.list': () => ({ ...base, repos }) });
-  const pressed = reloaded.document.querySelector('.pane-repos button[aria-label="Only bookmarked"]');
-  assert.equal(pressed?.getAttribute('aria-pressed'), 'true');
+  assert.equal(
+    await viewChecked(reloaded, reloaded.document.querySelector('.pane-repos .pane-head')!, 'Only bookmarked'),
+    true,
+  );
   assert.deepEqual(
     [...reloaded.document.querySelectorAll('.pane-repos .row.repo .fname')].map((e) => e.textContent),
     ['web'],

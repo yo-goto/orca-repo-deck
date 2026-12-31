@@ -16,6 +16,9 @@ graph).
 - In the flat list, and within a folder group, the repositories with the most changes come first.
 - **Only with changes** hides the clean repositories.
 - A button in the Repositories header opens a search box, which lists the repositories whose name or branch matches.
+- The Repositories header ends with a split button. **Refresh all repos** is its left part; the arrow on its right opens a menu with **Refresh all N repos** and **Fetch all N repos (git fetch)**, both for every repository that is not hidden, whatever the list is narrowed to. While a fetch runs, the Refresh button shows it as busy. The split button and the attention button stay when the pane is collapsed.
+- The **View** menu of the Repositories header holds **Only with changes**, **Only bookmarked** and **Tree by folder**. A dot on its button means a switch differs from what a panel never touched shows.
+- When the header is too narrow, the count reads `2` instead of `2 / 7` (the tooltip has the whole), and then the buttons fold into a **More actions** (`…`) button, in this order: the hidden counter, the skipped counter, the View menu, the search. The menu of **More actions** has what was folded. A dot on it means the skipped counter is folded.
 - The star on a repository row bookmarks the repository itself. It adds nothing to the Bookmarks lists. Worktrees are bookmarked separately.
 - **Only bookmarked** lists the repositories bookmarked with that star, in the same order and tree. It works with **Only with changes**, and is remembered.
 - Repositories are grouped by folder. A chain of folders with a single child is one group, such as `projects/app/.worktrees`.
@@ -33,14 +36,14 @@ graph).
 
 ## Header and status bar
 
-- The header has two rows. The first has the name of the scanned folder and the buttons: **Refresh all repos**, **Fetch**, the Untrusted button when there is one, and the attention button.
+- The header has two rows. The first has the name of the scanned folder and the Untrusted button when there is one.
 - The second row (the source line) names the active workspace. When the panel lists the `rootDir` setting instead (no workspace found, or none with a repository), or cannot tell which workspace is active, the row is in the warning color with a mark, and its tooltip tells the folder listed.
-- The attention button (`!2`, red) counts the repositories that git cannot read or that have conflicts, each once, with the two counts in its tooltip. Pressing it lists only those repositories, and pressing it again lists them all. It is not shown when none needs attention, and the list shows every repository again at that point. The filter is not kept when the panel is reopened.
+- The attention button (`!2`, red) sits in the Repositories header, and stays there while the pane is collapsed. It counts the repositories that git cannot read or that have conflicts, each once, with the two counts in its tooltip. Pressing it lists only those repositories, and pressing it again lists them all. It is not shown when none needs attention, and the list shows every repository again at that point. The filter is not kept when the panel is reopened.
 - The count in the Repositories header is the number of repositories listed. While a filter or the search leaves some out, it reads `shown / total` (`2 / 7`). Hidden repositories are not part of the total, unless the hidden repositories are shown.
 - **Refresh all repos** scans the folder again. The list is updated first (repos found and gone); the status of each repo is then read one by one, and a row shows a spinner in place of its dot, with the status from before, until its own is read. A repo new to the list appears when its status is read, those new first. The status bar is updated once, when all are read.
 - A Refresh button (all repos, this repo, this folder) turns while it works, shows a check for about a second when it is done, and a warning mark if it failed. With reduced motion set in the system, three dots stand in for the turning.
 - After **Refresh all repos**, the header says what changed (`Refreshed: 2 changed · 1 new · 1 gone`) and goes away by itself after 8 seconds. It says nothing when no repo changed. A repo that could not be read stays in the message until it is clicked.
-- **Fetch** runs `git fetch` in every repository that is not hidden, without tags.
+- **Fetch all** runs `git fetch` in every repository that is not hidden, without tags.
 - The result of Fetch has one line per repository. It goes away by itself only when every repository succeeded.
 - The panel scans again when the Orca workspaces change.
 - With `refreshSeconds` set, the panel also scans again at that interval, while it is shown.
@@ -151,6 +154,7 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
+- The search box above the graph finds commits by their hash and message (a part of either, case ignored; words separated by spaces must all be found). Only the commits already loaded are searched. Every row stays: the commits that match are marked, the others are dimmed, and the box shows the place of the current match (`2 / 5`). Enter, or the down arrow button in the box, goes to the next match, and Shift+Enter, or the up arrow button, to the previous one, wrapping around; the buttons are off while nothing matches. Escape clears the search. The text is not saved.
 - The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter (a thin line with a knob) between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.

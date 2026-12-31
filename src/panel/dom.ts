@@ -119,6 +119,8 @@ export const ICONS = {
   fileText: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M16 13H8M16 17H8M10 9H8',
   shieldOff:
     'M2 2l20 20M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71M9.31 3.65A12.25 12.25 0 0 0 11.24 2.28a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a9.78 9.78 0 0 1-.08 1.26',
+  chevronUp: 'M6 15l6-6 6 6',
+  chevronDown: 'M6 9l6 6 6-6',
   star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z',
 } as const;
 
@@ -201,13 +203,3 @@ export const checkbox = (label: string, checked: boolean, onChange: (checked: bo
   const input: HTMLInputElement = h('input', { type: 'checkbox', checked, onchange: () => onChange(input.checked) });
   return h('label', { class: 'hstack' }, input, label);
 };
-
-/** One button for both views: the icon is the view shown now, and the tooltip names the one a press brings. */
-export const viewToggle = (
-  current: 'flat' | 'tree',
-  [flat, tree]: [string, string],
-  pick: (view: 'flat' | 'tree') => void,
-): HTMLElement =>
-  current === 'flat'
-    ? iconBtn({ icon: 'list', title: tree, onclick: () => pick('tree') })
-    : iconBtn({ icon: 'tree', title: flat, onclick: () => pick('flat') });
