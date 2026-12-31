@@ -73,6 +73,7 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
       rendersHtml: fc.boolean(),
       fileIcons: fc.boolean(),
       bookmarkPathDisplay: fc.constantFrom('start' as const, 'middle' as const),
+      graphScheme: fc.constantFrom('default' as const, 'muted' as const),
       ignoredByDefault: fc.boolean(),
     })
     .map((values): Msg => ({ type: 'viewSettings', values })),

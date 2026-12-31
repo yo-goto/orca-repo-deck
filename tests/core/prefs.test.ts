@@ -91,6 +91,7 @@ test('parseViewSettings: unknown values fall back to the defaults', () => {
     rendersHtml: false,
     fileIcons: false,
     bookmarkPathDisplay: 'start',
+    graphScheme: 'default',
     ignoredByDefault: false,
   });
   assert.deepEqual(
@@ -102,9 +103,16 @@ test('parseViewSettings: unknown values fall back to the defaults', () => {
       rendersHtml: true,
       fileIcons: true,
       bookmarkPathDisplay: 'start',
+      graphScheme: 'default',
       ignoredByDefault: false,
     },
   );
+});
+
+test('parseViewSettings: the graph scheme is one of the offered, the default scheme otherwise', () => {
+  assert.equal(parseViewSettings({ graphScheme: 'colour-blind' }).graphScheme, 'colour-blind');
+  assert.equal(parseViewSettings({ graphScheme: 'muted' }).graphScheme, 'muted');
+  assert.equal(parseViewSettings({ graphScheme: 'rainbow' }).graphScheme, 'default');
 });
 
 test('parsePrefs: reopens the Bookmarks tab', () => {

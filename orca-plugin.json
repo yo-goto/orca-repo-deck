@@ -240,6 +240,24 @@
         "default": "start"
       },
       {
+        "key": "graphScheme",
+        "title": "Graph colours",
+        "description": "The colours of the lanes in the Graph tab. Some schemes have a light and a dark variant that follow the theme of Orca. Takes effect when the panel is shown again.",
+        "type": "string",
+        "enum": ["default", "colour-blind", "muted", "vivid", "catppuccin", "gruvbox", "tableau", "carto-safe"],
+        "enumLabels": [
+          "Default",
+          "Colour-blind safe (Okabe-Ito)",
+          "Muted (Paul Tol)",
+          "Vivid",
+          "Catppuccin (Latte / Mocha)",
+          "Gruvbox",
+          "Tableau 10",
+          "CARTO Safe"
+        ],
+        "default": "default"
+      },
+      {
         "key": "refreshSeconds",
         "title": "Auto refresh (seconds)",
         "description": "0 = manual only.",

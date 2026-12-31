@@ -256,12 +256,13 @@ graph).
 | `diagramHighlight` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, mark the changed parts inside a flowchart, a sequence diagram and an ER diagram (the block is marked either way). Other diagram types, a diagram with more than 200 parts, and diagrams that cannot be matched are marked whole. What counts as a part and when a diagram is marked whole: [Diagrams](diff-strategy.md#diagrams). Applies to diffs opened after the change. |
 | `fileIcons` | Icons of the file lists (Changes, Explorer and commit files): `off` (default, the generic file icon) or `material` (the file and folder icons of Orca's Material Icons theme, with its light variant on light themes). The icons are bundled with the plugin, so they do not follow the icon theme chosen in Orca. |
 | `bookmarkPathDisplay` | How a bookmark path that does not fit is shortened: `start` (default, `…/components/table`), `middle` (`packages/…/table`) or `initials` (`p/w/s/table`). Folders that tell two listed paths apart stay. Hovering shows the full path. |
+| `graphScheme` | Colours of the lanes in the Graph tab: `default` (the 12 colours, the same on light and dark themes), `colour-blind` (Okabe-Ito, 8 colours), `muted` (Paul Tol, 9 colours), `vivid` (8 colours), `catppuccin` (Latte and Mocha, 8 colours), `gruvbox` (7 colours), `tableau` (Tableau 10) or `carto-safe` (CARTO Safe, 12 colours). `colour-blind`, `muted`, `catppuccin`, `gruvbox` and `carto-safe` have a light and a dark variant that follow the theme of Orca; the others use the same colours on both. A graph with more lanes than the scheme has colours reuses them from the first. |
 | `refreshSeconds` | Automatic refresh interval; `0` = manual. |
 
 ## Known limitations
 
 - The interface is English only (`src/core/i18n/i18n.ts`).
-- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons` or `bookmarkPathDisplay` applies when the panel is shown again
+- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons`, `bookmarkPathDisplay` or `graphScheme` applies when the panel is shown again
   (pick another sidebar tab and come back).
 - The active workspace is found by the id Orca reports. Without it (older Orca), workspaces with the same name and branch are ambiguous when mapping the active workspace to a folder.
 - Diffs larger than 400 KB are truncated.

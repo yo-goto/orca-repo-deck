@@ -434,6 +434,48 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
+  'graph-colour-blind': {
+    title: 'Commit graph in the colour-blind safe scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'colour-blind' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-muted': {
+    title: 'Commit graph in the muted scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'muted' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-vivid': {
+    title: 'Commit graph in the Vivid scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'vivid' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-catppuccin': {
+    title: 'Commit graph in the Catppuccin scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'catppuccin' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-gruvbox': {
+    title: 'Commit graph in the Gruvbox scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'gruvbox' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-tableau': {
+    title: 'Commit graph in the Tableau 10 scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'tableau' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-carto-safe': {
+    title: 'Commit graph in the CARTO Safe scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'carto-safe' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
   'graph-search': {
     title: 'Commit graph with a search',
     storage: selected('api', 'graph'),

@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 
+import { GRAPH_SCHEMES } from '../../src/core/graph/palette';
+
 type Manifest = {
   screenshots: { alt: string }[];
   contributes: {
-    settings: { key: string }[];
+    settings: { key: string; enum?: string[]; enumLabels?: string[]; default?: string }[];
     customEditors: { id: string; icon?: string; priority?: string; extensions: string[]; filenames?: string[] }[];
   };
 };
@@ -70,4 +72,11 @@ test('manifest: the panel is kept while hidden, on an Orca that can keep it', ()
 test('package.json: declares "type": "module" so Node does not warn about the module type', () => {
   const pkg: { type?: string } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.type, 'module');
+});
+
+test('graph palette: the plugin manifest setting lists every scheme, with the default scheme as its default', () => {
+  const setting = manifest.contributes.settings.find((s) => s.key === 'graphScheme');
+  assert.deepEqual(setting?.enum, [...GRAPH_SCHEMES]);
+  assert.equal(setting?.enumLabels?.length, GRAPH_SCHEMES.length);
+  assert.equal(setting?.default, 'default');
 });
