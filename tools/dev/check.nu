@@ -56,6 +56,9 @@ def main [
 
   let calls_file = mktemp --tmpdir protocol-calls.XXXXXX
 
+  # Read before anything runs: the run's own load must not count as other work keeping the machine busy.
+  let load_before = (^node -p "require('os').loadavg()[0].toFixed(2)" | str trim)
+
   let results = [
     ...($projects | each {|project| step $"typecheck ($project)" { ^($bin | path join tsc) -p $project } })
     (step format { ^($bin | path join oxfmt) ...(if $fix { [] } else { [--check] }) ...$fmt_args })
@@ -66,7 +69,7 @@ def main [
     (step scripts { script-tests })
   ]
   try {
-    ^node tools/dev/test-cost-report.ts $cost_input .test-cost ($selected | sort | str join ",") ($coverage | into string) ($file_timeout | into string)
+    ^node tools/dev/test-cost-report.ts $cost_input .test-cost ($selected | sort | str join ",") ($coverage | into string) ($file_timeout | into string) $load_before
   } catch { print "Test cost report unavailable" }
   rm $cost_input $calls_file
   # Only reports; orphans and unverified invariants never change the exit code

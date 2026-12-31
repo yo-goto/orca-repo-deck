@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { summarize, type VitestResult } from '../../tools/dev/test-cost-report.ts';
+import { isBusy } from '../../tools/testing/machine-load.ts';
 
 const file = (name: string, startTime: number, endTime: number, tests: number) => ({
   name,
@@ -34,4 +35,15 @@ test('test cost: no delta without a comparable baseline', () => {
 test('test cost: the delta is measured against a baseline with the same conditions', () => {
   const first = summarize(before, { selection: 'all' });
   assert.equal(summarize(after, { selection: 'all' }, first).files[0]?.deltaMs, 20);
+});
+
+test('test cost: the load before the run is kept in the report, and absent when it was not read', () => {
+  assert.equal(summarize(before, { selection: 'all' }, undefined, 2.5).loadBefore, 2.5);
+  assert.equal('loadBefore' in summarize(before, { selection: 'all' }), false);
+});
+
+test('machine load: a load above half of the CPUs is busy, half of them or less is not', () => {
+  assert.equal(isBusy(4, 8), false);
+  assert.equal(isBusy(4.01, 8), true);
+  assert.equal(isBusy(0, 8), false);
 });
