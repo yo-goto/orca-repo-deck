@@ -30,5 +30,5 @@ export const foldTable = (before: Element, after: Element): void => {
     after: { count: ra.length, changed: ra.flatMap((r, i) => (hasChange(r) ? [i] : [])) },
   });
   const folder = units && foldUnits({ units, sides: { before: viewOf(rb), after: viewOf(ra) } });
-  if (folder) addFoldTools({ before, after }, [folder]);
+  if (folder) addFoldTools([before, after], [folder]);
 };

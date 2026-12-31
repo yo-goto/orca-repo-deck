@@ -191,11 +191,11 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
   const c = line.commit;
   return linePair(
     [
+      h('span', { class: 'ghash mono' }, c.hash.slice(0, 7)),
       ...graphRefs(c),
       h('span', { class: 'gsub' }, c.subject),
       h('span', { class: 'gmeta' }, c.author),
       h('span', { class: 'gmeta' }, fmtDate(c.at)),
-      h('span', { class: 'gmeta mono' }, c.hash.slice(0, 7)),
     ],
     {
       cls: line.current ? 'cur' : '',
