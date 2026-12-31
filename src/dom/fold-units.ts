@@ -14,12 +14,15 @@ import { t } from '../core/i18n/i18n';
 // Folds the unchanged units (rows of a table, items of a list) of an edited block, on both sides together.
 
 export const FOLD_CSS = `
-.md-fold-row td, li.md-fold-row { padding:2px 4px; font-size:11px; background:var(--diff-fold-bg); text-align:center }
+.md-fold-row td, li.md-fold-row { padding:2px 4px; font-size:11px; background:var(--diff-fold-bg) }
+.md-fold-row td { width:0; min-width:100% }
+tr[hidden] { display:table-row; visibility:collapse }
 li.md-fold-row { list-style:none; margin:2px 0 2px -1.2em }
-.md-fold-row button, .md-fold-tools button { font:inherit; font-size:11px; color:inherit; cursor:pointer; opacity:.7;
-  border:1px solid var(--diff-line-strong); border-radius:4px; background:none; padding:0 6px }
-.md-fold-row button:hover, .md-fold-tools button:hover { opacity:1 }
-.md-fold-row .md-fold-label { margin-right:8px }
+.md-fold-row button, .md-fold-tools button { font:inherit; font-size:11px; color:inherit; cursor:pointer;
+  border:0; border-radius:4px; background:color-mix(in srgb, currentColor 16%, transparent); padding:0 6px }
+.md-fold-row button:hover, .md-fold-tools button:hover { background:color-mix(in srgb, currentColor 28%, transparent) }
+.md-fold-line { display:flex; justify-content:flex-end; align-items:center; gap:4px; white-space:nowrap }
+.md-fold-row .md-fold-label { margin-right:auto; padding-right:8px }
 .md-fold-tools { display:flex; gap:4px; justify-content:flex-end; margin:4px 0 }
 `;
 
@@ -76,28 +79,31 @@ export const foldUnits = ({ units, sides }: Folding): Folder | undefined => {
     const { bar: el, host } = sides[side].makeBar();
     el.classList.add('md-fold-row');
     const size = piece.end - piece.start;
+    const line = document.createElement('span');
+    line.className = 'md-fold-line';
+    host.append(line);
     if (!piece.folded) {
-      host.append(button('again', t('diffFoldAgain', { n: size }), () => press(refoldPiece(pieces, index))));
+      line.append(button('again', t('diffFoldAgain', { n: size }), () => press(refoldPiece(pieces, index))));
       return el;
     }
     const label = document.createElement('span');
     label.className = 'md-fold-label';
     label.textContent = t('diffFoldRows', { n: size });
-    host.append(label);
+    line.append(label);
     const step = canStep(piece);
     if (step && index < pieces.length - 1)
-      host.append(
+      line.append(
         button('up', t('diffFoldUp', { n: FOLD_STEP }), () =>
           press(openPiece(pieces, index, { edge: 'end', step: FOLD_STEP })),
         ),
       );
     if (step && index > 0)
-      host.append(
+      line.append(
         button('down', t('diffFoldDown', { n: FOLD_STEP }), () =>
           press(openPiece(pieces, index, { edge: 'start', step: FOLD_STEP })),
         ),
       );
-    host.append(
+    line.append(
       button('all', t('diffFoldAll'), () => press(openPiece(pieces, index, { edge: 'all', step: FOLD_STEP }))),
     );
     return el;

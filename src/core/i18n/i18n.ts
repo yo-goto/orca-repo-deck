@@ -402,7 +402,7 @@ const en = {
   diffViewRendered: 'Rendered',
   diffShowAll: 'Show all',
   diffFoldBlocks: '··· {n} unchanged blocks ···',
-  diffFoldRows: '··· {n} unchanged ···',
+  diffFoldRows: '{n} unchanged',
   diffFoldUp: '↑ {n} more',
   diffFoldDown: '↓ {n} more',
   diffFoldAll: 'All',
