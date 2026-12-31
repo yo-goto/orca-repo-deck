@@ -13,6 +13,7 @@ import type {
 import type { Revocation } from '../../protocol/trust';
 
 import { isSearchable } from '../git/grep';
+import type { GraphScheme } from '../graph/palette';
 import {
   applyGraph,
   beginCommit,
@@ -166,6 +167,7 @@ export type PanelState = {
   readonly prEnabled: boolean;
   readonly fileIcons: boolean;
   readonly bookmarkPathDisplay: PathDisplay;
+  readonly graphScheme: GraphScheme;
   readonly commitMsg: ReadonlyMap<string, string>;
   readonly commitHeight: string;
   readonly committing: boolean;
@@ -288,6 +290,7 @@ export const initialState: PanelState = {
   prEnabled: false,
   fileIcons: false,
   bookmarkPathDisplay: 'start',
+  graphScheme: 'default',
   commitMsg: new Map(),
   commitHeight: '',
   committing: false,
@@ -363,6 +366,7 @@ type Startup = Pick<
   | 'prEnabled'
   | 'fileIcons'
   | 'bookmarkPathDisplay'
+  | 'graphScheme'
   | 'ignoredByDefault'
 > &
   Partial<Pick<PanelState, 'workspaces' | 'selected' | 'restoreScroll' | 'restoreReposScroll'>>;

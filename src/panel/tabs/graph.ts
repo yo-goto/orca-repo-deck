@@ -2,6 +2,7 @@ import { type GraphCommit, type ReadableRepo } from '../../protocol/protocol';
 
 import { focusScroll } from '../../core/graph/focus';
 import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
+import { paletteFor } from '../../core/graph/palette';
 import {
   graphTabView,
   rowRefs,
@@ -42,7 +43,14 @@ type LineOptions = {
 };
 
 /** SVG already built for the layout: reused until the layout changes. */
-let drawn: { readonly key: string; readonly layout: GraphLayout; readonly svg: SVGSVGElement } | undefined;
+let drawn:
+  | {
+      readonly key: string;
+      readonly paletteKey: string;
+      readonly layout: GraphLayout;
+      readonly svg: SVGSVGElement;
+    }
+  | undefined;
 
 const selectCommit = async (repoPath: string, c: GraphCommit): Promise<void> => {
   const session = S.graph?.session;
@@ -262,9 +270,16 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
   root.append(toolbar(repo, v), ...switchPrompt(repo));
   if (v.notice !== undefined) root.append(h('div', { class: 'notice warn' }, v.notice));
 
-  if (drawn?.key !== v.layout.key) {
-    const layout = layoutGraph(v.layout.rows, v.layout.head);
-    drawn = { key: v.layout.key, layout, svg: renderGraphSvg(layout) };
+  const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  const paletteKey = `${S.graphScheme}/${theme}`;
+  if (drawn?.key !== v.layout.key || drawn.paletteKey !== paletteKey) {
+    const layout = drawn?.key === v.layout.key ? drawn.layout : layoutGraph(v.layout.rows, v.layout.head);
+    drawn = {
+      key: v.layout.key,
+      paletteKey,
+      layout,
+      svg: renderGraphSvg(layout, paletteFor(S.graphScheme, theme)),
+    };
   }
   const { layout, svg } = drawn;
   const lines = v.lines.map((line) => graphLine(line, repo));

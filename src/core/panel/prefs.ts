@@ -1,3 +1,4 @@
+import { parseGraphScheme, type GraphScheme } from '../graph/palette';
 import { parseBookmarks, type Bookmarks } from '../repo/bookmarks';
 import type { ChangesLayout } from '../repo/changes';
 import { isRecord } from '../unknown';
@@ -54,6 +55,7 @@ export type ViewSettings = {
   readonly rendersHtml: boolean;
   readonly fileIcons: boolean;
   readonly bookmarkPathDisplay: PathDisplay;
+  readonly graphScheme: GraphScheme;
   /** The setting: what Explorer shows until the button is pressed. */
   readonly ignoredByDefault: boolean;
 };
@@ -130,6 +132,7 @@ export const parseViewSettings = (raw: Readonly<Record<string, unknown>>): ViewS
     rendersHtml: raw.htmlClick === 'render',
     fileIcons: raw.fileIcons === 'material',
     bookmarkPathDisplay: PATH_DISPLAYS.find((d) => d === raw.bookmarkPathDisplay) ?? 'start',
+    graphScheme: parseGraphScheme(raw.graphScheme),
     ignoredByDefault: raw.showIgnored === 'on',
   };
 };

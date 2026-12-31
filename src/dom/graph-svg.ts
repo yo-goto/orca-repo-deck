@@ -1,8 +1,7 @@
-import { GRAPH_COLOURS, UNCOMMITTED_COLOUR, type GraphLayout } from '../core/graph/layout';
+import type { GraphLayout } from '../core/graph/layout';
+import { laneColour, type GraphPalette } from '../core/graph/palette';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const colourOf = (i: number, committed: boolean): string =>
-  (committed ? GRAPH_COLOURS[i % GRAPH_COLOURS.length] : undefined) ?? UNCOMMITTED_COLOUR;
 
 const svgEl = <K extends keyof SVGElementTagNameMap>(
   tag: K,
@@ -14,7 +13,7 @@ const svgEl = <K extends keyof SVGElementTagNameMap>(
 };
 
 /** Draws the layout into a new <svg>. The fill of the "current" nodes is the page's background. */
-export const renderGraphSvg = (layout: GraphLayout): SVGSVGElement => {
+export const renderGraphSvg = (layout: GraphLayout, palette: GraphPalette): SVGSVGElement => {
   const svg = svgEl('svg', { width: String(layout.width), height: String(layout.height) });
   for (const p of layout.paths) {
     // Halo in the background color under the line: separates strokes that cross.
@@ -23,14 +22,14 @@ export const renderGraphSvg = (layout: GraphLayout): SVGSVGElement => {
       svgEl('path', {
         d: p.d,
         fill: 'none',
-        stroke: colourOf(p.colour, p.committed),
+        stroke: laneColour(palette, p.colour, p.committed),
         'stroke-width': '2',
         ...(p.committed ? {} : { 'stroke-dasharray': '2px' }),
       }),
     );
   }
   for (const n of layout.nodes) {
-    const colour = colourOf(n.colour, n.committed);
+    const colour = laneColour(palette, n.colour, n.committed);
     // Drawn for every node, shown only on the opened one (`.sel`): a lane-colour ring around a gap in the background colour.
     svg.append(
       svgEl('circle', {
