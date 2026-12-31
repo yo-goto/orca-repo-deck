@@ -1769,6 +1769,16 @@ test('rendered diff: folds nothing, and adds no button, when the setting to fold
   assert.equal(itemsShown('after').length, 24);
 });
 
+test('rendered diff: folds a table up to the largest size that is compared, header row included, and no larger', () => {
+  const bodyRows = MAX_HIGHLIGHT_ROWS - 1;
+  tableDiff(longTable(bodyRows), longTable(bodyRows, { 200: 'changed' }));
+  assert.ok(foldBars('after').length > 0);
+  tableDiff(longTable(bodyRows + 1), longTable(bodyRows + 1, { 200: 'changed' }));
+  assert.equal(foldBars('after').length, 0);
+  assert.equal(sides('after')[0]!.querySelectorAll('.md-fold-tools').length, 0);
+  assert.equal(shownRows('after').length, bodyRows + 1);
+});
+
 test('rendered diff: folds the same unchanged rows on both sides when a row was added', () => {
   const before = longTable(30);
   const after = [...longTable(30).slice(0, 2 + 15), '| item-15b | inserted |', ...longTable(30).slice(2 + 15)];
@@ -1920,6 +1930,27 @@ test('rendered diff: the block button keeps offering to open while only a nested
   assert.deepEqual(blockActions('after'), ['open-block']);
   blockButton('after', 'open-block')!.click();
   assert.deepEqual(blockActions('after'), ['fold-block']);
+});
+
+test('rendered diff: folds a list of exactly the largest size that is compared, and no larger', () => {
+  tableDiff(bulletList(MAX_HIGHLIGHT_LENGTH), bulletList(MAX_HIGHLIGHT_LENGTH, { 1000: 'item edited' }));
+  assert.ok(listBars('after').length > 0);
+  tableDiff(bulletList(MAX_HIGHLIGHT_LENGTH + 1), bulletList(MAX_HIGHLIGHT_LENGTH + 1, { 1000: 'item edited' }));
+  assert.equal(listBars('after').length, 0);
+  assert.equal(sides('after')[0]!.querySelectorAll('.md-fold-tools').length, 0);
+});
+
+test('rendered diff: folds a long list whose changed item gained a nested list that the other side lacks', () => {
+  const doc = (nested: boolean): string[] => [
+    ...bulletList(24).slice(0, 11),
+    '- item 12',
+    ...(nested ? Array.from({ length: 30 }, (_, i) => `  - child ${pad2(i + 1)}`) : []),
+    ...bulletList(24).slice(12),
+  ];
+  tableDiff(doc(false), doc(true));
+  assert.equal(listBars('after', 0).length, 2);
+  assert.equal(listBars('after', 1).length, 0);
+  assert.equal(itemsShown('after', 1).length, 30);
 });
 
 test('rendered diff: does not fold a nested list shorter than the minimum', () => {

@@ -196,6 +196,8 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | string-marks-leave-the-rest | core/diff-words-properties.test.ts |
 | math-highlight | dom/diff-rendered-properties.test.ts |
 | diagram-highlight | dom/diff-rendered-properties.test.ts |
+| fold-keeps-changes-and-sides | dom/diff-rendered-properties.test.ts |
+| fold-block-button-round-trip | dom/diff-rendered-properties.test.ts |
 | diagram-marks-identical-flowchart | core/diff-diagram-properties.test.ts |
 | diagram-marks-name-the-ids-of-their-side | core/diff-diagram-properties.test.ts |
 | diagram-marks-identical-sequence | core/diff-diagram-properties.test.ts |
