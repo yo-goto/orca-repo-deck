@@ -158,3 +158,25 @@ test('anatomy: two measurements are the same only when every part is at the same
   assert.ok(!sameRects([a], [a, false]));
   assert.ok(sameRects([], []));
 });
+
+test('anatomy: a figure and its table share one row container', () => {
+  const html = page({ terms, script: '' });
+  const sections = html.split('<section>').slice(1);
+  assert.equal(sections.length, FIGURES.length);
+  for (const section of sections) {
+    const title = section.indexOf('<h2>');
+    const pair = section.indexOf('<div class="pair">');
+    const canvas = section.indexOf('<div class="canvas"');
+    const table = section.indexOf('<table>');
+    assert.ok(title >= 0 && title < pair, 'the title stays above the row');
+    assert.ok(pair < canvas && canvas < table, 'the figure and the table are both in the row, figure first');
+  }
+});
+
+test('anatomy: the table stays on screen beside a figure taller than the window, from 960px', () => {
+  const html = page({ terms, script: '' });
+  const wide = /@media \(min-width: 960px\) \{([^@]*)\}\n/.exec(html)?.[1] ?? '';
+  assert.match(wide, /\.pair \{[^}]*display:flex[^}]*align-items:stretch/);
+  assert.match(wide, /\.sticky \{[^}]*position:sticky[^}]*max-height:calc\(100vh - 16px\)[^}]*overflow:auto/);
+  assert.match(wide, /body \{[^}]*max-width:1040px/);
+});

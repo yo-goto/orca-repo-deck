@@ -19,13 +19,17 @@ const section = (figure: Figure, terms: ReadonlyMap<string, string>): string =>
   [
     `<section>`,
     `<h2>${escapeHtml(figure.title)}</h2>`,
+    '<div class="pair">',
     `<div class="canvas" data-figure="${figure.name}"></div>`,
+    '<div class="parts"><div class="sticky">',
     '<table><thead><tr><th>#</th><th>Term</th><th>Meaning</th></tr></thead><tbody>',
     ...figure.parts.map(
       ({ term }, i) =>
         `<tr data-part="${i + 1}" tabindex="0" aria-pressed="false"><td>${i + 1}</td><td><strong>${term}</strong></td><td>${meaning(terms.get(term) ?? '')}</td></tr>`,
     ),
     '</tbody></table>',
+    '</div></div>',
+    '</div>',
     '</section>',
   ].join('\n');
 
@@ -52,6 +56,14 @@ tr[data-part].on td:first-child { box-shadow:inset 4px 0 #ff2d95 }
 tr[data-part]:focus-visible { outline:2px solid #2a6df4; outline-offset:-2px }
 tr[aria-disabled="true"] { opacity:.5; cursor:not-allowed }
 th, td { text-align:left; padding:4px 8px; border-bottom:1px solid #ddd; vertical-align:top }
+/* Wide: the figure and its table side by side. The column is as tall as the figure, so the table has room to stay on screen. */
+@media (min-width: 960px) {
+  body { max-width:1040px }
+  .pair { display:flex; gap:24px; align-items:stretch }
+  .canvas { flex:none }
+  .parts { flex:1; min-width:0; margin-top:12px }
+  .sticky { position:sticky; top:8px; max-height:calc(100vh - 16px); overflow:auto }
+}
 `;
 
 export type PageInput = { readonly terms: ReadonlyMap<string, string>; readonly script: string };
