@@ -160,3 +160,12 @@ test('header: the count takes its short form before any button folds, and the to
   assert.equal(count().textContent, whole);
   await panel.click(head().querySelector('.attn-btn'));
 });
+
+test('header: every action in the … menu starts with the same check column, so the labels line up', async () => {
+  resize(120);
+  await panel.click(overflow());
+  const items = [...panel.document.querySelectorAll('.menu .menu-item')];
+  assert.ok(items.length >= 5);
+  for (const el of items)
+    assert.ok(el.firstElementChild?.classList.contains('menu-check') === true, el.textContent ?? '');
+});

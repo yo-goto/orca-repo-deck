@@ -294,6 +294,8 @@ const plainMenuItem = (label: string, run: () => void, close: () => void): HTMLE
         run();
       },
     },
+    // The column of the check marks beside it, so that the labels line up.
+    h('span', { class: 'menu-check' }),
     h('span', { class: 'menu-label' }, label),
   );
 
