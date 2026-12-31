@@ -1252,6 +1252,15 @@ test('file.log: lists the newest 200 commits and says when there are more', asyn
   assert.equal(log.truncated, true);
 });
 
+test('file.log: a file with exactly 200 commits is listed whole and not reported as cut', async () => {
+  const ws = repo(join(folder(), 'ws'));
+  commitSeries(ws, 'a.txt', 199);
+  const w = await mount(ws);
+  const log = await w.request('file.log', { path: ws, file: 'a.txt' });
+  assert.equal(log.commits.length, 200);
+  assert.equal(log.truncated, false);
+});
+
 test('repo.tree: lists at most 5000 files and keeps the real total', async () => {
   const ws = repo(join(folder(), 'ws'));
   for (let i = 0; i < 5000; i++) write(ws, `f${i}`, '');
