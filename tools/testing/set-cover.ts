@@ -1,0 +1,67 @@
+export type CoverInput = {
+  // Each target with the tests that kill it. A target with no tests cannot be covered.
+  readonly targets: ReadonlyMap<string, readonly string[]>;
+  readonly costs: ReadonlyMap<string, number>;
+  readonly protectedTests: ReadonlySet<string>;
+};
+
+export type CoverError = { readonly type: 'missing-cost'; readonly tests: readonly string[] };
+
+export type Cover = {
+  // Protected tests plus the tests the greedy pass chose
+  readonly kept: readonly string[];
+  readonly protectedKept: readonly string[];
+  // Tests that are not needed to kill the coverable targets. A place to review, not a list to delete.
+  readonly candidates: readonly string[];
+  readonly keptCost: number;
+  readonly uncovered: readonly string[];
+};
+
+// oxfmt-ignore
+export type CoverResult =
+  | ({ readonly ok: true } & Cover)
+  | { readonly ok: false; readonly error: CoverError };
+
+// Greedy: take the test with the most newly killed targets per unit of cost. Ties go to the cheaper test, then the name.
+export const setCover = ({ targets, costs, protectedTests }: CoverInput): CoverResult => {
+  const used = [...targets.values()].flat();
+  const missing = [...new Set([...used, ...protectedTests])].filter((test) => !costs.has(test)).sort();
+  if (missing.length > 0) return { ok: false, error: { type: 'missing-cost', tests: missing } };
+
+  const uncovered = [...targets].filter(([, killers]) => killers.length === 0).map(([target]) => target);
+  const protectedKept = [...protectedTests].sort();
+  const kept = new Set(protectedKept);
+  const killedBy = new Map<string, Set<string>>();
+  for (const [target, killers] of targets) {
+    for (const test of killers) killedBy.set(test, (killedBy.get(test) ?? new Set()).add(target));
+  }
+  const left = new Set(
+    [...targets]
+      .filter(([, killers]) => killers.length > 0 && !killers.some((test) => kept.has(test)))
+      .map(([target]) => target),
+  );
+
+  const notKept = (): readonly string[] => [...costs.keys()].filter((test) => !kept.has(test)).sort();
+  while (left.size > 0) {
+    const best = notKept()
+      .map((test) => ({
+        test,
+        newly: [...(killedBy.get(test) ?? [])].filter((target) => left.has(target)).length,
+        cost: costs.get(test) ?? Infinity,
+      }))
+      .filter((entry) => entry.newly > 0)
+      .sort((a, b) => b.newly * a.cost - a.newly * b.cost || a.cost - b.cost || a.test.localeCompare(b.test))[0];
+    if (best === undefined) break;
+    kept.add(best.test);
+    for (const target of killedBy.get(best.test) ?? []) left.delete(target);
+  }
+
+  return {
+    ok: true,
+    kept: [...kept].sort(),
+    protectedKept,
+    candidates: notKept(),
+    keptCost: [...kept].reduce((sum, test) => sum + (costs.get(test) ?? 0), 0),
+    uncovered,
+  };
+};
