@@ -1,4 +1,5 @@
 import { idOf, type Row } from './ledger-coverage.ts';
+import { isBusy } from './machine-load.ts';
 import { JA } from './report-view-ja.ts';
 import { MESSAGES, type MessageKey } from './report-view-messages.ts';
 import {
@@ -13,10 +14,23 @@ import {
 import { setCover } from './set-cover.ts';
 
 // Each source can be absent. An absent source is drawn as missing, never as zero.
+// Where the data came from. A part that is not known is undefined and drawn as `?`.
+export type SourceInfo = {
+  readonly matrix: { readonly commit: string | undefined; readonly modifiedAt: string | undefined } | undefined;
+  readonly costs:
+    | {
+        readonly measuredAt: string;
+        readonly loadBefore: number | undefined;
+        readonly cpus: number | undefined;
+      }
+    | undefined;
+};
+
 export type ViewSource = {
   readonly report: KillMatrixReport | undefined;
   readonly costFiles: readonly CostFile[] | undefined;
   readonly ledger: readonly Row[] | undefined;
+  readonly sources: SourceInfo;
 };
 
 type Tier = 'protected' | 'kept' | 'candidate' | 'idle' | 'unknown';
@@ -422,6 +436,23 @@ const heatmap = (kills: Kills): string => {
 
 type Stat = { readonly id: string; readonly label: MessageKey; readonly value: string | undefined };
 
+const sourcesLine = ({ matrix, costs }: SourceInfo): string => {
+  const unknown = (value: string | number | undefined): string | number => value ?? '?';
+  const matrixText =
+    matrix === undefined
+      ? msg('sourceMatrixMissing')
+      : msg('sourceMatrix', unknown(matrix.commit), unknown(matrix.modifiedAt));
+  const costsText =
+    costs === undefined
+      ? msg('sourceCostsMissing')
+      : msg('sourceCosts', costs.measuredAt, unknown(costs.loadBefore), unknown(costs.cpus));
+  const busy =
+    costs?.loadBefore !== undefined && costs.cpus !== undefined && isBusy(costs.loadBefore, costs.cpus)
+      ? el('span', msg('busyWarning'), ' class="busy" data-busy')
+      : '';
+  return `<p class="sources note" data-sources>${el('span', matrixText, ' data-source="matrix"')} · ${el('span', costsText, ' data-source="costs"')} ${busy}</p>`;
+};
+
 // A count that cannot be known is shown as missing, never as zero.
 const summary = (
   source: ViewSource,
@@ -467,7 +498,7 @@ main{max-width:960px;margin:0 auto;padding:8px 24px 48px}
 section{scroll-margin-top:56px;margin-top:28px}h2{font-size:17px;margin:0 0 2px}h3{font-size:14px;margin:0}
 button{font:inherit;padding:2px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}
 button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
-.take{margin:0 0 10px;font-size:15px}.note{color:var(--muted);font-size:13px;margin:0 0 8px}.missing{border:1px dashed var(--alert);color:var(--alert);padding:8px 12px;border-radius:6px}
+.take{margin:0 0 10px;font-size:15px}.note{color:var(--muted);font-size:13px;margin:0 0 8px}.busy{color:var(--alert);font-weight:600}.missing{border:1px dashed var(--alert);color:var(--alert);padding:8px 12px;border-radius:6px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:8px}
 .stat{background:var(--card);border:1px solid var(--cell-line);border-radius:8px;padding:8px 12px}.stat b{display:block;font-size:22px;line-height:1.3}.stat span{color:var(--muted);font-size:12px}
 .stat[data-stat-missing] b{color:var(--alert)}
@@ -526,5 +557,5 @@ export const renderReport = (source: ViewSource): string => {
     .join('');
   const themeButton = `<button id="theme" type="button" ${label(msg('themeLabel'))}>\u263E</button>`;
   const button = `<button id="language" type="button" data-ja="${esc(MESSAGES.language)}">${esc(JA.language)}</button>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${el('title', msg('title'))}<style>${STYLE}</style></head><body><header class="bar">${el('h1', msg('title'))}<nav>${nav}</nav><div class="controls">${themeButton}${button}</div></header><main>${el('p', msg('intro'), ' class="note"')}${summary(source, kills, tiers)}${body}</main><script>${SCRIPT}</script></body></html>\n`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${el('title', msg('title'))}<style>${STYLE}</style></head><body><header class="bar">${el('h1', msg('title'))}<nav>${nav}</nav><div class="controls">${themeButton}${button}</div></header><main>${el('p', msg('intro'), ' class="note"')}${sourcesLine(source.sources)}${summary(source, kills, tiers)}${body}</main><script>${SCRIPT}</script></body></html>\n`;
 };

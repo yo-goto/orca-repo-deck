@@ -42,6 +42,12 @@ export const MESSAGES = {
   intro:
     'Figures drawn from the kill matrix, the cost report and the invariant ledger. Read the numbers as a place to start looking, not as grounds for deletion.',
   missing: 'Missing:',
+  sourceMatrix: 'Kill matrix: commit {0}, file dated {1}',
+  sourceMatrixMissing: 'Kill matrix: not found',
+  sourceCosts: 'Cost report: measured {0}, load {1} on {2} CPUs',
+  sourceCostsMissing: 'Cost report: not found',
+  busyWarning:
+    'The machine was busy when the costs were measured, so the times can be 2 to 6 times too long. Measure again when it is idle.',
   killMatrixMissing: 'The kill matrix could not be read, so this figure cannot be drawn (this does not mean zero).',
   scatterTitle: 'Cost × unique kills',
   scatterNote:
