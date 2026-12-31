@@ -12,7 +12,7 @@ import { isHtml } from '../../core/repo/render';
 import { errorMessage } from '../../core/unknown';
 
 import { assertHash, assertRel, commitDiffArgs, diffArgs } from '../args';
-import { cappedDiff } from '../git';
+import { cappedDiff, git } from '../git';
 import { diffAssets } from '../images';
 import { fsIO, io, operationOptions } from '../operations';
 import { nativeDiff, renderedTab } from '../orca-cli';
@@ -34,6 +34,8 @@ const copiedPath = (input: CopyPathInput, repo: string, relative: string): strin
       return workspaceRelative(input.workspacePath, join(repo, relative));
   }
 };
+
+const SHORT_HASH = 7;
 
 export const registerOpening = ({ orca, registry }: HandlerContext): void => {
   const { assertRepo } = registry;
@@ -161,6 +163,19 @@ export const registerOpening = ({ orca, registry }: HandlerContext): void => {
     if (text === undefined) return { ok: false, error: t('copyOutsideWorkspace') };
     try {
       await system.copy(text);
+    } catch (e) {
+      return { ok: false, error: errorMessage(e) };
+    }
+    return { ok: true };
+  });
+
+  registry.handle('commit.copyHash', async ({ path, hash, form }): Promise<WriteOutcome> => {
+    const repo = await assertRepo(path);
+    const commit = assertHash(hash);
+    const kind = await git(repo, ['cat-file', '-t', commit]).catch(() => '');
+    if (kind.trim() !== 'commit') return { ok: false, error: t('copyUnknownCommit') };
+    try {
+      await system.copy(form === 'full' ? commit : commit.slice(0, SHORT_HASH));
     } catch (e) {
       return { ok: false, error: errorMessage(e) };
     }
