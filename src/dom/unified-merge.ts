@@ -1,5 +1,6 @@
 import { MAX_MERGE_LENGTH, alignUnits, type Unit } from '../core/diff/fold-runs';
 
+import { bandRules } from './band-css';
 import { addFoldTools, foldUnits, type Bar, type Folder } from './fold-units';
 import { liOf, listUnits, listsIn, sameOwn } from './list-units';
 
@@ -10,23 +11,7 @@ export const MERGED_CSS = `
 .md-merged { display:none }
 .md-doc.stacked .md-row.has-merge .md-block:not(.md-merged) { display:none }
 .md-doc.stacked .md-row.has-merge .md-merged { display:block }
-.md-merged [data-merge=del] { background:var(--diff-del-bg) }
-.md-merged [data-merge=add] { background:var(--diff-add-bg) }
-.md-merged td { position:relative }
-.md-merged tr[data-merge] > :first-child::before, .md-merged tr[data-merge] > :last-child::after { content:''; position:absolute; top:-1px; bottom:-1px }
-.md-merged tr[data-merge] > :first-child::before { right:100%; width:9px }
-.md-merged tr[data-merge] > :last-child::after { left:100%; width:2000px }
-.md-merged tr[data-merge=del] > :first-child::before { background:var(--diff-del-bg); box-shadow:inset 3px 0 0 var(--diff-del) }
-.md-merged tr[data-merge=add] > :first-child::before { background:var(--diff-add-bg); box-shadow:inset 3px 0 0 var(--diff-add) }
-.md-merged tr[data-merge=del] > :last-child::after { background:var(--diff-del-bg) }
-.md-merged tr[data-merge=add] > :last-child::after { background:var(--diff-add-bg) }
-.md-merged li { --md-indent:40px }
-.md-merged li li { --md-indent:80px }
-.md-merged li li li { --md-indent:120px }
-.md-merged li li li li { --md-indent:160px }
-.md-merged li[data-merge=del], .md-merged li[data-merge=add] { margin-left:calc(-1 * var(--md-indent) - 8px); padding-left:calc(var(--md-indent) + 8px) }
-.md-merged li[data-merge=del] { box-shadow:inset 3px 0 0 var(--diff-del) }
-.md-merged li[data-merge=add] { box-shadow:inset 3px 0 0 var(--diff-add) }
+${bandRules('.md-merged', 'data-merge')}
 .md-merged [data-merge=add] .md-word { background:var(--diff-add-mark) }
 .md-merged [data-merge=add] .md-cell-changed { background:var(--diff-add-cell) }
 .md-merged li[data-merge=del].md-li-changed, .md-merged [data-merge=del] .md-li-changed { background:var(--diff-del-cell) }
@@ -96,10 +81,10 @@ type Pair = {
   readonly fold: boolean;
 };
 
-const bodyRows = (el: Element): readonly HTMLTableRowElement[] =>
+export const bodyRows = (el: Element): readonly HTMLTableRowElement[] =>
   Array.from(el.querySelectorAll('tr')).filter((row) => row.closest('thead') === null);
 
-const hasChange = (row: Element): boolean => row.querySelector('.md-cell-changed') !== null;
+export const hasChange = (row: Element): boolean => row.querySelector('.md-cell-changed') !== null;
 
 const columnsOf = (table: Element): number | undefined => table.querySelector('tr')?.children.length;
 
@@ -211,7 +196,7 @@ export type MergeInput = Pair & {
   readonly kind: string;
 };
 
-const tooLong = ({ before, after }: Pair): boolean =>
+export const tooLong = ({ before, after }: Pick<Pair, 'before' | 'after'>): boolean =>
   before.textContent.length > MAX_MERGE_LENGTH || after.textContent.length > MAX_MERGE_LENGTH;
 
 const mergedOf = ({ kind, ...pair }: MergeInput): Merged | undefined => {

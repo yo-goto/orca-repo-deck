@@ -279,7 +279,7 @@ export const initialState: PanelState = {
   repoGreps: {},
   repoContents: {},
   sort: DEFAULT_SORTS,
-  query: { changes: '', explorer: '', bookmarks: '', branches: '' },
+  query: { changes: '', explorer: '', bookmarks: '', branches: '', graph: '' },
   searchMode: { explorer: 'path', bookmarks: 'path' },
   grep: { explorer: undefined, bookmarks: undefined },
   changesLayout: 'vscode',

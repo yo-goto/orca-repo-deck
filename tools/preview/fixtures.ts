@@ -434,6 +434,20 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
+  'graph-search': {
+    title: 'Commit graph with a search',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: base(REPOS),
+    search: 'fix',
+  },
+  'graph-search-wide': {
+    title: 'Commit graph with a search that matches rows far down',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+    search: 'topic 1',
+  },
   'graph-wide': {
     title: 'Commit graph with more lanes than the column shows',
     storage: selected('api', 'graph'),

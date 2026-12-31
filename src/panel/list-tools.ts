@@ -100,7 +100,8 @@ export type SearchBox = {
   readonly query: string;
   readonly label: string;
   readonly onQuery: SearchTools['onQuery'];
-  readonly onEnter?: (() => void) | undefined;
+  /** `back` for Shift+Enter. */
+  readonly onEnter?: ((back: boolean) => void) | undefined;
   /** Escape on an empty box. */
   readonly onDismiss?: (() => void) | undefined;
   /** Buttons for what changes the search itself, inside the box at its end. */
@@ -133,7 +134,7 @@ export const searchBox = ({
       // Enter and Escape also end a Japanese conversion: only those outside one act on the box.
       if (e.key === 'Enter' && !e.isComposing && onEnter) {
         e.preventDefault();
-        onEnter();
+        onEnter(e.shiftKey);
         return;
       }
       if (e.key !== 'Escape') return;
@@ -221,6 +222,37 @@ export const branchFilterBox = (): HTMLElement =>
       onQuery: typeQuery('branches', () => redrawFromListStart('q-branches')),
     }),
   );
+
+export type GraphSearchBox = {
+  readonly count: string;
+  /** Whether there is a match to go to. */
+  readonly found: boolean;
+  readonly onChange: () => void;
+  readonly onStep: (back: boolean) => void;
+};
+
+export const graphSearchBox = ({ count, found, onChange, onStep }: GraphSearchBox): HTMLElement => {
+  const step = (back: boolean): HTMLElement => {
+    const button = iconBtn({
+      icon: back ? 'chevronUp' : 'chevronDown',
+      title: t(back ? 'tipPreviousMatch' : 'tipNextMatch'),
+      onclick: () => {
+        onStep(back);
+      },
+    });
+    button.classList.add('gstep');
+    if (!found) button.setAttribute('disabled', '');
+    return button;
+  };
+  return searchBox({
+    id: 'q-graph',
+    query: S.query.graph,
+    label: t('searchGraph'),
+    onQuery: typeQuery('graph', onChange),
+    onEnter: onStep,
+    modifiers: [...(count === '' ? [] : [h('span', { class: 'muted gcount' }, count)]), step(true), step(false)],
+  });
+};
 
 export const listTools = (tab: ListTab, ...extra: Child[]): HTMLElement =>
   searchTools(

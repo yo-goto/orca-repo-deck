@@ -9,6 +9,7 @@ import {
   editedCells,
   MAX_HIGHLIGHT_LENGTH,
   MAX_HIGHLIGHT_ROWS,
+  MAX_JOINED_GAP,
   MAX_TABLE_WORDS_LENGTH,
   MIN_CELL_WORDS_LENGTH,
 } from '../../src/core/diff/words';
@@ -113,6 +114,54 @@ test('changedWords: a word moved to the other end is marked on both sides', () =
   const marks = changedWords('alpha beta gamma', 'gamma alpha beta');
   assert.deepEqual(sliced('alpha beta gamma', marks?.before ?? []), ['gamma']);
   assert.deepEqual(sliced('gamma alpha beta', marks?.after ?? []), ['gamma']);
+});
+
+const markedWords = (before: string, after: string): readonly (readonly string[])[] => {
+  const marks = changedWords(before, after);
+  return [sliced(before, marks?.before ?? []), sliced(after, marks?.after ?? [])];
+};
+
+test('changedWords: a common word no longer than the changes on both sides of it is marked with them', () => {
+  assert.deepEqual(markedWords('keep brown of foxes here', 'keep green of birds here'), [
+    ['brown of foxes'],
+    ['green of birds'],
+  ]);
+  assert.deepEqual(markedWords('keep abc the def here', 'keep uvw the xyz here'), [['abc the def'], ['uvw the xyz']]);
+  assert.deepEqual(markedWords('今日は東京の会議です', '今日は大阪の展示です'), [['東京の会議'], ['大阪の展示']]);
+});
+
+test('changedWords: a common word longer than the change on either side of it stays unmarked', () => {
+  assert.deepEqual(markedWords('ab the lengthy', 'xy the another'), [
+    ['ab', 'lengthy'],
+    ['xy', 'another'],
+  ]);
+  assert.deepEqual(markedWords('lengthy the ab', 'another the xy'), [
+    ['lengthy', 'ab'],
+    ['another', 'xy'],
+  ]);
+});
+
+test('changedWords: a change counts by its longer side, so words that replace nothing are joined too', () => {
+  assert.deepEqual(markedWords('start brown of foxes end', 'start of end'), [['brown of foxes'], ['of']]);
+});
+
+test('changedWords: joins across a change that only one side has, at the start of the text too', () => {
+  assert.deepEqual(markedWords('keep abc of here', 'keep uvw of inserted here'), [['abc of'], ['uvw of inserted']]);
+  assert.deepEqual(markedWords('brown of foxes here', 'of birds here'), [['brown of foxes'], ['of birds']]);
+  assert.deepEqual(markedWords('of birds here', 'brown of foxes here'), [['of birds'], ['brown of foxes']]);
+});
+
+test('changedWords: joined marks count as one change for the common words beside them', () => {
+  assert.deepEqual(markedWords('ab of cd middle elephant', 'uv of xy middle dinosaur'), [
+    ['ab of cd middle elephant'],
+    ['uv of xy middle dinosaur'],
+  ]);
+});
+
+test('changedWords: common words over the limit stay unmarked between changes of any length', () => {
+  const text = (word: string, gap: number): string => `${word.repeat(40)} ${'k'.repeat(gap)} ${word.repeat(40)}`;
+  assert.equal(markedWords(text('a', MAX_JOINED_GAP), text('b', MAX_JOINED_GAP))[0]?.length, 1);
+  assert.equal(markedWords(text('a', MAX_JOINED_GAP + 1), text('b', MAX_JOINED_GAP + 1))[0]?.length, 2);
 });
 
 const long = (tag: string, length = MIN_CELL_WORDS_LENGTH): string => `${'x'.repeat(length - tag.length - 1)} ${tag}`;

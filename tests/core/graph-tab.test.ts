@@ -54,6 +54,7 @@ const input = (over: Partial<GraphTabInput> = {}): GraphTabInput => ({
   repo: repo(),
   branches: [],
   remotes: false,
+  search: { query: '', cursor: 0 },
   ...over,
 });
 
@@ -154,4 +155,47 @@ test('switchTarget: a label leads to the branch of its kind, except the current 
   assert.equal(switchTarget({ name: 'dev', kind: 'head', current: true }, branches), undefined);
   assert.equal(switchTarget({ name: 'main', kind: 'tag' }, branches), undefined);
   assert.equal(switchTarget({ name: 'refs/stash', kind: 'head' }, branches), undefined);
+});
+
+const founds = (over: Partial<GraphTabInput>) =>
+  ready(over).lines.map((l) => (l.type === 'commit' ? l.found : undefined));
+
+const searched = (query: string, cursor = 0): Partial<GraphTabInput> => ({
+  graph: graph({
+    head: 'c3',
+    commits: [commit('c3', ['c2']), commit('c2', ['c1']), commit('c1')],
+  }),
+  search: { query, cursor },
+});
+
+test('graph search: without a query no line is marked', () => {
+  assert.deepEqual(founds(searched('')), ['none', 'none', 'none']);
+  assert.equal(ready(searched('')).search.position, undefined);
+});
+
+test('graph search: every line stays, the matches are marked and the current one is the focus', () => {
+  assert.deepEqual(founds(searched('c2 s-c', 0)), ['miss', 'focus', 'miss']);
+  assert.deepEqual(founds(searched('s-c', 1)), ['hit', 'focus', 'hit']);
+  assert.deepEqual(ready(searched('s-c', 1)).search, { matches: 3, position: 1 });
+});
+
+test('graph search: a cursor past the last match stays on the last match', () => {
+  assert.deepEqual(founds(searched('s-c', 9)), ['hit', 'hit', 'focus']);
+});
+
+test('graph search: a query without a match marks every line as a miss', () => {
+  assert.deepEqual(founds(searched('zzz')), ['miss', 'miss', 'miss']);
+  assert.deepEqual(ready(searched('zzz')).search, { matches: 0, position: undefined });
+});
+
+test('graph search: with an uncommitted line, the marks stay on their own commits', () => {
+  const view = ready({ ...searched('c2 s-c', 0), repo: repo({ unstaged: 1 }) });
+  assert.deepEqual(
+    view.lines.map((l) => (l.type === 'commit' ? `${l.commit.hash}:${l.found}` : l.type)),
+    ['uncommitted', 'c3:miss', 'c2:focus', 'c1:miss'],
+  );
+});
+
+test('graph search: a blank query is no search, so no line is dimmed', () => {
+  assert.deepEqual(founds(searched('   ')), ['none', 'none', 'none']);
 });

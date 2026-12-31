@@ -790,6 +790,24 @@ test('rendered diff: highlights changed words in Japanese', () => {
   assert.deepEqual(marked('after'), ['大阪']);
 });
 
+test('rendered: a short common word between two changed words is marked with them', () => {
+  const [before, after] = ['brown foxes of the forest jump', 'green birds of the meadow sing'];
+  rendered([`-Every day ${before} together`, `+Every day ${after} together`]);
+  assert.deepEqual([marked('before'), marked('after')], [[before], [after]]);
+  tableDiff([`- Every day ${before} together`, '- same'], [`- Every day ${after} together`, '- same']);
+  assert.deepEqual([marked('before'), marked('after')], [[before], [after]]);
+  tableDiff(oneCell(`Every single day ${before} together`), oneCell(`Every single day ${after} together`));
+  assert.deepEqual([marked('before'), marked('after')], [[before], [after]]);
+});
+
+test('rendered: joined marks go on through bold text, code and links without moving them', () => {
+  const doc = (a: string, b: string, c: string) => `Every day ${a} **of the** ${b} \`and\` [${c}](x.md) together`;
+  rendered([`-${doc('brown foxes', 'forest', 'jump')}`, `+${doc('green birds', 'meadow', 'sing')}`]);
+  assert.equal(marked('before').join(''), 'brown foxes of the forest and jump');
+  assert.equal(marked('after').join(''), 'green birds of the meadow and sing');
+  assert.deepEqual(marked('after', 'strong .md-word, code .md-word, a .md-word'), ['of the', 'and', 'sing']);
+});
+
 test('rendered diff: highlights the changed cells of a table', () => {
   const table = (cell: string) => [`| a | b |`, `| - | - |`, `| 1 | 2 |`, `| 3 | ${cell} |`];
   rendered([...table('4').map((l) => `-${l}`), ...table('5').map((l) => `+${l}`)]);
@@ -2435,4 +2453,132 @@ test('rendered unified: shows an item twice when its link target changed beside 
   tableDiff(doc('a.md', 'red'), doc('b.md', 'blue'));
   const kinds = [...(merged()?.querySelector('ul')?.children ?? [])].map((li) => li.getAttribute('data-merge'));
   assert.deepEqual(kinds, ['del', 'add', 'same']);
+});
+
+// The change band of Split: what each side marks with it, by the text of the rows or items, and whether the block as a whole has it.
+const banded = (side: 'before' | 'after', root_: Element | undefined = sides(side)[0]): (string | undefined)[] =>
+  [...(root_?.querySelectorAll('[data-band]') ?? [])].map((el) =>
+    [...el.childNodes]
+      .filter((n) => !(n instanceof Element && /^(ul|ol)$/.test(n.localName)))
+      .map((n) => n.textContent)
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
+const wholeBand = (side: 'before' | 'after'): boolean => !sides(side)[0]!.classList.contains('md-banded');
+
+test('rendered split: marks only the changed row of an edited table', () => {
+  tableDiff(small(['| a | 1 |', '| b | 2 |', '| c | 3 |']), small(['| a | 1 |', '| b | 20 |', '| c | 3 |']));
+  assert.deepEqual([banded('before'), banded('after')], [['b 2'], ['b 20']]);
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [false, false]);
+});
+
+test('rendered split: marks an added row on the after side and a removed row on the before side only', () => {
+  tableDiff(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| c | 3 |', '| d | 4 |']));
+  assert.deepEqual(banded('before'), ['b 2']);
+  assert.deepEqual(banded('after'), ['c 3', 'd 4']);
+  assert.deepEqual(
+    [...sides('before')[0]!.querySelectorAll('tbody tr')].map((tr) => tr.textContent?.replace(/\s+/g, ' ').trim()),
+    ['a 1', 'b 2'],
+  );
+  tableDiff(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |']));
+  assert.deepEqual([banded('before'), banded('after')], [['b 2'], []]);
+});
+
+test('rendered split: marks the header row of a table whose header changed', () => {
+  tableDiff(['| name | value |', '| - | - |', '| a | 1 |'], ['| name | amount |', '| - | - |', '| a | 1 |']);
+  assert.deepEqual([banded('before'), banded('after')], [['name value'], ['name amount']]);
+});
+
+test('rendered split: marks only the changed items of an edited list', () => {
+  tableDiff(['- one', '- two', '- three'], ['- one', '- 2', '- three', '- four']);
+  assert.deepEqual([banded('before'), banded('after')], [['two'], ['2', 'four']]);
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [false, false]);
+});
+
+test('rendered split: marks a changed item of a nested list', () => {
+  tableDiff(
+    ['- first', '- second', '  - c1', '  - c2', '- third'],
+    ['- first', '- second', '  - c1', '  - c2x', '- third'],
+  );
+  assert.deepEqual([banded('before'), banded('after')], [['c2'], ['c2x']]);
+});
+
+test('rendered split: marks an item whose own text changed as a whole, nested items with it', () => {
+  tableDiff(
+    ['- first', '- second', '  - c1', '  - c2', '- third'],
+    ['- first', '- second renamed', '  - c1', '  - c2x', '- third'],
+  );
+  assert.deepEqual([banded('before'), banded('after')], [['second'], ['second renamed']]);
+  assert.equal(root.querySelector('li li[data-band]') === null, true);
+});
+
+test('rendered split: marks a removed item on the before side only', () => {
+  tableDiff(['- one', '- two', '- three'], ['- one', '- three']);
+  assert.deepEqual([banded('before'), banded('after')], [['two'], []]);
+});
+
+test('rendered split: marks only the changed step of an ordered list', () => {
+  tableDiff(['1. a', '2. b', '3. c'], ['1. a', '2. bb', '3. c']);
+  assert.deepEqual([banded('before'), banded('after')], [['b'], ['bb']]);
+});
+
+test('rendered unified: keeps the bands of Split out of the merged drawing', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  assert.equal(merged()?.querySelector('[data-band]') === null, true);
+  assert.equal(merged()?.querySelector('[data-merge=del]') === null, false);
+});
+
+test('rendered split: still marks a whole changed paragraph', () => {
+  rendered(['-old text', '+new text']);
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [true, true]);
+  assert.equal(root.querySelector('[data-band]') === null, true);
+});
+
+test('rendered split: marks the whole table past the size limit', () => {
+  const rows = (edit: string): string[] =>
+    small(Array.from({ length: MAX_HIGHLIGHT_ROWS + 1 }, (_, i) => `| r${i} | ${i === 3 ? edit : 'v'} |`));
+  tableDiff(rows('old'), rows('new'));
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [true, true]);
+  assert.equal(root.querySelector('[data-band]') === null, true);
+});
+
+test('rendered split: marks the whole table past the length limit', () => {
+  const rows = (edit: string): string[] => small(['| a | 1 |', `| b | ${edit}${'x'.repeat(MAX_MERGE_LENGTH)} |`]);
+  tableDiff(rows('old'), rows('new'));
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [true, true]);
+});
+
+test('rendered split: leaves the folded and the kept unchanged rows without a band', () => {
+  tableDiff(longTable(24), longTable(24, { 12: 'changed' }));
+  assert.deepEqual(banded('before'), ['item-12 v12']);
+  assert.deepEqual(banded('after'), ['item-12 changed']);
+  const kept = [...sides('after')[0]!.querySelectorAll('tbody tr:not([hidden]):not(.md-fold-row)')];
+  assert.equal(kept.length > 1, true);
+  assert.equal(kept.filter((tr) => !tr.hasAttribute('data-band')).length, kept.length - 1);
+});
+
+test('rendered split: lets the band of a row reach the edges of the block like the one of Unified', () => {
+  for (const [side, colour] of [
+    ['del', '--diff-del'],
+    ['add', '--diff-add'],
+  ] as const) {
+    assert.match(
+      RENDERED_CSS,
+      new RegExp(
+        `\\.md-banded tr\\[data-band=${side}\\] > :first-child::before \\{[^}]*box-shadow:inset 3px 0 0 var\\(${colour}\\)`,
+      ),
+    );
+    assert.match(
+      RENDERED_CSS,
+      new RegExp(`\\.md-banded li\\[data-band=${side}\\] \\{ box-shadow:inset 3px 0 0 var\\(${colour}\\)`),
+    );
+  }
+  assert.match(RENDERED_CSS, /\.md-doc:not\(\.stacked\) \.md-row \.md-block\.md-banded \{/);
+  // A box that reaches past the block makes it scroll sideways.
+  assert.equal(/:last-child::after/.test(RENDERED_CSS), false);
+  assert.match(
+    RENDERED_CSS,
+    /\.md-banded tr\[data-band=add\] > :last-child \{ outline:2000px solid var\(--diff-add-bg\) \}/,
+  );
 });

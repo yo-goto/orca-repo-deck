@@ -11,6 +11,9 @@ export type TextMarks = {
 /** Past this many characters on either side the words are not compared: the block is marked whole. */
 export const MAX_HIGHLIGHT_LENGTH = 2000;
 
+/** Common words between two changes are marked with them up to this many characters, when neither change is shorter. */
+export const MAX_JOINED_GAP = 20;
+
 /** A changed table cell shorter than this is marked whole; a longer one also gets its changed words marked. */
 export const MIN_CELL_WORDS_LENGTH = 40;
 
@@ -104,31 +107,62 @@ const rangesOf = (all: readonly Token[], changed: readonly number[], source: str
       return [[start, start + word.length]];
     });
 
+type Side = {
+  readonly source: string;
+  readonly tokens: readonly Token[];
+};
+
+const sideOf = (source: string): Side => ({ source, tokens: tokens(source) });
+
+// The characters of the tokens from one index up to another, without the blanks around them.
+const lengthBetween = ({ source, tokens: all }: Side, from: number, to: number): number =>
+  source.slice(all[from]?.start ?? source.length, all[to]?.start ?? source.length).trim().length;
+
+type Run = readonly Pair[];
+
+// Pairs that follow one another on both sides.
+const runsOf = (pairs: readonly Pair[]): readonly Run[] => {
+  const starts = pairs.flatMap(([b, a], i) => {
+    const last = pairs[i - 1];
+    return last && last[0] === b - 1 && last[1] === a - 1 ? [] : [i];
+  });
+  return starts.map((start, i) => pairs.slice(start, starts[i + 1]));
+};
+
+// In a rewritten sentence the words both sides happen to share (`a`, `the`, `の`) would cut the mark into pieces.
+// Leaving one out makes the change around it longer, which can leave out the next one, hence the repetition.
+const withoutShortRuns = (runs: readonly Run[], before: Side, after: Side): readonly Run[] => {
+  const changes = Array.from({ length: runs.length + 1 }, (_, i) => {
+    const [b, a] = runs[i - 1]?.at(-1) ?? [-1, -1];
+    const [nextB, nextA] = runs[i]?.[0] ?? [before.tokens.length, after.tokens.length];
+    return Math.max(lengthBetween(before, b + 1, nextB), lengthBetween(after, a + 1, nextA));
+  });
+  const kept = runs.filter((run, i) => {
+    const length = lengthBetween(before, run[0]?.[0] ?? 0, (run.at(-1)?.[0] ?? 0) + 1);
+    return length > Math.min(MAX_JOINED_GAP, changes[i] ?? 0, changes[i + 1] ?? 0);
+  });
+  return kept.length === runs.length ? runs : withoutShortRuns(kept, before, after);
+};
+
 /** The changed words of each side; `undefined` when either text is too long to compare. */
 export const changedWords = (before: string, after: string): TextMarks | undefined => {
   if (before.length > MAX_HIGHLIGHT_LENGTH || after.length > MAX_HIGHLIGHT_LENGTH) return undefined;
-  const a = tokens(before);
-  const b = tokens(after);
+  const [b, a] = [sideOf(before), sideOf(after)];
   const pairs = commonPairs(
-    a.map((t) => t.text),
-    b.map((t) => t.text),
+    b.tokens.map((t) => t.text),
+    a.tokens.map((t) => t.text),
   );
+  const kept = withoutShortRuns(runsOf(pairs), b, a).flat();
+  const marksOf = ({ source, tokens: all }: Side, matched: readonly number[]): readonly Range[] =>
+    rangesOf(all, unmatched(all.length, matched), source);
   return {
-    before: rangesOf(
-      a,
-      unmatched(
-        a.length,
-        pairs.map((p) => p[0]),
-      ),
-      before,
-    ),
-    after: rangesOf(
+    before: marksOf(
       b,
-      unmatched(
-        b.length,
-        pairs.map((p) => p[1]),
-      ),
-      after,
+      kept.map((p) => p[0]),
+    ),
+    after: marksOf(
+      a,
+      kept.map((p) => p[1]),
     ),
   };
 };
