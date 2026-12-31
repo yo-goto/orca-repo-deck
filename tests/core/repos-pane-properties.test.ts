@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { ReadableRepo, SkippedRepo } from '../../src/protocol/protocol';
+import type { ReadableRepo, RepoStatus, SkippedRepo } from '../../src/protocol/protocol';
 
 import {
   reposPaneView,
@@ -12,7 +12,7 @@ import {
 } from '../../src/core/panel/repos-pane';
 import { skipKey } from '../../src/core/panel/skipped';
 import { shownRepos } from '../../src/core/repo/repotree';
-import { dirtyCount } from '../../src/core/repo/summary';
+import { dirtyCount, needsAttention } from '../../src/core/repo/summary';
 
 const segment = fc.stringMatching(/^[a-z0-9]{1,3}$/);
 const count = fc.nat({ max: 2 });
@@ -60,6 +60,7 @@ const states: fc.Arbitrary<ReposPaneState> = repoNames
       hidden: fc.subarray(names.map((n) => `/w/${n}`)).map((p) => new Set(p)),
       showHidden: fc.boolean(),
       onlyDirty: fc.boolean(),
+      onlyAttention: fc.boolean(),
       reposBookmarked: fc.boolean(),
       repoBookmarks: fc.subarray(names.map((n) => `/w/${n}`)).map((p) => new Set(p)),
       repoView: fc.constantFrom('flat', 'tree'),
@@ -200,6 +201,45 @@ test('invariant: repos-pane-bookmarked-only-narrows: the bookmark filter keeps j
         paths(true),
         paths(false).filter((p) => s.repoBookmarks.has(p)),
       );
+    }),
+  );
+});
+
+const withKinds: fc.Arbitrary<ReposPaneState> = states.chain((s) =>
+  fc
+    .array(fc.constantFrom('ok', 'conflict', 'broken'), { minLength: s.repos.length, maxLength: s.repos.length })
+    .map((kinds): ReposPaneState => {
+      const repos = s.repos.map((r, i): RepoStatus => {
+        if (kinds[i] === 'broken') return { name: r.name, path: r.path, error: 'fatal: bad object HEAD' };
+        return kinds[i] === 'conflict' && r.error === undefined ? { ...r, conflicts: 1 } : r;
+      });
+      return { ...s, repos };
+    }),
+);
+
+test('invariant: repos-pane-attention-only-narrows: the attention filter keeps the repos that need attention, and nothing is dropped while none does', () => {
+  fc.assert(
+    fc.property(withKinds, (s) => {
+      const paths = (over: Partial<ReposPaneState>): readonly string[] =>
+        shownRepos(s.repos, { ...s, ...over })
+          .map((r) => r.path)
+          .sort();
+      // the filter looks at the repos the hide and bookmark filters leave
+      const candidates = shownRepos(s.repos, { ...s, onlyAttention: false, onlyDirty: false });
+      const off = shownRepos(s.repos, { ...s, onlyAttention: false });
+      const expected = candidates.some(needsAttention) ? off.filter(needsAttention) : off;
+      assert.deepEqual(paths({ onlyAttention: true }), expected.map((r) => r.path).sort());
+    }),
+  );
+});
+
+test('invariant: repos-pane-count-label: the shown count never exceeds the total, and the label is the total alone exactly when nothing is left out', () => {
+  fc.assert(
+    fc.property(withKinds, (s) => {
+      const view = reposPaneView(s, false);
+      const total = s.showHidden ? s.repos.length : s.repos.filter((r) => !s.hidden.has(r.path)).length;
+      assert.ok(view.count <= total);
+      assert.equal(view.countLabel, view.count === total ? String(total) : `${view.count} / ${total}`);
     }),
   );
 });

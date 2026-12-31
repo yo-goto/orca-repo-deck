@@ -19,6 +19,24 @@ export const sourceText = (source: string, t: Translate): string => {
   return t(source === 'ambiguous' ? 'sourceAmbiguous' : 'sourceSetting');
 };
 
+type SourceLine = { readonly tone: 'plain' | 'warn'; readonly text: string };
+
+/** The second row of the header: a workspace is just named, any other source is a warning. */
+export const sourceLine = (source: string, t: Translate): SourceLine =>
+  source.startsWith('workspace:')
+    ? { tone: 'plain', text: source.slice(10) }
+    : { tone: 'warn', text: t(source === 'ambiguous' ? 'sourceAmbiguous' : 'sourceSetting') };
+
+type Attention = { readonly n: number; readonly title: string };
+
+/** Repos that are unreadable or in conflict, counted once each, with the two counts named for a tooltip. */
+export const attentionOf = (s: Summary, t: Translate): Attention | undefined => {
+  const chips = summaryChips(s);
+  return chips.length === 0
+    ? undefined
+    : { n: chips.reduce((sum, c) => sum + c.n, 0), title: chips.map((c) => t(c.key, { n: c.n })).join(', ') };
+};
+
 type Chip = { readonly key: Key; readonly n: number; readonly status: SemanticStatus };
 
 export const summaryChips = (s: Summary): readonly Chip[] => [

@@ -6,10 +6,12 @@ import type { ReadableRepo } from '../../src/protocol/protocol';
 import { t } from '../../src/core/i18n/i18n';
 import {
   agentChoice,
+  attentionOf,
   bulkTip,
   commitChoice,
   isCommitShortcut,
   repoCounts,
+  sourceLine,
   sourceText,
   summaryChips,
 } from '../../src/core/panel/present';
@@ -129,4 +131,20 @@ test('losesSelection: hiding the selected repository closes it, unless hidden on
   assert.equal(losesSelection('/a', new Set(['/b']), false), false);
   assert.equal(losesSelection(undefined, new Set(['/a']), false), false);
   assert.equal(lastSegment('/x/y/'), 'y');
+});
+
+test('sourceLine: a workspace shows its name alone, the other sources a warning', () => {
+  assert.deepEqual(sourceLine('workspace:demo', t), { tone: 'plain', text: 'demo' });
+  assert.deepEqual(sourceLine('setting', t), { tone: 'warn', text: t('sourceSetting') });
+  assert.deepEqual(sourceLine('ambiguous', t), { tone: 'warn', text: t('sourceAmbiguous') });
+});
+
+test('attentionOf: counts unreadable and conflicted repos together and names both in the title', () => {
+  assert.equal(attentionOf(summary({}), t), undefined);
+  assert.equal(attentionOf(summary({ dirty: 2, behind: 1, ahead: 1, branches: 2 }), t), undefined);
+  assert.deepEqual(attentionOf(summary({ errors: 1 }), t), { n: 1, title: t('sumErrors', { n: 1 }) });
+  assert.deepEqual(attentionOf(summary({ errors: 2, conflicts: 1 }), t), {
+    n: 3,
+    title: `${t('sumErrors', { n: 2 })}, ${t('sumConflicts', { n: 1 })}`,
+  });
 });

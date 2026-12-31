@@ -593,3 +593,11 @@ test('update: a new tree and another repo drop what was read inside ignored fold
   );
   assert.deepEqual(update(filled, { type: 'select', path: '/w/b' }).ignoredDirs, {});
 });
+
+test('onlyAttention: the message sets the filter and keeps the selection', () => {
+  const s = run(initialState, { type: 'scanned', scan: scan('/w/a') }, { type: 'select', path: '/w/a' });
+  const on = update(s, { type: 'onlyAttention', on: true });
+  assert.equal(on.onlyAttention, true);
+  assert.equal(on.selected, s.selected);
+  assert.equal(update(on, { type: 'onlyAttention', on: false }).onlyAttention, false);
+});

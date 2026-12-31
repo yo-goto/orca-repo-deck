@@ -177,6 +177,8 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | repos-pane-actions-follow-state | core/repos-pane-properties.test.ts |
 | repos-pane-search-only-narrows | core/repos-pane-properties.test.ts |
 | repos-pane-bookmarked-only-narrows | core/repos-pane-properties.test.ts |
+| repos-pane-attention-only-narrows | core/repos-pane-properties.test.ts |
+| repos-pane-count-label | core/repos-pane-properties.test.ts |
 | rendered-blocks-complete | core/diff-blocks-properties.test.ts |
 | rendered-folds-keep-changes | core/diff-blocks-properties.test.ts |
 | block-key | core/diff-blocks-properties.test.ts |

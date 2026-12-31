@@ -113,6 +113,8 @@ export type PanelState = {
   /** How an action ended, while its button still shows it. */
   readonly finished: ReadonlyMap<string, ActionOutcome>;
   readonly onlyDirty: boolean;
+  /** Not stored: a filter left on by an earlier session would hide repos without a sign. */
+  readonly onlyAttention: boolean;
   readonly reposBookmarked: boolean;
   readonly repoBookmarks: ReadonlySet<string>;
   readonly repoSearch: RepoSearch;
@@ -240,6 +242,7 @@ export const initialState: PanelState = {
   busy: new Set(),
   finished: new Map(),
   onlyDirty: false,
+  onlyAttention: false,
   reposBookmarked: false,
   repoBookmarks: new Set(),
   repoSearch: { type: 'closed' },
@@ -420,6 +423,7 @@ export type Msg =
   | { readonly type: 'fetchRepo'; readonly path: string; readonly running: boolean }
   | { readonly type: 'fetchDone'; readonly notice: string }
   | { readonly type: 'showHidden'; readonly on: boolean }
+  | { readonly type: 'onlyAttention'; readonly on: boolean }
   | { readonly type: 'hide'; readonly paths: readonly string[]; readonly hide: boolean }
   | { readonly type: 'repoSearch'; readonly search: RepoSearch }
   | { readonly type: 'skippedOpen' }
@@ -974,6 +978,8 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, fetching: withItem(s.fetching, msg.path, msg.running) };
     case 'fetchDone':
       return { ...s, notice: msg.notice, fetching: new Set() };
+    case 'onlyAttention':
+      return { ...s, onlyAttention: msg.on };
     case 'showHidden': {
       const next = { ...s, showHidden: msg.on };
       return losesSelection(s.selected, s.hidden, msg.on) ? resetRepoPane(next, undefined) : next;
