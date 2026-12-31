@@ -1,8 +1,8 @@
 import { fitActions, type FitButton } from '../core/panel/header-actions';
 
 const GAP = 4;
-/** What the title keeps at least, before buttons fold: about `Repos…`. */
-const TITLE_MIN = 60;
+/** What the toggle keeps at least, before buttons fold: the chevron and the whole of `Repositories`. */
+const TITLE_MIN = 104;
 const OVERFLOW_WIDTH = 22 + GAP;
 
 export const FOLD_KEYS = ['search', 'skipped', 'hidden', 'view'] as const;
