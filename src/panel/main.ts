@@ -9,6 +9,7 @@ import { h } from './dom';
 import { refresh, showActiveWorkspace, takeReveal, trustChanged } from './loaders';
 import { app, saveView } from './persist';
 import { probe, applyColorScheme, draw } from './render';
+import { ignoreGone } from './session';
 import { watchShown } from './shown';
 import { S, dispatch, render, setRenderer } from './state';
 import { STYLE } from './style';
@@ -136,7 +137,7 @@ void (async () => {
     debounce = setTimeout(() => void refresh(), 300);
   });
   restartAutoRefresh(await orca.settings.get('refreshSeconds'));
-  watchShown((shown) => void shownChanged(shown));
+  watchShown((shown) => void shownChanged(shown).catch(ignoreGone));
   orca.plugin.on('explorer.requested', () => void takeReveal());
   await takeReveal();
-})();
+})().catch(ignoreGone);
