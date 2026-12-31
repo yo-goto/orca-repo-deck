@@ -30,8 +30,14 @@ export type CoverInputSource = {
 // Mutants that no test could have killed are left out; the rest are targets.
 const EXECUTED = ['Killed', 'Survived', 'NoCoverage', 'Timeout'];
 
-const fileOf = (testId: string): string => testId.split('#')[0] ?? '';
+export const fileOf = (testId: string): string => testId.split('#')[0] ?? '';
 const titleOf = (testId: string): string => testId.slice(testId.indexOf('#') + 1);
+
+// The cost report only has file times, so a test costs its file's time divided by the number of tests in the file.
+export const costResolver = (costFiles: readonly CostFile[]): ((test: string) => number | undefined) => {
+  const perTest = new Map(costFiles.map((c) => [c.file, c.durationMs / Math.max(c.tests, 1)] as const));
+  return (test) => [...perTest].find(([path]) => path.endsWith(`/${fileOf(test)}`))?.[1];
+};
 
 // Only a Killed mutant has killers, and an incomplete test is not counted as one. Everything else is a target nobody covers.
 export const coverInput = ({ report, costFiles, ledger }: CoverInputSource): { readonly input: CoverInput } => {
@@ -47,9 +53,7 @@ export const coverInput = ({ report, costFiles, ledger }: CoverInputSource): { r
     ),
   );
 
-  const perTest = new Map(costFiles.map((c) => [c.file, c.durationMs / Math.max(c.tests, 1)] as const));
-  const costOf = (test: string): number | undefined =>
-    [...perTest].find(([path]) => path.endsWith(`/${fileOf(test)}`))?.[1];
+  const costOf = costResolver(costFiles);
 
   const observed = report.killMatrix.observations.map((o) => o.test);
   const protectedTests = new Set(
