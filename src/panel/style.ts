@@ -107,6 +107,7 @@ hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0 }
 .act-btn { display:none }
 .row-btn:hover { color:var(--orca-foreground) } .act-btn + .act-btn { margin-left:-5px }
 .row-btn.primary { opacity:1; color:var(--on-accent) }
+.row-btn.busy, .row-btn.done-ok, .row-btn.done-failed { opacity:1 }
 .row-btn.bm-on { opacity:1; color:var(--c-warn) } .bm-on svg { fill:currentcolor }
 .row-btn.bm-on.repo-mark { color:var(--c-repo-mark) }
 .row-btn:focus-visible, .row:hover > .title > .row-btn, summary:hover > .hide-btn, summary:hover > .sum-btn, .row.hidden .hide-btn { opacity:1 }
