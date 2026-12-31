@@ -1695,19 +1695,65 @@ test('rendered diff: folds an opened run again', () => {
   assert.deepEqual(shownRows('before'), first);
 });
 
-test('rendered diff: opens and folds a whole block with its two buttons', () => {
+const blockButton = (side: 'before' | 'after', action: string): HTMLElement | null =>
+  sides(side)[0]!.querySelector<HTMLElement>(`:scope > .md-fold-tools [data-action=${action}]`);
+const blockActions = (side: 'before' | 'after'): (string | null)[] =>
+  [...sides(side)[0]!.querySelectorAll(':scope > .md-fold-tools button')].map((b) => b.getAttribute('data-action'));
+
+test('rendered diff: opens and folds a whole block with one button on each side', () => {
   tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
   const first = shownRows('after');
-  const [open, fold] = ['open-block', 'fold-block'].map((a) =>
-    sides('after')[0]!.querySelector<HTMLElement>(`[data-action=${a}]`),
-  );
-  assert.ok(open && fold);
-  open.click();
+  assert.deepEqual([blockActions('before'), blockActions('after')], [['open-block'], ['open-block']]);
+  blockButton('after', 'open-block')!.click();
   assert.equal(shownRows('after').length, 40);
   assert.equal(shownRows('before').length, 40);
-  fold.click();
+  assert.deepEqual([blockActions('before'), blockActions('after')], [['fold-block'], ['fold-block']]);
+  blockButton('after', 'fold-block')!.click();
   assert.deepEqual(shownRows('after'), first);
   assert.deepEqual(shownRows('before'), first);
+});
+
+test('rendered diff: the block button of the before side works like that of the after side', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const first = shownRows('after');
+  blockButton('before', 'open-block')!.click();
+  assert.equal(shownRows('after').length, 40);
+  blockButton('before', 'fold-block')!.click();
+  assert.deepEqual(shownRows('after'), first);
+});
+
+test('rendered diff: the block button offers to open while any fold remains, and to fold once all are open', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('after', 0, 'all');
+  assert.deepEqual(blockActions('after'), ['open-block']);
+  pressIn('after', 1, 'all');
+  assert.deepEqual([blockActions('before'), blockActions('after')], [['fold-block'], ['fold-block']]);
+});
+
+test('rendered diff: the bar of a folded run shows its count, and says it in words for a screen reader', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const bar = foldBars('after')[0]!;
+  assert.equal(bar.querySelector('.md-fold-count')?.textContent, String(20 - FOLD_CONTEXT - 1));
+  assert.match(bar.querySelector('.md-fold-word')?.textContent ?? '', /unchanged/);
+  assert.match(bar.querySelector('.md-fold-label')?.getAttribute('aria-label') ?? '', /unchanged/);
+});
+
+test('rendered diff: the step buttons carry the step and say it in words', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const up = foldBars('after')[0]!.querySelector<HTMLElement>('[data-action=up]')!;
+  assert.equal(up.textContent, `↑ ${FOLD_STEP}`);
+  assert.match(up.getAttribute('aria-label') ?? '', new RegExp(String(FOLD_STEP)));
+});
+
+test('rendered diff: an opened run folds back toward the fold that remains of its run', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('after', 0, 'up');
+  const upward = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]')!;
+  assert.equal(upward.dataset['toward'], 'up');
+  upward.click();
+  pressIn('after', 1, 'down');
+  const downward = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]')!;
+  assert.equal(downward.dataset['toward'], 'down');
 });
 
 test('rendered diff: folds the same unchanged rows on both sides when a row was added', () => {
@@ -1837,14 +1883,30 @@ test('rendered diff: opens only the nested run whose button was pressed', () => 
   assert.ok([...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length > 5);
 });
 
-test('rendered diff: opens and folds the nested runs with the buttons of the block', () => {
+test('rendered diff: opens and folds the nested runs with the button of the block', () => {
   tableDiff(nestedList(40, undefined), nestedList(40, 20));
-  const first = [...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length;
-  const tools = (action: string) => sides('after')[0]!.querySelector<HTMLElement>(`[data-action=${action}]`)!;
-  tools('open-block').click();
-  assert.equal([...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length, 40);
-  tools('fold-block').click();
-  assert.equal([...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length, first);
+  const shown = () => [...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length;
+  const first = shown();
+  blockButton('after', 'open-block')!.click();
+  assert.equal(shown(), 40);
+  blockButton('after', 'fold-block')!.click();
+  assert.equal(shown(), first);
+});
+
+test('rendered diff: the block button keeps offering to open while only a nested run is folded', () => {
+  const doc = (edit: boolean): string[] => [
+    ...bulletList(24).slice(0, 11),
+    '- item 12',
+    ...Array.from({ length: 30 }, (_, i) => `  - child ${pad2(i + 1)}${edit && i === 14 ? ' edited' : ''}`),
+    ...bulletList(24).slice(12),
+  ];
+  tableDiff(doc(false), doc(true));
+  for (const bar of listBars('after', 0)) bar.querySelector<HTMLElement>('[data-action=all]')?.click();
+  assert.equal(listBars('after', 0).filter((bar) => bar.querySelector('[data-action=all]') !== null).length, 0);
+  assert.ok(listBars('after', 1).some((bar) => bar.querySelector('[data-action=all]') !== null));
+  assert.deepEqual(blockActions('after'), ['open-block']);
+  blockButton('after', 'open-block')!.click();
+  assert.deepEqual(blockActions('after'), ['fold-block']);
 });
 
 test('rendered diff: does not fold a nested list shorter than the minimum', () => {
