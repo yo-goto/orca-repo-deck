@@ -2486,6 +2486,31 @@ test('rendered split: marks a changed item of a nested list', () => {
   assert.deepEqual([banded('before'), banded('after')], [['c2'], ['c2x']]);
 });
 
+test('rendered split: marks an item whose own text changed as a whole, nested items with it', () => {
+  tableDiff(
+    ['- first', '- second', '  - c1', '  - c2', '- third'],
+    ['- first', '- second renamed', '  - c1', '  - c2x', '- third'],
+  );
+  assert.deepEqual([banded('before'), banded('after')], [['second'], ['second renamed']]);
+  assert.equal(root.querySelector('li li[data-band]') === null, true);
+});
+
+test('rendered split: marks a removed item on the before side only', () => {
+  tableDiff(['- one', '- two', '- three'], ['- one', '- three']);
+  assert.deepEqual([banded('before'), banded('after')], [['two'], []]);
+});
+
+test('rendered split: marks only the changed step of an ordered list', () => {
+  tableDiff(['1. a', '2. b', '3. c'], ['1. a', '2. bb', '3. c']);
+  assert.deepEqual([banded('before'), banded('after')], [['b'], ['bb']]);
+});
+
+test('rendered unified: keeps the bands of Split out of the merged drawing', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  assert.equal(merged()?.querySelector('[data-band]') === null, true);
+  assert.equal(merged()?.querySelector('[data-merge=del]') === null, false);
+});
+
 test('rendered split: still marks a whole changed paragraph', () => {
   rendered(['-old text', '+new text']);
   assert.deepEqual([wholeBand('before'), wholeBand('after')], [true, true]);
