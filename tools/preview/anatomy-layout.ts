@@ -14,6 +14,16 @@ const MIN_HEIGHT = 200;
 
 export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 
+/** Whether two measurements put every part at the same place (`false` for a part that is not shown). */
+export const sameRects = (a: readonly (Rect | false)[], b: readonly (Rect | false)[]): boolean =>
+  a.length === b.length &&
+  a.every((r, i) => {
+    const other = b[i];
+    return r === false || other === false || other === undefined
+      ? r === other
+      : r.x === other.x && r.y === other.y && r.width === other.width && r.height === other.height;
+  });
+
 /** Heights for the numbers of one margin, as near to the wanted ones as possible without overlapping. */
 export const spread = (wanted: readonly number[], height: number): number[] => {
   const order = wanted.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
@@ -29,6 +39,9 @@ export const spread = (wanted: readonly number[], height: number): number[] => {
   for (const [n, { i }] of order.entries()) out[i] = placed[n] ?? 0;
   return out;
 };
+
+export const escapeHtml = (s: string): string =>
+  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 export type Marked = { readonly part: Part; readonly rect: Rect };
 
@@ -72,12 +85,18 @@ export const overlaySvg = (marked: readonly Marked[], height: number): string =>
     const endY = anchorY(rect);
     const startX = cx + (left ? RADIUS : -RADIUS);
     const elbow = left ? GUTTER - 4 : width - GUTTER + 4;
-    return [
+    const svg = [
+      `<g class="part" data-part="${i + 1}" role="button" tabindex="-1" aria-label="${escapeHtml(part.term)}">`,
       `<rect x="${x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="3" fill="none" stroke="${COLOR}" stroke-width="2"/>`,
       `<polyline points="${startX},${cy} ${elbow},${cy} ${endX},${endY}" fill="none" stroke="${COLOR}" stroke-width="1.5"/>`,
+      `<circle class="ring" cx="${cx}" cy="${cy}" r="${RADIUS + 4}" fill="none" stroke="${COLOR}" stroke-width="2"/>`,
       `<circle cx="${cx}" cy="${cy}" r="${RADIUS}" fill="${COLOR}"/>`,
       `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial" font-size="14" font-weight="700" fill="#fff">${i + 1}</text>`,
+      '</g>',
     ].join('');
+    return { svg, area: box.width * box.height };
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${shapes.join('')}</svg>`;
+  // A part inside another is drawn after it, so that the pointer reaches the smaller one.
+  const ordered = shapes.toSorted((a, b) => b.area - a.area).map(({ svg }) => svg);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${ordered.join('')}</svg>`;
 };

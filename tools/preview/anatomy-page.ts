@@ -1,4 +1,5 @@
 // The page of the figures: the words of the glossary around the shell the browser fills in.
+import { escapeHtml } from './anatomy-layout.ts';
 import { FIGURES, type Figure } from './anatomy-parts.ts';
 
 /** The first sentence of each term under the Screen and Markers headings. */
@@ -12,18 +13,17 @@ export const screenTerms = (glossary: string): ReadonlyMap<string, string> => {
   );
 };
 
-const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const meaning = (s: string) => escape(s).replaceAll(/`([^`]+)`/g, '<code>$1</code>');
+const meaning = (s: string) => escapeHtml(s).replaceAll(/`([^`]+)`/g, '<code>$1</code>');
 
 const section = (figure: Figure, terms: ReadonlyMap<string, string>): string =>
   [
     `<section>`,
-    `<h2>${escape(figure.title)}</h2>`,
+    `<h2>${escapeHtml(figure.title)}</h2>`,
     `<div class="canvas" data-figure="${figure.name}"></div>`,
     '<table><thead><tr><th>#</th><th>Term</th><th>Meaning</th></tr></thead><tbody>',
     ...figure.parts.map(
       ({ term }, i) =>
-        `<tr><td>${i + 1}</td><td><strong>${term}</strong></td><td>${meaning(terms.get(term) ?? '')}</td></tr>`,
+        `<tr data-part="${i + 1}" tabindex="0" aria-pressed="false"><td>${i + 1}</td><td><strong>${term}</strong></td><td>${meaning(terms.get(term) ?? '')}</td></tr>`,
     ),
     '</tbody></table>',
     '</section>',
@@ -35,7 +35,22 @@ body { margin:24px auto; max-width:760px; font:14px/1.5 system-ui, sans-serif; c
 .canvas iframe { position:absolute; border:0 }
 .canvas svg { position:absolute; left:0; top:0 }
 .failed { position:absolute; left:0; right:0; top:0; padding:8px; background:#b00020; color:#fff; z-index:1 }
+/* The overlay lets the panel through, and only the outline and the number are pressed. */
+.canvas svg { pointer-events:none }
+.part { cursor:pointer }
+.part rect { pointer-events:stroke }
+.part circle, .part text { pointer-events:all }
+.part .ring { display:none }
+.canvas.dim .part:not(.on) { opacity:.22 }
+.part.on rect { stroke-width:4 }
+.part.on polyline { stroke-width:2.5 }
+.part.on .ring { display:inline }
 table { border-collapse:collapse; width:100% }
+tr[data-part] { cursor:pointer }
+tr[data-part].on td { background:#ffe3f1 }
+tr[data-part].on td:first-child { box-shadow:inset 4px 0 #ff2d95 }
+tr[data-part]:focus-visible { outline:2px solid #2a6df4; outline-offset:-2px }
+tr[aria-disabled="true"] { opacity:.5; cursor:not-allowed }
 th, td { text-align:left; padding:4px 8px; border-bottom:1px solid #ddd; vertical-align:top }
 `;
 
