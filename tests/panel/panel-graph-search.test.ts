@@ -117,6 +117,20 @@ test('panel: the filter button and Cmd+Enter toggle the filter', async () => {
   assert.ok(filterButton().hasAttribute('disabled'));
 });
 
+test('panel: Cmd+Enter inside a Japanese conversion does not switch the filter', async () => {
+  await panel.type(box(), 'fix');
+  const event = new panel.document.defaultView!.KeyboardEvent('keydown', {
+    key: 'Enter',
+    metaKey: true,
+    bubbles: true,
+  });
+  Object.defineProperty(event, 'isComposing', { value: true });
+  box().dispatchEvent(event);
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+  assert.equal(filterButton().getAttribute('aria-pressed'), 'false');
+  await press('Escape');
+});
+
 test('panel: without a query the filter button is off and Cmd+Enter does nothing', async () => {
   await panel.type(box(), '');
   const total = $$('.grow').length;

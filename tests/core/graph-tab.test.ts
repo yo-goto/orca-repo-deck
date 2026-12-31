@@ -235,6 +235,7 @@ test('graph filter: the uncommitted line stays, and the links skip what is dropp
   assert.deepEqual(hashesOf(view), ['uncommitted', 'c2']);
   assert.deepEqual(view.layout.rows[0]?.parents, ['c2']);
   assert.deepEqual(view.layout.rows[0]?.gaps, { c2: 2 });
+  assert.deepEqual(view.lines[0]?.gaps, [2]);
 });
 
 test('graph filter: an open commit that does not match stays dimmed', () => {
