@@ -198,6 +198,7 @@ details:not(.dir) > .list { padding-left:12px }
 .glane.cur, .grow.cur { background:var(--sel) }
 .gsub { flex:none } .grow.unc .gsub { font-style:italic; opacity:.8 }
 .gmeta { display:none; font-size:var(--text-xs); color:var(--dim) }
+.ghash { flex:none; font-size:var(--text-xs); color:var(--dim) }
 
 @container (min-width: 560px) { .gmeta { display:inline } }
 .ref { font-size:var(--text-2xs); padding:0 7px; border-radius:var(--radius-pill); border:1px solid var(--line); color:var(--dim); max-width:150px; overflow:hidden; text-overflow:ellipsis; flex:none }
