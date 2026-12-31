@@ -197,6 +197,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | list-item-marks | dom/diff-rendered-properties.test.ts |
 | word-marks-identical-text | core/diff-words-properties.test.ts |
 | word-marks-leave-the-rest | core/diff-words-properties.test.ts |
+| word-marks-no-short-gap | core/diff-words-properties.test.ts |
 | string-marks-identical-list | core/diff-words-properties.test.ts |
 | string-marks-leave-the-rest | core/diff-words-properties.test.ts |
 | math-highlight | dom/diff-rendered-properties.test.ts |
