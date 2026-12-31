@@ -2,11 +2,13 @@ import { type GraphCommit, type ReadableRepo } from '../../protocol/protocol';
 
 import { focusScroll } from '../../core/graph/focus';
 import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
+import { stepMatch } from '../../core/graph/search';
 import {
   graphTabView,
   rowRefs,
   switchTarget,
   type BranchOption,
+  type Found,
   type GraphLine as GraphTabLine,
   type GraphTabView,
 } from '../../core/panel/graph-tab';
@@ -18,6 +20,7 @@ import { renderGraphSvg } from '../../dom/graph-svg';
 import { copyHash } from '../actions';
 import { type Child, h, btn, muted, checkbox } from '../dom';
 import { fmtDate } from '../format';
+import { graphSearchBox } from '../list-tools';
 import { loadGraph } from '../loaders';
 import { openPopup } from '../menu';
 import { setPref } from '../persist';
@@ -43,6 +46,30 @@ type LineOptions = {
 
 /** SVG already built for the layout: reused until the layout changes. */
 let drawn: { readonly key: string; readonly layout: GraphLayout; readonly svg: SVGSVGElement } | undefined;
+
+/** The match the search stands on. It starts again from the first match when the text changes. */
+let searchCursor = { query: '', index: 0 };
+
+const cursorFor = (query: string): number => (searchCursor.query === query ? searchCursor.index : 0);
+
+const stepSearch = (v: ReadyView, back: boolean): void => {
+  const index = stepMatch({
+    count: v.search.matches,
+    current: v.search.position ?? 0,
+    direction: back ? 'previous' : 'next',
+  });
+  if (index === undefined) return;
+  searchCursor = { query: S.query.graph, index };
+  renderNow();
+  document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+};
+
+const countLabel = (v: ReadyView): string => {
+  if (S.query.graph.trim() === '') return '';
+  return v.search.position === undefined
+    ? t('graphNoMatch')
+    : t('graphMatchCount', { pos: v.search.position + 1, n: v.search.matches });
+};
 
 const selectCommit = async (repoPath: string, c: GraphCommit): Promise<void> => {
   const session = S.graph?.session;
@@ -83,6 +110,18 @@ const toolbar = (repo: ReadableRepo, v: ReadyView): HTMLElement =>
   h(
     'div',
     { class: 'hstack gtools' },
+    graphSearchBox({
+      count: countLabel(v),
+      found: v.search.matches > 0,
+      onChange: () => {
+        searchCursor = { query: S.query.graph, index: 0 };
+        renderNow();
+        document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+      },
+      onStep: (back) => {
+        stepSearch(v, back);
+      },
+    }),
     h(
       'span',
       { class: 'select' },
@@ -218,7 +257,7 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
       h('span', { class: 'gmeta' }, fmtDate(c.at)),
     ],
     {
-      cls: line.current ? 'cur' : '',
+      cls: `${line.current ? 'cur' : ''} ${foundClass(line.found)}`.trim(),
       hash: c.hash,
       onmenu: (e) => {
         openCommitMenu(e, repo, c);
@@ -228,6 +267,8 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
     },
   );
 };
+
+const foundClass = (found: Found): string => ({ none: '', miss: 'gmiss', hit: 'ghit', focus: 'ghit gfocus' })[found];
 
 const linePair = (children: Child[], { cls, hash, onclick, onmenu, title }: LineOptions): LinePair => {
   const style = `height:${GRAPH_ROW}px`;
@@ -253,7 +294,13 @@ const linePair = (children: Child[], { cls, hash, onclick, onmenu, title }: Line
 };
 
 export const viewGraph = (repo: ReadableRepo): HTMLElement => {
-  const v = graphTabView({ graph: S.graph, repo, branches: knownBranches(), remotes: S.graphRemotes });
+  const v = graphTabView({
+    graph: S.graph,
+    repo,
+    branches: knownBranches(),
+    remotes: S.graphRemotes,
+    search: { query: S.query.graph, cursor: cursorFor(S.query.graph) },
+  });
   const root = h('div', { class: 'stack gfill' });
   if (v.type === 'loading') {
     root.append(muted(t('loading')));

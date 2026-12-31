@@ -196,6 +196,11 @@ details:not(.dir) > .list { padding-left:12px }
 .glane { cursor:pointer }
 .glane.hover, .grow.hover { background:var(--hover) }
 .glane.cur, .grow.cur { background:var(--sel) }
+.grow.gmiss, .glane.gmiss { opacity:.4 }
+.grow.ghit, .glane.ghit { background:color-mix(in srgb, var(--sel) 50%, transparent) }
+.grow.gfocus, .glane.gfocus { background:var(--sel); outline:1px solid var(--ring); outline-offset:-1px }
+.gcount { flex:none; padding:0 2px; white-space:nowrap }
+.search-box > .btn.gstep { padding:1px 0 }
 .gsub { flex:none } .grow.unc .gsub { font-style:italic; opacity:.8 }
 .gmeta { display:none; font-size:var(--text-xs); color:var(--dim) }
 .ghash { flex:none; font-size:var(--text-xs); color:var(--dim) }

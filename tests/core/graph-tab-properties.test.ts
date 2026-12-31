@@ -72,6 +72,7 @@ const inputs = fc
       repo,
       branches: [...branches(locals, false), ...branches(remoteNames, true)],
       remotes,
+      search: { query: '', cursor: 0 },
     };
     return { input, locals, graph, repo };
   });
