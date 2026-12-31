@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
-import { switchView, setTree } from './view-menu';
+import { setTree, setView, switchView, viewChecked } from './view-menu';
 
 const ROOT = '/Users/dev/work';
 const API = `${ROOT}/api`;
@@ -87,9 +87,9 @@ test('panel: the list and tree buttons are remembered for files and repos', asyn
   assert.equal(rowNamed('session.ts').querySelector('.desc')?.textContent, 'src/auth');
   await setTree(panel, true);
   assert.equal(panel.storage.get('fileView'), 'tree');
-  await panel.click(button('Flat list of repos'));
+  await setView(panel, $('.pane-repos .pane-head')!, 'Tree by folder', false);
   assert.equal(panel.storage.get('repoView'), 'flat');
-  await panel.click(button('Repos grouped by folder (collapsible)'));
+  await setView(panel, $('.pane-repos .pane-head')!, 'Tree by folder', true);
   assert.equal(panel.storage.get('repoView'), 'tree');
 });
 
@@ -187,15 +187,15 @@ test('panel: hiding a repo is remembered and can be shown again', async () => {
   assert.deepEqual(panel.storage.get('hidden'), []);
 });
 
-test('panel: "only with changes" in the Repositories header hides clean repos', async () => {
-  const filter = () => button('Only with changes', $('.pane-repos .pane-head')!);
-  assert.equal(filter()!.getAttribute('aria-pressed'), 'false');
-  await panel.click(filter());
-  assert.equal(filter()!.getAttribute('aria-pressed'), 'true');
+test('panel: "only with changes" in the Repositories header View menu hides clean repos', async () => {
+  const head = () => $('.pane-repos .pane-head')!;
+  assert.equal(await viewChecked(panel, head(), 'Only with changes'), false);
+  await switchView(panel, head(), 'Only with changes');
+  assert.equal(await viewChecked(panel, head(), 'Only with changes'), true);
   assert.equal(panel.storage.get('onlyDirty'), true);
   assert.ok(rowNamed('docs') === undefined);
-  await panel.click(filter());
-  assert.equal(filter()!.getAttribute('aria-pressed'), 'false');
+  await switchView(panel, head(), 'Only with changes');
+  assert.equal(await viewChecked(panel, head(), 'Only with changes'), false);
   assert.ok(rowNamed('docs') !== undefined);
 });
 

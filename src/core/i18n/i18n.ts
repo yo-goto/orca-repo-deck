@@ -79,8 +79,6 @@ const en = {
   tipUnhideFolderGroup1: 'Show the repo in {folder} again',
   tipFolderRepoCount: '{n} repos in {folder}',
   tipFolderRepoCount1: '1 repo in {folder}',
-  tipRepoFlat: 'Flat list of repos',
-  tipRepoTree: 'Repos grouped by folder (collapsible)',
   tipRefresh: 'Refresh all repos',
   tipRefreshMenu: 'Refresh and fetch menu',
   menuRefreshAll: 'Refresh all {n} repos',

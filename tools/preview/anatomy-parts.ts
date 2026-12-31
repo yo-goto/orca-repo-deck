@@ -121,7 +121,7 @@ export const FIGURES: readonly Figure[] = [
     title: 'Bookmark filter',
     scenario: 'changes-bookmark-filter',
     height: 1000,
-    parts: [{ term: 'Bookmark filter', selector: '.pane-repos button[aria-label="Only bookmarked"]', side: 'right' }],
+    parts: [{ term: 'Bookmark filter', selector: '.pane-repos .pane-head button[aria-label="View"]', side: 'right' }],
   },
   {
     name: 'branch-filter',

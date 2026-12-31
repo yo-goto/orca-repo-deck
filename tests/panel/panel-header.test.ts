@@ -5,6 +5,7 @@ import { afterAll, beforeAll, test } from 'vitest';
 import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { switchView, viewChecked } from './view-menu';
 
 let panel: MountedPanel;
 let fetchGate: Promise<void> = Promise.resolve();
@@ -64,6 +65,20 @@ test('header: the attention button sits in the Repositories pane header, before 
   const buttons = [...paneHead().querySelectorAll('button.btn')].filter((el) => !el.classList.contains('pane-toggle'));
   assert.ok(attention());
   assert.ok(buttons.find((el) => !el.classList.contains('pane-grip')) === attention());
+});
+
+test('header: the View menu of the pane holds the list switches, and its button has a dot only while one differs', async () => {
+  const head = paneHead();
+  const view = () => paneHead().querySelector('button[aria-label="View"]');
+  // this scenario lists the repos flat, which is not what a panel never touched shows
+  assert.equal(await viewChecked(panel, head, 'Tree by folder'), false);
+  assert.equal(await viewChecked(panel, head, 'Only with changes'), false);
+  assert.equal(await viewChecked(panel, head, 'Only bookmarked'), false);
+  assert.equal(view()?.classList.contains('has-dot'), true);
+  await switchView(panel, head, 'Tree by folder');
+  assert.equal(view()?.classList.contains('has-dot'), false);
+  await switchView(panel, head, 'Tree by folder');
+  assert.equal(view()?.classList.contains('has-dot'), true);
 });
 
 test('header: the refresh button runs refresh only, and the arrow opens the menu', async () => {

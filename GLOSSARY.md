@@ -198,7 +198,7 @@ The ⊘ where an **Ignored entry** has its status letter. Its tooltip says `Igno
 The icon button at the end of the search box and sort of a list that opens the switches of what the list shows, checked while on, and below a separator the actions that show their state. In Explorer it holds **Show ignored files**, which starts as the setting of the same name (once switched, the switch decides, for every repo, and is remembered), and **Bookmark the repo folder**. The files of Changes, a commit and a pull request have **Tree by folder** in it. A dot on the button means a switch that narrows or changes the list differs from what it starts as; **Tree by folder** and the actions never set it.
 
 **Bookmark filter**:
-A switch that narrows a list to what is bookmarked: the Only bookmarked button of the Repositories pane, and an item of the **View menu** in the Changes tab. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
+A switch that narrows a list to what is bookmarked: an item of the **View menu** of the Repositories pane and of the Changes tab. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
 _Avoid_: star filter
 
 **Shortened path**:

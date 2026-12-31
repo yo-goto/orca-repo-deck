@@ -14,8 +14,8 @@ import {
 import { folderKey, progressOf } from './action-progress';
 import { noticeError } from './actions';
 import { attentionButton } from './attention-button';
-import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass, viewToggle } from './dom';
-import { searchBox } from './list-tools';
+import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass } from './dom';
+import { searchBox, viewMenu } from './list-tools';
 import { refresh, refreshFolder, select } from './loaders';
 import { viewPane } from './pane';
 import { saveView, setPref } from './persist';
@@ -156,10 +156,6 @@ const viewRepos = (body: ReposBody): HTMLElement => {
   );
 };
 
-const setRepoView = (v: 'flat' | 'tree'): void => {
-  setPref('repoView', v);
-};
-
 const trustDir = async (path: string): Promise<void> => {
   const r = await call('trust.add', { path }, { label: t('lblTrust') });
   if (r && !r.ok) noticeError('lblTrust', r.error);
@@ -211,21 +207,28 @@ const hiddenCounter = ({ count, active }: NonNullable<ReposActions['hidden']>): 
     },
   });
 
-const changesFilter = (active: boolean): HTMLElement =>
-  iconBtn({
-    icon: 'filter',
-    title: t('onlyDirty'),
-    active,
-    onclick: () => setPref('onlyDirty', !S.onlyDirty),
-  });
-
-const bookmarkedFilter = (active: boolean): HTMLElement =>
-  iconBtn({
-    icon: 'star',
-    title: t('tipBookmarkedOnly'),
-    active,
-    onclick: () => setPref('reposBookmarked', !S.reposBookmarked),
-  });
+/** What the list shows: the switches of the View menu. Only the tree starts on. */
+const repoViewMenu = (a: ReposActions): HTMLElement =>
+  viewMenu([
+    {
+      label: t('onlyDirty'),
+      checked: a.onlyDirty,
+      changed: a.onlyDirty,
+      toggle: () => setPref('onlyDirty', !S.onlyDirty),
+    },
+    {
+      label: t('tipBookmarkedOnly'),
+      checked: a.reposBookmarked,
+      changed: a.reposBookmarked,
+      toggle: () => setPref('reposBookmarked', !S.reposBookmarked),
+    },
+    {
+      label: t('tipTree'),
+      checked: a.repoView === 'tree',
+      changed: a.repoView !== 'tree',
+      toggle: () => setPref('repoView', S.repoView === 'tree' ? 'flat' : 'tree'),
+    },
+  ]);
 
 const SEARCH_ID = 'q-repos';
 
@@ -278,9 +281,7 @@ const repoActions = (a: ReposActions | undefined): Child[] => [
         searchToggle(a.searchOpen),
         a.skipped && skippedCounter(a.skipped),
         a.hidden && hiddenCounter(a.hidden),
-        changesFilter(a.onlyDirty),
-        bookmarkedFilter(a.reposBookmarked),
-        viewToggle(a.repoView, [t('tipRepoFlat'), t('tipRepoTree')], setRepoView),
+        repoViewMenu(a),
       ]),
   ...refreshSplit(),
 ];
