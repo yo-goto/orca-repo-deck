@@ -132,6 +132,12 @@ The left part of the Graph tab, with the lanes and their nodes. It scrolls sidew
 **Subject column**:
 The right part of the Graph tab, with the subject and ref labels of each commit. It scrolls sideways apart from the lanes column, and the two scroll up and down together.
 
+**Graph filter**:
+The button in the search box of the Graph tab (and Cmd+Enter) that shows only the commits that match the search, the uncommitted line and the opened commit. It is off while the box is empty, and the search clearing the box turns it off.
+
+**Gap count**:
+The number in the tooltip of a row of the filtered Graph tab: how many commits its dashed link passes over, which the filter does not show. A link joins a commit to the nearest commit still shown along its first parents.
+
 **Menu item**:
 One action in a menu that opens from a button or a right click. It is not a row.
 

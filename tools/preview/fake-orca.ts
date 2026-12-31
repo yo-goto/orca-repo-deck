@@ -23,6 +23,7 @@ const typeQuery = (): void => {
   box.dispatchEvent(new Event('input', { bubbles: true }));
   // The panel draws the box again on input: press Enter in the new one.
   document.querySelector('input.search')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  if (scenario.filter === true) document.querySelector<HTMLElement>('.gfilter')?.click();
 };
 
 const clicks = typeof scenario.click === 'string' ? [scenario.click] : (scenario.click ?? []);

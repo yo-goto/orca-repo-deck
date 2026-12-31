@@ -10,7 +10,9 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 // The preview does these steps of a scenario itself; mountPanel does not.
 const play = async (panel: MountedPanel, scenario: Scenario): Promise<void> => {
   for (const selector of [scenario.click ?? []].flat()) await panel.click(panel.document.querySelector(selector));
-  const { dragPreview, dropTarget } = scenario;
+  const { dragPreview, dropTarget, search, filter } = scenario;
+  if (search !== undefined) await panel.type(panel.document.querySelector<HTMLInputElement>('input.search'), search);
+  if (filter === true) await panel.click(panel.document.querySelector('.gfilter'));
   if (dragPreview === undefined || dropTarget === undefined) return;
   const win = panel.document.defaultView as unknown as Window;
   const dataTransfer = new win.DataTransfer();

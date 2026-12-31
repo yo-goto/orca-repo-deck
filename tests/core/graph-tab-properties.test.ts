@@ -72,7 +72,7 @@ const inputs = fc
       repo,
       branches: [...branches(locals, false), ...branches(remoteNames, true)],
       remotes,
-      search: { query: '', cursor: 0 },
+      search: { query: '', cursor: 0, filter: false },
     };
     return { input, locals, graph, repo };
   });
@@ -116,7 +116,7 @@ test('invariant: graph-tab-uncommitted-line: one uncommitted line comes first, e
         lines.flatMap((l, i) => (l.type === 'uncommitted' ? [i] : [])),
         expected ? [0] : [],
       );
-      if (expected) assert.deepEqual(lines[0], { type: 'uncommitted', files: dirty });
+      if (expected) assert.deepEqual(lines[0], { type: 'uncommitted', files: dirty, gaps: [] });
     }),
   );
 });

@@ -15,8 +15,8 @@ const $ = (selector: string): HTMLElement | null => panel.document.querySelector
 const $$ = (selector: string): HTMLElement[] => [...panel.document.querySelectorAll<HTMLElement>(selector)];
 const box = (): HTMLInputElement => $('#q-graph') as HTMLInputElement;
 const rows = (cls: string): string[] => $$(`.grow.${cls} .gsub`).map((r) => r.textContent);
-const press = async (key: string, shiftKey = false): Promise<void> => {
-  const event = new panel.document.defaultView!.KeyboardEvent('keydown', { key, shiftKey, bubbles: true });
+const press = async (key: string, shiftKey = false, metaKey = false): Promise<void> => {
+  const event = new panel.document.defaultView!.KeyboardEvent('keydown', { key, shiftKey, metaKey, bubbles: true });
   box().dispatchEvent(event);
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
@@ -95,4 +95,76 @@ test('panel: a blank query shows no count and no band', async () => {
   assert.ok($('.gcount') === null);
   assert.equal($$('.gstripe').length, 0);
   assert.equal($$('.grow.gmiss').length, 0);
+});
+
+const shown = (): string[] => $$('.grow:not(.unc) .gsub').map((r) => r.textContent);
+const filterButton = (): HTMLElement => $('.gfilter')!;
+
+test('panel: the filter button and Cmd+Enter toggle the filter', async () => {
+  await panel.type(box(), 'fix');
+  const total = $$('.grow:not(.unc)').length;
+  assert.ok(total > 2);
+  await panel.click(filterButton());
+  assert.deepEqual(shown(), ["Merge branch 'fix/login-redirect'", 'fix: keep the redirect after login']);
+  assert.equal(filterButton().getAttribute('aria-pressed'), 'true');
+  await press('Enter', false, true);
+  assert.equal($$('.grow:not(.unc)').length, total);
+  assert.equal(filterButton().getAttribute('aria-pressed'), 'false');
+  await press('Enter', false, true);
+  assert.equal(shown().length, 2);
+  await press('Escape');
+  assert.equal($$('.grow:not(.unc)').length, total);
+  assert.ok(filterButton().hasAttribute('disabled'));
+});
+
+test('panel: without a query the filter button is off and Cmd+Enter does nothing', async () => {
+  await panel.type(box(), '');
+  const total = $$('.grow').length;
+  assert.ok(filterButton().hasAttribute('disabled'));
+  await press('Enter', false, true);
+  assert.equal($$('.grow').length, total);
+  assert.equal(filterButton().getAttribute('aria-pressed'), 'false');
+});
+
+test('panel: the match can be stepped while the filter is on', async () => {
+  await panel.type(box(), 'fix');
+  await press('Enter', false, true);
+  assert.equal(rows('gfocus')[0], "Merge branch 'fix/login-redirect'");
+  await press('Enter');
+  assert.equal(rows('gfocus')[0], 'fix: keep the redirect after login');
+  await press('Enter');
+  assert.equal(rows('gfocus')[0], "Merge branch 'fix/login-redirect'");
+  assert.match($('.gcount')!.textContent, /1 \/ 2/);
+  await press('Escape');
+});
+
+test('panel: the filtered graph draws a dashed link, and the row says how many commits are not shown below it', async () => {
+  await panel.type(box(), 'feat');
+  await press('Enter', false, true);
+  try {
+    assert.deepEqual(
+      shown().map((t) => t.split(':')[0]),
+      ['feat', 'feat', 'feat'],
+    );
+    assert.ok($$('.gsvg path[stroke-dasharray]').length > 0);
+    assert.equal($$('.gsvg circle.node').length, $$('.grow').length);
+    // c9 reaches c5 past c8, and c5 reaches c1 past c3 and c2.
+    const titles = $$('.grow:not(.unc)').map((r) => r.getAttribute('title') ?? '');
+    assert.match(titles[0]!, /Commits not shown below: 1$/);
+    assert.match(titles[1]!, /Commits not shown below: 2$/);
+    assert.doesNotMatch(titles[2]!, /not shown/);
+  } finally {
+    await press('Escape');
+  }
+  assert.ok($$('.grow:not(.unc)').every((r) => !(r.getAttribute('title') ?? '').includes('not shown')));
+});
+
+test('panel: the filter stays on and says no match when nothing matches', async () => {
+  await panel.type(box(), 'fix');
+  await press('Enter', false, true);
+  await panel.type(box(), 'zzzz');
+  assert.deepEqual(shown(), []);
+  assert.match($('.gcount')!.textContent, /No match/);
+  assert.equal(filterButton().getAttribute('aria-pressed'), 'true');
+  await press('Escape');
 });

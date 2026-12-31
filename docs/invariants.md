@@ -245,3 +245,4 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | graph-search-step-stays-in-range | core/graph-search-properties.test.ts |
 | graph-filter-links-stay-between-kept-rows | core/graph-filter-properties.test.ts |
 | graph-filter-keeps-everything-when-all-match | core/graph-filter-properties.test.ts |
+| model-graph-filter-needs-a-query | core/model-properties.test.ts |

@@ -113,6 +113,12 @@ const toolbar = (repo: ReadableRepo, v: ReadyView): HTMLElement =>
     graphSearchBox({
       count: countLabel(v),
       found: v.search.matches > 0,
+      filter: v.search.filter,
+      onFilter: () => {
+        dispatch({ type: 'graphFilter', on: !v.search.filter });
+        renderNow();
+        document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+      },
       onChange: () => {
         searchCursor = { query: S.query.graph, index: 0 };
         renderNow();
@@ -233,6 +239,10 @@ const graphRefs = (c: GraphCommit): Child[] => {
 /** One line of the graph as its two halves, one in each column. */
 type LinePair = { readonly lane: HTMLElement; readonly text: HTMLElement };
 
+/** The tooltip of a line, with how many commits its links pass over when they pass over some. */
+const withGaps = (title: string, gaps: readonly number[]): string =>
+  gaps.length === 0 ? title : `${title}\n${t('graphGapsBelow', { n: gaps.join(', ') })}`;
+
 const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
   if (line.type === 'uncommitted')
     return linePair(
@@ -244,7 +254,7 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
         onclick: () => {
           setPref('tab', 'changes');
         },
-        title: t('tipOpenChanges'),
+        title: withGaps(t('tipOpenChanges'), line.gaps),
       },
     );
   const c = line.commit;
@@ -263,7 +273,7 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
         openCommitMenu(e, repo, c);
       },
       onclick: () => void selectCommit(repo.path, c),
-      title: `${c.hash.slice(0, 7)} · ${c.author} · ${fmtDate(c.at)}`,
+      title: withGaps(`${c.hash.slice(0, 7)} · ${c.author} · ${fmtDate(c.at)}`, line.gaps),
     },
   );
 };
@@ -307,7 +317,7 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
     repo,
     branches: knownBranches(),
     remotes: S.graphRemotes,
-    search: { query: S.query.graph, cursor: cursorFor(S.query.graph) },
+    search: { query: S.query.graph, cursor: cursorFor(S.query.graph), filter: S.graphFilter },
   });
   const root = h('div', { class: 'stack gfill' });
   if (v.type === 'loading') {
