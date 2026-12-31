@@ -143,6 +143,10 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | repo-row-name-title-is-full-name | core/repo-row-properties.test.ts |
 | repo-row-arrows-iff-out-of-sync | core/repo-row-properties.test.ts |
 | repo-row-detached-never-lacks-upstream | core/repo-row-properties.test.ts |
+| header-actions-narrower-never-shows-more | core/header-actions-properties.test.ts |
+| header-actions-fits-or-folds-everything | core/header-actions-properties.test.ts |
+| header-actions-folds-lowest-rank-first | core/header-actions-properties.test.ts |
+| header-actions-count-shrinks-first | core/header-actions-properties.test.ts |
 | elapsed-floors-to-its-unit | core/elapsed-properties.test.ts |
 | elapsed-never-younger-with-age | core/elapsed-properties.test.ts |
 | pr-parse-total | core/pr-properties.test.ts |
