@@ -66,3 +66,18 @@ test('graph: the first lane changes its colour with the theme of Orca', async ()
   await panel.setShown(true);
   assert.equal(firstLane(), MUTED_LIGHT_FIRST);
 });
+
+test('graph: a scheme changed while the panel was hidden redraws the graph when it is shown again', async () => {
+  const lane0 = (): string | null | undefined =>
+    nodes()
+      .map(colourOfNode)
+      .find((c) => c !== UNCOMMITTED);
+  await panel.setShown(false);
+  panel.settings.graphScheme = 'catppuccin';
+  await panel.setShown(true);
+  assert.ok(['#1e66f5', '#89b4fa'].includes(lane0() ?? ''), `Catppuccin blue, got ${lane0()}`);
+  await panel.setShown(false);
+  panel.settings.graphScheme = 'default';
+  await panel.setShown(true);
+  assert.equal(lane0(), '#4e9af1');
+});
