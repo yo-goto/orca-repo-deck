@@ -6,12 +6,11 @@ import { parseLedger } from './ledger-coverage.ts';
 import { renderReport } from './report-view.ts';
 import type { CostFile, KillMatrixReport } from './set-cover-input.ts';
 
-// Usage: report-view-cli.ts <out.html> [--matrix <mutation.json[.gz]>] [--costs <.test-cost/latest.json>] (from the repo root)
-// A source that is not given, or not found, is drawn as missing.
+// Usage: report-view-cli.ts [<out.html>] [--matrix <mutation.json[.gz]>] [--costs <.test-cost/latest.json>] (from the repo root)
+// The default output is ignored by git. A source that is not given, or not found, is drawn as missing.
+const DEFAULT_OUT = 'tools/testing/out/report-view.html';
 const args = process.argv.slice(2);
-const [out] = args;
-if (out === undefined || out.startsWith('--'))
-  throw new Error('Usage: report-view-cli.ts <out.html> [--matrix <file>] [--costs <file>]');
+const out = args[0] === undefined || args[0].startsWith('--') ? DEFAULT_OUT : args[0];
 const option = (name: string): string | undefined => args[args.indexOf(name) + 1];
 const found = (path: string | undefined): string | undefined =>
   path !== undefined && existsSync(path) ? path : undefined;
