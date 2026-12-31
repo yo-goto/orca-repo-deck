@@ -3,6 +3,7 @@ import type { MessageKey } from './report-view-messages.ts';
 // Japanese texts of the verification report. A missing key is a type error.
 export const JA: Readonly<Record<MessageKey, string>> = {
   language: '日本語',
+  themeLabel: 'ライトとダークの色の切り替え',
   title: '検証レポート',
   intro: 'kill matrix・コスト・台帳から作った図です。数値は削除の根拠ではなく、調査の入口として読みます。',
   missing: '欠け:',

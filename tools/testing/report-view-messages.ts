@@ -2,6 +2,7 @@
 // The Japanese texts are in report-view-ja.ts, which must have every key.
 export const MESSAGES = {
   language: 'English',
+  themeLabel: 'Switch between the light and dark colors',
   title: 'Verification report',
   intro:
     'Figures drawn from the kill matrix, the cost report and the invariant ledger. Read the numbers as a place to start looking, not as grounds for deletion.',

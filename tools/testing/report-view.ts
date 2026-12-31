@@ -243,8 +243,13 @@ const heatmap = (kills: Kills): string => {
   );
 };
 
+const DARK_COLORS =
+  '--bg:#111827;--fg:#e5e7eb;--muted:#9ca3af;--line:#4b5563;--axis:#9ca3af;--cell-line:#374151;--idle:#374151;--diag:#e5e7eb;--alert:#f87171';
+
+// The page follows the OS unless the theme button has forced a scheme with data-theme.
 const STYLE = `:root{color-scheme:light dark;--bg:#fff;--fg:#111827;--muted:#4b5563;--line:#9ca3af;--axis:#888;--cell-line:#d1d5db;--idle:#e5e7eb;--diag:#111827;--alert:#b91c1c}
-@media (prefers-color-scheme: dark){:root{--bg:#111827;--fg:#e5e7eb;--muted:#9ca3af;--line:#4b5563;--axis:#9ca3af;--cell-line:#374151;--idle:#374151;--diag:#e5e7eb;--alert:#f87171}}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]){${DARK_COLORS}}}
+:root[data-theme=dark]{${DARK_COLORS}}
 body{margin:0;padding:24px;font:14px/1.6 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
 header{display:flex;justify-content:space-between;align-items:center}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:32px 0 4px}
 button{font:inherit;padding:2px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}
@@ -252,7 +257,7 @@ button{font:inherit;padding:2px 12px;border:1px solid var(--line);border-radius:
 svg{width:100%;height:auto;display:block}svg text{font-size:10px;fill:var(--muted)}svg text.alert{fill:var(--alert)}
 .axis{stroke:var(--axis)}.cell{stroke:var(--cell-line)}.idle-cell{fill:var(--idle)}.diag{fill:var(--diag)}
 .legend{margin:4px 0}.key{margin-right:12px;font-size:12px}.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
-details{margin-top:8px;font-size:12px}`;
+details{margin-top:8px;font-size:12px}.controls{display:flex;gap:8px}`;
 
 const SCRIPT = [
   "const nodes=[...document.querySelectorAll('[data-ja],[data-ja-label]')];",
@@ -260,6 +265,10 @@ const SCRIPT = [
   'if(n.dataset.ja!==undefined)n.dataset.en=n.textContent;',
   "if(n.dataset.jaLabel!==undefined)n.dataset.enLabel=n.getAttribute('aria-label')}",
   'let ja=false;',
+  "let dark=typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches;",
+  "const theme=document.getElementById('theme');",
+  "const paint=()=>{theme.textContent=dark?'\u2600':'\u263E'};paint();",
+  "theme.onclick=()=>{dark=!dark;document.documentElement.dataset.theme=dark?'dark':'light';paint()};",
   "document.getElementById('language').onclick=()=>{ja=!ja;document.documentElement.lang=ja?'ja':'en';",
   'for(const n of nodes){',
   'if(n.dataset.ja!==undefined)n.textContent=ja?n.dataset.ja:n.dataset.en;',
@@ -275,6 +284,7 @@ export const renderReport = (source: ViewSource): string => {
           .map((title) => panel(title, undefined, notDrawn))
           .join('')
       : scatter(source, kills) + matrix(source, kills) + heatmap(kills);
+  const themeButton = `<button id="theme" type="button" ${label(msg('themeLabel'))}>\u263E</button>`;
   const button = `<button id="language" type="button" data-ja="${esc(MESSAGES.language)}">${esc(JA.language)}</button>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${el('title', msg('title'))}<style>${STYLE}</style></head><body><header>${el('h1', msg('title'))}${button}</header>${el('p', msg('intro'), ' class="note"')}${body}<script>${SCRIPT}</script></body></html>\n`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${el('title', msg('title'))}<style>${STYLE}</style></head><body><header>${el('h1', msg('title'))}<div class="controls">${themeButton}${button}</div></header>${el('p', msg('intro'), ' class="note"')}${body}<script>${SCRIPT}</script></body></html>\n`;
 };

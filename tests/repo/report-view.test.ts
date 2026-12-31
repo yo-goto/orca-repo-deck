@@ -135,8 +135,8 @@ const open = (html: string) => {
 type Page = ReturnType<typeof open>;
 
 const translated = ({ document }: Page) => [...document.querySelectorAll('[data-ja]:not(#language)')];
-const press = ({ document, window }: Page): void => {
-  const button = document.getElementById('language');
+const press = ({ document, window }: Page, id = 'language'): void => {
+  const button = document.getElementById(id);
   assert.ok(button instanceof window.HTMLElement);
   button.click();
 };
@@ -186,16 +186,23 @@ test('report view: a notice about missing data is translated and keeps its marke
   assert.ok(notices().every((node) => JAPANESE.test(node.textContent ?? '')));
 });
 
-const DARK = '@media (prefers-color-scheme: dark)';
 const NEUTRAL_COLORS = ['#fff', '#111827', '#4b5563', '#888', '#b91c1c', '#d1d5db', '#e5e7eb'];
 
-test('report view: every themed color is a variable that the dark scheme overrides', () => {
-  const html = renderReport(source());
-  const style = /<style>(.*?)<\/style>/s.exec(html)?.[1] ?? '';
-  const [light = '', dark = ''] = style.split(DARK);
-  const names = (css: string): readonly string[] => [...css.matchAll(/(--[a-z-]+):/g)].map((m) => m[1] ?? '').sort();
+const names = (css: string): readonly string[] => [...css.matchAll(/(--[a-z-]+):/g)].map((m) => m[1] ?? '').sort();
+const block = (style: string, selector: string): string => {
+  const start = style.indexOf(`${selector}{`);
+  return start < 0 ? '' : style.slice(start + selector.length + 1, style.indexOf('}', start));
+};
+
+test('report view: every themed color is a variable that both dark rules override', () => {
+  const style = /<style>(.*?)<\/style>/s.exec(renderReport(source()))?.[1] ?? '';
+  const light = block(style, ':root');
+  const byOs = block(style, ':root:not([data-theme=light])');
+  const forced = block(style, ':root[data-theme=dark]');
   assert.ok(names(light).length > 5);
-  assert.deepEqual(names(dark), names(light));
+  assert.deepEqual(names(byOs), names(light));
+  assert.equal(byOs, forced);
+  assert.match(style, /@media \(prefers-color-scheme: dark\)/);
   assert.match(style, /color-scheme:\s*light dark/);
 });
 
@@ -203,4 +210,29 @@ test('report view: the figures use no fixed neutral color that would break in th
   const html = renderReport(source());
   const markup = html.slice(html.indexOf('</style>'));
   for (const color of NEUTRAL_COLORS) assert.equal(count(markup, color), 0, color);
+});
+
+test('report view: the theme button forces the dark scheme and back', () => {
+  const page = open(renderReport(source()));
+  const { document } = page;
+  const root = document.documentElement;
+  const button = (): string => document.getElementById('theme')?.textContent ?? '';
+  assert.equal(root.getAttribute('data-theme'), null);
+  const initial = button();
+
+  press(page, 'theme');
+  assert.equal(root.getAttribute('data-theme'), 'dark');
+  assert.notEqual(button(), initial);
+
+  press(page, 'theme');
+  assert.equal(root.getAttribute('data-theme'), 'light');
+  assert.equal(button(), initial);
+});
+
+test('report view: the label of the theme button follows the language', () => {
+  const page = open(renderReport(source()));
+  const label = (): string => page.document.getElementById('theme')?.getAttribute('aria-label') ?? '';
+  assert.doesNotMatch(label(), JAPANESE);
+  press(page);
+  assert.match(label(), JAPANESE);
 });
