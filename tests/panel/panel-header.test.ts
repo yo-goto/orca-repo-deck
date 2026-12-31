@@ -7,16 +7,28 @@ import { SCENARIOS } from '../../tools/preview/fixtures';
 import { mountPanel, type MountedPanel } from './panel-harness';
 
 let panel: MountedPanel;
+let fetchGate: Promise<void> = Promise.resolve();
 const scan = SCENARIOS.conflict.handlers['repos.list']!(undefined);
 let repos = scan.repos;
 let source = 'workspace:work';
 beforeAll(async () => {
-  panel = await mountPanel(Window, 'conflict', { 'repos.list': () => ({ ...scan, repos, source }) });
+  panel = await mountPanel(Window, 'conflict', {
+    'repos.list': () => ({ ...scan, repos, source }),
+    'repo.fetch': async () => {
+      await fetchGate;
+      return { ok: true };
+    },
+  });
 });
 afterAll(() => panel.close());
 
 const $ = (selector: string) => panel.document.querySelector(selector);
 const refresh = () => panel.click($('button[aria-label="Refresh all repos"]'));
+const paneHead = () => $('.pane-repos .pane-head')!;
+const refreshButton = () => paneHead().querySelector('button[aria-label="Refresh all repos"]');
+const menuButton = () => paneHead().querySelector('button[aria-label="Refresh and fetch menu"]');
+const menuItems = () => [...panel.document.querySelectorAll('.menu [role="menuitem"]')];
+const later = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const attention = () => $('.header .attn-btn');
 const listed = () => [...panel.document.querySelectorAll('.pane-repos .row.repo .fname')].map((el) => el.textContent);
 const paneCount = () => $('.pane-repos .pane-head .cnt')?.textContent;
@@ -27,15 +39,77 @@ const hide = (name: string) =>
       .querySelector('.hide-btn'),
   );
 
-test('header: the first row holds the root name and the actions, the second the source', () => {
+test('header: the first row holds the root name and the attention button, the second the source', () => {
   const head = $('.header .root-head')!;
   assert.equal(head.querySelector('.root-name')?.textContent, 'work');
-  assert.ok(head.querySelector('button[aria-label="Refresh all repos"]'));
-  assert.ok(head.querySelector('button[aria-label^="Fetch every repo"]'));
+  assert.ok(head.querySelector('button[aria-label="Refresh all repos"]') === null);
+  assert.ok(head.querySelector('button[aria-label^="Fetch every repo"]') === null);
   assert.equal($('.header .root-source')?.textContent, 'work');
   assert.ok(head.nextElementSibling?.classList.contains('root-source') === true);
   assert.ok($('.header .summary') === null);
   assert.ok($('.header .chip') === null);
+});
+
+test('header: the refresh button and its menu arrow sit at the end of the Repositories pane header', () => {
+  const buttons = [...paneHead().querySelectorAll('button.btn')];
+  assert.ok(refreshButton());
+  assert.ok(menuButton());
+  assert.ok(buttons.at(-2) === refreshButton() && buttons.at(-1) === menuButton());
+  assert.equal(menuButton()?.getAttribute('aria-haspopup'), 'menu');
+  assert.ok($('.pane-repos button[aria-label^="Fetch every repo"]') === null);
+});
+
+test('header: the refresh button runs refresh only, and the arrow opens the menu', async () => {
+  const scans = panel.requests('repos.list').length;
+  await panel.click(refreshButton());
+  assert.equal(panel.requests('repos.list').length, scans + 1);
+  assert.equal(panel.requests('repo.fetch').length, 0);
+  assert.equal(menuItems().length, 0);
+  await panel.click(menuButton());
+  assert.deepEqual(
+    menuItems().map((el) => el.textContent),
+    ['Refresh all 7 repos', 'Fetch all 7 repos (git fetch)'],
+  );
+  await panel.click(menuItems()[0]!);
+  assert.equal(menuItems().length, 0);
+  assert.equal(panel.requests('repos.list').length, scans + 2);
+});
+
+test('header: the menu fetches every active repo once, then rescans', async () => {
+  const scans = panel.requests('repos.list').length;
+  await panel.click(menuButton());
+  await panel.click(menuItems()[1]!);
+  const paths = (panel.requests('repo.fetch') as { path: string }[]).map((i) => i.path);
+  assert.deepEqual(paths.sort(), scan.repos.map((r) => r.path).sort());
+  assert.equal(menuItems().length, 0);
+  assert.equal(panel.requests('repos.list').length, scans + 1);
+});
+
+test('header: the refresh button shows progress while a fetch runs', async () => {
+  let open = (): void => undefined;
+  fetchGate = new Promise((resolve) => {
+    open = resolve;
+  });
+  await panel.click(menuButton());
+  const pressed = panel.click(menuItems()[1]!);
+  await later(30);
+  assert.equal(refreshButton()?.getAttribute('aria-busy'), 'true');
+  open();
+  await pressed;
+  await later(30);
+  assert.equal(refreshButton()?.getAttribute('aria-busy'), null);
+  fetchGate = Promise.resolve();
+});
+
+test('header: a collapsed Repositories pane keeps its refresh menu', async () => {
+  const toggle = () => $('.pane-repos .pane-toggle');
+  await panel.click(toggle());
+  assert.ok($('.pane-repos.collapsed'));
+  assert.ok(refreshButton());
+  assert.ok(menuButton());
+  assert.ok(paneHead().querySelector('button[aria-label="Filter by path or branch"]') === null);
+  await panel.click(toggle());
+  assert.ok($('.pane-repos.collapsed') === null);
 });
 
 test('header: the source of a workspace is its name alone, any other source is a warning', async () => {

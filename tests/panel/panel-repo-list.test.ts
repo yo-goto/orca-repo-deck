@@ -97,7 +97,10 @@ test('panel: hiding a folder hides its repos, and Fetch leaves hidden repos out'
   assert.match(hideTitle() ?? '', /^Show the 2 repos in .* again$/);
   await panel.click(panel.document.querySelector('button[aria-label^="2 hidden"]'));
   assert.ok(row('ui') === undefined);
-  await panel.click(panel.document.querySelector('.ico-btn[aria-label^="Fetch"]'));
+  await panel.click(panel.document.querySelector('button[aria-label="Refresh and fetch menu"]'));
+  await panel.click(
+    [...panel.document.querySelectorAll('.menu [role="menuitem"]')].find((el) => /^Fetch/.test(el.textContent)),
+  );
   const fetched = (panel.requests('repo.fetch') as { path: string }[]).map((i) => i.path).sort();
   assert.deepEqual(
     fetched,

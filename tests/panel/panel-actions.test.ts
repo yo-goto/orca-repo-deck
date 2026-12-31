@@ -45,6 +45,14 @@ const rowNamed = (name: string): HTMLElement =>
 const folder = (name: string): HTMLElement =>
   $$('details.dir > summary').find((s) => s.querySelector('.stitle')?.textContent === name)!;
 const text = () => $('#app')!.textContent;
+const fetchAll = async (): Promise<void> => {
+  await panel.click(button('Refresh and fetch menu'));
+  await panel.click(
+    [...panel.document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')].find((el) =>
+      /^Fetch/.test(el.textContent),
+    )!,
+  );
+};
 const fire = async (el: Element, type: string, props: Record<string, unknown> = {}): Promise<void> => {
   const event = new panel.document.defaultView!.Event(type);
   Object.assign(event, props);
@@ -209,7 +217,7 @@ test('panel: trusting a skipped folder adds it and rescans', async () => {
 });
 
 test('panel: fetch all fetches each visible repo once, then rescans', async () => {
-  await panel.click($('.ico-btn[aria-label^="Fetch"]'));
+  await fetchAll();
   const paths = (panel.requests('repo.fetch') as { path: string }[]).map((i) => i.path);
   assert.deepEqual(paths.sort(), scan.repos.map((r) => r.path).sort());
   assert.equal(panel.requests('repos.list').length, 1);
@@ -226,7 +234,7 @@ const fetchAllCountingNoteTimers = async (): Promise<number> => {
     return real(() => undefined, 0);
   }) as typeof setTimeout;
   try {
-    await panel.click($('.ico-btn[aria-label^="Fetch"]'));
+    await fetchAll();
   } finally {
     globalThis.setTimeout = real;
   }

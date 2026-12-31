@@ -18,6 +18,7 @@ import { searchBox } from './list-tools';
 import { refresh, refreshFolder, select } from './loaders';
 import { viewPane } from './pane';
 import { saveView, setPref } from './persist';
+import { refreshSplit } from './refresh-split';
 import { call } from './rpc';
 import { folderDisclosure } from './section';
 import { t, S, dispatch, dispatchQuietly, renderNow } from './state';
@@ -267,8 +268,9 @@ const repoSearchRow = (query: string): HTMLElement =>
     }),
   );
 
-const repoActions = (a: ReposActions | undefined): Child[] =>
-  a === undefined
+/** The refresh button stays while the pane is collapsed: it acts on every repo, not on the list. */
+const repoActions = (a: ReposActions | undefined): Child[] => [
+  ...(a === undefined
     ? []
     : [
         searchToggle(a.searchOpen),
@@ -277,7 +279,9 @@ const repoActions = (a: ReposActions | undefined): Child[] =>
         changesFilter(a.onlyDirty),
         bookmarkedFilter(a.reposBookmarked),
         viewToggle(a.repoView, [t('tipRepoFlat'), t('tipRepoTree')], setRepoView),
-      ];
+      ]),
+  ...refreshSplit(),
+];
 
 export const viewReposPane = (size: PaneSize): HTMLElement => {
   const v = reposPaneView(S, size.type === 'collapsed');

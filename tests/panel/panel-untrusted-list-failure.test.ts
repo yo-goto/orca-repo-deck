@@ -21,7 +21,12 @@ const button = (): HTMLElement | null => panel.document.querySelector('button[ar
 const names = (): (string | undefined)[] =>
   [...panel.document.querySelectorAll('.untrusted-row .untrusted-name')].map((n) => n.textContent);
 const alert = (): string | undefined => panel.document.querySelector('[role="alert"]')?.textContent;
-const rescan = (): Promise<void> => panel.click(panel.document.querySelector('button[aria-label="Refresh all repos"]'));
+// The refresh button is in the Repositories pane, which the open list replaces: close the list around the press.
+const rescan = async (): Promise<void> => {
+  await panel.click(button());
+  await panel.click(panel.document.querySelector('button[aria-label="Refresh all repos"]'));
+  await panel.click(button());
+};
 
 test('panel: rules that cannot be read give a marked button, and the list says why instead of looking empty', async () => {
   assert.equal(button()?.textContent, '!');
