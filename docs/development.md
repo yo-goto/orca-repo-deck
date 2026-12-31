@@ -74,6 +74,6 @@ The bundle of markdown-it and Pele (the rendered diff) is regenerated the same w
 
 `node tools/preview/anatomy.ts` (or `nu tools/dev/preview.nu --anatomy`) writes `tools/preview/out/anatomy.html`. It draws
 the panel for each figure from the preview's made-up data, numbers its parts live and names them with the words of
-`GLOSSARY.md`. Nothing is committed, so it is never behind the panel. Open the file in a browser. The table of
+`GLOSSARY.md`. Nothing is committed, so it is never behind the panel. Open the file in a browser. From 820px wide, each figure and its table sit side by side, and the table stays on screen beside a tall figure; narrower, the table is under the figure. The panels are pictures: they are measured once, after their parts stop moving, and cannot be pressed. Pressing a row of a table, or a number or outline on a figure, highlights the pair and dims the rest; pressing it again, the margin or `Esc` clears it. The table of
 parts is `tools/preview/anatomy-parts.ts`, which the tests keep in step with the panel and `GLOSSARY.md`.
 

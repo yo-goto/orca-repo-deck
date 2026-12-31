@@ -18,6 +18,7 @@ g.document = win.document;
 
 const { markChanges, markMath } = await import('../../src/dom/inline-marks');
 const { markDiagrams } = await import('../../src/dom/diagram-marks');
+const { foldTable } = await import('../../src/dom/fold-table');
 const { renderDiagram } = await import('../../vendor/markdown.js');
 
 const word = fc.constantFrom('alpha', 'beta', '東京', '大阪', 'x', ' ', ', ');
@@ -165,3 +166,87 @@ test(
     );
   },
 );
+
+// A table of rows `item-<n>`, the rows in `changed` carrying a changed cell, folded as the rendered diff folds it.
+const foldedTables = (count: number, changed: ReadonlySet<number>): { before: HTMLElement; after: HTMLElement } => {
+  const make = (side: 'before' | 'after'): HTMLElement => {
+    const el = document.createElement('table');
+    const rows = Array.from({ length: count }, (_, i) => {
+      const cell = changed.has(i) ? `<td class="md-cell-changed">${side} ${i}</td>` : `<td>value ${i}</td>`;
+      return `<tr><td>item-${i}</td>${cell}</tr>`;
+    });
+    el.innerHTML = `<thead><tr><th>name</th><th>value</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+    return el;
+  };
+  const [before, after] = [make('before'), make('after')];
+  foldTable(before, after);
+  return { before, after };
+};
+const bodyRowsOf = (el: HTMLElement): HTMLElement[] => [
+  ...el.querySelectorAll<HTMLElement>('tbody tr:not(.md-fold-row)'),
+];
+const visibleNames = (el: HTMLElement): (string | null | undefined)[] =>
+  bodyRowsOf(el)
+    .filter((tr) => tr.getAttribute('hidden') === null)
+    .map((tr) => tr.firstElementChild?.textContent);
+const pressable = (el: HTMLElement): HTMLElement[] => [
+  ...el.querySelectorAll<HTMLElement>('.md-fold-row button, .md-fold-tools button'),
+];
+
+const tableCase = fc.record({
+  count: fc.integer({ min: 0, max: 70 }),
+  changed: fc.uniqueArray(fc.integer({ min: 0, max: 69 }), { maxLength: 6 }),
+  presses: fc.array(fc.record({ side: fc.constantFrom('before', 'after'), at: fc.nat() }), { maxLength: 12 }),
+});
+
+test('invariant: fold-keeps-changes-and-sides: whatever is pressed, every changed row stays shown, both sides show the same rows, and no cell is touched', () => {
+  fc.assert(
+    fc.property(tableCase, ({ count, changed, presses }) => {
+      const changedRows = new Set(changed.filter((i) => i < count));
+      const { before, after } = foldedTables(count, changedRows);
+      const cells = [before, after].map((el) => bodyRowsOf(el).map((tr) => tr.textContent));
+      for (const { side, at } of presses) {
+        const buttons = pressable(side === 'before' ? before : after);
+        buttons[at % Math.max(buttons.length, 1)]?.click();
+        for (const el of [before, after]) {
+          const shown = new Set(visibleNames(el));
+          for (const i of changedRows) assert.ok(shown.has(`item-${i}`));
+        }
+        assert.deepEqual(visibleNames(before), visibleNames(after));
+      }
+      assert.deepEqual(
+        [before, after].map((el) => bodyRowsOf(el).map((tr) => tr.textContent)),
+        cells,
+      );
+    }),
+  );
+});
+
+test('invariant: fold-block-button-round-trip: the block button opens every row, and the next press brings back the first state', () => {
+  fc.assert(
+    fc.property(tableCase, ({ count, changed, presses }) => {
+      const changedRows = new Set(changed.filter((i) => i < count));
+      const { before, after } = foldedTables(count, changedRows);
+      const first = visibleNames(after);
+      const block = (el: HTMLElement, action: string): HTMLElement | null =>
+        el.querySelector<HTMLElement>(`.md-fold-tools [data-action=${action}]`);
+      if (block(after, 'open-block') === null) {
+        assert.equal(first.length, count);
+        return;
+      }
+      for (const { side, at } of presses) {
+        const buttons = pressable(side === 'before' ? before : after).filter(
+          (b) => !b.matches('.md-fold-tools button'),
+        );
+        buttons[at % Math.max(buttons.length, 1)]?.click();
+      }
+      (block(before, 'open-block') ?? block(before, 'fold-block'))?.click();
+      if (block(after, 'fold-block') === null) block(after, 'open-block')?.click();
+      assert.equal(visibleNames(after).length, count);
+      assert.equal(visibleNames(before).length, count);
+      block(after, 'fold-block')?.click();
+      assert.deepEqual(visibleNames(after), first);
+      assert.deepEqual(visibleNames(before), first);
+    }),
+  );
+});

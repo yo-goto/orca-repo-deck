@@ -149,6 +149,7 @@ declare module 'orca' {
         splitMinWidth: number;
         mathHighlight: boolean;
         diagramHighlight: boolean;
+        foldInBlock: boolean;
       };
     };
     /**
