@@ -97,6 +97,17 @@ test('header: the refresh button runs refresh only, and the arrow opens the menu
   assert.equal(panel.requests('repos.list').length, scans + 2);
 });
 
+test('header: the refresh menu is a menu of two items; the first has the focus, and Escape closes it back onto the arrow', async () => {
+  await panel.click(menuButton());
+  const menu = panel.document.querySelector('.menu');
+  assert.equal(menu?.getAttribute('role'), 'menu');
+  assert.equal(menuItems().length, 2);
+  assert.ok(panel.document.activeElement === menuItems()[0]);
+  panel.document.dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(menuItems().length, 0);
+  assert.ok(panel.document.activeElement === menuButton());
+});
+
 test('header: the menu fetches every active repo once, then rescans', async () => {
   const scans = panel.requests('repos.list').length;
   await panel.click(menuButton());
@@ -105,6 +116,19 @@ test('header: the menu fetches every active repo once, then rescans', async () =
   assert.deepEqual(paths.sort(), scan.repos.map((r) => r.path).sort());
   assert.equal(menuItems().length, 0);
   assert.equal(panel.requests('repos.list').length, scans + 1);
+});
+
+test('header: refresh and fetch cover every active repo while the attention filter narrows the list', async () => {
+  await panel.click(attention());
+  assert.equal(listed().length, 2);
+  const scans = panel.requests('repos.list').length;
+  const fetched = panel.requests('repo.fetch').length;
+  await panel.click(menuButton());
+  assert.equal(menuItems()[0]?.textContent, 'Refresh all 7 repos');
+  await panel.click(menuItems()[1]!);
+  assert.equal(panel.requests('repo.fetch').length - fetched, 7);
+  assert.equal(panel.requests('repos.list').length, scans + 1);
+  await panel.click(attention());
 });
 
 test('header: the refresh button shows progress while a fetch runs', async () => {
@@ -121,6 +145,22 @@ test('header: the refresh button shows progress while a fetch runs', async () =>
   await later(30);
   assert.equal(refreshButton()?.getAttribute('aria-busy'), null);
   fetchGate = Promise.resolve();
+});
+
+test('header: the buttons a collapsed Repositories pane keeps still work', async () => {
+  const toggle = () => $('.pane-repos .pane-toggle');
+  await panel.click(toggle());
+  const scans = panel.requests('repos.list').length;
+  await panel.click(refreshButton());
+  assert.equal(panel.requests('repos.list').length, scans + 1);
+  await panel.click(menuButton());
+  assert.equal(menuItems().length, 2);
+  await panel.click(menuItems()[0]!);
+  await panel.click(attention());
+  assert.equal(attention()?.getAttribute('aria-pressed'), 'true');
+  await panel.click(attention());
+  assert.equal(attention()?.getAttribute('aria-pressed'), 'false');
+  await panel.click(toggle());
 });
 
 test('header: a collapsed Repositories pane keeps its refresh menu and attention button', async () => {

@@ -130,15 +130,23 @@ test('header: choosing an action in the … menu does what its button does', asy
 });
 
 test('header: the … button has a dot only while the skipped counter is folded', () => {
-  resize(600);
-  assert.ok(overflow() === null || !overflow()!.classList.contains('has-dot'));
-  // hidden is folded first: no dot yet
+  const seen = new Set<string>();
   for (let w = 600; w >= 120; w -= 5) {
     resize(w);
-    const folded = foldedNow();
     if (overflow() === null || overflow()!.hasAttribute('hidden')) continue;
-    assert.equal(overflow()!.classList.contains('has-dot'), folded.includes('skipped'), `at ${w}px`);
+    const dot = overflow()!.classList.contains('has-dot');
+    assert.equal(dot, foldedNow().includes('skipped'), `at ${w}px`);
+    seen.add(dot ? 'dot' : 'no dot');
   }
+  assert.deepEqual([...seen].sort(), ['dot', 'no dot'], 'the sweep shows the … button both with a dot and without');
+});
+
+test('header: widening the header brings the folded buttons back, and the … button goes', () => {
+  resize(120);
+  assert.equal(foldedNow().length, 4);
+  resize(600);
+  assert.deepEqual(foldedNow(), []);
+  assert.ok(overflow() === null || overflow()!.hasAttribute('hidden'));
 });
 
 test('header: the count takes its short form before any button folds, and the tooltip keeps the whole', async () => {
@@ -168,4 +176,35 @@ test('header: every action in the … menu starts with the same check column, so
   assert.ok(items.length >= 5);
   for (const el of items)
     assert.ok(el.firstElementChild?.classList.contains('menu-check') === true, el.textContent ?? '');
+});
+
+const menuItemNamed = (text: string): Element | null =>
+  [...panel.document.querySelectorAll('.menu [role^="menuitem"]')].find((el) => el.textContent?.includes(text)) ?? null;
+
+test('header: the skipped action of the … menu shows and dismisses the skipped notice, as its counter does', async () => {
+  resize(120);
+  const notice = () => panel.document.querySelector('.header .notice.warn');
+  const before = notice() !== null;
+  await panel.click(overflow());
+  await panel.click(menuItemNamed('2 skipped'));
+  assert.equal(notice() !== null, !before);
+  resize(120);
+  await panel.click(overflow());
+  await panel.click(menuItemNamed('2 skipped'));
+  assert.equal(notice() !== null, before);
+});
+
+test('header: the hidden action of the … menu shows the hidden repos and is checked while they show', async () => {
+  resize(120);
+  const hiddenRows = () => panel.document.querySelectorAll('.pane-repos .row.repo.hidden').length;
+  assert.equal(hiddenRows(), 0);
+  await panel.click(overflow());
+  assert.equal(menuItemNamed('2 hidden')?.getAttribute('aria-checked'), 'false');
+  await panel.click(menuItemNamed('2 hidden'));
+  assert.ok(hiddenRows() > 0);
+  resize(120);
+  await panel.click(overflow());
+  assert.equal(menuItemNamed('2 hidden')?.getAttribute('aria-checked'), 'true');
+  await panel.click(menuItemNamed('2 hidden'));
+  assert.equal(hiddenRows(), 0);
 });
