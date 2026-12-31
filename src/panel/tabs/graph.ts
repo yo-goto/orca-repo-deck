@@ -1,7 +1,7 @@
 import { type GraphCommit, type ReadableRepo } from '../../protocol/protocol';
 
 import { focusScroll, scrollToKeepRow } from '../../core/graph/focus';
-import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
+import { colourLike, layoutGraph, type GraphLayout } from '../../core/graph/layout';
 import { stepMatch } from '../../core/graph/search';
 import {
   graphTabView,
@@ -354,7 +354,8 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
   if (v.notice !== undefined) root.append(h('div', { class: 'notice warn' }, v.notice));
 
   if (drawn?.key !== v.layout.key) {
-    const layout = layoutGraph(v.layout.rows, v.layout.head);
+    const { rows, full, head } = v.layout;
+    const layout = layoutGraph(full === undefined ? rows : colourLike(rows, full, head), head);
     drawn = { key: v.layout.key, layout, svg: renderGraphSvg(layout) };
   }
   const { layout, svg } = drawn;

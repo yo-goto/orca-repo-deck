@@ -2,7 +2,14 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { DEFAULT_GRID, graphRows, layoutGraph, type GraphLayout, type GraphRow } from '../../src/core/graph/layout';
+import {
+  colourLike,
+  DEFAULT_GRID,
+  graphRows,
+  layoutGraph,
+  type GraphLayout,
+  type GraphRow,
+} from '../../src/core/graph/layout';
 
 const grid = DEFAULT_GRID;
 
@@ -27,7 +34,7 @@ const pageOf = (beyond: number) =>
 const history = pageOf(3);
 
 type Point = { readonly lane: number; readonly row: number };
-type Edge = { readonly from: Point; readonly to: Point; readonly committed: boolean };
+type Edge = { readonly from: Point; readonly to: Point; readonly committed: boolean; readonly colour: number };
 
 const lane = (x: number) => (x - grid.offsetX) / grid.x;
 const row = (y: number) => (y - grid.offsetY) / grid.y;
@@ -35,18 +42,19 @@ const key = (p: Point) => `${p.lane},${p.row}`;
 
 // Splits the SVG paths back into links between neighbouring rows
 const edges = (layout: GraphLayout): readonly Edge[] =>
-  layout.paths.flatMap(({ d, committed }) => {
+  layout.paths.flatMap(({ d, committed, colour }) => {
     const n = [...d.matchAll(/-?\d+(\.\d+)?/g)].map((m) => Number(m[0]));
     if (d.includes('C')) {
       const [xa = 0, ya = 0] = n;
       const [xb = 0, yb = 0] = n.slice(-2);
-      return [{ from: { lane: lane(xa), row: row(ya) }, to: { lane: lane(xb), row: row(yb) }, committed }];
+      return [{ from: { lane: lane(xa), row: row(ya) }, to: { lane: lane(xb), row: row(yb) }, committed, colour }];
     }
     const [x = 0, y1 = 0, , y2 = 0] = n;
     return Array.from({ length: row(y2) - row(y1) }, (_, k) => ({
       from: { lane: lane(x), row: row(y1) + k },
       to: { lane: lane(x), row: row(y1) + k + 1 },
       committed,
+      colour,
     }));
   });
 
@@ -153,6 +161,40 @@ test('invariant: graph-full-history-no-line-off-bottom: layoutGraph: with the wh
     fc.property(pageOf(0), (commits) => {
       const layout = layoutGraph(commits, undefined);
       assert.ok(edges(layout).every((e) => e.to.row < commits.length));
+    }),
+  );
+});
+
+test('invariant: graph-colour-hints-reproduce-the-layout: layoutGraph: asking for the colours a layout has gives the same colours back', () => {
+  fc.assert(
+    fc.property(history, (commits) => {
+      const colours = (rows: readonly GraphRow[]) => layoutGraph(rows, undefined).nodes.map((n) => n.colour);
+      assert.deepEqual(colours(colourLike(commits, commits, undefined)), colours(commits));
+    }),
+  );
+});
+
+test('invariant: graph-colour-hints-keep-lanes-apart: layoutGraph: whatever colours rows ask for, lanes that run side by side between two rows do not share one', () => {
+  const asked = history.chain((commits) =>
+    fc
+      .array(fc.integer({ min: 0, max: 3 }), { minLength: commits.length, maxLength: commits.length })
+      .map((cs): readonly GraphRow[] => commits.map((c, i) => ({ ...c, colour: cs[i] ?? 0 }))),
+  );
+  fc.assert(
+    fc.property(asked, (commits) => {
+      const coloursByLane = new Map<string, Set<number>>();
+      for (const e of edges(layoutGraph(commits, undefined))) {
+        const key = `${e.from.row}:${e.to.lane}`;
+        coloursByLane.set(key, new Set([...(coloursByLane.get(key) ?? []), e.colour]));
+      }
+      // One lane, one colour; and no colour on two lanes of the same stretch.
+      for (const set of coloursByLane.values()) assert.equal(set.size, 1);
+      const rowsOf = new Map<number, number[]>();
+      for (const [key, set] of coloursByLane) {
+        const row = Number(key.split(':')[0]);
+        rowsOf.set(row, [...(rowsOf.get(row) ?? []), ...set]);
+      }
+      for (const colours of rowsOf.values()) assert.equal(new Set(colours).size, colours.length);
     }),
   );
 });

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { layoutGraph, type GraphRow } from '../../src/core/graph/layout';
+import { filterRows } from '../../src/core/graph/filter';
+import { colourLike, layoutGraph, type GraphRow } from '../../src/core/graph/layout';
 
 const row = (hash: string, parents: string[], gaps?: Record<string, number>): GraphRow => ({
   hash,
@@ -45,4 +46,58 @@ test('layout: a link that skips commits and joins a solid lane does not make the
   // Only the bend of the link that skips: the lane below it was solid before.
   assert.equal(gapped(rows).length, 1);
   assert.equal(gapped(rows)[0]?.includes('C'), true);
+});
+
+const colours = (rows: readonly GraphRow[]): Record<string, number> =>
+  Object.fromEntries(layoutGraph(rows, undefined).nodes.map((n, i) => [rows[i]?.hash ?? '', n.colour]));
+
+test('layout: a row that carries a colour is drawn in it, with the link that leads to it', () => {
+  const rows: readonly GraphRow[] = [
+    { hash: 'a', parents: ['b'], colour: 5 },
+    { hash: 'b', parents: [], colour: 5 },
+  ];
+  const layout = layoutGraph(rows, undefined);
+  assert.deepEqual(
+    layout.nodes.map((n) => n.colour),
+    [5, 5],
+  );
+  assert.deepEqual(
+    layout.paths.map((p) => p.colour),
+    [5],
+  );
+});
+
+test('layout: two lanes open together do not take the same colour, even when both rows carry it', () => {
+  const rows: readonly GraphRow[] = [
+    { hash: 'a', parents: ['b', 'c'], colour: 0 },
+    { hash: 'b', parents: [], colour: 1 },
+    { hash: 'c', parents: [], colour: 1 },
+  ];
+  const { b, c } = colours(rows);
+  assert.equal(b, 1);
+  assert.notEqual(c, b);
+});
+
+// Two branches side by side, so that the lanes (and with them the colours) differ once some commits are gone.
+const branches: readonly GraphRow[] = [
+  { hash: 'm', parents: ['x2', 'y2'] },
+  { hash: 'x2', parents: ['x1'] },
+  { hash: 'y2', parents: ['y1'] },
+  { hash: 'x1', parents: ['base'] },
+  { hash: 'y1', parents: ['base'] },
+  { hash: 'base', parents: [] },
+];
+
+test('layout: a filtered graph keeps the colours that its commits had before the filter', () => {
+  const full = colours(branches);
+  const kept = filterRows(branches, new Set(['m', 'y1']));
+  const hinted = colours(colourLike(kept, branches, undefined));
+  for (const [hash, colour] of Object.entries(hinted)) assert.equal(colour, full[hash], hash);
+  // Without the hints y1 moves to the first lane when the line of x is dropped, and takes its colour.
+  assert.notEqual(colours(kept)['y1'], full['y1']);
+});
+
+test('layout: colourLike gives a row nothing when the full graph does not have it', () => {
+  const rows = colourLike([{ hash: 'other', parents: [] }], branches, undefined);
+  assert.equal(rows[0]?.colour, undefined);
 });

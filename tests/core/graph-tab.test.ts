@@ -271,6 +271,14 @@ test('graph filter: without the filter the layout key does not depend on the que
   assert.equal(key('c3'), key(''));
 });
 
+test('graph filter: the layout input carries every row only while the filter is on, to keep the colours', () => {
+  assert.deepEqual(
+    ready(filtered('c3')).layout.full?.map((r) => r.hash),
+    ['c4', 'c3', 'c2', 'c1'],
+  );
+  assert.equal(ready({ ...filtered('c3'), search: { query: 'c3', cursor: 0, filter: false } }).layout.full, undefined);
+});
+
 test('graph filter: the layout key changes with what is shown', () => {
   const a = ready(filtered('c3')).layout.key;
   const b = ready(filtered('c2')).layout.key;

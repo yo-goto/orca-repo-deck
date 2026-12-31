@@ -19,6 +19,8 @@ export type GraphRow = GraphInput & {
   readonly uncommitted?: boolean;
   /** For a parent whose link skips commits that are not shown: how many it skips. */
   readonly gaps?: Readonly<Record<string, number>>;
+  /** The colour this commit had in a fuller layout of the same history, to keep it. Used unless another open lane has it. */
+  readonly colour?: number;
 };
 
 export type GraphGrid = {
@@ -164,17 +166,26 @@ const flushIncoming = (
   ),
 });
 
-type ScanContext = { readonly headHash: string | undefined; readonly grid: GraphGrid };
+type ScanContext = {
+  readonly headHash: string | undefined;
+  readonly grid: GraphGrid;
+  /** The colour each commit asks for. */
+  readonly wanted: ReadonlyMap<string, number>;
+};
+
+/** The colour asked for when no lane in `lanes` uses it, else the one `otherwise` gives. */
+const colourOr = (wanted: number | undefined, lanes: Lanes, otherwise: () => number): number =>
+  wanted !== undefined && !lanes.some((l) => l?.colour === wanted) ? wanted : otherwise();
 
 const scanRow =
-  ({ headHash, grid }: ScanContext) =>
+  ({ headHash, grid, wanted }: ScanContext) =>
   ({ lanes, maxLane, rows }: Scan, c: GraphRow, row: number): Scan => {
     // 1. lane of the commit
     const found = lanes.findIndex((l) => l?.hash === c.hash);
     const lane = found < 0 ? freeLane(lanes) : found;
     // 2. incoming segments
     const waiting = found < 0 ? undefined : lanes[lane];
-    const colour = waiting ? waiting.colour : freeColour(lanes);
+    const colour = waiting ? waiting.colour : colourOr(wanted.get(c.hash), lanes, () => freeColour(lanes));
     const flushed = flushIncoming(lanes, row);
     const committed = c.uncommitted !== true;
     const node = {
@@ -204,7 +215,7 @@ const scanRow =
         const target = i === 0 ? lane : freeLane(acc.lanes);
         const next = {
           hash: p,
-          colour: i === 0 ? colour : freeColour(acc.lanes),
+          colour: colourOr(wanted.get(p), acc.lanes, () => (i === 0 ? colour : freeColour(acc.lanes))),
           incoming: [link],
         };
         return { lanes: setAt(acc.lanes, target, next), maxLane: Math.max(acc.maxLane, target) };
@@ -223,7 +234,8 @@ export const layoutGraph = (
   headHash: string | undefined,
   grid: GraphGrid = DEFAULT_GRID,
 ): GraphLayout => {
-  const scan = commits.reduce<Scan>(scanRow({ headHash, grid }), {
+  const wanted = new Map(commits.flatMap((c) => (c.colour === undefined ? [] : [[c.hash, c.colour] as const])));
+  const scan = commits.reduce<Scan>(scanRow({ headHash, grid, wanted }), {
     lanes: [],
     maxLane: 0,
     rows: [],
@@ -276,6 +288,19 @@ export const layoutGraph = (
     width: 2 * grid.offsetX + scan.maxLane * grid.x,
     height: commits.length * grid.y,
   };
+};
+
+/** `rows` asking for the colours that their commits have in the layout of `full`, so that a graph with some commits left out keeps them. */
+export const colourLike = (
+  rows: readonly GraphRow[],
+  full: readonly GraphRow[],
+  headHash: string | undefined,
+): readonly GraphRow[] => {
+  const known = new Map(layoutGraph(full, headHash).nodes.map((n, i) => [full[i]?.hash, n.colour] as const));
+  return rows.map((r) => {
+    const colour = known.get(r.hash);
+    return colour === undefined ? r : { ...r, colour };
+  });
 };
 
 export const UNCOMMITTED = 'UNCOMMITTED';

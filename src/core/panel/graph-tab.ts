@@ -51,7 +51,11 @@ export type GraphSearchView = {
   readonly filter: boolean;
 };
 
-type LayoutInput = Pick<ReturnType<typeof graphRows>, 'rows' | 'key'> & { readonly head: string | undefined };
+type LayoutInput = Pick<ReturnType<typeof graphRows>, 'rows' | 'key'> & {
+  readonly head: string | undefined;
+  /** Every row, while the filter leaves some out: the colours of the commits that stay are those they have among all. */
+  readonly full: ReturnType<typeof graphRows>['rows'] | undefined;
+};
 
 // oxfmt-ignore
 export type GraphTabView =
@@ -153,7 +157,7 @@ export const graphTabView = ({ graph, repo, branches, remotes, search }: GraphTa
     remotes,
     loading: graph.loading,
     notice: graph.notice === '' ? undefined : graph.notice,
-    layout: { rows, key, head: graph.head },
+    layout: { rows, key, head: graph.head, full: filter ? all.rows : undefined },
     lines: [
       ...(all.uncommitted ? [{ type: 'uncommitted', files, gaps: gapsOf(UNCOMMITTED) } as const] : []),
       ...graph.commits.flatMap((commit, i): readonly GraphLine[] =>

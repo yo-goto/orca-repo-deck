@@ -72,6 +72,8 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | graph-lines-continuous-between-commits | core/graph-properties.test.ts |
 | graph-uncommitted-only-top-row-and-link | core/graph-properties.test.ts |
 | graph-first-parent-continues-straight | core/graph-properties.test.ts |
+| graph-colour-hints-reproduce-the-layout | core/graph-properties.test.ts |
+| graph-colour-hints-keep-lanes-apart | core/graph-properties.test.ts |
 | graph-focus-node-in-view | core/graph-focus-properties.test.ts |
 | graph-focus-stable | core/graph-focus-properties.test.ts |
 | graph-row-keeps-its-place-in-the-view | core/graph-focus-properties.test.ts |
