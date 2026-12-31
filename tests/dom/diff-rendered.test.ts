@@ -2002,6 +2002,7 @@ test('rendered: an item over the limit is marked whole and the others keep their
   );
   assert.deepEqual(marked('before'), ['dolor']);
   assert.deepEqual(marked('after'), ['color']);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
 });
 
 test('rendered: an added or removed list item is marked whole', () => {
@@ -2020,4 +2021,58 @@ test('rendered: a word changed in a nested list item is marked', () => {
   tableDiff(nested('old'), nested('new'));
   assert.deepEqual(marked('before'), ['old']);
   assert.deepEqual(marked('after'), ['new']);
+});
+
+const editedItems = (edits: Readonly<Record<number, string>>): string[] => longList(edits);
+
+test('rendered: two changed items far apart are each marked in their own item', () => {
+  const edit = (a: string, b: string) => ({ 4: `item 04 ${a} ${FILLER}`, 20: `item 20 ${b} ${FILLER}` });
+  tableDiff(editedItems(edit('red', 'north')), editedItems(edit('blue', 'south')));
+  assert.deepEqual(marked('before'), ['red', 'north']);
+  assert.deepEqual(marked('after'), ['blue', 'south']);
+});
+
+test('rendered: an inserted item does not shift the word marks of an edited item after it', () => {
+  const before = longList();
+  const after = [...before.slice(0, 5), '- inserted item', ...before.slice(5)];
+  after[16] = `- item 16 ${FILLER.replace('sit', 'stand')}`;
+  tableDiff(before, after);
+  assert.deepEqual(marked('before'), ['sit']);
+  assert.deepEqual(marked('after'), ['inserted item', 'stand']);
+});
+
+test('rendered: a changed word in an ordered list is marked in its own item', () => {
+  const numbered = (word: string) =>
+    longList({ 7: `item 07 ${word} ${FILLER}` }).map((l, i) => `${i + 1}. ${l.slice(2)}`);
+  tableDiff(numbered('red'), numbered('blue'));
+  assert.equal(listIn('after').localName, 'ol');
+  assert.deepEqual([marked('before'), marked('after')], [['red'], ['blue']]);
+});
+
+test('rendered: a changed word in a loose list is marked in its own item', () => {
+  const loose = (word: string) => longList({ 7: `item 07 ${word} ${FILLER}` }).flatMap((l) => [l, '']);
+  tableDiff(loose('red'), loose('blue'));
+  assert.deepEqual([marked('before'), marked('after')], [['red'], ['blue']]);
+});
+
+test('rendered: a removed item with inline markup is marked whole across its text pieces', () => {
+  const item = '- **bold** and [link](https://a.example) tail';
+  tableDiff([...longList().slice(0, 3), item, ...longList().slice(3)], longList());
+  assert.equal(marked('before').join(''), 'bold and link tail');
+  assert.deepEqual(marked('after'), []);
+});
+
+test('rendered: marking a removed item whole leaves out the list nested in it', () => {
+  tableDiff([...longList().slice(0, 3), '- parent', '  - child', ...longList().slice(3)], longList());
+  // The line breaks of the markup around the nested list sit in their own text nodes.
+  assert.deepEqual(
+    marked('before').flatMap((m) => (m?.trim() ? [m.trim()] : [])),
+    ['parent'],
+  );
+});
+
+test('rendered: compares only the own words of an item when a nested list is on one side only', () => {
+  const rest = longList().slice(1);
+  tableDiff(['- parent red', '  - child', ...rest], ['- parent blue', ...rest]);
+  assert.deepEqual([marked('before'), marked('after')], [['red'], ['blue']]);
 });

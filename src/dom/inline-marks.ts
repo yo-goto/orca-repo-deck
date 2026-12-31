@@ -66,7 +66,7 @@ const markWhole = (item: Element): void => {
 const markList = (before: Element, after: Element): void => {
   const [ib, ia] = [liOf(before), liOf(after)];
   const units = listUnits(ib, ia);
-  if (!units) return markWords(before, after);
+  if (!units) return;
   for (const unit of units) {
     const [b, a] = [
       unit.before === undefined ? undefined : ib[unit.before],
