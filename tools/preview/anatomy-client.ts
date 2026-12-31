@@ -46,6 +46,8 @@ const draw = (mounted: Mounted, rects: readonly (Rect | false)[]): boolean => {
   canvas.style.height = `${crop.height}px`;
   frame.style.top = `${-crop.top}px`;
   canvas.insertAdjacentHTML('beforeend', overlaySvg(marked, crop.height));
+  // The figures are measured once, so a panel that still moves would leave its numbers behind.
+  frame.inert = true;
   return true;
 };
 

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { cropOf, GUTTER, overlaySvg, spread } from '../../tools/preview/anatomy-layout';
+import { cropOf, GUTTER, overlaySvg, sameRects, spread } from '../../tools/preview/anatomy-layout';
 import { page, screenTerms } from '../../tools/preview/anatomy-page';
 import { EXCLUDED, FIGURES } from '../../tools/preview/anatomy-parts';
 
@@ -148,4 +148,13 @@ test('anatomy: a part inside another is drawn after it, so that the smaller one 
     200,
   );
   assert.deepEqual(partKeys(svg, /<g class="part" data-part="(\d+)"/g), ['2', '1']);
+});
+
+test('anatomy: two measurements are the same only when every part is at the same place', () => {
+  const a = { x: 1, y: 2, width: 3, height: 4 };
+  assert.ok(sameRects([a, false], [{ ...a }, false]));
+  assert.ok(!sameRects([a], [{ ...a, y: 3 }]));
+  assert.ok(!sameRects([a, false], [a, { ...a }]));
+  assert.ok(!sameRects([a], [a, false]));
+  assert.ok(sameRects([], []));
 });

@@ -14,6 +14,16 @@ const MIN_HEIGHT = 200;
 
 export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 
+/** Whether two measurements put every part at the same place (`false` for a part that is not shown). */
+export const sameRects = (a: readonly (Rect | false)[], b: readonly (Rect | false)[]): boolean =>
+  a.length === b.length &&
+  a.every((r, i) => {
+    const other = b[i];
+    return r === false || other === false || other === undefined
+      ? r === other
+      : r.x === other.x && r.y === other.y && r.width === other.width && r.height === other.height;
+  });
+
 /** Heights for the numbers of one margin, as near to the wanted ones as possible without overlapping. */
 export const spread = (wanted: readonly number[], height: number): number[] => {
   const order = wanted.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
