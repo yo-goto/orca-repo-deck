@@ -85,9 +85,9 @@ const ICONS = {
   folded: ['M2 2h8', 'M2 10h8', 'M2 6h1.5', 'M5.2 6h1.6', 'M8.5 6H10'],
   openBlock: ['M3 2.5l3 3 3-3', 'M3 6.5l3 3 3-3'],
   foldBlock: ['M3 5.5l3-3 3 3', 'M3 9.5l3-3 3 3'],
-  // Toward the line that is the fold
-  foldUp: ['M2.5 2.5h7', 'M3.5 8.5L6 6l2.5 2.5'],
-  foldDown: ['M2.5 9.5h7', 'M3.5 3.5L6 6l2.5-2.5'],
+  // The chevron points where the fold line moves; the line stays on the side of the fold
+  foldUp: ['M2.5 9.5h7', 'M3.5 6.5L6 4l2.5 2.5'],
+  foldDown: ['M2.5 2.5h7', 'M3.5 5.5L6 8l2.5-2.5'],
 } as const;
 
 type ButtonSpec = {
@@ -149,12 +149,12 @@ export const foldUnits = ({ units, sides }: Folding): Folder | undefined => {
     line.className = 'md-fold-line';
     host.append(line);
     if (!piece.folded) {
-      const toward = foldBelow ? 'down' : 'up';
+      const toward = foldBelow ? 'up' : 'down';
       const again = button({
         action: 'again',
-        content: [icon(foldBelow ? ICONS.foldDown : ICONS.foldUp), String(size)],
+        content: [icon(toward === 'up' ? ICONS.foldUp : ICONS.foldDown), String(size)],
         run: () => press(refoldPiece(pieces, index)),
-        tip: t(foldBelow ? 'diffFoldAgainDown' : 'diffFoldAgainUp', { n: size }),
+        tip: t(toward === 'up' ? 'diffFoldAgainUp' : 'diffFoldAgainDown', { n: size }),
       });
       again.dataset['toward'] = toward;
       line.append(again);

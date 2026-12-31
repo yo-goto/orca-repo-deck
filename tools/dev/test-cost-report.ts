@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, platform, arch } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
+import { isBusy } from '../testing/machine-load.ts';
+
 import { budgetWarnings, parseBudget, type Totals } from './test-budget.ts';
 
 export type VitestResult = {
@@ -19,6 +21,8 @@ export type Report = {
   readonly measuredAt: string;
   readonly conditions: Conditions;
   readonly totals: Totals;
+  // One-minute load average read before the run, so the run's own load is not in it
+  readonly loadBefore?: number;
   // Set only when the previous run was measured under the same conditions
   readonly previousTotals?: Totals;
   readonly files: readonly {
@@ -30,7 +34,12 @@ export type Report = {
 };
 
 // A delta is only meaningful against a baseline measured under the same conditions.
-export const summarize = (result: VitestResult, conditions: Conditions, baseline?: Report): Report => {
+export const summarize = (
+  result: VitestResult,
+  conditions: Conditions,
+  baseline?: Report,
+  loadBefore?: number,
+): Report => {
   const comparable = baseline !== undefined && JSON.stringify(baseline.conditions) === JSON.stringify(conditions);
   const files = result.testResults
     .map((file) => {
@@ -45,7 +54,14 @@ export const summarize = (result: VitestResult, conditions: Conditions, baseline
     durationMs: files.reduce((sum, file) => sum + file.durationMs, 0),
   };
   const previousTotals = comparable ? baseline.totals : undefined;
-  return { measuredAt: new Date().toISOString(), conditions, totals, ...(previousTotals && { previousTotals }), files };
+  return {
+    measuredAt: new Date().toISOString(),
+    conditions,
+    totals,
+    ...(loadBefore !== undefined && { loadBefore }),
+    ...(previousTotals && { previousTotals }),
+    files,
+  };
 };
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
@@ -63,8 +79,16 @@ const budgetLines = (report: Report): readonly string[] => {
   );
 };
 
+const busyLine = (loadBefore: number | undefined): readonly string[] =>
+  loadBefore !== undefined && isBusy(loadBefore, cpus().length)
+    ? [
+        `Load warning: the machine was busy before the run (load ${loadBefore} on ${cpus().length} CPUs), so the times can be 2 to 6 times too long. Measure again when it is idle.`,
+      ]
+    : [];
+
 const main = (args: readonly string[]): void => {
-  const [input = '', directory = '', selection = '', coverage = '', timeout = ''] = args;
+  const [input = '', directory = '', selection = '', coverage = '', timeout = '', load = ''] = args;
+  const loadBefore = load === '' || Number.isNaN(Number(load)) ? undefined : Number(load);
   const conditions: Conditions = {
     runner: 'vitest',
     node: process.version,
@@ -88,12 +112,13 @@ const main = (args: readonly string[]): void => {
   } catch {
     baseline = undefined;
   }
-  const report = summarize(readJson<VitestResult>(input), conditions, baseline);
+  const report = summarize(readJson<VitestResult>(input), conditions, baseline, loadBefore);
   writeFileSync(target, JSON.stringify(report, undefined, 2));
   const lines = [
     '# Test execution cost',
     '',
     `Measured: ${report.measuredAt}`,
+    `Load before the run: ${loadBefore ?? 'unknown'}`,
     `Conditions: Node ${process.version}; ${platform()}/${arch()}; ${cpus()[0]?.model ?? 'unknown CPU'}; CPUs ${cpus().length}; tests ${selection || 'all'}; coverage ${coverage}; timeout ${timeout}s`,
     '',
     '| File | Tests | Time (ms) | Delta (ms) |',
@@ -103,7 +128,7 @@ const main = (args: readonly string[]): void => {
         `| ${relative(process.cwd(), file.file)} | ${file.tests} | ${file.durationMs} | ${file.deltaMs ?? 'unknown'} |`,
     ),
   ];
-  const budget = budgetLines(report);
+  const budget = [...budgetLines(report), ...busyLine(loadBefore)];
   writeFileSync(
     join(directory, 'latest.md'),
     [...lines, ...(budget.length > 0 ? ['', ...budget] : [])].join('\n') + '\n',

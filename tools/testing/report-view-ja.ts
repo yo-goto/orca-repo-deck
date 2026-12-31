@@ -41,6 +41,12 @@ export const JA: Readonly<Record<MessageKey, string>> = {
   stateNoKills: '検出が観測されていません',
   intro: 'kill matrix・コスト・台帳から作った図です。数値は削除の根拠ではなく、調査の入口として読みます。',
   missing: '欠け:',
+  sourceMatrix: 'kill matrix: commit {0}、ファイルの日付 {1}',
+  sourceMatrixMissing: 'kill matrix: 見つかりません',
+  sourceCosts: 'コスト報告: {0} に測定、負荷 {1}（CPU {2} 個）',
+  sourceCostsMissing: 'コスト報告: 見つかりません',
+  busyWarning:
+    '測定したとき、マシンが忙しかったため、時間が実際の2〜6倍に膨らんでいる恐れがあります。空いているときに測り直してください。',
   killMatrixMissing: 'kill matrix が読めないため、この図は描けません（0 件という意味ではありません）。',
   scatterTitle: 'コスト × 固有検出数',
   scatterNote:
