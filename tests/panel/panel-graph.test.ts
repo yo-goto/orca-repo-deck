@@ -15,6 +15,7 @@ let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'graph', {
     'repo.graph': () => ({ commits, head: 'c9', hasMore: more }),
+    'commit.copyHash': () => ({ ok: true }),
     'repo.switch': () =>
       refuse ? { ok: false, message: 'local changes would be overwritten' } : { ok: true, message: 'Now on main' },
   });
@@ -238,4 +239,39 @@ test('graph: a commit row starts with the first 7 characters of its hash, before
     assert.equal(row.firstElementChild === hash, true);
     assert.equal(hash?.textContent, commits[i]!.hash.slice(0, 7));
   }
+});
+
+const commitRow = (hash: string): Element | null => {
+  const subject = GRAPH.find((c) => c.hash === hash)?.subject;
+  return (
+    [...panel.document.querySelectorAll('.grow')].find((r) => r.querySelector('.gsub')?.textContent === subject) ?? null
+  );
+};
+const menuItems = (): string[] => [...panel.document.querySelectorAll('.menu-item')].map((b) => b.textContent ?? '');
+
+test('graph: the commit row menu copies the full hash', async () => {
+  await panel.fromMenu(commitRow('c7'), 'Copy Commit Hash');
+  assert.deepEqual(panel.requests('commit.copyHash'), [{ path: API, hash: 'c7', form: 'full' }]);
+});
+
+test('graph: the commit row menu copies the short hash', async () => {
+  await panel.fromMenu(commitRow('c7'), 'Copy Short Hash');
+  assert.deepEqual(panel.requests('commit.copyHash'), [{ path: API, hash: 'c7', form: 'short' }]);
+});
+
+test('graph: the lane of a commit has the same copy menu as its row', async () => {
+  const lane = panel.document.querySelector(`.glane[data-hash="c7"]`);
+  await panel.fromMenu(lane, 'Copy Commit Hash');
+  assert.deepEqual(panel.requests('commit.copyHash'), [{ path: API, hash: 'c7', form: 'full' }]);
+});
+
+test('graph: the uncommitted row has no copy menu', () => {
+  const row = panel.document.querySelector('.grow.unc')!;
+  row.dispatchEvent(new panel.document.defaultView!.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  assert.deepEqual(menuItems(), []);
+});
+
+test('graph: copying a hash does not open the commit', async () => {
+  await panel.fromMenu(commitRow('c7'), 'Copy Commit Hash');
+  assert.deepEqual(panel.requests('commit.detail'), []);
 });

@@ -15,11 +15,13 @@ import { lanesColumn } from '../../core/panel/place';
 
 import { renderGraphSvg } from '../../dom/graph-svg';
 
+import { copyHash } from '../actions';
 import { type Child, h, btn, muted, checkbox } from '../dom';
 import { fmtDate } from '../format';
 import { loadGraph } from '../loaders';
 import { openPopup } from '../menu';
 import { setPref } from '../persist';
+import { closing, menuButton } from '../row-menu';
 import { req } from '../rpc';
 import { columnSplitter } from '../splitter';
 import { t, GRAPH_PAGE, S, dispatch, knownBranches, msg, renderNow } from '../state';
@@ -35,6 +37,7 @@ type LineOptions = {
   readonly cls: string;
   readonly hash: string | undefined;
   readonly onclick: () => void;
+  readonly onmenu: ((e: MouseEvent) => void) | undefined;
   readonly title: string;
 };
 
@@ -147,6 +150,22 @@ const openMoreRefs = (anchor: HTMLElement, refs: readonly GraphCommit['refs'][nu
   );
 };
 
+const openCommitMenu = (e: MouseEvent, repo: ReadableRepo, c: GraphCommit): void => {
+  e.preventDefault();
+  const back = e.currentTarget instanceof HTMLElement ? e.currentTarget : undefined;
+  const popup = openPopup({ x: e.clientX, y: e.clientY, back }, c.hash.slice(0, 7), [
+    h('div', { class: 'menu-head mono' }, c.hash.slice(0, 7)),
+    menuButton(
+      closing({ label: t('menuCopyHash') }, () => void copyHash(repo, c.hash, 'full')),
+      () => popup,
+    ),
+    menuButton(
+      closing({ label: t('menuCopyShortHash') }, () => void copyHash(repo, c.hash, 'short')),
+      () => popup,
+    ),
+  ]);
+};
+
 const graphRefs = (c: GraphCommit): Child[] => {
   const { shown, hidden } = rowRefs(c.refs);
   if (shown === undefined) return [];
@@ -182,6 +201,7 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
       {
         cls: 'unc',
         hash: undefined,
+        onmenu: undefined,
         onclick: () => {
           setPref('tab', 'changes');
         },
@@ -200,13 +220,16 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
     {
       cls: line.current ? 'cur' : '',
       hash: c.hash,
+      onmenu: (e) => {
+        openCommitMenu(e, repo, c);
+      },
       onclick: () => void selectCommit(repo.path, c),
       title: `${c.hash.slice(0, 7)} · ${c.author} · ${fmtDate(c.at)}`,
     },
   );
 };
 
-const linePair = (children: Child[], { cls, hash, onclick, title }: LineOptions): LinePair => {
+const linePair = (children: Child[], { cls, hash, onclick, onmenu, title }: LineOptions): LinePair => {
   const style = `height:${GRAPH_ROW}px`;
   const text = h('div', { class: 'grow ' + cls, style, title, onclick }, ...children);
   // The lanes half is for the pointer only: the keyboard reaches the row through its text half.
@@ -218,6 +241,7 @@ const linePair = (children: Child[], { cls, hash, onclick, title }: LineOptions)
     ...(hash !== undefined && { 'data-hash': hash }),
   });
   lane.addEventListener('click', onclick);
+  if (onmenu !== undefined) for (const el of [lane, text]) el.addEventListener('contextmenu', onmenu);
   const hover = (on: boolean): void => {
     for (const el of [lane, text]) el.classList.toggle('hover', on);
   };
