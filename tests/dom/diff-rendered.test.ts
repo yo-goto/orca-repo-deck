@@ -1747,15 +1747,19 @@ test('rendered diff: the step buttons carry the step and say it in words', () =>
   assert.match(up.getAttribute('aria-label') ?? '', new RegExp(String(FOLD_STEP)));
 });
 
-test('rendered diff: an opened run folds back toward the fold that remains of its run', () => {
+test('rendered diff: the button that folds an opened run back points where the fold line moves', () => {
   tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  // opened from the lower end: the fold remains above the rows, so folding back moves its line down
   pressIn('after', 0, 'up');
-  const upward = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]')!;
-  assert.equal(upward.dataset['toward'], 'up');
-  upward.click();
-  pressIn('after', 1, 'down');
   const downward = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]')!;
   assert.equal(downward.dataset['toward'], 'down');
+  assert.match(downward.getAttribute('aria-label') ?? '', /down/);
+  downward.click();
+  // opened from the upper end: the fold remains below the rows, so folding back moves its line up
+  pressIn('after', 1, 'down');
+  const upward = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]')!;
+  assert.equal(upward.dataset['toward'], 'up');
+  assert.match(upward.getAttribute('aria-label') ?? '', /up/);
 });
 
 test('rendered diff: folds nothing, and adds no button, when the setting to fold is off', () => {
