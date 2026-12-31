@@ -1,6 +1,7 @@
 // Pairs and folds the blocks of the two versions of a document, for the rendered diff.
 
 import type { Row } from './diff';
+import { changedStrings } from './words';
 
 export const isMarkdownPath = (file: string): boolean => /\.(md|markdown)$/i.test(file);
 
@@ -184,6 +185,45 @@ type Anchor = {
   readonly a: number;
 };
 
+// Pairs what lies between the anchors by likeness.
+const pairBetween = <B extends Block>(
+  { before, after }: Versions<B>,
+  anchors: readonly Anchor[],
+): readonly BlockRow<B>[] => {
+  const ends = [...anchors, { b: before.length, a: after.length }];
+  return ends.flatMap((end, i) => {
+    const prev = anchors[i - 1];
+    const gap = pairGap({
+      before: before.slice(prev ? prev.b + 1 : 0, end.b),
+      after: after.slice(prev ? prev.a + 1 : 0, end.a),
+    });
+    const b = before[end.b];
+    const a = after[end.a];
+    return b && a ? [...gap, { type: 'same' as const, before: b, after: a }] : gap;
+  });
+};
+
+/**
+ * Pairs blocks that no text diff anchors, such as the items of a list: the ones that read the same, in order, are unchanged.
+ * `undefined` when there are too many to compare.
+ */
+export const pairByKey = <B extends Block>(versions: Versions<B>): readonly BlockRow<B>[] | undefined => {
+  const keys = (blocks: readonly B[]): readonly string[] =>
+    blocks.map((block) => JSON.stringify([keyOf(block), block.images]));
+  const marks = changedStrings(keys(versions.before), keys(versions.after));
+  if (!marks) return undefined;
+  const unchanged = (count: number, changed: readonly number[]): readonly number[] => {
+    const marked = new Set(changed);
+    return Array.from({ length: count }, (_, i) => i).filter((i) => !marked.has(i));
+  };
+  const after = unchanged(versions.after.length, marks.after);
+  const anchors = unchanged(versions.before.length, marks.before).flatMap((b, i): readonly Anchor[] => {
+    const a = after[i];
+    return a === undefined ? [] : [{ b, a }];
+  });
+  return pairBetween(versions, anchors);
+};
+
 /**
  * `lines` are the rows of the text diff with full context: a block is unchanged when git kept its first
  * line and the block starting there on the other side reads the same.
@@ -200,17 +240,7 @@ export const pairBlocks = <B extends Block>(
     const other = a === undefined ? undefined : after[a];
     return a !== undefined && other?.kind === block.kind && reads(other, block) ? [{ b, a }] : [];
   });
-  const ends = [...anchors, { b: before.length, a: after.length }];
-  return ends.flatMap((end, i) => {
-    const prev = anchors[i - 1];
-    const gap = pairGap({
-      before: before.slice(prev ? prev.b + 1 : 0, end.b),
-      after: after.slice(prev ? prev.a + 1 : 0, end.a),
-    });
-    const b = before[end.b];
-    const a = after[end.a];
-    return b && a ? [...gap, { type: 'same' as const, before: b, after: a }] : gap;
-  });
+  return pairBetween({ before, after }, anchors);
 };
 
 // A heading that was added is a change itself, so only the headings of the old version need looking up.
