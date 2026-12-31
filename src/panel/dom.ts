@@ -89,7 +89,6 @@ export const btn = ({ label, onclick, cls = '', title }: TextButton): HTMLButton
 // Icons (Lucide-style strokes, ISC): one <path> per icon, trusted constants.
 export const ICONS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
-  chevronDown: 'M6 9l6 6 6-6',
   refresh: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
