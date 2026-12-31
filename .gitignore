@@ -3,3 +3,4 @@ node_modules/
 tools/preview/out/
 # Mutation testing (tools/dev/mutate.nu)
 .mutator/
+out/
