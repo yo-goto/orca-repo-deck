@@ -8,6 +8,7 @@ import {
   parseDiagramHighlight,
   parseDocView,
   parseLayout,
+  parseFoldInBlock,
   parseMathHighlight,
   parseSplitMinWidth,
   type DiffPayload,
@@ -99,7 +100,7 @@ type Preview = {
   readonly m: WsMatch;
   readonly payload: Omit<
     DiffPayload,
-    'layout' | 'view' | 'splitMinWidth' | 'mathHighlight' | 'diagramHighlight' | 'repoPath' | 'missing'
+    'layout' | 'view' | 'splitMinWidth' | 'mathHighlight' | 'diagramHighlight' | 'foldInBlock' | 'repoPath' | 'missing'
   >;
 };
 
@@ -111,6 +112,7 @@ export const showPreview = async (orca: OrcaWorkerApi, { path, m, payload }: Pre
   const splitMinWidth = parseSplitMinWidth(await orca.settings.get('diffSplitMinWidth'));
   const mathHighlight = parseMathHighlight(await orca.settings.get('mathHighlight'));
   const diagramHighlight = parseDiagramHighlight(await orca.settings.get('diagramHighlight'));
+  const foldInBlock = parseFoldInBlock(await orca.settings.get('foldInBlock'));
   const missing = (await fsIO(() => lstat(join(path, payload.file))).catch(() => undefined)) === undefined;
   const content = JSON.stringify({
     ...payload,
@@ -121,6 +123,7 @@ export const showPreview = async (orca: OrcaWorkerApi, { path, m, payload }: Pre
     splitMinWidth,
     mathHighlight,
     diagramHighlight,
+    foldInBlock,
   });
   return openPreviewFile(orca, { path, m, name, content });
 };

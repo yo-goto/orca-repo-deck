@@ -7,6 +7,9 @@ import { versionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
 import { DIAGRAM_MARKS_CSS, markDiagrams } from './diagram-marks';
+import { foldList } from './fold-list';
+import { foldTable } from './fold-table';
+import { FOLD_CSS } from './fold-units';
 import { INLINE_MARKS_CSS, markChanges, markMath } from './inline-marks';
 import { markdownBlocks, type MarkdownBlock } from './markdown';
 import { markZoomable, zoomOnActivate } from './zoom';
@@ -39,6 +42,7 @@ export const RENDERED_CSS = `
 .md-fold { display:block; width:100%; margin:4px 0; padding:2px }
 .md-all { padding:1px 8px; border-radius:4px; margin-bottom:6px }
 .md-fold:hover, .md-all:hover { opacity:1 }
+${FOLD_CSS}
 ${INLINE_MARKS_CSS}
 ${DIAGRAM_MARKS_CSS}`;
 
@@ -59,6 +63,7 @@ type Versions = {
 export type RenderedOptions = {
   readonly mathHighlight?: boolean;
   readonly diagramHighlight?: boolean;
+  readonly foldInBlock?: boolean;
 };
 
 const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOptions): HTMLDivElement => {
@@ -72,6 +77,10 @@ const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOpt
     markChanges(row.after.kind, before, after);
     if (options.mathHighlight === true) markMath(before, after);
     if (options.diagramHighlight === true) markDiagrams(before, after);
+    if (options.foldInBlock === true) {
+      if (row.after.kind === 'table') foldTable(before, after);
+      if (row.after.kind === 'bullet_list' || row.after.kind === 'ordered_list') foldList(before, after);
+    }
   }
   return el;
 };

@@ -29,6 +29,7 @@ const requests: { name: string; input: unknown }[] = [];
 let replace: (text: string) => void = () => undefined;
 let highlightMath = false;
 let highlightDiagram = false;
+let foldBlocks = true;
 g.orca = {
   plugin: {
     request: (name: string, input: { path: string; file?: string }) =>
@@ -42,12 +43,25 @@ g.orca = {
             splitMinWidth: 800,
             mathHighlight: highlightMath,
             diagramHighlight: highlightDiagram,
+            foldInBlock: foldBlocks,
           };
         if (input.file === 'diagram.md')
           return {
             diff: '@@ -1,4 +1,4 @@\n ```mermaid\n flowchart LR\n-A[Start] --> B\n+A[Begin] --> B\n ```',
             truncated: false,
           };
+        if (input.file === 'table.md') {
+          const table = (edit: boolean): string[] => [
+            '| name | value |',
+            '| - | - |',
+            ...Array.from({ length: 30 }, (_, i) => `| item-${i} | ${edit && i === 15 ? 'changed' : `v${i}`} |`),
+          ];
+          const [before, after] = [table(false), table(true)];
+          return {
+            diff: `@@ -1,32 +1,32 @@\n${before.map((l) => `-${l}`).join('\n')}\n${after.map((l) => `+${l}`).join('\n')}`,
+            truncated: false,
+          };
+        }
         if (input.file === 'doc.md') return { diff: '@@ -1 +1 @@\n-Take $x+1$ now\n+Take $x+2$ now', truncated: false };
         return { diff: `@@ -1 +1 @@\n-old\n+from ${input.path}`, truncated: false };
       }),
@@ -150,4 +164,21 @@ test('file diff view: passes the diagram highlighting setting on to the rendered
   highlightDiagram = false;
   await open();
   assert.deepEqual(marked(), []);
+});
+
+test('file diff view: passes the fold setting on to the rendered diff', async () => {
+  const rows = (): number =>
+    document.body.querySelectorAll('.md-block.after tbody tr:not([hidden]):not(.md-fold-row)').length;
+  const open = async (): Promise<void> => {
+    found = [candidate('one', 'table.md')];
+    replace(`fold ${String(foldBlocks)}`);
+    await settle();
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Rendered')?.click();
+  };
+  foldBlocks = true;
+  await open();
+  const folded = rows();
+  foldBlocks = false;
+  await open();
+  assert.ok(rows() > folded);
 });
