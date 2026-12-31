@@ -2,6 +2,7 @@ import type { Branch, GraphCommit, GraphRef, ReadableRepo } from '../../protocol
 
 import { REMOTE_REFS } from '../git/parse';
 import { CURRENT_BRANCH, graphRows } from '../graph/layout';
+import { graphMatches } from '../graph/search';
 import type { GraphData } from '../graph/state';
 import { dirtyCount } from '../repo/summary';
 
@@ -11,6 +12,13 @@ export type GraphTabInput = {
   readonly repo: ReadableRepo;
   readonly branches: readonly Branch[];
   readonly remotes: boolean;
+  readonly search: GraphSearchInput;
+};
+
+export type GraphSearchInput = {
+  readonly query: string;
+  /** Which of the matches is the current one; one past the last match is kept at the last. */
+  readonly cursor: number;
 };
 
 // oxfmt-ignore
@@ -27,7 +35,16 @@ export type BranchOption = {
 // oxfmt-ignore
 export type GraphLine =
   | { readonly type: 'uncommitted'; readonly files: number }
-  | { readonly type: 'commit'; readonly commit: GraphCommit; readonly current: boolean };
+  | { readonly type: 'commit'; readonly commit: GraphCommit; readonly current: boolean; readonly found: Found };
+
+/** `none` while nothing is searched; otherwise whether the commit matches, and whether it is the one the search stands on. */
+export type Found = 'none' | 'miss' | 'hit' | 'focus';
+
+export type GraphSearchView = {
+  readonly matches: number;
+  /** The place of the current match among the matches: `undefined` when there is none. */
+  readonly position: number | undefined;
+};
 
 type LayoutInput = Pick<ReturnType<typeof graphRows>, 'rows' | 'key'> & { readonly head: string | undefined };
 
@@ -43,6 +60,7 @@ export type GraphTabView =
       /** One row for each of `lines`, in the same order. */
       readonly layout: LayoutInput;
       readonly lines: readonly GraphLine[];
+      readonly search: GraphSearchView;
       readonly scrollKey: string;
       readonly hasMore: boolean;
       /** What the next load starts from: the request for one more page adds `GRAPH_PAGE` to it. */
@@ -97,9 +115,16 @@ const branchOptions = (graph: GraphData, repo: ReadableRepo, branches: readonly 
   return [...options, { value: graph.branch, selected: true, label: { type: 'named', name } }];
 };
 
-export const graphTabView = ({ graph, repo, branches, remotes }: GraphTabInput): GraphTabView => {
+export const graphTabView = ({ graph, repo, branches, remotes, search }: GraphTabInput): GraphTabView => {
   if (graph === undefined) return { type: 'loading' };
   const files = dirtyCount(repo);
+  const matches = graphMatches(graph.commits, search.query);
+  const position = matches.length === 0 ? undefined : Math.min(Math.max(search.cursor, 0), matches.length - 1);
+  const found = (i: number): Found => {
+    if (search.query.trim() === '') return 'none';
+    if (!matches.includes(i)) return 'miss';
+    return position !== undefined && matches[position] === i ? 'focus' : 'hit';
+  };
   const { rows, uncommitted, key } = graphRows(graph.commits, graph.head, { branch: graph.branch, dirty: files > 0 });
   return {
     type: 'ready',
@@ -110,12 +135,14 @@ export const graphTabView = ({ graph, repo, branches, remotes }: GraphTabInput):
     layout: { rows, key, head: graph.head },
     lines: [
       ...(uncommitted ? [{ type: 'uncommitted', files } as const] : []),
-      ...graph.commits.map((commit): GraphLine => ({
+      ...graph.commits.map((commit, i): GraphLine => ({
         type: 'commit',
         commit,
         current: graph.commit?.hash === commit.hash,
+        found: found(i),
       })),
     ],
+    search: { matches: matches.length, position },
     scrollKey: `graph:${repo.path}:${graph.branch}`,
     hasMore: graph.hasMore,
     limit: graph.limit,

@@ -9,18 +9,21 @@ import { mountPanel, type MountedPanel } from './panel-harness';
 const API = '/Users/dev/work/api';
 
 let refuse = false;
+let copyFails = false;
 let more = false;
 let commits = GRAPH;
 let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'graph', {
     'repo.graph': () => ({ commits, head: 'c9', hasMore: more }),
+    'commit.copyHash': () => (copyFails ? { ok: false, error: 'no clipboard' } : { ok: true }),
     'repo.switch': () =>
       refuse ? { ok: false, message: 'local changes would be overwritten' } : { ok: true, message: 'Now on main' },
   });
 });
 beforeEach(async () => {
   refuse = false;
+  copyFails = false;
   more = false;
   commits = GRAPH;
   await panel.pick('api');
@@ -223,4 +226,70 @@ test('graph: a tag in the more menu is not a button', async () => {
   await panel.click(moreRefs());
   assert.equal(panel.document.querySelector('.menu')?.textContent?.includes('v2.0.0'), true);
   assert.equal(menuItem('v2.0.0') === null, true);
+});
+
+test('graph: a commit row starts with the first 7 characters of its hash, before the refs and the subject', async () => {
+  const full = (hash: string): string => hash.padEnd(40, 'f');
+  commits = GRAPH.map((c) => ({ ...c, hash: full(c.hash), parents: c.parents.map(full) }));
+  await panel.pick('web');
+  await panel.pick('api');
+  const rows = [...panel.document.querySelectorAll<HTMLElement>('.grow:not(.unc)')];
+  assert.equal(rows.length, GRAPH.length);
+  for (const [i, row] of rows.entries()) {
+    assert.equal(row.querySelectorAll('.ghash').length, 1);
+    const hash = row.querySelector('.ghash');
+    assert.equal(row.firstElementChild === hash, true);
+    assert.equal(hash?.textContent, commits[i]!.hash.slice(0, 7));
+  }
+});
+
+const commitRow = (hash: string): Element | null => {
+  const subject = GRAPH.find((c) => c.hash === hash)?.subject;
+  return (
+    [...panel.document.querySelectorAll('.grow')].find((r) => r.querySelector('.gsub')?.textContent === subject) ?? null
+  );
+};
+const menuItems = (): string[] => [...panel.document.querySelectorAll('.menu-item')].map((b) => b.textContent ?? '');
+
+test('graph: the commit row menu copies the full hash', async () => {
+  await panel.fromMenu(commitRow('c7'), 'Copy Commit Hash');
+  assert.deepEqual(panel.requests('commit.copyHash'), [{ path: API, hash: 'c7', form: 'full' }]);
+});
+
+test('graph: the commit row menu copies the short hash', async () => {
+  await panel.fromMenu(commitRow('c7'), 'Copy Short Hash');
+  assert.deepEqual(panel.requests('commit.copyHash'), [{ path: API, hash: 'c7', form: 'short' }]);
+});
+
+test('graph: the lane of a commit has the same copy menu as its row', async () => {
+  const lane = panel.document.querySelector(`.glane[data-hash="c7"]`);
+  await panel.fromMenu(lane, 'Copy Commit Hash');
+  assert.deepEqual(panel.requests('commit.copyHash'), [{ path: API, hash: 'c7', form: 'full' }]);
+});
+
+test('graph: the uncommitted row has no copy menu', () => {
+  const row = panel.document.querySelector('.grow.unc')!;
+  row.dispatchEvent(new panel.document.defaultView!.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  assert.deepEqual(menuItems(), []);
+});
+
+test('graph: copying a hash does not open the commit', async () => {
+  await panel.fromMenu(commitRow('c7'), 'Copy Commit Hash');
+  assert.deepEqual(panel.requests('commit.detail'), []);
+});
+
+test('graph: a failed copy of a hash shows the error', async () => {
+  copyFails = true;
+  await panel.fromMenu(commitRow('c7'), 'Copy Commit Hash');
+  assert.match(text(), /Copy commit hash: no clipboard/);
+});
+
+test('graph: the copy menu closes after an item is chosen', async () => {
+  await panel.fromMenu(commitRow('c7'), 'Copy Short Hash');
+  assert.deepEqual(menuItems(), []);
+});
+
+test('graph: the copy menu opens for the commit that was clicked', async () => {
+  await panel.fromMenu(commitRow('c3'), 'Copy Commit Hash');
+  assert.deepEqual(panel.requests('commit.copyHash'), [{ path: API, hash: 'c3', form: 'full' }]);
 });

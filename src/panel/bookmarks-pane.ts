@@ -10,7 +10,7 @@ import {
 } from '../core/repo/bookmarks';
 
 import { enterHint, hitRows, type HitRows } from './content-search';
-import { h, iconBtn, muted, rowBtn } from './dom';
+import { h, muted, rowBtn } from './dom';
 import { bookmarkBtn } from './explorer-row';
 import { remoteView, treeCapped } from './file-list';
 import { searchTools } from './list-tools';
@@ -19,7 +19,7 @@ import { viewPane } from './pane';
 import { setPref } from './persist';
 import { folderDisclosure } from './section';
 import { t, S, dispatch, dispatchQuietly, activeRepos, repoChanges, type FileTree } from './state';
-import { bookmarkRows } from './tabs/bookmarks';
+import { bookmarkRows, bookmarksView } from './tabs/bookmarks';
 
 const tools = (): HTMLElement => {
   const on = S.bookmarksPaneSearchMode === 'content';
@@ -42,14 +42,7 @@ const tools = (): HTMLElement => {
         search: () => void searchBookmarksPane(),
       },
     },
-    iconBtn({
-      icon: 'filter',
-      title: t('onlyDirty'),
-      onclick: () => {
-        setPref('bookmarksChanged', !S.bookmarksChanged);
-      },
-      active: S.bookmarksChanged,
-    }),
+    bookmarksView(),
   );
 };
 

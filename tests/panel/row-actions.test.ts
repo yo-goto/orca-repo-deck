@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import type { ChangedFile } from '../../src/protocol/protocol';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { setTree } from './view-menu';
 
 const API = '/Users/dev/work/api';
 
@@ -31,6 +32,7 @@ beforeAll(async () => {
     'file.discard': () => ({ ok: true }),
     'file.diff.open': () => ({ opened: true }),
     'file.open': () => ({ opened: true }),
+    'file.reveal': () => ({ opened: true }),
     'file.log': () => ({ commits: [], truncated: false }),
     'file.copyPath': (input) =>
       (input as { file: string }).file === 'README.md' ? { ok: false, error: 'no clipboard' } : { ok: true },
@@ -133,6 +135,7 @@ test('panel: the context menu lists only the actions that apply to the row', asy
     '-',
     'Copy Absolute Path',
     'Copy Relative Path',
+    'Copy Path in Workspace',
     '-',
     'Send to Agent',
     'Remove Bookmark',
@@ -152,9 +155,15 @@ test('panel: the context menu separates the actions in order', async () => {
     'Open Diff',
     'Open Native Diff',
     'File History',
+    'Reveal in Explorer',
     'Reveal in Finder',
     '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
+    'Copy Path in Workspace',
+    '-',
     'Stage',
+    'Show in Details',
     '-',
     'Bookmark',
     '-',
@@ -171,6 +180,7 @@ test('panel: the context menu separates the actions in order', async () => {
     '-',
     'Copy Absolute Path',
     'Copy Relative Path',
+    'Copy Path in Workspace',
     '-',
     'Stage',
     'Show in Changes',
@@ -205,8 +215,7 @@ test('panel: the menu asks before discarding, and asking twice keeps the questio
 
 test('panel: a folder menu runs the same actions as its buttons', async () => {
   await tab('Changes');
-  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
-    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  await setTree(panel, true);
   const changes = (): Element =>
     [...body().querySelectorAll('details')].find(
       (d) => d.querySelector(':scope > summary .stitle')?.textContent === 'Changes',
@@ -221,7 +230,12 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
   assert.deepEqual(menu(), [
     'Reveal in Finder',
     '-',
+    'Copy Absolute Path',
+    'Copy Relative Path',
+    'Copy Path in Workspace',
+    '-',
     'Stage Folder',
+    'Show in Details',
     '-',
     'Bookmark',
     '-',
@@ -239,7 +253,7 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
   await panel.fromMenu(src().querySelector('summary'), 'Discard Folder Changes');
   assert.ok(body().querySelector('.confirm') !== null);
   assert.deepEqual(panel.requests('file.discard'), []);
-  await panel.click(panel.document.querySelector('button[aria-label="Flat list"]'));
+  await setTree(panel, false);
 
   await tab('Explorer');
   await rightClick(folder('src').querySelector('summary')!);
@@ -248,6 +262,7 @@ test('panel: a folder menu runs the same actions as its buttons', async () => {
     '-',
     'Copy Absolute Path',
     'Copy Relative Path',
+    'Copy Path in Workspace',
     '-',
     'Stage Folder',
     'Unstage Folder',
@@ -295,10 +310,9 @@ test('panel: a folder menu reveals the folder in Finder', async () => {
   await openExplorer();
   await panel.fromMenu(folder('src').querySelector('summary'), FINDER);
   await tab('Changes');
-  if (panel.document.querySelector('button[aria-label="Tree by folder"]') !== null)
-    await panel.click(panel.document.querySelector('button[aria-label="Tree by folder"]'));
+  await setTree(panel, true);
   await panel.fromMenu(body().querySelector('details.dir > summary'), FINDER);
-  await panel.click(panel.document.querySelector('button[aria-label="Flat list"]'));
+  await setTree(panel, false);
   const input = { path: API, file: 'src' };
   assert.deepEqual(panel.requests('file.revealInFinder'), [input, input]);
 });
@@ -326,6 +340,7 @@ test('panel: a failed reveal in Finder shows the error', async () => {
 
 const COPY = 'Copy Absolute Path';
 const COPY_RELATIVE = 'Copy Relative Path';
+const COPY_WORKSPACE = 'Copy Path in Workspace';
 
 test('panel: a file menu copies the absolute path and the relative path', async () => {
   await openExplorer();
@@ -368,8 +383,90 @@ test('panel: a bookmark menu copies a path of its repository', async () => {
   assert.deepEqual(panel.requests('file.copyPath'), [{ path: API, file: 'README.md', form: 'relative' }]);
 });
 
+test('panel: a changes file menu copies the absolute path and the relative path', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), COPY);
+  await panel.fromMenu(row('session.ts'), COPY_RELATIVE);
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src/auth/session.ts', form: 'absolute' },
+    { path: API, file: 'src/auth/session.ts', form: 'relative' },
+  ]);
+});
+
+test('panel: a changes folder menu copies both paths without the trailing slash', async () => {
+  await tab('Changes');
+  await setTree(panel, true);
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY);
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY_RELATIVE);
+  await setTree(panel, false);
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src', form: 'absolute' },
+    { path: API, file: 'src', form: 'relative' },
+  ]);
+});
+
+test('panel: a staged file menu and a conflict file menu have the copy items', async () => {
+  await tab('Changes');
+  for (const name of ['refresh.ts', 'clash.ts']) {
+    await rightClick(row(name));
+    assert.ok(menu().includes(COPY) && menu().includes(COPY_RELATIVE));
+    panel.document.dispatchEvent(new panel.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape' }));
+  }
+});
+
+test('panel: a file menu copies the path from the workspace in every tab', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), COPY_WORKSPACE);
+  await openExplorer();
+  await panel.fromMenu(row('session.ts'), COPY_WORKSPACE);
+  await panel.fromMenu(folder('src').querySelector('summary'), COPY_WORKSPACE);
+  await tab('Bookmarks');
+  await panel.fromMenu(row('README.md'), COPY_WORKSPACE);
+  const workspacePath = '/Users/dev/work';
+  assert.deepEqual(panel.requests('file.copyPath'), [
+    { path: API, file: 'src/auth/session.ts', form: 'workspace', workspacePath },
+    { path: API, file: 'src/auth/session.ts', form: 'workspace', workspacePath },
+    { path: API, file: 'src', form: 'workspace', workspacePath },
+    { path: API, file: 'README.md', form: 'workspace', workspacePath },
+  ]);
+});
+
 test('panel: a failed copy path shows the error', async () => {
   await openExplorer();
   await panel.fromMenu(row('README.md'), COPY);
   assert.ok(panel.document.body.textContent?.includes('no clipboard'));
+});
+
+const shownTab = (): string | null | undefined => panel.document.querySelector('.tab.on')?.getAttribute('data-tab');
+
+test('panel: a Changes file menu reveals the file in Explorer', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), 'Reveal in Explorer');
+  assert.deepEqual(panel.requests('file.reveal'), [{ repoPath: API, file: 'src/auth/session.ts' }]);
+});
+
+test('panel: a Changes file menu shows the file in the Details Explorer tab', async () => {
+  await tab('Changes');
+  await panel.fromMenu(row('session.ts'), 'Show in Details');
+  assert.equal(shownTab(), 'explorer');
+  assert.equal(row('session.ts').classList.contains('cur'), true);
+});
+
+test('panel: a Changes folder menu shows the folder in the Details Explorer tab only', async () => {
+  await tab('Changes');
+  await setTree(panel, true);
+  const dir = (): Element => body().querySelector('details.dir > summary')!;
+  await rightClick(dir());
+  assert.equal(menu().includes('Reveal in Explorer'), false);
+  await panel.fromMenu(dir(), 'Show in Details');
+  assert.equal(shownTab(), 'explorer');
+  await tab('Changes');
+  await setTree(panel, false);
+});
+
+test("panel: a deleted file's Changes row has no reveal items", async () => {
+  await tab('Changes');
+  await rightClick(row('old.ts'));
+  assert.equal(menu().includes('Reveal in Explorer'), false);
+  assert.equal(menu().includes('Show in Details'), false);
 });

@@ -20,11 +20,18 @@ import { folderKey } from '../../core/repo/folds';
 
 import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
 import { confirmRow } from '../confirm';
-import { type Child, h, iconBtn, rowBtn, muted } from '../dom';
-import { bookmarkAction, finderAction, otherWayAction } from '../entry-menu';
+import { type Child, h, rowBtn, muted } from '../dom';
+import {
+  bookmarkAction,
+  copyActions,
+  finderAction,
+  otherWayAction,
+  revealAction,
+  showInExplorerAction,
+} from '../entry-menu';
 import { bookmarkBtn } from '../explorer-row';
-import { fileList, fileViewToggle, remoteView } from '../file-list';
-import { listTools, noMatch } from '../list-tools';
+import { fileList, remoteView, treeSwitch } from '../file-list';
+import { listTools, noMatch, viewMenu } from '../list-tools';
 import { refreshRepo } from '../loaders';
 import { setPref } from '../persist';
 import { closing, openRowMenu, type MenuAction, type RowActions } from '../row-menu';
@@ -137,9 +144,26 @@ const historyAction = (repo: RepoStatus, f: ChangedFile): MenuAction | undefined
   return closing({ label: t(label), title: t('tipHistory') }, () => toggleHistory(repo, f));
 };
 
+const NO_LISTING = { paths: [], dirs: [], ignored: [], total: 0 };
+
+/** A file is known gone from the changes alone; a folder needs the listing, so it counts as there until it loads. */
+const maybeOnDisk = (repo: RepoStatus, path: string): boolean => {
+  if (S.tree.type === 'ready') return onDisk(path, S.tree.value, repoChanges(repo.path));
+  return path.endsWith('/') || onDisk(path, NO_LISTING, repoChanges(repo.path));
+};
+
 /** Nothing for what the changes deleted: Finder has nothing to select. */
 const onDiskFinderAction = (repo: RepoStatus, path: string): MenuAction | undefined =>
-  S.tree.type !== 'ready' || onDisk(path, S.tree.value, repoChanges(repo.path)) ? finderAction(repo, path) : undefined;
+  maybeOnDisk(repo, path) ? finderAction(repo, path) : undefined;
+
+/** What reveals a path in Explorer. The builtin Explorer opens files only; nothing for what is gone from disk. */
+const onDiskRevealActions = (repo: RepoStatus, path: string): RowActions => {
+  if (!maybeOnDisk(repo, path)) return {};
+  return {
+    reveal: path.endsWith('/') ? undefined : revealAction(repo, path),
+    'show-in-details': showInExplorerAction(repo, path),
+  };
+};
 
 const fileMenu =
   (repo: RepoStatus, f: ChangedFile) =>
@@ -159,7 +183,9 @@ const fileMenu =
         () => void openDiff(repo, target, 'native'),
       ),
       history: historyAction(repo, f),
+      ...onDiskRevealActions(repo, f.path),
       'reveal-in-finder': onDiskFinderAction(repo, f.path),
+      ...copyActions(repo, f.path),
       ...(f.changeGroup === 'conflict' ? {} : { [f.changeGroup === 'staged' ? 'unstage' : 'stage']: stage }),
       bookmark: bookmarkAction(repo, f.path),
       // The row button toggles the confirmation; the menu only asks.
@@ -184,7 +210,9 @@ const folderMenu =
     );
     openRowMenu(e, dir, {
       ...(list.length === 0 ? {} : { [unstage ? 'unstage' : 'stage']: stage }),
+      ...onDiskRevealActions(repo, dir),
       'reveal-in-finder': onDiskFinderAction(repo, dir),
+      ...copyActions(repo, dir),
       bookmark: bookmarkAction(repo, dir),
       ...folds(),
       discard: files.some(discardable)
@@ -215,15 +243,16 @@ export const viewChanges = (repo: ReadableRepo): HTMLElement => {
   );
 };
 
-const bookmarkedToggle = (): HTMLElement =>
-  iconBtn({
-    icon: 'star',
-    title: t('tipBookmarkedOnly'),
-    onclick: () => {
-      setPref('changesBookmarked', !S.changesBookmarked);
+const changesView = (): HTMLElement =>
+  viewMenu([
+    {
+      label: t('tipBookmarkedOnly'),
+      checked: S.changesBookmarked,
+      changed: S.changesBookmarked,
+      toggle: () => setPref('changesBookmarked', !S.changesBookmarked),
     },
-    active: S.changesBookmarked,
-  });
+    treeSwitch(),
+  ]);
 
 const emptyList = (repo: RepoStatus, files: readonly ChangedFile[]): HTMLElement =>
   S.changesBookmarked && filterBookmarked(files, S.bookmarks[repo.path] ?? []).length === 0
@@ -232,10 +261,7 @@ const emptyList = (repo: RepoStatus, files: readonly ChangedFile[]): HTMLElement
 
 const changesList = (repo: RepoStatus, files: readonly ChangedFile[], total: number): Node[] => {
   if (files.length === 0) return [muted(t('noChanges'))];
-  const nodes: Node[] = [
-    h('div', { class: 'hstack between' }, h('b', {}, t('nFiles', { n: files.length })), fileViewToggle()),
-    listTools('changes', bookmarkedToggle()),
-  ];
+  const nodes: Node[] = [listTools('changes', changesView())];
   const sections = changeSections(shownChanges(repo, files), S.changesLayout, S.sort.changes);
   if (sections.length === 0) nodes.push(emptyList(repo, files));
   for (const { key, title, items } of sections) {

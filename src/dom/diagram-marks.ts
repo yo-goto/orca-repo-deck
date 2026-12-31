@@ -1,9 +1,14 @@
 import {
+  changedEr,
   changedFlowchart,
   changedSequence,
+  erOf,
   sequenceOf,
   type ChangedDiagram,
+  type ChangedEr,
   type DiagramMarks,
+  type ErMarks,
+  type ErModel,
   type FlowModel,
   type SequenceFrame,
   type SequenceModel,
@@ -21,6 +26,10 @@ export const DIAGRAM_SOURCE = 'data-source';
 // A note is drawn over the lifelines, so it is filled with an opaque mix of the colour and the background.
 // An actor figure is a circle for the head and a path for the rest: `:first-child` alone would colour the head only.
 // The tab of a block is the rect right before the text of its kind.
+// An attribute of an entity is drawn as texts with no element around them, so a changed row is coloured as text.
+// The marks of the cardinality of a relationship take the colour of its line but not its thickness, which would blur them: the
+// rule is for the edges of ER diagrams, because the arrowheads of the others are drawn with the same class and stay thick.
+// The circle of an optional end is a mark too, but not a path: the rule for the line colours paths only.
 // A larger view with `data-marks=off` shows the drawing as it was drawn: a rule that set `fill` could not be undone from there.
 const markRules = (cls: string, colour: string, mark: string): string => `
 .pele-node.${cls}:not([data-marks=off] *) > :first-child { fill:var(${mark}); stroke:var(${colour}) }
@@ -30,7 +39,9 @@ const markRules = (cls: string, colour: string, mark: string): string => `
 .pele-frame-label.${cls}:not([data-marks=off] *) { fill:color-mix(in srgb, var(${colour}) 65%, var(--orca-foreground)) }
 rect:has(+ .pele-frame-kind.${cls}):not([data-marks=off] *) { fill:var(${mark}); stroke:var(${colour}) }
 .pele-note.${cls}:not([data-marks=off] *) rect { fill:color-mix(in srgb, var(${colour}) 45%, var(--orca-background)); stroke:var(${colour}) }
-.pele-lifeline.${cls}:not([data-marks=off] *) { stroke:var(${colour}); stroke-width:2 }`;
+.pele-lifeline.${cls}:not([data-marks=off] *) { stroke:var(${colour}); stroke-width:2 }
+.pele-er-attributes text.${cls}:not([data-marks=off] *) { fill:color-mix(in srgb, var(${colour}) 65%, var(--orca-foreground)) }
+.pele-edge.${cls}[class*=pele-er-]:not([data-marks=off] *) .pele-marker { stroke:var(${colour}); stroke-width:inherit }`;
 
 export const DIAGRAM_MARKS_CSS = `${markRules('md-diagram-del', '--diff-del', '--diff-del-mark')}${markRules('md-diagram-add', '--diff-add', '--diff-add-mark')}
 `;
@@ -39,7 +50,8 @@ export const DIAGRAM_MARKS_CSS = `${markRules('md-diagram-del', '--diff-del', '-
 // oxfmt-ignore
 type Drawn =
   | { readonly kind: 'flowchart'; readonly model: FlowModel }
-  | { readonly kind: 'sequence'; readonly model: SequenceModel; readonly frames: readonly SequenceFrame[] };
+  | { readonly kind: 'sequence'; readonly model: SequenceModel; readonly frames: readonly SequenceFrame[] }
+  | { readonly kind: 'er'; readonly model: ErModel };
 
 const drawnOf = (source: string | null): Drawn | undefined => {
   if (source === null) return undefined;
@@ -75,15 +87,20 @@ const drawnOf = (source: string | null): Drawn | undefined => {
       }));
       return { kind: 'sequence', ...sequenceOf(actors, entries) };
     }
+    if (model.type === 'er') {
+      const entities = Array.from(model.entities, ([name, { id, attributes }]) => ({ name, id, attributes }));
+      return { kind: 'er', model: erOf(entities, model.relationships) };
+    }
     return undefined;
   } catch {
     return undefined;
   }
 };
 
-const changedOf = (before: Drawn | undefined, after: Drawn | undefined): ChangedDiagram | undefined => {
+const changedOf = (before: Drawn | undefined, after: Drawn | undefined): ChangedDiagram | ChangedEr | undefined => {
   if (before?.kind === 'flowchart' && after?.kind === 'flowchart') return changedFlowchart(before.model, after.model);
   if (before?.kind === 'sequence' && after?.kind === 'sequence') return changedSequence(before.model, after.model);
+  if (before?.kind === 'er' && after?.kind === 'er') return changedEr(before.model, after.model);
   return undefined;
 };
 
@@ -120,9 +137,38 @@ const markFrames = (svg: Element, frames: readonly SequenceFrame[], { ids, cls }
   }
 };
 
-type Application = { readonly marks: DiagramMarks; readonly cls: Mark };
+type Application = { readonly marks: DiagramMarks | ErMarks; readonly cls: Mark };
+
+// A relationship is drawn under an id that ends with its position in the source, after the numbers of its entities.
+const markRelationships = (svg: Element, { ids, cls }: Omit<Marking, 'selector'>): void => {
+  for (const el of svg.querySelectorAll('.pele-edge, .pele-edge-label')) {
+    const position = /_(\d+)$/.exec(el.getAttribute('data-id') ?? '')?.[1];
+    if (position !== undefined && ids.includes(position)) el.classList.add(cls);
+  }
+};
+
+type RowMarking = { readonly rows: ErMarks['rows']; readonly cls: Mark };
+
+// The rows of an entity have no id: the texts of a row share their `y`, and the rows come in the order of the attributes.
+const markRows = (svg: Element, { rows, cls }: RowMarking): void => {
+  for (const entity of svg.querySelectorAll('.pele-node.pele-entity')) {
+    const indexes = rows
+      .filter(({ entity: name }) => name === entity.getAttribute('data-id'))
+      .map(({ index }) => index);
+    if (indexes.length === 0) continue;
+    const drawn = Map.groupBy(entity.querySelectorAll('.pele-er-attributes text'), (text) => text.getAttribute('y'));
+    for (const [i, row] of Array.from(drawn.values()).entries())
+      if (indexes.includes(i)) for (const text of row) text.classList.add(cls);
+  }
+};
 
 const apply = (svg: Element, drawn: Drawn, { marks, cls }: Application): void => {
+  if (drawn.kind === 'er') {
+    mark(svg, { selector: '.pele-node', ids: marks.nodes, cls });
+    markRelationships(svg, { ids: marks.edges, cls });
+    markRows(svg, { rows: 'rows' in marks ? marks.rows : [], cls });
+    return;
+  }
   mark(svg, { selector: '.pele-node, .pele-lifeline', ids: marks.nodes, cls });
   mark(svg, { selector: '.pele-edge, .pele-edge-label, .pele-note', ids: marks.edges, cls });
   if (drawn.kind === 'sequence') markFrames(svg, drawn.frames, { ids: marks.edges, cls });

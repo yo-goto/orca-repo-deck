@@ -16,6 +16,9 @@ graph).
 - In the flat list, and within a folder group, the repositories with the most changes come first.
 - **Only with changes** hides the clean repositories.
 - A button in the Repositories header opens a search box, which lists the repositories whose name or branch matches.
+- The Repositories header ends with a split button. **Refresh all repos** is its left part; the arrow on its right opens a menu with **Refresh all N repos** and **Fetch all N repos (git fetch)**, both for every repository that is not hidden, whatever the list is narrowed to. While a fetch runs, the Refresh button shows it as busy. The split button and the attention button stay when the pane is collapsed.
+- The **View** menu of the Repositories header holds **Only with changes**, **Only bookmarked** and **Tree by folder**. A dot on its button means a switch differs from what a panel never touched shows.
+- When the header is too narrow, the count reads `2` instead of `2 / 7` (the tooltip has the whole), and then the buttons fold into a **More actions** (`…`) button, in this order: the hidden counter, the skipped counter, the View menu, the search. The menu of **More actions** has what was folded. A dot on it means the skipped counter is folded.
 - The star on a repository row bookmarks the repository itself. It adds nothing to the Bookmarks lists. Worktrees are bookmarked separately.
 - **Only bookmarked** lists the repositories bookmarked with that star, in the same order and tree. It works with **Only with changes**, and is remembered.
 - Repositories are grouped by folder. A chain of folders with a single child is one group, such as `projects/app/.worktrees`.
@@ -33,11 +36,14 @@ graph).
 
 ## Header and status bar
 
-- The header counts the repositories, and the ones that git cannot read or that have conflicts.
+- The header has two rows. The first has the name of the scanned folder and the Untrusted button when there is one.
+- The second row (the source line) names the active workspace. When the panel lists the `rootDir` setting instead (no workspace found, or none with a repository), or cannot tell which workspace is active, the row is in the warning color with a mark, and its tooltip tells the folder listed.
+- The attention button (`!2`, red) sits in the Repositories header, and stays there while the pane is collapsed. It counts the repositories that git cannot read or that have conflicts, each once, with the two counts in its tooltip. Pressing it lists only those repositories, and pressing it again lists them all. It is not shown when none needs attention, and the list shows every repository again at that point. The filter is not kept when the panel is reopened.
+- The count in the Repositories header is the number of repositories listed. While a filter or the search leaves some out, it reads `shown / total` (`2 / 7`). Hidden repositories are not part of the total, unless the hidden repositories are shown.
 - **Refresh all repos** scans the folder again. The list is updated first (repos found and gone); the status of each repo is then read one by one, and a row shows a spinner in place of its dot, with the status from before, until its own is read. A repo new to the list appears when its status is read, those new first. The status bar is updated once, when all are read.
 - A Refresh button (all repos, this repo, this folder) turns while it works, shows a check for about a second when it is done, and a warning mark if it failed. With reduced motion set in the system, three dots stand in for the turning.
 - After **Refresh all repos**, the header says what changed (`Refreshed: 2 changed · 1 new · 1 gone`) and goes away by itself after 8 seconds. It says nothing when no repo changed. A repo that could not be read stays in the message until it is clicked.
-- **Fetch** runs `git fetch` in every repository that is not hidden, without tags.
+- **Fetch all** runs `git fetch` in every repository that is not hidden, without tags.
 - The result of Fetch has one line per repository. It goes away by itself only when every repository succeeded.
 - The panel scans again when the Orca workspaces change.
 - With `refreshSeconds` set, the panel also scans again at that interval, while it is shown.
@@ -76,7 +82,7 @@ graph).
 
 - Files are grouped into Conflicts, Staged and Changes. With `changesLayout` set to `split`, untracked files have a section of their own.
 - Each file has a status letter.
-- The list can be flat or a tree.
+- The list can be flat or a tree: **Tree by folder** in the View menu. There is no file count above the list; each section shows its own.
 - Clicking a file opens its diff in an editor tab. With `changesClick` set to `open`, it opens the file instead (a deleted file still opens its diff).
 - Hovering a file offers the native Orca diff, and opening the file (or its diff, when a click opens the file).
 - Hovering a file that is not untracked offers its history, under the row.
@@ -87,7 +93,7 @@ graph).
 - Discarding an unstaged change brings back the staged (or committed) content.
 - Discarding an untracked file deletes it.
 - The star on a file or folder bookmarks it, as in the Explorer. The star of a bookmarked path stays visible.
-- **Only bookmarked**, next to the path search, lists the changes of bookmarked files and of files under bookmarked folders. It works with the path search, and is remembered.
+- **Only bookmarked**, in the View menu after the sort, lists the changes of bookmarked files and of files under bookmarked folders. It works with the path search, and is remembered.
 - While filtered, the folder and section buttons act on the listed files only.
 - When the filter hides staged files, a line under **Commit** says they are committed too.
 
@@ -111,9 +117,11 @@ graph).
 - The diff shows the two versions side by side (split) or in one column (unified).
 - With `diffLayout` set to `auto`, it is split only when the tab is wide enough, and switches as the tab is resized.
 - The **Split** / **Unified** buttons in the tab header switch the open tab.
-- A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams, math, tables and images drawn and the changed blocks marked. **Split** / **Unified** also switch the rendered view, except for an added or deleted document, which has one side only.
+- A markdown file (`.md`, `.markdown`) also has **Text** / **Rendered** buttons. Rendered shows the old version on the left and the new one on the right (one above the other in a narrow tab), with mermaid diagrams, math, tables and images drawn and the changed blocks marked. **Split** / **Unified** also switch the rendered view, except for an added or deleted document, which has one side only. In **Unified**, an edited table or list is drawn as one block: unchanged rows and items show once, and a changed one shows the old row or item and then the new one (a table whose header changed, or a block past a size limit, keeps the two blocks).
+- How Rendered decides what to mark, and when it marks a whole block instead, is in [How the rendered diff compares documents](diff-strategy.md).
 - Rendered keeps each changed block, one block around it and the heading above it, and folds the rest. **Show all** opens the whole document.
-- In a changed block Rendered also marks what changed inside it: the changed words of a paragraph, list or quote (Japanese too), and the changed cells of a table (a row that has no counterpart is marked whole). In a changed table cell of 40 characters or more, the changed words are marked too, on top of a lighter colour of the whole cell; the words are compared in the first 20000 characters of such cells, and the cells after are marked whole. A paragraph or a table cell of over 2000 characters, or a table of over 400 rows, is not compared by words.
+- In a table of 12 rows or more, or a list of 12 items or more, Rendered also folds the unchanged rows or items inside a changed block, keeping two around each change (and the header row of a table); a run of fewer than 3 unchanged ones is shown instead. A nested list folds on its own, so a change deep in a long nested list shows only its surroundings. An ordered list keeps its numbers. The fold bar shows how many are folded away (just the number when the table is narrow), with **↑ 5** and **↓ 5** (the ones next to the change first) and **All**; once some are opened, a bar next to the fold that remains has a button to fold them back toward it. One button above each side of the block opens all the folds while any remains folded, and folds them all once none does, nested lists included. Both sides open and fold together, and either side's buttons work. A table whose unchanged rows cannot be paired between the two sides, or of over 400 rows (the header row counts), and a list of over 2000 items are not folded.
+- In a changed block Rendered also marks what changed inside it: the changed words of a paragraph or quote (Japanese too), and of each changed item of a list (an item added or removed is marked whole, and one where only a link target or a checkbox changed gets a lighter mark; a short common word between two changes is marked with them), and the changed cells of a table (a row that has no counterpart is marked whole). A paragraph, a list item or a table cell of over 2000 characters, or a table of over 400 rows, is not compared by words. How the columns of a table are matched, and the limits, are in [How the rendered diff compares documents](diff-strategy.md#step-4-inside-a-changed-block).
 - Rendered draws a code span (`` `code` ``) in a monospace font on a bordered, shaded background, apart from the text around it. A code fence keeps its own block style.
 - Rendered draws math written as `$…$` inside a line and as `$$` around a block (or `$$…$$` inside a line, which is displayed as a block). `$…$` takes no space inside the dollars and no digit after the closing one, so "costs $5 and $6" stays text, and so does an escaped `\$`. Math inside a code fence or code span is left as written. Math that cannot be drawn is shown as its source. Nothing in it can run a script or load a file.
 - Of the HTML in the document, Rendered shows only tables (without attributes other than the spans) and images. It follows no link. A diff cut at 400 KB cannot be rendered. A pull request diff can be rendered when its commits are in the local repository and the diff of the whole file fits in 400 KB, or when the file is added or deleted; otherwise **Rendered** is disabled.
@@ -126,7 +134,7 @@ graph).
 - Clicking a diagram or an image of the rendered view, or pressing **Enter** on it, enlarges it over the whole tab. The
   enlarged view has two sizes and, for a picture both versions have, switches between before and after, or to **Swipe**.
 - **Swipe** lays the After picture over the Before one, both at the scale of the larger and from the top-left corner, and cuts After at a comparison line through a knob; the line starts in the middle. Drag the line to move it, or the knob to move both. Click the knob (or press Enter on the line) to turn the line a quarter clockwise around the knob (the line, the Before / After split and the labels swing round together, unless the system asks for less motion): After goes from the right to the bottom, the left, the top. Focus the line and press the arrow keys to move it (Shift for a larger step, Home and End for the edges). At an edge the knob stays whole, and the knob swaps its colors so that the edge is plain. Small Before and After labels say which side is which, and fade out when the line comes to them.
-- A diagram with marks (changed nodes, edges, messages, participants, notes and blocks, in red and green) has a **Marks** button beside Before / After / Swipe in its enlarged view. Pressing it takes the colors off, to compare the pictures as drawn, in Swipe as well; pressing it again brings them back. It starts on each time the view opens, and does not change the marks in the block. An image, or a diagram without marks, has no button.
+- A diagram with marks (changed nodes, edges, messages, participants, notes, blocks, entities, attribute rows and relationships, in red and green) has a **Marks** button beside Before / After / Swipe in its enlarged view. Pressing it takes the colors off, to compare the pictures as drawn, in Swipe as well; pressing it again brings them back. It starts on each time the view opens, and does not change the marks in the block. An image, or a diagram without marks, has no button.
 - In common source files, picking **Repo Deck Diff** beside Source shows the changes of the saved file.
 
 ## File history
@@ -146,6 +154,7 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
+- The search box above the graph finds commits by their hash and message (a part of either, case ignored; words separated by spaces must all be found). Only the commits already loaded are searched. Every row stays: the commits that match are marked, the others are dimmed, and the box shows the place of the current match (`2 / 5`). Enter, or the down arrow button in the box, goes to the next match, and Shift+Enter, or the up arrow button, to the previous one, wrapping around; the buttons are off while nothing matches. Escape clears the search. The text is not saved.
 - The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter (a thin line with a knob) between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.
@@ -176,8 +185,8 @@ graph).
 
 ## Explorer
 
-- The tracked and untracked files of the repository are shown as a tree. Deleted files are left out, and so are ignored files unless `showIgnored` is `on`.
-- With `showIgnored` set to `on`, the files and folders that `.gitignore` excludes are shown dimmed, closed and apart from the changes: no stage buttons, no star on a folder. A folder is read one level at a time when opened, up to 2000 files and folders, and says when it shows fewer. The files inside it have no star, and a content search leaves ignored files out. A bookmark of an ignored file stays saved while the setting is `off`, and is found again when it is `on`.
+- The tracked and untracked files of the repository are shown as a tree. Deleted files are left out, and so are ignored files unless Show ignored files of the View menu is on (see below).
+- Show ignored files, in the View menu (the slider button after the sort of the list), turns the files and folders that `.gitignore` excludes on and off at once, for every repository. It is checked while on. The `showIgnored` setting is only what it starts as: once switched, the switch decides, and it is remembered. A dot on the View button means the switch differs from the setting. The entries are shown dimmed and in italics, with ⊘ where the status letter is (tooltip `Ignored by .gitignore`), closed and apart from the changes: no stage buttons, no star on a folder. A folder is read one level at a time when opened, up to 2000 files and folders, and says when it shows fewer. The files inside it have no star, and a content search leaves ignored files out. A bookmark of an ignored file stays saved while Show ignored files is off, and is found again when it is on.
 - Empty folders are shown.
 - Folders start collapsed.
 - Changed files have the status colors and letters of the Changes tab. A folder takes the color of the strongest change inside it.
@@ -189,6 +198,7 @@ graph).
 - Hovering a file offers **Send to agent**, which types the file's path into an agent terminal.
 - Hovering a file offers **Reveal in Orca's Explorer**.
 - **Reveal in Finder** in the context menu of a file, a folder or the empty area of the list (the repository) selects it in Finder. macOS only.
+- **Copy Absolute Path**, **Copy Relative Path** and **Copy Path in Workspace** in the context menu of a file or a folder in Explorer, Bookmarks and Changes (and of the empty area of the Explorer list) put the path on the clipboard. The relative path is from the repository root, the workspace path from the folder opened in Orca (left out for a repository outside it). macOS only.
 - Dragging a file gives its path (an `@` mention inside the workspace).
 - A new file or folder can be created from the context menu or the add button of a folder. A name ending in `/` makes a folder.
 - **Delete** in the context menu asks first, then moves the file or folder to the Trash.
@@ -198,9 +208,9 @@ graph).
 
 - The star on a file or folder of the Explorer bookmarks it. Bookmarks are saved per repository.
 - A folder bookmark shows its files as a tree. A file bookmark shows the file with its folder.
-- **Bookmark the repo folder**, at the top of the Explorer (and, while on, of the Bookmarks tab), lists all of the repository's files directly in Bookmarks, including ones created later. While it is on, the other bookmarks of that repository are not listed; they stay saved and come back when it is turned off.
+- **Bookmark the repo folder**, in the View menu of the Explorer (and, while on, of the Bookmarks tab), lists all of the repository's files directly in Bookmarks, including ones created later. While it is on, the other bookmarks of that repository are not listed; they stay saved and come back when it is turned off.
 - Status colors and letters, stage, unstage, the context menu and Show in Changes work as in the Explorer.
-- **Only with changes** keeps the changed files of each bookmark and hides clean file bookmarks.
+- **Only with changes**, in the View menu after the sort, keeps the changed files of each bookmark and hides clean file bookmarks.
 - A bookmark whose path no longer exists is struck through, and can be removed with its star.
 - A path that does not fit is shortened (see `bookmarkPathDisplay`). Hovering shows the full path.
 
@@ -218,7 +228,8 @@ graph).
 
 - The Changes, Explorer and Bookmarks lists can be filtered by path. Every word typed must match. **Esc** clears the box.
 - They can be sorted by path, file name, extension or status. The choice is kept per tab.
-- In Explorer and Bookmarks, the box can search the file contents instead. **Enter** runs a search of two characters or more.
+- The bar above each of these lists (and the Bookmarks pane) has the search box, the sort and the View menu, in that order. The View menu holds the switches that narrow or widen the list, checked while on: Show ignored files in Explorer, Only bookmarked in Changes, Only with changes in Bookmarks, and Tree by folder in Changes. In Explorer it also holds Bookmark the repo folder, below a separator. A dot on the View button means a switch that narrows the list differs from what it starts as; Tree by folder and the bookmark never set it. The files of a commit and of a pull request have a View menu with Tree by folder alone.
+- In Explorer and Bookmarks, the button at the end of the search box makes it search the file contents instead. **Enter** runs a search of two characters or more.
 - A content search lists the files that hold every word, with the lines found. Clicking a line opens the file.
 - With `fileIcons` set to `material`, files and folders in Changes, Explorer and commit files have the icons of Orca's Material Icons theme.
 
@@ -227,7 +238,7 @@ graph).
 | Key | Meaning |
 | --- | --- |
 | `pullRequests` | The experimental Pull request tab: `on` or `off` (default). A change applies when the panel is shown again. |
-| `showIgnored` | Show the files and folders ignored by `.gitignore` in Explorer, dimmed: `on` or `off` (default). A change applies the next time the file list is read (a refresh, or the panel shown again). |
+| `showIgnored` | Whether Explorer lists the files and folders ignored by `.gitignore` until Show ignored files of the View menu is switched: `on` or `off` (default). A change applies when the panel is shown again, unless the switch has been used. |
 | `revokedTrust` | JSON rules managed by Untrust and Trust again. These override both forms of trust. |
 | `trustedDirs` | One absolute path per line (`~/` allowed; `:` also separates paths, `;` on Windows). The **Trust** buttons add a line. |
 | `autoTrustWorkspace` | Repositories of the active workspace scanned without a trusted folder: `off`, `root` (default, the workspace folder only) or `children` (also one level below). |
@@ -241,15 +252,17 @@ graph).
 | `diffView` | View of a Markdown, HTML or image diff when the Git Diff tab opens: `rendered` (default) or `text`. A diff that cannot be rendered (cut at the size limit, or only the lines around the changes) opens as text. The **Text** / **Rendered** buttons switch the open tab. |
 | `diffSplitMinWidth` | Narrowest tab width in pixels that still shows the split layout with `diffLayout` = `auto` (200-4000, default 800). |
 | `mathHighlight` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, mark the changed letters, numbers and operators inside a formula (the block is marked either way). Formulas of the two sides are compared in order, and only when both sides have as many; a long formula is marked whole. Applies to diffs opened after the change. |
-| `diagramHighlight` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, mark the changed nodes and edges (and edge labels) inside a flowchart, and the changed participants (boxes, figures and lifelines), messages and notes inside a sequence diagram (the block is marked either way). Diagrams of the two sides are compared in order, and only when both sides have as many; the header of a changed block (`loop`, `alt` and its `else`, `opt`, `par`, `critical`, `break`) is marked, its outline is not; other diagram types and a diagram with more than 200 nodes and edges (or participants, messages and notes) are marked whole. Applies to diffs opened after the change. |
+| `foldInBlock` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, fold the unchanged rows of a table of 12 rows or more and the unchanged items of a list of 12 items or more around the changes. Applies to diffs opened after the change. |
+| `diagramHighlight` | Experimental. `on` (default) or `off`: in a rendered Markdown diff, mark the changed parts inside a flowchart, a sequence diagram and an ER diagram (the block is marked either way). Other diagram types, a diagram with more than 200 parts, and diagrams that cannot be matched are marked whole. What counts as a part and when a diagram is marked whole: [Diagrams](diff-strategy.md#diagrams). Applies to diffs opened after the change. |
 | `fileIcons` | Icons of the file lists (Changes, Explorer and commit files): `off` (default, the generic file icon) or `material` (the file and folder icons of Orca's Material Icons theme, with its light variant on light themes). The icons are bundled with the plugin, so they do not follow the icon theme chosen in Orca. |
 | `bookmarkPathDisplay` | How a bookmark path that does not fit is shortened: `start` (default, `…/components/table`), `middle` (`packages/…/table`) or `initials` (`p/w/s/table`). Folders that tell two listed paths apart stay. Hovering shows the full path. |
+| `graphScheme` | Colours of the lanes in the Graph tab: `default` (the 12 colours, the same on light and dark themes), `colour-blind` (Okabe-Ito, 8 colours), `muted` (Paul Tol, 9 colours), `vivid` (8 colours), `catppuccin` (Latte and Mocha, 8 colours), `gruvbox` (7 colours), `tableau` (Tableau 10) or `carto-safe` (CARTO Safe, 12 colours). `colour-blind`, `muted`, `catppuccin`, `gruvbox` and `carto-safe` have a light and a dark variant that follow the theme of Orca; the others use the same colours on both. A graph with more lanes than the scheme has colours reuses them from the first. |
 | `refreshSeconds` | Automatic refresh interval; `0` = manual. |
 
 ## Known limitations
 
 - The interface is English only (`src/core/i18n/i18n.ts`).
-- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons` or `bookmarkPathDisplay` applies when the panel is shown again
+- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons`, `bookmarkPathDisplay` or `graphScheme` applies when the panel is shown again
   (pick another sidebar tab and come back).
 - The active workspace is found by the id Orca reports. Without it (older Orca), workspaces with the same name and branch are ambiguous when mapping the active workspace to a folder.
 - Diffs larger than 400 KB are truncated.

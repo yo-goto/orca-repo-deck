@@ -29,10 +29,36 @@ export type SequenceStep = {
 
 export type SequenceModel = { readonly actors: readonly SequenceActor[]; readonly steps: readonly SequenceStep[] };
 
+export type ErAttribute = { readonly type: string; readonly name: string; readonly keys: readonly string[] };
+
+export type ErEntity = { readonly name: string; readonly attributes: readonly ErAttribute[] };
+
+// `entityA` and `entityB` are entity names, `cardA` and `cardB` the marks of Pele (`ZERO_OR_MORE`) and `relType` the line.
+export type ErRelationship = {
+  readonly entityA: string;
+  readonly role: string;
+  readonly entityB: string;
+  readonly cardA: string;
+  readonly relType: string;
+  readonly cardB: string;
+};
+
+export type ErModel = { readonly entities: readonly ErEntity[]; readonly relationships: readonly ErRelationship[] };
+
 /** The ids to mark on one side of a diagram. `edges` holds the messages and notes of a sequence diagram. */
 export type DiagramMarks = { readonly nodes: readonly string[]; readonly edges: readonly string[] };
 
 export type ChangedDiagram = { readonly before: DiagramMarks; readonly after: DiagramMarks };
+
+/** A row of the attributes of an entity, counted from the top. */
+export type AttributeRow = { readonly entity: string; readonly index: number };
+
+/** `nodes` holds the names of the entities, and `edges` the positions of the relationships in the source (`"0"`, `"1"`…). */
+export type ErMarks = DiagramMarks & { readonly rows: readonly AttributeRow[] };
+
+type ChangedRows = { readonly before: readonly AttributeRow[]; readonly after: readonly AttributeRow[] };
+
+export type ChangedEr = { readonly before: ErMarks; readonly after: ErMarks };
 
 // A diagram with more nodes and edges than this is marked as a whole block only.
 export const MAX_DIAGRAM_PARTS = 200;
@@ -152,4 +178,89 @@ export const changedSequence = (before: SequenceModel, after: SequenceModel): Ch
   return marked === 0
     ? undefined
     : { before: { nodes: actorsBefore, edges: stepsBefore }, after: { nodes: actorsAfter, edges: stepsAfter } };
+};
+
+/** An entity of the model of Pele, as it comes: `name` is its key in the `entities` map, and `id` the one the relationships name it by. */
+export type ErEntityStatement = {
+  readonly name: string;
+  readonly id: string;
+  readonly attributes: readonly ErAttribute[];
+};
+
+/** A relationship of the model of Pele, as it comes: its ends are the `id`s of entities, which count the entities from the top. */
+export type ErRelationshipStatement = {
+  readonly entityA: string;
+  readonly roleA: string;
+  readonly entityB: string;
+  readonly relSpec: { readonly cardA: string; readonly relType: string; readonly cardB: string };
+};
+
+/** Puts the names of the entities where Pele puts their ids, which change when an entity is put before the others. */
+export const erOf = (
+  entities: readonly ErEntityStatement[],
+  statements: readonly ErRelationshipStatement[],
+): ErModel => {
+  const names = new Map(entities.map(({ id, name }) => [id, name]));
+  const nameOf = (id: string): string => names.get(id) ?? id;
+  return {
+    entities: entities.map(({ name, attributes }) => ({
+      name,
+      attributes: attributes.map(({ type, name: attribute, keys }) => ({ type, name: attribute, keys })),
+    })),
+    relationships: statements.map(({ entityA, roleA, entityB, relSpec }) => ({
+      entityA: nameOf(entityA),
+      role: roleA,
+      entityB: nameOf(entityB),
+      ...relSpec,
+    })),
+  };
+};
+
+const erSize = (m: ErModel): number => m.entities.length + m.relationships.length;
+
+const attributeKey = ({ type, name, keys }: ErAttribute): string => JSON.stringify([type, name, keys]);
+
+const relationshipKey = ({ entityA, role, entityB, cardA, relType, cardB }: ErRelationship): string =>
+  JSON.stringify([entityA, role, entityB, cardA, relType, cardB]);
+
+// The rows that differ in the entities that both sides have, in the order of the entities of their own side; `undefined` when the attributes of one are too many to compare.
+const changedRows = (before: readonly ErEntity[], after: readonly ErEntity[]): ChangedRows | undefined => {
+  const compared = new Map(
+    before.flatMap(({ name, attributes }) => {
+      const other = after.find((e) => e.name === name);
+      return other === undefined
+        ? []
+        : [[name, changedStrings(attributes.map(attributeKey), other.attributes.map(attributeKey))] as const];
+    }),
+  );
+  if ([...compared.values()].includes(undefined)) return undefined;
+  const at = (own: readonly ErEntity[], side: 'before' | 'after'): readonly AttributeRow[] =>
+    own.flatMap(({ name }) => (compared.get(name)?.[side] ?? []).map((index) => ({ entity: name, index })));
+  return { before: at(before, 'before'), after: at(after, 'after') };
+};
+
+/**
+ * The entities, attribute rows and relationships that differ between two ER diagrams; undefined when nothing differs or the diagram is too big.
+ * An entity is marked when it is added or removed, and a renamed one is both; the rows of the entities that both sides have are compared one by one.
+ * A relationship is told by its position in the source, which is the last number of the id of its drawing.
+ */
+export const changedEr = (before: ErModel, after: ErModel): ChangedEr | undefined => {
+  if (erSize(before) > MAX_DIAGRAM_PARTS || erSize(after) > MAX_DIAGRAM_PARTS) return undefined;
+  const lacking = (entities: readonly ErEntity[], others: readonly ErEntity[]): readonly string[] =>
+    entities.filter(({ name }) => !others.some((e) => e.name === name)).map(({ name }) => name);
+  const rows = changedRows(before.entities, after.entities);
+  const relationships = changedStrings(
+    before.relationships.map(relationshipKey),
+    after.relationships.map(relationshipKey),
+  );
+  if (rows === undefined || relationships === undefined) return undefined;
+  const side = (own: ErModel, others: ErModel, side: 'before' | 'after'): ErMarks => ({
+    nodes: lacking(own.entities, others.entities),
+    edges: relationships[side].map(String),
+    rows: rows[side],
+  });
+  const marks = { before: side(before, after, 'before'), after: side(after, before, 'after') };
+  const empty = ({ nodes, edges, rows }: ErMarks): boolean =>
+    nodes.length === 0 && edges.length === 0 && rows.length === 0;
+  return empty(marks.before) && empty(marks.after) ? undefined : marks;
 };

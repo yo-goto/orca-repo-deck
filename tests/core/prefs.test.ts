@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { DEFAULT_SORTS } from '../../src/core/panel/listquery';
+import { initialState, showsIgnored } from '../../src/core/panel/model';
 import { parsePrefs, parseViewSettings, usesTree } from '../../src/core/panel/prefs';
 
 const defaults = {
@@ -15,6 +16,7 @@ const defaults = {
   tab: 'changes',
   tabOrder: ['explorer', 'bookmarks', 'changes', 'branches', 'graph', 'pr'],
   graphRemotes: true,
+  showIgnored: undefined,
   bookmarks: {},
   bookmarksChanged: false,
   changesBookmarked: false,
@@ -46,6 +48,7 @@ test('parsePrefs: restores what was saved', () => {
     tab: 'graph',
     tabOrder: ['graph', 'branches', 'changes', 'bookmarks', 'explorer'],
     graphRemotes: false,
+    showIgnored: true,
     bookmarks: { '/b': ['src/'] },
     bookmarksChanged: true,
     changesBookmarked: true,
@@ -88,6 +91,8 @@ test('parseViewSettings: unknown values fall back to the defaults', () => {
     rendersHtml: false,
     fileIcons: false,
     bookmarkPathDisplay: 'start',
+    graphScheme: 'default',
+    ignoredByDefault: false,
   });
   assert.deepEqual(
     parseViewSettings({ changesLayout: 'split', changesClick: 'open', htmlClick: 'render', fileIcons: 'material' }),
@@ -98,8 +103,16 @@ test('parseViewSettings: unknown values fall back to the defaults', () => {
       rendersHtml: true,
       fileIcons: true,
       bookmarkPathDisplay: 'start',
+      graphScheme: 'default',
+      ignoredByDefault: false,
     },
   );
+});
+
+test('parseViewSettings: the graph scheme is one of the offered, the default scheme otherwise', () => {
+  assert.equal(parseViewSettings({ graphScheme: 'colour-blind' }).graphScheme, 'colour-blind');
+  assert.equal(parseViewSettings({ graphScheme: 'muted' }).graphScheme, 'muted');
+  assert.equal(parseViewSettings({ graphScheme: 'rainbow' }).graphScheme, 'default');
 });
 
 test('parsePrefs: reopens the Bookmarks tab', () => {
@@ -133,4 +146,15 @@ test('prefs: the width of the lanes column is read, and an unusable one is left 
   assert.equal(parsePrefs({ graphLanesW: 200 }).graphLanesW, 200);
   for (const bad of [undefined, '200', 10, Number.NaN, Infinity])
     assert.equal(parsePrefs({ graphLanesW: bad }).graphLanesW, undefined);
+});
+
+test('the setting only gives the default of showing ignored files; the saved button is read apart', () => {
+  assert.equal(parseViewSettings({ showIgnored: 'on' }).ignoredByDefault, true);
+  assert.equal(parseViewSettings({ showIgnored: 'off' }).ignoredByDefault, false);
+  assert.equal(parsePrefs({ showIgnored: false }).showIgnored, false);
+  assert.equal(parsePrefs({ showIgnored: 'on' }).showIgnored, undefined);
+});
+
+test('a panel that has read neither the button nor the setting lists no ignored entries', () => {
+  assert.equal(showsIgnored(initialState), false);
 });

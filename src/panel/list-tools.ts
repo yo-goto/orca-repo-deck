@@ -3,6 +3,7 @@ import { SORT_KEYS, type ListTab, type QueryTab, type SearchTab, type SortKey } 
 
 import { type Child, h, iconBtn, muted, svgIcon } from './dom';
 import { searchContents } from './loaders';
+import { openPopup } from './menu';
 import { setPref } from './persist';
 import { t, S, dispatch, dispatchQuietly, renderNow } from './state';
 
@@ -49,21 +50,77 @@ const contentsToggle = (id: string, contents: NonNullable<SearchTools['contents'
     },
   });
 
+export type ViewSwitch = {
+  readonly label: string;
+  readonly checked: boolean;
+  /** Whether it differs from what a panel that was never touched shows: the button then carries a dot. */
+  readonly changed: boolean;
+  readonly toggle: () => void;
+};
+
+export const menuItem = (sw: ViewSwitch, close: () => void): HTMLElement =>
+  h(
+    'button',
+    {
+      class: 'menu-item',
+      role: 'menuitemcheckbox',
+      'aria-checked': String(sw.checked),
+      onclick: () => {
+        close();
+        sw.toggle();
+      },
+    },
+    h('span', { class: 'menu-check' }, sw.checked ? '✓' : ''),
+    h('span', { class: 'menu-label' }, sw.label),
+  );
+
+/**
+ * The View menu of a list: the switches that narrow or widen what it shows, checked while on. `actions` follow
+ * after a separator: things to do that still show their state (a bookmark), never marked as a changed view.
+ */
+export const viewMenu = (switches: readonly ViewSwitch[], actions: readonly ViewSwitch[] = []): HTMLElement => {
+  const button = iconBtn({
+    icon: 'view',
+    title: t('tipView'),
+    onclick: () => {
+      const popup = openPopup({ anchor: button }, t('tipView'), [
+        ...switches.map((sw) => menuItem(sw, () => popup.close())),
+        ...(switches.length > 0 && actions.length > 0 ? [h('div', { class: 'menu-sep', role: 'separator' })] : []),
+        ...actions.map((sw) => menuItem(sw, () => popup.close())),
+      ]);
+    },
+  });
+  button.setAttribute('aria-haspopup', 'menu');
+  if ([...switches, ...actions].some((s) => s.changed)) button.classList.add('has-dot');
+  return button;
+};
+
 export type SearchBox = {
   readonly id: string;
   readonly query: string;
   readonly label: string;
   readonly onQuery: SearchTools['onQuery'];
-  readonly onEnter?: (() => void) | undefined;
+  /** `back` for Shift+Enter. */
+  readonly onEnter?: ((back: boolean) => void) | undefined;
   /** Escape on an empty box. */
   readonly onDismiss?: (() => void) | undefined;
+  /** Buttons for what changes the search itself, inside the box at its end. */
+  readonly modifiers?: readonly Child[] | undefined;
 };
 
-export const searchBox = ({ id, query, label, onQuery, onEnter, onDismiss }: SearchBox): HTMLElement => {
+export const searchBox = ({
+  id,
+  query,
+  label,
+  onQuery,
+  onEnter,
+  onDismiss,
+  modifiers = [],
+}: SearchBox): HTMLElement => {
   const input = (e: Event): void => {
     if (e.target instanceof HTMLInputElement) onQuery(e.target.value, 'isComposing' in e && e.isComposing === true);
   };
-  return h('input', {
+  const field = h('input', {
     id,
     'data-key': id,
     class: 'search',
@@ -77,7 +134,7 @@ export const searchBox = ({ id, query, label, onQuery, onEnter, onDismiss }: Sea
       // Enter and Escape also end a Japanese conversion: only those outside one act on the box.
       if (e.key === 'Enter' && !e.isComposing && onEnter) {
         e.preventDefault();
-        onEnter();
+        onEnter(e.shiftKey);
         return;
       }
       if (e.key !== 'Escape') return;
@@ -90,6 +147,7 @@ export const searchBox = ({ id, query, label, onQuery, onEnter, onDismiss }: Sea
       }
     },
   });
+  return h('div', { class: 'search-box' }, field, ...modifiers);
 };
 
 export const searchTools = (tools: SearchTools, ...extra: Child[]): HTMLElement => {
@@ -97,13 +155,13 @@ export const searchTools = (tools: SearchTools, ...extra: Child[]): HTMLElement 
   return h(
     'div',
     { class: 'hstack list-tools' },
-    contents && contentsToggle(id, contents),
     searchBox({
       id,
       query,
       label: contents?.on === true ? t('searchContents') : t('searchFiles'),
       onQuery,
       onEnter: contents?.on === true ? contents.search : undefined,
+      modifiers: contents ? [contentsToggle(id, contents)] : [],
     }),
     sortSelect(sort, onSort),
     ...extra,
@@ -164,6 +222,37 @@ export const branchFilterBox = (): HTMLElement =>
       onQuery: typeQuery('branches', () => redrawFromListStart('q-branches')),
     }),
   );
+
+export type GraphSearchBox = {
+  readonly count: string;
+  /** Whether there is a match to go to. */
+  readonly found: boolean;
+  readonly onChange: () => void;
+  readonly onStep: (back: boolean) => void;
+};
+
+export const graphSearchBox = ({ count, found, onChange, onStep }: GraphSearchBox): HTMLElement => {
+  const step = (back: boolean): HTMLElement => {
+    const button = iconBtn({
+      icon: back ? 'chevronUp' : 'chevronDown',
+      title: t(back ? 'tipPreviousMatch' : 'tipNextMatch'),
+      onclick: () => {
+        onStep(back);
+      },
+    });
+    button.classList.add('gstep');
+    if (!found) button.setAttribute('disabled', '');
+    return button;
+  };
+  return searchBox({
+    id: 'q-graph',
+    query: S.query.graph,
+    label: t('searchGraph'),
+    onQuery: typeQuery('graph', onChange),
+    onEnter: onStep,
+    modifiers: [...(count === '' ? [] : [h('span', { class: 'muted gcount' }, count)]), step(true), step(false)],
+  });
+};
 
 export const listTools = (tab: ListTab, ...extra: Child[]): HTMLElement =>
   searchTools(

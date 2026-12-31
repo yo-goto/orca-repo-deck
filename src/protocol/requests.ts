@@ -3,6 +3,8 @@ import type {
   Branch,
   ChangeGroup,
   ChangedFile,
+  CopyHashForm,
+  CopyPathInput,
   DiffCandidate,
   DiffImages,
   DiffStyles,
@@ -86,9 +88,9 @@ declare module 'orca' {
       input: { path: string };
       output: { files: readonly ChangedFile[]; total: number };
     };
-    /** `ignored` holds the ignored files and folders (trailing `/`, not read inside) while showIgnored is on, else none. */
+    /** `ignored` holds the ignored files and folders (trailing `/`, not read inside) when `showIgnored` is set, else none. */
     'repo.tree': {
-      input: { path: string };
+      input: { path: string; showIgnored: boolean };
       output: { paths: readonly string[]; dirs: readonly string[]; ignored: readonly string[]; total: number };
     };
     /** The direct entries of an ignored folder (`dir` ends with `/`), folders with a trailing `/`, read when it is opened. */
@@ -148,6 +150,7 @@ declare module 'orca' {
         splitMinWidth: number;
         mathHighlight: boolean;
         diagramHighlight: boolean;
+        foldInBlock: boolean;
       };
     };
     /**
@@ -211,9 +214,9 @@ declare module 'orca' {
       input: { path: string; file: string };
       output: WriteOutcome;
     };
-    /** Puts the absolute path, or the path from the repository root (`.` for the root), on the clipboard. macOS only. */
+    /** Puts the absolute path, or the path from the repository root or from the workspace (`.` for the root), on the clipboard. macOS only. */
     'file.copyPath': {
-      input: { path: string; file: string; form: 'absolute' | 'relative' };
+      input: CopyPathInput;
       output: WriteOutcome;
     };
     /** The apps (from the `openApps` setting) the repository can be opened with, the ones whose marker exists first. */
@@ -262,6 +265,11 @@ declare module 'orca' {
     'commit.detail': {
       input: { path: string; hash: string };
       output: { body: string; files: readonly FileEntry[] };
+    };
+    /** Puts the full hash of a commit of the repository, or its first 7 characters, on the clipboard. macOS only. */
+    'commit.copyHash': {
+      input: { path: string; hash: string; form: CopyHashForm };
+      output: WriteOutcome;
     };
     'commit.diff': {
       input: { path: string; hash: string; file: string; origFile?: string };

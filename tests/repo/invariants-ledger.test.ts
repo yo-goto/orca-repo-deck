@@ -5,28 +5,17 @@ import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { test } from 'vitest';
 
+import { idOf, ledgerCoverage, parseLedger, type Row, type TestsByFile } from '../../tools/testing/ledger-coverage.ts';
+
 const ROOT = join(import.meta.dirname, '..', '..');
 const TESTS = join(ROOT, 'tests');
 const LEDGER = join(ROOT, 'docs', 'invariants.md');
-
-type Row = { readonly id: string; readonly file: string };
-type TestsByFile = ReadonlyMap<string, readonly string[]>;
-
-const PREFIX = /^invariant: ([a-z0-9-]+): /;
-
-const parseLedger = (markdown: string): readonly Row[] =>
-  markdown.split('\n').flatMap((line) => {
-    const m = /^\| ([a-z0-9-]+) \| (\S+\.test\.ts) \|$/.exec(line);
-    return m ? [{ id: m[1]!, file: m[2]! }] : [];
-  });
 
 // A blank line ends a Markdown table, so a row after one renders as plain text.
 const strayRows = (markdown: string): readonly string[] => {
   const lines = markdown.split('\n');
   return lines.filter((line, i) => /^\| [a-z0-9-]+ \|/.test(line) && lines[i - 1]?.startsWith('|') !== true);
 };
-
-const idOf = (title: string) => PREFIX.exec(title)?.[1];
 
 const duplicates = (items: readonly string[]) => items.filter((x, i) => items.indexOf(x) !== i);
 
@@ -104,4 +93,39 @@ test('ledger: a renamed, removed, unnamed or unlisted test is reported', () => {
   assert.deepEqual(ledgerProblems(rows, tests([...ok.get('core/x-properties.test.ts')!, 'invariant: c: again'])), [
     'core/x-properties.test.ts: duplicate invariant c',
   ]);
+});
+
+const coverageRows: readonly Row[] = [
+  { id: 'a-b', file: 'core/x-properties.test.ts' },
+  { id: 'c', file: 'core/x-properties.test.ts' },
+];
+
+test('ledger: tests without an invariant are listed as orphans', () => {
+  const tests: TestsByFile = new Map([
+    ['core/x-properties.test.ts', ['invariant: a-b: first', 'invariant: c: second', 'invariant: z: not in the ledger']],
+    ['core/plain.test.ts', ['plain one', 'plain two']],
+    // The same id in another file is not the ledger row, which names core/x-properties.test.ts
+    ['core/other-properties.test.ts', ['invariant: a-b: elsewhere']],
+  ]);
+  assert.deepEqual(ledgerCoverage(coverageRows, tests).orphans, [
+    { file: 'core/x-properties.test.ts', title: 'invariant: z: not in the ledger' },
+    { file: 'core/plain.test.ts', title: 'plain one' },
+    { file: 'core/plain.test.ts', title: 'plain two' },
+    { file: 'core/other-properties.test.ts', title: 'invariant: a-b: elsewhere' },
+  ]);
+});
+
+test('ledger: invariants without a test are listed as unverified', () => {
+  const tests: TestsByFile = new Map([
+    ['core/x-properties.test.ts', ['invariant: a-b: first', 'invariant: c2: renamed']],
+  ]);
+  assert.deepEqual(ledgerCoverage(coverageRows, tests).unverified, [{ id: 'c', file: 'core/x-properties.test.ts' }]);
+  assert.deepEqual(ledgerCoverage(coverageRows, new Map()).unverified, coverageRows);
+});
+
+test('ledger: nothing is orphaned or unverified when the ledger and the names agree', () => {
+  const tests: TestsByFile = new Map([
+    ['core/x-properties.test.ts', ['invariant: a-b: first', 'invariant: c: second']],
+  ]);
+  assert.deepEqual(ledgerCoverage(coverageRows, tests), { orphans: [], unverified: [] });
 });

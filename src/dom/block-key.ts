@@ -43,7 +43,9 @@ const partOf = (token: KeyToken): Part => {
   // The `content` of an inline token is its source; what it shows is in its children.
   const content = token.type === 'inline' ? '' : token.content;
   const markup = WRITING_ONLY.has(token.type) ? '' : token.markup;
-  return [token.type, token.tag, content, markup, token.info, token.attrs, joined((token.children ?? []).map(partOf))];
+  // The number written on an ordered item is not the one it shows, which counts from the start of its list.
+  const info = token.type === 'list_item_open' ? '' : token.info;
+  return [token.type, token.tag, content, markup, info, token.attrs, joined((token.children ?? []).map(partOf))];
 };
 
 export const blockKey = (tokens: readonly KeyToken[]): string => JSON.stringify(joined(tokens.map(partOf)));

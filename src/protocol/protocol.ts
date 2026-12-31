@@ -24,6 +24,13 @@ export type ReadableRepo = RepoRef & {
 
 export type RepoStatus = ReadableRepo | UnreadableRepo;
 
+// oxfmt-ignore
+export type CopyPathInput =
+  | { readonly path: string; readonly file: string; readonly form: 'absolute' | 'relative' }
+  | { readonly path: string; readonly file: string; readonly form: 'workspace'; readonly workspacePath: string };
+
+export type CopyHashForm = 'full' | 'short';
+
 export type AgentTarget = {
   readonly terminalId: string;
   readonly title?: string;

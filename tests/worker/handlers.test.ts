@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'vitest';
 
-import { folder, git, mount, repo, worker, write } from './worker-harness';
+import { commitSeries, folder, git, mount, repo, worker, write } from './worker-harness';
 
 const staged = (dir: string): string[] => git(dir, 'diff', '--cached', '--name-only').split('\n').filter(Boolean);
 
@@ -80,7 +80,7 @@ test('file.create: creates an empty file or a folder, with the folders in betwee
   assert.deepEqual(await w.request('file.create', { path: ws, file: 'src/lib/new.ts', kind: 'file' }), { ok: true });
   assert.equal(readFileSync(join(ws, 'src/lib/new.ts'), 'utf8'), '');
   assert.deepEqual(await w.request('file.create', { path: ws, file: 'docs/notes', kind: 'dir' }), { ok: true });
-  const tree = await w.request('repo.tree', { path: ws });
+  const tree = await w.request('repo.tree', { showIgnored: false, path: ws });
   assert.deepEqual([...tree.paths].sort(), ['a.txt', 'src/lib/new.ts']);
   assert.deepEqual(tree.dirs, ['docs/']);
 });
@@ -303,7 +303,10 @@ test('repo.tree: lists empty folders apart from the files, but not ignored ones'
   write(ws, 'withfile/a.md', 'a\n');
   const w = await mount(ws);
 
-  const tree = (await w.request('repo.tree', { path: ws })) as unknown as { paths: string[]; dirs: string[] };
+  const tree = (await w.request('repo.tree', { showIgnored: false, path: ws })) as unknown as {
+    paths: string[];
+    dirs: string[];
+  };
   assert.deepEqual(new Set(tree.paths), new Set(['.gitignore', 'a.txt', 'src/fresh/new.ts', 'withfile/a.md']));
   assert.deepEqual(tree.dirs.sort(), ['empty/', 'nest/']);
 });
@@ -660,6 +663,18 @@ test('file.diff.open: records in the preview whether to highlight the leaves of 
   const off = await mount(ws, { mathHighlight: 'off' });
   await off.request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
   assert.equal(preview().mathHighlight, false);
+});
+
+test('file.diff.open: records in the preview whether to fold inside long blocks', async () => {
+  const ws = repo(join(folder(), 'ws'));
+  write(ws, 'a.txt', 'changed\n');
+  const preview = (): { foldInBlock?: boolean } =>
+    JSON.parse(readFileSync(join(ws, '.repo-deck', 'a.txt.gitdiff'), 'utf8'));
+  await (await mount(ws)).request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
+  assert.equal(preview().foldInBlock, true);
+  const off = await mount(ws, { foldInBlock: 'off' });
+  await off.request('file.diff.open', { path: ws, file: 'a.txt', changeGroup: 'unstaged' });
+  assert.equal(preview().foldInBlock, false);
 });
 
 test('file.diff.open: records in the preview whether to highlight the nodes of diagrams', async () => {
@@ -1229,10 +1244,7 @@ test('repo.grep: past the cap, says lines are missing and keeps long lines short
 
 test('file.log: lists the newest 200 commits and says when there are more', async () => {
   const ws = repo(join(folder(), 'ws'));
-  for (let i = 0; i < 200; i++) {
-    write(ws, 'a.txt', `${i}\n`);
-    git(ws, 'commit', '-q', '-a', '-m', `change ${i}`);
-  }
+  commitSeries(ws, 'a.txt', 200);
   const w = await mount(ws);
   const log = await w.request('file.log', { path: ws, file: 'a.txt' });
   assert.equal(log.commits.length, 200);
@@ -1240,11 +1252,20 @@ test('file.log: lists the newest 200 commits and says when there are more', asyn
   assert.equal(log.truncated, true);
 });
 
+test('file.log: a file with exactly 200 commits is listed whole and not reported as cut', async () => {
+  const ws = repo(join(folder(), 'ws'));
+  commitSeries(ws, 'a.txt', 199);
+  const w = await mount(ws);
+  const log = await w.request('file.log', { path: ws, file: 'a.txt' });
+  assert.equal(log.commits.length, 200);
+  assert.equal(log.truncated, false);
+});
+
 test('repo.tree: lists at most 5000 files and keeps the real total', async () => {
   const ws = repo(join(folder(), 'ws'));
   for (let i = 0; i < 5000; i++) write(ws, `f${i}`, '');
   const w = await mount(ws);
-  const tree = await w.request('repo.tree', { path: ws });
+  const tree = await w.request('repo.tree', { showIgnored: false, path: ws });
   assert.equal(tree.paths.length, 5000);
   assert.equal(tree.total, 5001);
 });

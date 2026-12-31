@@ -5,13 +5,13 @@ import { folderKey } from '../core/repo/folds';
 import { type Child, h, muted } from './dom';
 import { entryMenu } from './entry-menu';
 import { explorerRow } from './explorer-row';
-import { dirTitle } from './file-icons';
+import { dirTitle, ignoredMark } from './file-icons';
 import { type DirLook } from './file-list';
 import { loadIgnoredDir } from './loaders';
 import { folderDisclosure } from './section';
 import { S, t } from './state';
 
-const dimmed = (name: string): Child => dirTitle(name, h('span', { class: 'dim' }, name));
+const dimmed = (name: string): Child => dirTitle(name, h('span', { class: 'dim ignored' }, name));
 
 /** What an opened ignored folder holds: read when first shown, one level at a time. */
 const ignoredEntries = (repo: RepoStatus, scope: string, dir: string): Node[] => {
@@ -47,6 +47,7 @@ type IgnoredDir = {
 export const ignoredDirLook = ({ repo, scope, name, path }: IgnoredDir): DirLook => ({
   open: false,
   title: dimmed(name),
+  extra: [ignoredMark()],
   children: () => ignoredEntries(repo, scope, path),
   menu: (folds) => entryMenu(repo, path, { folds, noBookmark: true }),
 });

@@ -12,7 +12,7 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 
 - The words for the parts of the panel are in `GLOSSARY.md`
 - The panel is a fixed header over panes. The Bookmarks pane covers every repo, so it sits apart from the Repo pane of the selected one, and its header tells about changes while it is collapsed. Each pane scrolls on its own, so that a long repo list never pushes the selected repo out of sight. Which panes there are and how tall they are is decided in `src/core/panel/panes.ts`
-- A pane header stays visible and collapses its pane. The Repositories and Details headers show their buttons only while the pane is open. The panel header's buttons have the same size, spacing and borderless look as the pane header's. Do not scroll the panel as a whole, and give every new scroll container a `data-scroll` key so that a render keeps its position, both down and sideways
+- A pane header stays visible and collapses its pane. The Repositories and Details headers show their buttons only while the pane is open, except what acts on every repo rather than on the list (the attention button and the refresh menu), which stays when it is collapsed. The panel header's buttons have the same size, spacing and borderless look as the pane header's. The panel header is two rows: the root name, then the source line, which is dim for a workspace and in `--c-warn` with a mark for anything else. Keep it to those two rows, with no buttons of the list or of every repo: a count of repos goes in the Repositories header, and a state that needs a person's attention goes there as one small count button (the attention button), not as a bordered chip. When the Repositories header is too narrow, the count shrinks to the shown number first, then the buttons fold into the More actions menu, lowest rank first (`src/core/panel/header-actions.ts`); the title may still be cut Do not scroll the panel as a whole, and give every new scroll container a `data-scroll` key so that a render keeps its position, both down and sideways
 - The Repo pane is labeled `Details:` followed by the selected repo's path relative to the root. Color the path with `--c-info`, keep it visible when collapsed, and preserve its end when space is short. Its tooltip shows the absolute path
 - The Commit pane is labeled `Commit:` followed by the first ten characters of the hash, in monospace and `--c-purple`. The tooltip shows the full hash, and the header stays the same when collapsed
 - Pack information densely. Choose text sizes from `--text-*` and corner radii from `--radius*` in `src/panel/style.ts` (stylelint rejects other `font-size` and `border-radius` values). Use `--radius-pill` for chips and badges. When none fits, add a token instead of writing the value inline
@@ -20,6 +20,7 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 - The star of a bookmarked repo is `--c-repo-mark`, apart from the `--c-warn` star of a bookmarked path: the two bookmarks do different things
 - Name the meaning of a state in `src/core/` with `SemanticStatus` (`src/core/status.ts`). Only the panel turns it into a class name, with `statusClass`
 - Build surfaces and lines from Orca's `--orca-background` and `--orca-foreground` with `color-mix` (`--surface`, `--line`, `--hover`, `--sel`, `--dim`). They follow the theme automatically. Orca's `--orca-card`, `--orca-border` and `--orca-muted-foreground` are not used, so that there is one way to build them
+- An ignored entry is `--dim`, in italics, with ⊘ in the column of the status letter. `--dim` alone is also the color of `.muted` notes, so the italics keep the two apart; no other color means "ignored"
 - Make the background of a notice from its state color (`--bg-*`)
 - Leave the accent (`--accent`) to Orca's `--orca-primary`. In the default theme it is black and white, so the panel looks like Orca's own UI. Do not pin it to a custom blue or similar
 - Use `--radius` (6px) for corners, not Orca's `--orca-radius` (10px by default), which is too round for dense rows and small buttons
@@ -46,6 +47,16 @@ For the file and folder rows of the Explorer, Bookmarks and Changes tabs.
 - Every action of a row button is also in the menu of that row
 - The menu is separated into open, git, other, create and destroy, in that order (`src/core/panel/rowmenu.ts`). What cannot be undone comes last
 - An item that does not apply to the row is left out, not dimmed
+
+## List toolbar
+
+The bar above a list (Explorer, Bookmarks, Changes) has three slots, in this order: the search box, the sort, and the View menu. A list of files in the Details without a bar of its own (a commit, a pull request) has the View menu alone.
+
+- A button that changes the search itself (content search) goes inside the search box, at its end
+- A switch that narrows or widens what the list shows goes into the View menu, checked while on. Do not add a button for it to the bar. The View button carries a dot while a switch differs from what it starts as
+- A choice of how the list is drawn (flat or tree) is a switch of the View menu too, but it never marks the View button: the dot is for what narrows or changes the list
+- An action that shows its state (the bookmark of the repo folder) is an item of the View menu, after a separator below the switches. A new action goes there, not on the bar
+- Do not add a button to the bar. If one is truly needed, it goes after the View menu
 
 ## Do / Don't
 

@@ -252,7 +252,7 @@ const many: RepoStatus[] = Array.from({ length: 24 }, (_, i) =>
   }),
 );
 
-const summaryCrowded: RepoStatus[] = Array.from({ length: 300 }, (_, i) =>
+const headerCrowded: RepoStatus[] = Array.from({ length: 300 }, (_, i) =>
   i < 100
     ? { name: `unreadable-${i}`, path: `${ROOT}/unreadable-${i}`, error: 'fatal: bad object HEAD' }
     : repo(`repo-${i}`, { conflicts: i < 200 ? 3 : 0 }),
@@ -357,17 +357,43 @@ const PULL_REQUEST = {
 } as const;
 
 export const SCENARIOS = {
-  summaryCrowded: {
-    title: 'Three-digit repo total and exception counts',
+  headerCrowded: {
+    title: 'Header with a three-digit attention count',
     storage: {},
     settings: {},
-    handlers: base(summaryCrowded),
+    handlers: base(headerCrowded),
   },
-  summaryClean: {
-    title: 'Repo total without exception chips',
+  headerClean: {
+    title: 'Header with no repo that needs attention',
     storage: {},
     settings: {},
     handlers: base([repo('docs')]),
+  },
+  headerSetting: {
+    title: 'Header while the rootDir setting is listed, not a workspace',
+    storage: {},
+    settings: {},
+    handlers: base(REPOS, { source: 'setting' }),
+  },
+  headerAmbiguous: {
+    title: 'Header while several workspaces share the name and branch',
+    storage: {},
+    settings: {},
+    handlers: base(REPOS, { source: 'ambiguous' }),
+  },
+  headerAttentionOn: {
+    title: 'Repositories narrowed to the repos that need attention',
+    storage: {},
+    settings: {},
+    handlers: base(REPOS),
+    click: '.pane-repos .attn-btn',
+  },
+  headerAllIndicators: {
+    title: 'Header and Repositories header with attention, skipped and hidden repos',
+    storage: { hidden: [`${ROOT}/docs`, `${ROOT}/web`] },
+    settings: {},
+    handlers: base(REPOS, { skipped: SKIPPED }),
+    click: '.notice.warn button[aria-label="Dismiss"]',
   },
   changes: {
     title: 'Changes of a dirty repo',
@@ -407,6 +433,62 @@ export const SCENARIOS = {
     storage: selected('api', 'graph'),
     settings: {},
     handlers: base(REPOS),
+  },
+  'graph-colour-blind': {
+    title: 'Commit graph in the colour-blind safe scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'colour-blind' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-muted': {
+    title: 'Commit graph in the muted scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'muted' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-vivid': {
+    title: 'Commit graph in the Vivid scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'vivid' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-catppuccin': {
+    title: 'Commit graph in the Catppuccin scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'catppuccin' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-gruvbox': {
+    title: 'Commit graph in the Gruvbox scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'gruvbox' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-tableau': {
+    title: 'Commit graph in the Tableau 10 scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'tableau' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-carto-safe': {
+    title: 'Commit graph in the CARTO Safe scheme',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'carto-safe' },
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+  },
+  'graph-search': {
+    title: 'Commit graph with a search',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: base(REPOS),
+    search: 'fix',
+  },
+  'graph-search-wide': {
+    title: 'Commit graph with a search that matches rows far down',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+    search: 'topic 1',
   },
   'graph-wide': {
     title: 'Commit graph with more lanes than the column shows',
@@ -540,15 +622,15 @@ export const SCENARIOS = {
     handlers: base(REPOS),
   },
   explorerIgnored: {
-    title: 'Explorer with ignored files and folders (showIgnored on)',
+    title: 'Explorer with ignored files and folders (Show ignored files on)',
     storage: selected('api', 'explorer'),
     settings: { showIgnored: 'on' },
     handlers: {
       ...base(REPOS),
-      'repo.tree': () => ({
+      'repo.tree': ({ showIgnored }) => ({
         paths: TREE,
         dirs: [],
-        ignored: ['.env', 'dist/', 'node_modules/', 'debug.log'],
+        ignored: showIgnored ? ['.env', 'dist/', 'node_modules/', 'debug.log'] : [],
         total: TREE.length,
       }),
       'repo.ignoredChildren': ({ dir }) => ({

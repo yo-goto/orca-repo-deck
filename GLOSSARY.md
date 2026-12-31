@@ -99,7 +99,7 @@ The pane between the Repositories pane and the Repo pane. It lists the bookmarks
 _Avoid_: global bookmarks, all bookmarks
 
 **Header**:
-The fixed top of the panel: root name, repo total, summary chips, panel-wide actions and notices.
+The fixed top of the panel: two rows (the root name, then the **Source line**) and the notices below them. The panel-wide actions are in the Repositories pane header.
 
 **Pane**:
 A vertical part of the panel that can be collapsed and scrolls on its own. There are three: the Repositories pane, the Repo pane (labeled Details, for the selected repo) and the Commit pane (the selected commit).
@@ -149,6 +149,12 @@ The view of a diff that shows both versions rendered instead of their lines: a m
 **Block**:
 A top-level part of a markdown document (heading, paragraph, list, table, diagram), the unit the rendered diff pairs, marks and folds.
 
+**Fold bar**:
+The line of a long table or list of the rendered diff that stands for the unchanged rows or items folded away, with buttons that open a few of them or all of them. A fold bar that stands for what it opened offers to fold it back toward the fold that remains.
+
+**Change band**:
+The coloured area, with a line along its left edge, that marks a change of the rendered diff: red for the old version, green for the new one. An edited table or list has it on each changed row or item, in Unified (where the table or list is drawn once) and in Split alike; any other changed block has it as a whole.
+
 **Enlarged view**:
 A diagram or an image of the rendered diff shown large, over the whole tab.
 
@@ -182,11 +188,17 @@ The `S` before the status letter of a file in the Explorer and Bookmarks tabs: i
 _Avoid_: staged badge
 
 **Ignored entry**:
-A file or folder that .gitignore excludes. Explorer lists it, dimmed, only while the **Show ignored files** setting is on; a folder is read when opened, and it cannot be staged. Not a **Hidden repo**.
+A file or folder that .gitignore excludes. Explorer lists it, dimmed and in italics with an **Ignored mark**, only while **Show ignored files** of the **View menu** is on; a folder is read when opened, and it cannot be staged. Not a **Hidden repo**.
 _Avoid_: hidden
 
+**Ignored mark**:
+The ⊘ where an **Ignored entry** has its status letter. Its tooltip says `Ignored by .gitignore`.
+
+**View menu**:
+The icon button at the end of the search box and sort of a list that opens the switches of what the list shows, checked while on, and below a separator the actions that show their state. In Explorer it holds **Show ignored files**, which starts as the setting of the same name (once switched, the switch decides, for every repo, and is remembered), and **Bookmark the repo folder**. The files of Changes, a commit and a pull request have **Tree by folder** in it. A dot on the button means a switch that narrows or changes the list differs from what it starts as; **Tree by folder** and the actions never set it.
+
 **Bookmark filter**:
-A toggle that narrows a list to what is bookmarked. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
+A switch that narrows a list to what is bookmarked: an item of the **View menu** of the Repositories pane and of the Changes tab. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
 _Avoid_: star filter
 
 **Shortened path**:
@@ -199,9 +211,17 @@ The box at the top of the Branches tab. It narrows the local and remote branches
 **Repo search**:
 The search box of the Repositories pane. It lists the repos whose name or branch matches.
 
-**Summary chip**:
-A bordered count of unreadable or conflicted repos in the header. The repo total is plain text.
-_Avoid_: badge, pill
+**Attention button**:
+The red `!N` button at the start of the buttons of the Repositories pane header; it stays while the pane is collapsed. N counts the repos that are unreadable or in conflict, each once, and its tooltip names the two counts. It is not shown at zero. Pressing it narrows the Repositories pane to those repos, and pressing it again lists every repo.
+
+**Refresh menu**:
+The split button at the end of the Repositories pane header. Its left part refreshes every repo; its arrow opens a menu with **Refresh all** and **Fetch all**. It stays while the pane is collapsed, and shows a running fetch as busy.
+
+**More actions menu**:
+The `…` button of the Repositories pane header, shown only while the header is too narrow for all its buttons. It holds what was folded, in this order of folding: the hidden counter, the skipped counter, the **View menu**, the search. A dot on it means the skipped counter is folded.
+
+**Source line**:
+The second row of the header. It names the workspace the panel lists. When the panel lists the `rootDir` setting instead, or cannot tell which workspace is active, it says so in the warning color, with a warning mark.
 
 **Count pill**:
 A filled counter on a repo row, such as the number of modified files.

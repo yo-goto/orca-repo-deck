@@ -94,6 +94,8 @@ export const ICONS = {
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
   pullRequest: 'M6 9v12M13 6h3a2 2 0 0 1 2 2v7M21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   external: 'M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+  view: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  ignore: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M5.6 5.6l12.8 12.8',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   sort: 'M3 6h12M3 12h8M3 18h4M18 4v16M14 16l4 4 4-4',
   tree: 'M3 3h6v5H3zM6 8v10M6 12h7M6 18h7M15 10h6v4h-6zM15 16h6v4h-6z',
@@ -117,6 +119,8 @@ export const ICONS = {
   fileText: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M16 13H8M16 17H8M10 9H8',
   shieldOff:
     'M2 2l20 20M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71M9.31 3.65A12.25 12.25 0 0 0 11.24 2.28a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a9.78 9.78 0 0 1-.08 1.26',
+  chevronUp: 'M6 15l6-6 6 6',
+  chevronDown: 'M6 9l6 6 6-6',
   star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z',
 } as const;
 
@@ -199,13 +203,3 @@ export const checkbox = (label: string, checked: boolean, onChange: (checked: bo
   const input: HTMLInputElement = h('input', { type: 'checkbox', checked, onchange: () => onChange(input.checked) });
   return h('label', { class: 'hstack' }, input, label);
 };
-
-/** One button for both views: the icon is the view shown now, and the tooltip names the one a press brings. */
-export const viewToggle = (
-  current: 'flat' | 'tree',
-  [flat, tree]: [string, string],
-  pick: (view: 'flat' | 'tree') => void,
-): HTMLElement =>
-  current === 'flat'
-    ? iconBtn({ icon: 'list', title: tree, onclick: () => pick('tree') })
-    : iconBtn({ icon: 'tree', title: flat, onclick: () => pick('flat') });

@@ -8,6 +8,7 @@ import {
   parseDiagramHighlight,
   parseDocView,
   parseLayout,
+  parseFoldInBlock,
   parseMathHighlight,
   parseSplitMinWidth,
 } from '../../core/diff/diff';
@@ -87,6 +88,7 @@ export const registerFinding = ({ orca, registry }: HandlerContext): void => {
       splitMinWidth: parseSplitMinWidth(await orca.settings.get('diffSplitMinWidth')),
       mathHighlight: parseMathHighlight(await orca.settings.get('mathHighlight')),
       diagramHighlight: parseDiagramHighlight(await orca.settings.get('diagramHighlight')),
+      foldInBlock: parseFoldInBlock(await orca.settings.get('foldInBlock')),
     };
   });
 };

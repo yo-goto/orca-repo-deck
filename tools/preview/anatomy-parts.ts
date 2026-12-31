@@ -76,20 +76,26 @@ export const FIGURES: readonly Figure[] = [
   },
   {
     name: 'ignored-entries',
-    title: 'Ignored entries (showIgnored on)',
+    title: 'Ignored entries (Show ignored files on)',
     scenario: 'explorerIgnored',
     height: 900,
     parts: [
       { term: 'Ignored entry', selector: '.pane-repo details.dir:has(.dim) > summary', side: 'left' },
       { term: 'Ignored entry', selector: '.pane-repo .row .fname.dim', side: 'right' },
+      { term: 'Ignored mark', selector: '.pane-repo .row .status-letter.dim', side: 'right' },
+      { term: 'View menu', selector: '.pane-repo .list-tools button[aria-label="View"]', side: 'left' },
     ],
   },
   {
-    name: 'summary',
-    title: 'Summary chips',
-    scenario: 'summaryCrowded',
+    name: 'header',
+    title: 'Header',
+    scenario: 'headerSetting',
     height: 260,
-    parts: [{ term: 'Summary chip', selector: '.header .chip', side: 'left' }],
+    parts: [
+      { term: 'Attention button', selector: '.pane-repos .attn-btn', side: 'left' },
+      { term: 'Refresh menu', selector: '.pane-repos .pane-head .split-arrow', side: 'right' },
+      { term: 'Source line', selector: '.header .root-source', side: 'left' },
+    ],
   },
   {
     name: 'graph',
@@ -116,7 +122,7 @@ export const FIGURES: readonly Figure[] = [
     title: 'Bookmark filter',
     scenario: 'changes-bookmark-filter',
     height: 1000,
-    parts: [{ term: 'Bookmark filter', selector: '.pane-repo button[aria-label="Only bookmarked"]', side: 'right' }],
+    parts: [{ term: 'Bookmark filter', selector: '.pane-repos .pane-head button[aria-label="View"]', side: 'right' }],
   },
   {
     name: 'branch-filter',
@@ -159,10 +165,13 @@ export const FIGURES: readonly Figure[] = [
 /** Terms under Screen and Markers in GLOSSARY.md that no image shows, each with the reason. */
 export const EXCLUDED: Readonly<Record<string, string>> = {
   'Repo search': 'shown only after its header button is pressed',
+  'More actions menu': 'shown only while the Repositories header is too narrow for its buttons',
   'Editor diff view': "Chosen in Orca's editor, which the preview does not draw.",
   'Rendered diff': 'Shown in the Git Diff tab, which these images do not cover.',
   Block: 'A part of a rendered document, not of the panel.',
   'Rendered page': "Shown in Orca's browser tab, which the preview does not draw.",
+  'Fold bar': 'A part of a rendered table or list, which these images do not cover.',
+  'Change band': 'A part of a rendered diff, which these images do not cover.',
   'Enlarged view': 'Opened over a rendered diff in the Git Diff tab, which these images do not cover.',
   Swipe: 'A mode of the enlarged view, which these images do not cover.',
   'Marks button': 'A button of the enlarged view, which these images do not cover.',

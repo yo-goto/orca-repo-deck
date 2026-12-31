@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import {
+  type Cell,
   changedCells,
   changedStrings,
   changedWords,
   editedCells,
   MAX_HIGHLIGHT_LENGTH,
   MAX_HIGHLIGHT_ROWS,
+  MAX_JOINED_GAP,
   MAX_TABLE_WORDS_LENGTH,
   MIN_CELL_WORDS_LENGTH,
 } from '../../src/core/diff/words';
@@ -114,6 +116,54 @@ test('changedWords: a word moved to the other end is marked on both sides', () =
   assert.deepEqual(sliced('gamma alpha beta', marks?.after ?? []), ['gamma']);
 });
 
+const markedWords = (before: string, after: string): readonly (readonly string[])[] => {
+  const marks = changedWords(before, after);
+  return [sliced(before, marks?.before ?? []), sliced(after, marks?.after ?? [])];
+};
+
+test('changedWords: a common word no longer than the changes on both sides of it is marked with them', () => {
+  assert.deepEqual(markedWords('keep brown of foxes here', 'keep green of birds here'), [
+    ['brown of foxes'],
+    ['green of birds'],
+  ]);
+  assert.deepEqual(markedWords('keep abc the def here', 'keep uvw the xyz here'), [['abc the def'], ['uvw the xyz']]);
+  assert.deepEqual(markedWords('今日は東京の会議です', '今日は大阪の展示です'), [['東京の会議'], ['大阪の展示']]);
+});
+
+test('changedWords: a common word longer than the change on either side of it stays unmarked', () => {
+  assert.deepEqual(markedWords('ab the lengthy', 'xy the another'), [
+    ['ab', 'lengthy'],
+    ['xy', 'another'],
+  ]);
+  assert.deepEqual(markedWords('lengthy the ab', 'another the xy'), [
+    ['lengthy', 'ab'],
+    ['another', 'xy'],
+  ]);
+});
+
+test('changedWords: a change counts by its longer side, so words that replace nothing are joined too', () => {
+  assert.deepEqual(markedWords('start brown of foxes end', 'start of end'), [['brown of foxes'], ['of']]);
+});
+
+test('changedWords: joins across a change that only one side has, at the start of the text too', () => {
+  assert.deepEqual(markedWords('keep abc of here', 'keep uvw of inserted here'), [['abc of'], ['uvw of inserted']]);
+  assert.deepEqual(markedWords('brown of foxes here', 'of birds here'), [['brown of foxes'], ['of birds']]);
+  assert.deepEqual(markedWords('of birds here', 'brown of foxes here'), [['of birds'], ['brown of foxes']]);
+});
+
+test('changedWords: joined marks count as one change for the common words beside them', () => {
+  assert.deepEqual(markedWords('ab of cd middle elephant', 'uv of xy middle dinosaur'), [
+    ['ab of cd middle elephant'],
+    ['uv of xy middle dinosaur'],
+  ]);
+});
+
+test('changedWords: common words over the limit stay unmarked between changes of any length', () => {
+  const text = (word: string, gap: number): string => `${word.repeat(40)} ${'k'.repeat(gap)} ${word.repeat(40)}`;
+  assert.equal(markedWords(text('a', MAX_JOINED_GAP), text('b', MAX_JOINED_GAP))[0]?.length, 1);
+  assert.equal(markedWords(text('a', MAX_JOINED_GAP + 1), text('b', MAX_JOINED_GAP + 1))[0]?.length, 2);
+});
+
 const long = (tag: string, length = MIN_CELL_WORDS_LENGTH): string => `${'x'.repeat(length - tag.length - 1)} ${tag}`;
 
 test('editedCells: joins the changed cells that stand on both sides, and leaves out the ones that do not', () => {
@@ -196,4 +246,165 @@ test('changedStrings: identical lists have no marks, and a list too long to comp
   const long = Array.from({ length: MAX_HIGHLIGHT_LENGTH + 1 }, () => 'x');
   assert.equal(changedStrings(long, ['x']), undefined);
   assert.equal(changedStrings(['x'], long), undefined);
+});
+
+const column = (col: number, rows: readonly number[]) => rows.map((row) => ({ row, col }));
+
+type Marked = { readonly before: readonly Cell[]; readonly after: readonly Cell[] };
+
+const byPosition = (cells: readonly Cell[]): readonly Cell[] =>
+  [...cells].sort((x, y) => x.row - y.row || x.col - y.col);
+
+const assertMarks = (actual: Marked | undefined, expected: Marked): void => {
+  assert.notEqual(actual, undefined);
+  assert.deepEqual(
+    { before: byPosition(actual?.before ?? []), after: byPosition(actual?.after ?? []) },
+    { before: byPosition(expected.before), after: byPosition(expected.after) },
+  );
+};
+
+test('changedCells: an inserted column is marked whole on the after side, and the cells to its right stay unmarked', () => {
+  const before = [
+    ['name', 'type', 'default'],
+    ['a', 'string', 'x'],
+    ['b', 'number', '0'],
+  ];
+  const after = [
+    ['name', 'type', 'required', 'default'],
+    ['a', 'string', 'yes', 'x'],
+    ['b', 'number', 'yes', '0'],
+  ];
+  assertMarks(changedCells(before, after), { before: [], after: column(2, [0, 1, 2]) });
+});
+
+test('changedCells: a removed column is marked whole on the before side', () => {
+  const before = [
+    ['name', 'required', 'default'],
+    ['a', 'yes', 'x'],
+  ];
+  const after = [
+    ['name', 'default'],
+    ['a', 'x'],
+  ];
+  assertMarks(changedCells(before, after), { before: column(1, [0, 1]), after: [] });
+});
+
+test('changedCells: a removed column and an edited cell in another column are marked apart', () => {
+  const before = [
+    ['name', 'required', 'type'],
+    ['a', 'yes', 'string'],
+    ['b', 'yes', 'number'],
+  ];
+  const after = [
+    ['name', 'type'],
+    ['a', 'string'],
+    ['b', 'int'],
+  ];
+  assertMarks(changedCells(before, after), {
+    before: [...column(1, [0, 1, 2]), { row: 2, col: 2 }],
+    after: [{ row: 2, col: 1 }],
+  });
+});
+
+test('changedCells: rows still match when a column is inserted and a row is added in the same change', () => {
+  const before = [
+    ['name', 'default'],
+    ['a', 'x'],
+    ['c', 'z'],
+  ];
+  const after = [
+    ['name', 'required', 'default'],
+    ['a', 'yes', 'x'],
+    ['b', 'no', 'y'],
+    ['c', 'yes', 'z'],
+  ];
+  assertMarks(changedCells(before, after), {
+    before: [],
+    after: [...column(1, [0, 1, 2, 3]), { row: 2, col: 0 }, { row: 2, col: 2 }],
+  });
+});
+
+test('changedCells: tables whose headings share nothing are compared by column position, as before', () => {
+  const before = [
+    ['Key', 'Value'],
+    ['a', '1'],
+  ];
+  const after = [
+    ['キー', '値'],
+    ['a', '2'],
+  ];
+  assertMarks(changedCells(before, after), {
+    before: [...column(0, [0]), ...column(1, [0, 1])],
+    after: [...column(0, [0]), ...column(1, [0, 1])],
+  });
+});
+
+test('editedCells: compares the words of the same column after a column is inserted', () => {
+  const [b, a] = [long('old'), long('new')];
+  const before = [
+    ['name', 'note'],
+    ['a', b],
+  ];
+  const after = [
+    ['name', 'required', 'note'],
+    ['a', 'yes', a],
+  ];
+  assert.deepEqual(editedCells(before, after), [{ before: { row: 1, col: 1 }, after: { row: 1, col: 2 } }]);
+});
+
+test('changedCells: a cell a short row lacks is marked on the side that has it, and an empty cell is not a missing one', () => {
+  const heading = ['h1', 'h2'];
+  assertMarks(changedCells([heading, ['a']], [heading, ['a', 'b']]), { before: [], after: [{ row: 1, col: 1 }] });
+  assertMarks(changedCells([heading, ['a', 'b']], [heading, ['a']]), { before: [{ row: 1, col: 1 }], after: [] });
+  assertMarks(changedCells([heading, ['a']], [heading, ['a', '']]), { before: [], after: [{ row: 1, col: 1 }] });
+});
+
+test('changedCells: cells are told apart by their columns, not by the text they add up to', () => {
+  const heading = ['h1', 'h2'];
+  assertMarks(changedCells([heading, ['a', 'b']], [heading, ['ab', '']]), {
+    before: [
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+    ],
+    after: [
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+    ],
+  });
+});
+
+test('changedCells: a column only the wider table has is marked in the rows that reach it', () => {
+  assertMarks(changedCells([['h1', 'h2'], ['a']], [['h1'], ['a']]), { before: [{ row: 0, col: 1 }], after: [] });
+});
+
+test('editedCells: leaves out a cell a short row lacks, on either side', () => {
+  const [heading, text] = [['h1', 'h2'], long('text')];
+  assert.deepEqual(editedCells([heading, ['a']], [heading, ['a', text]]), []);
+  assert.deepEqual(editedCells([heading, ['a', text]], [heading, ['a']]), []);
+});
+
+test('editedCells: lists the pairs in the order of the columns, also when a column stands by position in a gap', () => {
+  const [b, a] = [long('old'), long('new')];
+  const before = [
+    ['k', 'x', 'z'],
+    ['1', b, b],
+  ];
+  const after = [
+    ['k', 'y', 'z'],
+    ['1', a, a],
+  ];
+  assert.deepEqual(editedCells(before, after), [
+    { before: { row: 1, col: 1 }, after: { row: 1, col: 1 } },
+    { before: { row: 1, col: 2 }, after: { row: 1, col: 2 } },
+  ]);
+});
+
+test('changedCells: a table against an empty one is marked whole, once per cell', () => {
+  const table = [
+    ['h1', 'h2'],
+    ['a', 'b'],
+  ];
+  const cells = [0, 1].flatMap((row) => [0, 1].map((col) => ({ row, col })));
+  assertMarks(changedCells([], table), { before: [], after: cells });
+  assertMarks(changedCells(table, []), { before: cells, after: [] });
 });

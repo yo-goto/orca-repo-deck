@@ -21,6 +21,6 @@ test('panel: a new panel opens the state saved for the active workspace', async 
   scenario.storage = original;
   assert.equal(panel.document.querySelector('.pane-repo .pane-path bdi')?.textContent, 'web');
   assert.equal(panel.document.querySelector('button.tab.on')?.getAttribute('aria-label'), 'Explorer');
-  assert.deepEqual(panel.requests('repo.tree'), [{ path: '/Users/dev/work/web' }]);
+  assert.deepEqual(panel.requests('repo.tree'), [{ path: '/Users/dev/work/web', showIgnored: false }]);
   await panel.close();
 });

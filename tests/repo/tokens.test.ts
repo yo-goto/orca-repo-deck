@@ -6,7 +6,7 @@ import { test } from 'vitest';
 const ROOT = join(import.meta.dirname, '..', '..');
 const SRC = join(ROOT, 'src');
 const DIRS = ['panel', 'panel/tabs', 'dom', 'editor', 'core', 'core/graph', 'core/fileicon'];
-const PALETTES = new Set(['core/fileicon/data.ts', 'core/graph/layout.ts']);
+const PALETTES = new Set(['core/fileicon/data.ts', 'core/graph/palette.ts']);
 const CHECKED_BY_STYLELINT = 'panel/style.ts';
 const COLOR = /(?<![\w-])#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d/g;
 

@@ -4,6 +4,7 @@ import { test } from 'vitest';
 
 import type { DiffImages } from '../../src/protocol/protocol';
 
+import { FOLD_CONTEXT, FOLD_STEP, MAX_MERGE_LENGTH, MIN_FOLD_RUN, MIN_FOLD_UNITS } from '../../src/core/diff/fold-runs';
 import { MAX_HIGHLIGHT_LENGTH, MAX_HIGHLIGHT_ROWS, MIN_CELL_WORDS_LENGTH } from '../../src/core/diff/words';
 
 import { DIAGRAM_MARKS_CSS } from '../../src/dom/diagram-marks';
@@ -38,6 +39,7 @@ type Shown = {
   readonly view?: 'text' | 'rendered';
   readonly mathHighlight?: boolean;
   readonly diagramHighlight?: boolean;
+  readonly foldInBlock?: boolean;
 };
 
 const root = document.createElement('div');
@@ -45,7 +47,7 @@ document.body.append(root);
 
 const show = (
   lines: readonly string[],
-  { file = 'doc.md', truncated = false, view, mathHighlight, diagramHighlight }: Shown = {},
+  { file = 'doc.md', truncated = false, view, mathHighlight, diagramHighlight, foldInBlock }: Shown = {},
 ): void =>
   renderWithPierre(root, {
     title: 'unstaged',
@@ -56,6 +58,7 @@ const show = (
     ...(view && { view }),
     ...(mathHighlight !== undefined && { mathHighlight }),
     ...(diagramHighlight !== undefined && { diagramHighlight }),
+    ...(foldInBlock !== undefined && { foldInBlock }),
   });
 
 const button = (name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === name);
@@ -787,6 +790,24 @@ test('rendered diff: highlights changed words in Japanese', () => {
   assert.deepEqual(marked('after'), ['大阪']);
 });
 
+test('rendered: a short common word between two changed words is marked with them', () => {
+  const [before, after] = ['brown foxes of the forest jump', 'green birds of the meadow sing'];
+  rendered([`-Every day ${before} together`, `+Every day ${after} together`]);
+  assert.deepEqual([marked('before'), marked('after')], [[before], [after]]);
+  tableDiff([`- Every day ${before} together`, '- same'], [`- Every day ${after} together`, '- same']);
+  assert.deepEqual([marked('before'), marked('after')], [[before], [after]]);
+  tableDiff(oneCell(`Every single day ${before} together`), oneCell(`Every single day ${after} together`));
+  assert.deepEqual([marked('before'), marked('after')], [[before], [after]]);
+});
+
+test('rendered: joined marks go on through bold text, code and links without moving them', () => {
+  const doc = (a: string, b: string, c: string) => `Every day ${a} **of the** ${b} \`and\` [${c}](x.md) together`;
+  rendered([`-${doc('brown foxes', 'forest', 'jump')}`, `+${doc('green birds', 'meadow', 'sing')}`]);
+  assert.equal(marked('before').join(''), 'brown foxes of the forest and jump');
+  assert.equal(marked('after').join(''), 'green birds of the meadow and sing');
+  assert.deepEqual(marked('after', 'strong .md-word, code .md-word, a .md-word'), ['of the', 'and', 'sing']);
+});
+
 test('rendered diff: highlights the changed cells of a table', () => {
   const table = (cell: string) => [`| a | b |`, `| - | - |`, `| 1 | 2 |`, `| 3 | ${cell} |`];
   rendered([...table('4').map((l) => `-${l}`), ...table('5').map((l) => `+${l}`)]);
@@ -1061,12 +1082,12 @@ test('rendered diff: marks other diagram types as a whole block', () => {
   rendered(
     [
       '-```mermaid',
-      '-erDiagram',
-      '-CUSTOMER ||--o{ ORDER : places',
+      '-classDiagram',
+      '-Animal <|-- Duck',
       '-```',
       '+```mermaid',
-      '+erDiagram',
-      '+CUSTOMER ||--o{ ORDER : sends',
+      '+classDiagram',
+      '+Animal <|-- Fish',
       '+```',
     ],
     { diagramHighlight: true },
@@ -1466,4 +1487,1098 @@ test('rendered diff: colours the body of a marked actor figure, the frame of a m
 test('rendered diff: colours the text of the labels of a block and of a message like the label of an edge', () => {
   const fills = (selector: string) => rulesOf(selector).map((rule) => /fill:([^}]*?)\s*}/.exec(rule)?.[1]);
   assert.deepEqual(fills('.pele-frame-label'), LABEL_COLOURS);
+});
+
+const er = (lines: readonly string[]): string[] => ['```mermaid', 'erDiagram', ...lines, '```'];
+const editEr = (before: readonly string[], after: readonly string[]): string[] => [
+  ...er(before).map((l) => `-${l}`),
+  ...er(after).map((l) => `+${l}`),
+];
+const entityIds = (side: 'before' | 'after') => ids(side, '.pele-node.pele-entity');
+const relationshipPositions = (side: 'before' | 'after') =>
+  ids(side, '.pele-edge').map((id) => /_(\d+)$/.exec(id ?? '')?.[1]);
+const rowTexts = (side: 'before' | 'after') => marked(side, `.pele-er-attributes text${MARK[side]}`);
+const CUSTOMER = ['  CUSTOMER {', '    string name', '    int id PK', '  }'];
+
+test('rendered diff: highlights the changed attribute rows of an entity of an ER diagram, and not its frame', () => {
+  rendered(
+    editEr(
+      ['  CUSTOMER ||--o{ ORDER : places', ...CUSTOMER.slice(0, 3), '    string phone', '  }'],
+      ['  CUSTOMER ||--o{ ORDER : places', '  CUSTOMER {', '    text name', '    int id PK', '    string email', '  }'],
+    ),
+    { diagramHighlight: true },
+  );
+  // a row is its type, its name and its keys
+  assert.deepEqual(
+    [rowTexts('before'), rowTexts('after')],
+    [
+      ['string', 'name', 'string', 'phone'],
+      ['text', 'name', 'string', 'email'],
+    ],
+  );
+  assert.deepEqual([entityIds('before'), entityIds('after')], [[], []]);
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [[], []]);
+});
+
+test('rendered diff: marks the key of an attribute row that gained one', () => {
+  rendered(editEr(['  A {', '    int id', '  }'], ['  A {', '    int id PK', '  }']), { diagramHighlight: true });
+  assert.deepEqual(
+    [rowTexts('before'), rowTexts('after')],
+    [
+      ['int', 'id'],
+      ['int', 'id', 'PK'],
+    ],
+  );
+});
+
+test('rendered diff: highlights an added, removed and renamed entity of an ER diagram', () => {
+  rendered(
+    editEr(
+      [
+        '  CUSTOMER ||--o{ ORDER : places',
+        '  ORDER ||--|{ LINE-ITEM : contains',
+        '  LEGACY {',
+        '    string code',
+        '  }',
+      ],
+      ['  CUSTOMER ||--o{ ORDER : places', '  ORDER ||--|{ ITEM : contains', '  PRODUCT {', '    string title', '  }'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual(
+    [entityIds('before'), entityIds('after')],
+    [
+      ['LINE-ITEM', 'LEGACY'],
+      ['ITEM', 'PRODUCT'],
+    ],
+  );
+  // the attributes of an entity that came or went are not rows of their own
+  assert.deepEqual([rowTexts('before'), rowTexts('after')], [[], []]);
+  // the relationship of a renamed entity changes its end
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [['1'], ['1']]);
+});
+
+test('rendered diff: highlights an added relationship of an ER diagram, its line and its label', () => {
+  rendered(editEr(['  A ||--o{ B : has'], ['  A ||--o{ B : has', '  B ||--|{ C : owns']), { diagramHighlight: true });
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [[], ['1']]);
+  assert.deepEqual(
+    [ids('before', '.pele-edge-label'), ids('after', '.pele-edge-label').map((id) => id?.slice(-2))],
+    [[], ['_1']],
+  );
+  assert.deepEqual([entityIds('before'), entityIds('after')], [[], ['C']]);
+});
+
+test('rendered diff: highlights a relationship of an ER diagram whose cardinality changed', () => {
+  rendered(editEr(['  A ||--o{ B : has', '  B ||--o{ C : owns'], ['  A ||--o{ B : has', '  B ||--|{ C : owns']), {
+    diagramHighlight: true,
+  });
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [['1'], ['1']]);
+  assert.deepEqual([entityIds('before'), entityIds('after')], [[], []]);
+});
+
+test('rendered diff: does not shift the marks of an ER diagram when an entity is inserted', () => {
+  rendered(
+    editEr(
+      ['  A ||--o{ B : has', '  B ||--o{ C : owns'],
+      ['  X {', '    int id', '  }', '  A ||--o{ B : has', '  B ||--o{ C : owns'],
+    ),
+    { diagramHighlight: true },
+  );
+  assert.deepEqual([relationshipPositions('before'), relationshipPositions('after')], [[], []]);
+  assert.deepEqual([entityIds('before'), entityIds('after')], [[], ['X']]);
+});
+
+test('rendered diff: marks an unreadable ER diagram as a whole block', () => {
+  rendered(editEr(['  A ||--o{ B : has'], ['  A ||--o{ : broken']), { diagramHighlight: true });
+  assert.equal(root.querySelector(CHANGED) === null, true);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+});
+
+test('rendered diff: keeps the structure of an ER diagram it marked', () => {
+  const draw = (highlight: boolean) => {
+    rendered(
+      editEr(['  A ||--o{ B : has', ...CUSTOMER], ['  A ||--|{ C : has', '  CUSTOMER {', '    text name', '  }']),
+      { diagramHighlight: highlight },
+    );
+    return [...sides('after')[0]!.querySelectorAll('svg *')].map((e) => `${e.localName}:${e.textContent}`);
+  };
+  assert.deepEqual(draw(true), draw(false));
+});
+
+test('rendered diff: colours the text of a marked attribute row and the line of a marked relationship, but not its marks', () => {
+  for (const [cls, colour] of [
+    ['md-diagram-del', '--diff-del'],
+    ['md-diagram-add', '--diff-add'],
+  ] as const) {
+    const row = rulesOf(`.pele-er-attributes text.${cls}`)[0] ?? '';
+    assert.match(row, new RegExp(`fill:color-mix\\(in srgb, var\\(${colour}\\) 65%, var\\(--orca-foreground\\)\\)`));
+    // the marks of the cardinality are coloured like the line, but not thickened; the circle of an optional end is one of them
+    const marker = rulesOf(`.pele-edge.${cls}`).find((rule) => rule.includes('.pele-marker')) ?? '';
+    assert.match(marker, new RegExp(`stroke:var\\(${colour}\\)`));
+    assert.match(marker, new RegExp(`stroke-width:inherit`));
+  }
+});
+
+// Folding inside a long table: the units are the body rows, and both sides fold and open together.
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+const longTable = (count: number, edits: Readonly<Record<number, string>> = {}): string[] => [
+  '| name | value |',
+  '| - | - |',
+  ...Array.from({ length: count }, (_, i) => `| item-${pad2(i + 1)} | ${edits[i + 1] ?? `v${i + 1}`} |`),
+];
+const shownRows = (side: 'before' | 'after'): (string | undefined)[] =>
+  [...sides(side)[0]!.querySelectorAll('tbody tr:not([hidden]):not(.md-fold-row)')].map((tr) =>
+    tr.firstElementChild?.textContent?.trim(),
+  );
+const foldBars = (side: 'before' | 'after'): Element[] => [...sides(side)[0]!.querySelectorAll('tr.md-fold-row')];
+const pressIn = (side: 'before' | 'after', bar: number, action: string): void => {
+  const target = foldBars(side)[bar]?.querySelector<HTMLElement>(`[data-action=${action}]`);
+  assert.ok(target, `no ${action} button in bar ${bar}`);
+  target.click();
+};
+const names = (from: number, to: number): string[] =>
+  Array.from({ length: to - from + 1 }, (_, i) => `item-${pad2(from + i)}`);
+
+test('rendered diff: folds the unchanged rows of a long table around a change', () => {
+  tableDiff(longTable(24), longTable(24, { 12: 'changed' }));
+  const expected = names(12 - FOLD_CONTEXT, 12 + FOLD_CONTEXT);
+  assert.deepEqual(shownRows('before'), expected);
+  assert.deepEqual(shownRows('after'), expected);
+  assert.equal(foldBars('after').length, 2);
+});
+
+test('rendered diff: keeps the header row of a folded table', () => {
+  tableDiff(longTable(24), longTable(24, { 12: 'changed' }));
+  assert.equal(sides('after')[0]!.querySelector('thead tr')?.hasAttribute('hidden'), false);
+});
+
+test('rendered diff: does not fold a table shorter than the minimum', () => {
+  tableDiff(longTable(MIN_FOLD_UNITS - 1), longTable(MIN_FOLD_UNITS - 1, { 5: 'changed' }));
+  assert.equal(foldBars('after').length, 0);
+  assert.equal(shownRows('after').length, MIN_FOLD_UNITS - 1);
+});
+
+test('rendered diff: folds a table that has exactly the minimum number of rows', () => {
+  tableDiff(longTable(MIN_FOLD_UNITS), longTable(MIN_FOLD_UNITS, { 1: 'changed' }));
+  assert.ok(foldBars('after').length > 0);
+});
+
+test('rendered diff: opens a folded run by a few rows from the side near the change', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('after', 0, 'up');
+  const expected = names(20 - FOLD_CONTEXT - FOLD_STEP, 20 + FOLD_CONTEXT);
+  assert.deepEqual(shownRows('after'), expected);
+  assert.deepEqual(shownRows('before'), expected);
+});
+
+test('rendered diff: opens the rows below a change from the side near the change', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('before', 1, 'down');
+  const expected = names(20 - FOLD_CONTEXT, 20 + FOLD_CONTEXT + FOLD_STEP);
+  assert.deepEqual(shownRows('after'), expected);
+  assert.deepEqual(shownRows('before'), expected);
+});
+
+test('rendered diff: opens a whole folded run', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('after', 0, 'all');
+  assert.deepEqual(shownRows('after'), names(1, 20 + FOLD_CONTEXT));
+  assert.equal(sides('after')[0]!.querySelectorAll('tr.md-fold-row [data-action=all]').length, 1);
+});
+
+test('rendered diff: offers only "all" for a run that a step would not leave long enough', () => {
+  const count = 12 + FOLD_CONTEXT + (FOLD_STEP + MIN_FOLD_RUN - 1);
+  tableDiff(longTable(count), longTable(count, { 12: 'changed' }));
+  const tail = foldBars('after')[1]!;
+  assert.deepEqual(
+    [...tail.querySelectorAll('button')].map((b) => b.getAttribute('data-action')),
+    ['all'],
+  );
+});
+
+test('rendered diff: offers a step in the direction of the change only', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const actions = (bar: number) =>
+    [...foldBars('after')[bar]!.querySelectorAll('button')].map((b) => b.getAttribute('data-action'));
+  assert.deepEqual(actions(0), ['up', 'all']);
+  assert.deepEqual(actions(1), ['down', 'all']);
+});
+
+test('rendered diff: folds an opened run again', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const first = shownRows('after');
+  pressIn('after', 0, 'up');
+  const again = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]');
+  assert.ok(again);
+  again.click();
+  assert.deepEqual(shownRows('after'), first);
+  assert.deepEqual(shownRows('before'), first);
+});
+
+const blockButton = (side: 'before' | 'after', action: string): HTMLElement | null =>
+  sides(side)[0]!.querySelector<HTMLElement>(`:scope > .md-fold-tools [data-action=${action}]`);
+const blockActions = (side: 'before' | 'after'): (string | null)[] =>
+  [...sides(side)[0]!.querySelectorAll(':scope > .md-fold-tools button')].map((b) => b.getAttribute('data-action'));
+
+test('rendered diff: opens and folds a whole block with one button on each side', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const first = shownRows('after');
+  assert.deepEqual([blockActions('before'), blockActions('after')], [['open-block'], ['open-block']]);
+  blockButton('after', 'open-block')!.click();
+  assert.equal(shownRows('after').length, 40);
+  assert.equal(shownRows('before').length, 40);
+  assert.deepEqual([blockActions('before'), blockActions('after')], [['fold-block'], ['fold-block']]);
+  blockButton('after', 'fold-block')!.click();
+  assert.deepEqual(shownRows('after'), first);
+  assert.deepEqual(shownRows('before'), first);
+});
+
+test('rendered diff: the block button of the before side works like that of the after side', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const first = shownRows('after');
+  blockButton('before', 'open-block')!.click();
+  assert.equal(shownRows('after').length, 40);
+  blockButton('before', 'fold-block')!.click();
+  assert.deepEqual(shownRows('after'), first);
+});
+
+test('rendered diff: the block button offers to open while any fold remains, and to fold once all are open', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  pressIn('after', 0, 'all');
+  assert.deepEqual(blockActions('after'), ['open-block']);
+  pressIn('after', 1, 'all');
+  assert.deepEqual([blockActions('before'), blockActions('after')], [['fold-block'], ['fold-block']]);
+});
+
+test('rendered diff: the bar of a folded run shows its count, and says it in words for a screen reader', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const bar = foldBars('after')[0]!;
+  assert.equal(bar.querySelector('.md-fold-count')?.textContent, String(20 - FOLD_CONTEXT - 1));
+  assert.match(bar.querySelector('.md-fold-word')?.textContent ?? '', /unchanged/);
+  assert.match(bar.querySelector('.md-fold-label')?.getAttribute('aria-label') ?? '', /unchanged/);
+});
+
+test('rendered diff: the step buttons carry the step and say it in words', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  const up = foldBars('after')[0]!.querySelector<HTMLElement>('[data-action=up]')!;
+  assert.equal(up.textContent, `↑ ${FOLD_STEP}`);
+  assert.match(up.getAttribute('aria-label') ?? '', new RegExp(String(FOLD_STEP)));
+});
+
+// The chevron is the icon's last path, `M x y L apex l dx dy`: its apex lies above the start when it points up
+const chevronPoints = (button: HTMLElement): 'up' | 'down' => {
+  const d = [...button.querySelectorAll('svg path')].at(-1)?.getAttribute('d') ?? '';
+  const [startY, apexY] = [...d.matchAll(/-?\d+(?:\.\d+)?/g)]
+    .map((m) => Number(m[0]))
+    .filter((_, i) => i === 1 || i === 3);
+  return apexY! < startY! ? 'up' : 'down';
+};
+
+test('rendered diff: the button that folds an opened run back points where the fold line moves', () => {
+  tableDiff(longTable(40), longTable(40, { 20: 'changed' }));
+  // opened from the lower end: the fold remains above the rows, so folding back moves its line down
+  pressIn('after', 0, 'up');
+  const downward = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]')!;
+  assert.equal(downward.dataset['toward'], 'down');
+  assert.equal(chevronPoints(downward), 'down');
+  assert.match(downward.getAttribute('aria-label') ?? '', /down/);
+  downward.click();
+  // opened from the upper end: the fold remains below the rows, so folding back moves its line up
+  pressIn('after', 1, 'down');
+  const upward = sides('after')[0]!.querySelector<HTMLElement>('[data-action=again]')!;
+  assert.equal(upward.dataset['toward'], 'up');
+  assert.equal(chevronPoints(upward), 'up');
+  assert.match(upward.getAttribute('aria-label') ?? '', /up/);
+});
+
+test('rendered diff: folds nothing, and adds no button, when the setting to fold is off', () => {
+  const table = [...longTable(40).map((l) => `-${l}`), ...longTable(40, { 20: 'changed' }).map((l) => `+${l}`)];
+  rendered(table, { foldInBlock: false });
+  assert.equal(foldBars('after').length, 0);
+  assert.equal(shownRows('after').length, 40);
+  assert.equal(sides('after')[0]!.querySelectorAll('.md-fold-tools').length, 0);
+  const list = [...bulletList(24).map((l) => `-${l}`), ...bulletList(24, { 12: 'item 12 edited' }).map((l) => `+${l}`)];
+  rendered(list, { foldInBlock: false });
+  assert.equal(itemsShown('after').length, 24);
+});
+
+test('rendered diff: folds a table up to the largest size that is compared, header row included, and no larger', () => {
+  const bodyRows = MAX_HIGHLIGHT_ROWS - 1;
+  tableDiff(longTable(bodyRows), longTable(bodyRows, { 200: 'changed' }));
+  assert.ok(foldBars('after').length > 0);
+  tableDiff(longTable(bodyRows + 1), longTable(bodyRows + 1, { 200: 'changed' }));
+  assert.equal(foldBars('after').length, 0);
+  assert.equal(sides('after')[0]!.querySelectorAll('.md-fold-tools').length, 0);
+  assert.equal(shownRows('after').length, bodyRows + 1);
+});
+
+test('rendered diff: folds the same unchanged rows on both sides when a row was added', () => {
+  const before = longTable(30);
+  const after = [...longTable(30).slice(0, 2 + 15), '| item-15b | inserted |', ...longTable(30).slice(2 + 15)];
+  tableDiff(before, after);
+  const [b, a] = [shownRows('before'), shownRows('after')];
+  assert.deepEqual(
+    a.filter((name) => name !== 'item-15b'),
+    b,
+  );
+  assert.ok(a.includes('item-15b'));
+  assert.ok(foldBars('after').length > 0);
+  assert.equal(foldBars('before').length, foldBars('after').length);
+});
+
+test('rendered diff: does not fold a table whose unchanged rows cannot be paired', () => {
+  const widened = longTable(24).map((line, i) =>
+    i === 0 ? '| name | value | extra |' : i === 1 ? '| - | - | - |' : `${line} x |`,
+  );
+  tableDiff(longTable(24), widened);
+  assert.equal(foldBars('after').length, 0);
+});
+
+test('rendered diff: does not fold a table in which every row changed', () => {
+  const edits = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, `new${i}`]));
+  tableDiff(longTable(20), longTable(20, edits));
+  assert.equal(foldBars('after').length, 0);
+});
+
+// Folding inside a long list: the units are the items, and a nested list folds on its own.
+type ListSide = 'before' | 'after';
+const bulletList = (count: number, edits: Readonly<Record<number, string | null>> = {}): string[] =>
+  Array.from(
+    { length: count },
+    (_, i) => [i + 1, edits[i + 1] === undefined ? `item ${pad2(i + 1)}` : edits[i + 1]] as const,
+  )
+    .filter(([, text]) => text !== null)
+    .map(([, text]) => `- ${text}`);
+const listIn = (side: ListSide, nth = 0): Element => sides(side)[0]!.querySelectorAll('ul, ol')[nth]!;
+const itemsShown = (side: ListSide, nth = 0): (string | undefined)[] =>
+  [...listIn(side, nth).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].map((li) =>
+    li.textContent?.trim(),
+  );
+const listBars = (side: ListSide, nth = 0): Element[] => [
+  ...listIn(side, nth).querySelectorAll(':scope > li.md-fold-row'),
+];
+const itemNames = (from: number, to: number): string[] =>
+  Array.from({ length: to - from + 1 }, (_, i) => `item ${pad2(from + i)}`);
+
+test('rendered diff: folds the unchanged items of a long list around a change', () => {
+  tableDiff(bulletList(24), bulletList(24, { 12: 'item 12 edited' }));
+  assert.deepEqual(itemsShown('before'), itemNames(10, 14));
+  assert.deepEqual(itemsShown('after'), [...itemNames(10, 11), 'item 12 edited', ...itemNames(13, 14)]);
+  assert.equal(listBars('after').length, 2);
+});
+
+test('rendered diff: does not fold a list shorter than the minimum', () => {
+  tableDiff(bulletList(MIN_FOLD_UNITS - 1), bulletList(MIN_FOLD_UNITS - 1, { 5: 'item 5 edited' }));
+  assert.equal(listBars('after').length, 0);
+});
+
+test('rendered diff: folds the same items on both sides when an item was deleted', () => {
+  tableDiff(bulletList(24), bulletList(24, { 12: null }));
+  assert.deepEqual(itemsShown('before'), itemNames(10, 14));
+  assert.deepEqual(
+    itemsShown('after'),
+    itemNames(10, 14).filter((name) => name !== 'item 12'),
+  );
+});
+
+test('rendered diff: opens a few items of a folded list from the side near the change, on both sides', () => {
+  tableDiff(bulletList(40), bulletList(40, { 20: 'item 20 edited' }));
+  const bar = listBars('after')[0]!;
+  bar.querySelector<HTMLElement>('[data-action=up]')!.click();
+  assert.deepEqual(itemsShown('before'), itemNames(20 - FOLD_CONTEXT - FOLD_STEP, 20 + FOLD_CONTEXT));
+  assert.deepEqual(itemsShown('after'), [
+    ...itemNames(20 - FOLD_CONTEXT - FOLD_STEP, 19),
+    'item 20 edited',
+    ...itemNames(21, 20 + FOLD_CONTEXT),
+  ]);
+});
+
+test('rendered diff: folds an opened run of list items again', () => {
+  tableDiff(bulletList(40), bulletList(40, { 20: 'item 20 edited' }));
+  const first = itemsShown('after');
+  listBars('after')[0]!.querySelector<HTMLElement>('[data-action=all]')!.click();
+  const again = listIn('after').querySelector<HTMLElement>(':scope > li.md-fold-row [data-action=again]');
+  assert.ok(again);
+  again.click();
+  assert.deepEqual(itemsShown('after'), first);
+  assert.deepEqual(itemsShown('before').length, first.length);
+});
+
+test('rendered diff: keeps the numbers of an ordered list that is folded', () => {
+  const numbered = (count: number, edit: number | undefined) =>
+    Array.from({ length: count }, (_, i) => `${i + 1}. item ${pad2(i + 1)}${i + 1 === edit ? ' edited' : ''}`);
+  tableDiff(numbered(24, undefined), numbered(24, 12));
+  const values = [...listIn('after').querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].map((li) =>
+    li.getAttribute('value'),
+  );
+  assert.deepEqual(values, ['10', '11', '12', '13', '14']);
+});
+
+const nestedList = (children: number, edit: number | undefined): string[] => [
+  '- first',
+  '- second',
+  ...Array.from({ length: children }, (_, i) => `  - child ${pad2(i + 1)}${i + 1 === edit ? ' edited' : ''}`),
+  '- third',
+];
+
+test('rendered diff: folds a long nested list around a change inside it', () => {
+  tableDiff(nestedList(24, undefined), nestedList(24, 12));
+  assert.equal(listBars('after', 0).length, 0);
+  const shown = [...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].map((li) =>
+    li.textContent?.trim(),
+  );
+  assert.deepEqual(shown, ['child 10', 'child 11', 'child 12 edited', 'child 13', 'child 14']);
+  assert.equal(listBars('after', 1).length, 2);
+});
+
+test('rendered diff: opens only the nested run whose button was pressed', () => {
+  tableDiff(nestedList(40, undefined), nestedList(40, 20));
+  const before = listBars('after', 1).length;
+  listBars('after', 1)[0]!.querySelector<HTMLElement>('[data-action=all]')!.click();
+  assert.equal(listBars('after', 1).length, before);
+  assert.ok([...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length > 5);
+});
+
+test('rendered diff: opens and folds the nested runs with the button of the block', () => {
+  tableDiff(nestedList(40, undefined), nestedList(40, 20));
+  const shown = () => [...listIn('after', 1).querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)')].length;
+  const first = shown();
+  blockButton('after', 'open-block')!.click();
+  assert.equal(shown(), 40);
+  blockButton('after', 'fold-block')!.click();
+  assert.equal(shown(), first);
+});
+
+test('rendered diff: the block button keeps offering to open while only a nested run is folded', () => {
+  const doc = (edit: boolean): string[] => [
+    ...bulletList(24).slice(0, 11),
+    '- item 12',
+    ...Array.from({ length: 30 }, (_, i) => `  - child ${pad2(i + 1)}${edit && i === 14 ? ' edited' : ''}`),
+    ...bulletList(24).slice(12),
+  ];
+  tableDiff(doc(false), doc(true));
+  for (const bar of listBars('after', 0)) bar.querySelector<HTMLElement>('[data-action=all]')?.click();
+  assert.equal(listBars('after', 0).filter((bar) => bar.querySelector('[data-action=all]') !== null).length, 0);
+  assert.ok(listBars('after', 1).some((bar) => bar.querySelector('[data-action=all]') !== null));
+  assert.deepEqual(blockActions('after'), ['open-block']);
+  blockButton('after', 'open-block')!.click();
+  assert.deepEqual(blockActions('after'), ['fold-block']);
+});
+
+test('rendered diff: folds a list of exactly the largest size that is compared, and no larger', () => {
+  tableDiff(bulletList(MAX_HIGHLIGHT_LENGTH), bulletList(MAX_HIGHLIGHT_LENGTH, { 1000: 'item edited' }));
+  assert.ok(listBars('after').length > 0);
+  tableDiff(bulletList(MAX_HIGHLIGHT_LENGTH + 1), bulletList(MAX_HIGHLIGHT_LENGTH + 1, { 1000: 'item edited' }));
+  assert.equal(listBars('after').length, 0);
+  assert.equal(sides('after')[0]!.querySelectorAll('.md-fold-tools').length, 0);
+});
+
+test('rendered diff: folds a long list whose changed item gained a nested list that the other side lacks', () => {
+  const doc = (nested: boolean): string[] => [
+    ...bulletList(24).slice(0, 11),
+    '- item 12',
+    ...(nested ? Array.from({ length: 30 }, (_, i) => `  - child ${pad2(i + 1)}`) : []),
+    ...bulletList(24).slice(12),
+  ];
+  tableDiff(doc(false), doc(true));
+  assert.equal(listBars('after', 0).length, 2);
+  assert.equal(listBars('after', 1).length, 0);
+  assert.equal(itemsShown('after', 1).length, 30);
+});
+
+test('rendered diff: does not fold a nested list shorter than the minimum', () => {
+  tableDiff(nestedList(MIN_FOLD_UNITS - 1, undefined), nestedList(MIN_FOLD_UNITS - 1, 3));
+  assert.equal(listBars('after', 0).length, 0);
+  assert.equal(listBars('after', 1).length, 0);
+  assert.equal(itemsShown('after', 1).length, MIN_FOLD_UNITS - 1);
+});
+
+test('rendered diff: folds a long list but not the short nested list that holds the change', () => {
+  const outer = (edit: boolean) => [
+    ...bulletList(24).slice(0, 11),
+    '- item 12',
+    ...Array.from({ length: MIN_FOLD_UNITS - 1 }, (_, i) => `  - child ${i + 1}${edit && i === 0 ? ' edited' : ''}`),
+    ...bulletList(24).slice(12),
+  ];
+  tableDiff(outer(false), outer(true));
+  assert.equal(listBars('after', 0).length, 2);
+  assert.equal(listBars('after', 1).length, 0);
+  assert.equal(itemsShown('after', 1).length, MIN_FOLD_UNITS - 1);
+});
+
+// Unified merges an edited table or list into one block: what is unchanged shows once.
+const merged = (): Element | null => root.querySelector('.md-row[data-change=changed] .md-merged');
+const mergedRows = (): (string | undefined)[][] =>
+  [...(merged()?.querySelectorAll('tbody tr:not([hidden]):not(.md-fold-row)') ?? [])].map((tr) => [
+    tr.getAttribute('data-merge') ?? undefined,
+    tr.textContent?.replace(/\s+/g, ' ').trim(),
+  ]);
+const mergedItems = (list: Element | null | undefined): (string | undefined)[][] =>
+  [...(list?.querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)') ?? [])].map((li) => [
+    li.getAttribute('data-merge') ?? undefined,
+    [...li.childNodes]
+      .filter((n) => !(n instanceof Element && /^(ul|ol)$/.test(n.localName)))
+      .map((n) => n.textContent)
+      .join('')
+      .trim(),
+  ]);
+const unifiedTable = (before: readonly string[], after: readonly string[]): void => {
+  tableDiff(before, after);
+  button('Unified')?.click();
+};
+const small = (rows: readonly string[]): string[] => ['| name | value |', '| - | - |', ...rows];
+
+test('rendered unified: merges an edited table into one table with each unchanged row once', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |', '| c | 3 |']), small(['| a | 1 |', '| b | 20 |', '| c | 3 |']));
+  assert.equal(merged()?.querySelectorAll('table').length, 1);
+  assert.deepEqual(
+    mergedRows().map(([, text]) => text),
+    ['a 1', 'b 2', 'b 20', 'c 3'],
+  );
+});
+
+test('rendered unified: shows the old row and the new row of a changed row one after the other', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  assert.deepEqual(mergedRows(), [
+    ['same', 'a 1'],
+    ['del', 'b 2'],
+    ['add', 'b 20'],
+  ]);
+});
+
+test('rendered unified: shows an added row and a removed row once', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 2 |', '| c | 3 |']));
+  assert.deepEqual(mergedRows(), [
+    ['same', 'a 1'],
+    ['same', 'b 2'],
+    ['add', 'c 3'],
+  ]);
+  unifiedTable(small(['| a | 1 |', '| b | 2 |', '| c | 3 |']), small(['| a | 1 |', '| c | 3 |']));
+  assert.deepEqual(mergedRows(), [
+    ['same', 'a 1'],
+    ['del', 'b 2'],
+    ['same', 'c 3'],
+  ]);
+});
+
+test('rendered unified: keeps two tables when the header changed', () => {
+  unifiedTable(['| name | value |', '| - | - |', '| a | 1 |'], ['| name | amount |', '| - | - |', '| a | 2 |']);
+  assert.equal(merged() === null, true);
+  assert.equal(sides('before').length + sides('after').length, 2);
+});
+
+test('rendered unified: falls back to two tables past the size limit', () => {
+  const rows = (edit: string): string[] =>
+    small(Array.from({ length: MAX_HIGHLIGHT_ROWS + 1 }, (_, i) => `| r${i} | ${i === 3 ? edit : 'v'} |`));
+  unifiedTable(rows('old'), rows('new'));
+  assert.equal(merged() === null, true);
+});
+
+test('rendered unified: falls back to two tables past the length limit', () => {
+  const rows = (edit: string): string[] => small(['| a | 1 |', `| b | ${edit}${'x'.repeat(MAX_MERGE_LENGTH)} |`]);
+  unifiedTable(rows('old'), rows('new'));
+  assert.equal(merged() === null, true);
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  assert.equal(merged() === null, false);
+});
+
+test('rendered unified: merges an edited list item by item', () => {
+  unifiedTable(['- one', '- two', '- three'], ['- one', '- 2', '- three']);
+  assert.deepEqual(mergedItems(merged()?.querySelector('ul')), [
+    ['same', 'one'],
+    ['del', 'two'],
+    ['add', '2'],
+    ['same', 'three'],
+  ]);
+});
+
+test('rendered unified: merges a nested list inside a changed item', () => {
+  unifiedTable(
+    ['- first', '- second', '  - c1', '  - c2', '- third'],
+    ['- first', '- second', '  - c1', '  - c2x', '- third'],
+  );
+  const top = merged()?.querySelector('ul');
+  assert.deepEqual(mergedItems(top), [
+    ['same', 'first'],
+    ['same', 'second'],
+    ['same', 'third'],
+  ]);
+  assert.deepEqual(mergedItems(top?.querySelector(':scope > li:nth-child(2) > ul')), [
+    ['same', 'c1'],
+    ['del', 'c2'],
+    ['add', 'c2x'],
+  ]);
+});
+
+test('rendered unified: keeps the numbers of a merged ordered list', () => {
+  unifiedTable(['1. a', '2. b', '3. c'], ['1. a', '2. B', '3. c']);
+  const values = [...(merged()?.querySelectorAll('ol > li') ?? [])].map((li) => li.getAttribute('value'));
+  assert.deepEqual(values, ['1', '2', '2', '3']);
+});
+
+test('rendered unified: folds the unchanged rows of a long merged table around a change', () => {
+  unifiedTable(longTable(24), longTable(24, { 12: 'changed' }));
+  const shown = mergedRows().map(([, text]) => text?.split(' ')[0]);
+  assert.deepEqual(shown, [...names(10, 12), ...names(12, 14)]);
+  assert.equal(merged()?.querySelectorAll('tr.md-fold-row').length, 2);
+});
+
+test('rendered unified: styles the merge only in the stacked layout', () => {
+  assert.match(RENDERED_CSS, /\.md-merged \{ display:none \}/);
+  assert.match(RENDERED_CSS, /\.md-doc\.stacked \.md-row\.has-merge/);
+});
+
+test('rendered unified: gives an old and a new row or item the change band, with its line at the left edge', () => {
+  for (const [merge, colour] of [
+    ['del', '--diff-del'],
+    ['add', '--diff-add'],
+  ] as const) {
+    assert.match(
+      RENDERED_CSS,
+      new RegExp(
+        `tr\\[data-merge=${merge}\\] > :first-child::before \\{[^}]*box-shadow:inset 3px 0 0 var\\(${colour}\\)`,
+      ),
+    );
+    assert.match(
+      RENDERED_CSS,
+      new RegExp(`li\\[data-merge=${merge}\\] \\{ box-shadow:inset 3px 0 0 var\\(${colour}\\)`),
+    );
+  }
+});
+
+test('rendered split: still shows the two tables of an edited table', () => {
+  tableDiff(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  button('Split')?.click();
+  assert.equal(stacked(), false);
+  assert.deepEqual(
+    [sides('before'), sides('after')].map((s) => s.length),
+    [1, 1],
+  );
+});
+
+test('rendered unified: folds a merged table with several changes', () => {
+  unifiedTable(longTable(30), longTable(30, { 3: 'x', 15: 'x', 28: 'x' }));
+  const shown = mergedRows().map(([, text]) => text?.split(' ')[0]);
+  assert.deepEqual(shown, [
+    ...names(1, 3),
+    ...names(3, 5),
+    ...names(13, 15),
+    ...names(15, 17),
+    ...names(26, 28),
+    ...names(28, 30),
+  ]);
+  assert.equal(merged()?.querySelectorAll('tr.md-fold-row').length, 2);
+});
+
+const mergedBars = (): Element[] => [...(merged()?.querySelectorAll('tr.md-fold-row') ?? [])];
+const mergedNames = (): (string | undefined)[] => mergedRows().map(([, text]) => text?.split(' ')[0]);
+const pressMerged = (selector: string): void => {
+  const target = merged()?.querySelector<HTMLElement>(selector);
+  assert.ok(target, `nothing matches ${selector}`);
+  target.click();
+};
+
+test('rendered unified: keeps two tables when the columns differ', () => {
+  unifiedTable(['| a | b |', '| - | - |', '| 1 | 2 |'], ['| a | b | c |', '| - | - | - |', '| 1 | 2 | 3 |']);
+  assert.equal(merged() === null, true);
+  assert.equal(sides('before').length + sides('after').length, 2);
+});
+
+test('rendered unified: shows an item added to a list and an item removed from it once', () => {
+  unifiedTable(['- a', '- b'], ['- a', '- b', '- c']);
+  assert.deepEqual(mergedItems(merged()?.querySelector('ul')), [
+    ['same', 'a'],
+    ['same', 'b'],
+    ['add', 'c'],
+  ]);
+  unifiedTable(['- a', '- b', '- c'], ['- a', '- c']);
+  assert.deepEqual(mergedItems(merged()?.querySelector('ul')), [
+    ['same', 'a'],
+    ['del', 'b'],
+    ['same', 'c'],
+  ]);
+});
+
+test('rendered unified: keeps the old and the new item whole when the text of the item itself changed', () => {
+  unifiedTable(['- one', '  - x', '- two'], ['- ONE', '  - x', '- two']);
+  const top = merged()?.querySelector('ul');
+  assert.deepEqual(mergedItems(top), [
+    ['del', 'one'],
+    ['add', 'ONE'],
+    ['same', 'two'],
+  ]);
+  assert.equal(top?.querySelectorAll(':scope > li[data-merge=del] > ul, :scope > li[data-merge=add] > ul').length, 2);
+});
+
+test('rendered unified: numbers a merged ordered list from where it starts', () => {
+  unifiedTable(['5. a', '6. b'], ['5. a', '6. B']);
+  const values = [...(merged()?.querySelectorAll('ol > li') ?? [])].map((li) => li.getAttribute('value'));
+  assert.deepEqual(values, ['5', '6', '6']);
+});
+
+test('rendered unified: folds a long nested list around a change inside it', () => {
+  unifiedTable(nestedList(24, undefined), nestedList(24, 12));
+  const nested = merged()?.querySelector(':scope ul > li:nth-child(2) > ul');
+  assert.deepEqual(mergedItems(nested), [
+    ['same', 'child 10'],
+    ['same', 'child 11'],
+    ['del', 'child 12'],
+    ['add', 'child 12 edited'],
+    ['same', 'child 13'],
+    ['same', 'child 14'],
+  ]);
+  assert.equal(nested?.querySelectorAll(':scope > li.md-fold-row').length, 2);
+});
+
+test('rendered unified: opens a folded run of a merged table a few rows at a time', () => {
+  unifiedTable(longTable(40), longTable(40, { 20: 'changed' }));
+  pressMerged('tr.md-fold-row [data-action=up]');
+  assert.deepEqual(mergedNames(), [...names(20 - FOLD_CONTEXT - FOLD_STEP, 20), ...names(20, 20 + FOLD_CONTEXT)]);
+});
+
+test('rendered unified: opens and folds a whole merged table with the button of the block', () => {
+  unifiedTable(longTable(40), longTable(40, { 20: 'changed' }));
+  pressMerged('[data-action=open-block]');
+  const folded = (): number => merged()?.querySelectorAll('tr.md-fold-row [data-action=all]').length ?? 0;
+  assert.deepEqual(mergedNames(), [...names(1, 20), ...names(20, 40)]);
+  assert.equal(folded(), 0);
+  pressMerged('[data-action=fold-block]');
+  assert.equal(folded(), 2);
+  assert.deepEqual(mergedNames(), [...names(18, 20), ...names(20, 22)]);
+});
+
+test('rendered unified: keeps a merged table whole, with no fold tools, when the setting to fold is off', () => {
+  rendered([...longTable(24).map((l) => `-${l}`), ...longTable(24, { 12: 'changed' }).map((l) => `+${l}`)], {
+    foldInBlock: false,
+  });
+  button('Unified')?.click();
+  assert.deepEqual(mergedNames(), [...names(1, 12), ...names(12, 24)]);
+  assert.equal(merged()?.querySelector('.md-fold-tools') === null, true);
+});
+
+test('rendered unified: keeps the changed words marked in the old and the new row', () => {
+  unifiedTable(oneCell(padded('old', MIN_CELL_WORDS_LENGTH)), oneCell(padded('new', MIN_CELL_WORDS_LENGTH)));
+  const marks = (merge: string): (string | null)[] =>
+    [...(merged()?.querySelectorAll(`tr[data-merge=${merge}] mark.md-word`) ?? [])].map((m) => m.textContent);
+  assert.deepEqual([marks('del'), marks('add')], [['old'], ['new']]);
+});
+
+test('rendered unified: merges nothing but a table or a list', () => {
+  unifiedTable(['old text'], ['new text']);
+  assert.equal(merged() === null, true);
+  assert.equal(root.querySelector('.has-merge') === null, true);
+  unifiedTable(['> - a', '> - b'], ['> - a', '> - B']);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+  assert.equal(merged() === null, true);
+});
+
+test('rendered unified: keeps the opened folds of a merged table when the layout changes', () => {
+  unifiedTable(longTable(40), longTable(40, { 20: 'changed' }));
+  pressMerged('tr.md-fold-row [data-action=all]');
+  const before = mergedBars().length;
+  button('Split')?.click();
+  button('Unified')?.click();
+  assert.equal(mergedBars().length, before);
+});
+
+// Word marks in a list longer than the limit: the items are compared in pairs, not the list as a whole.
+const FILLER = 'lorem ipsum dolor sit amet '.repeat(4);
+const tinted = (side: 'before' | 'after') => marked(side, '.md-li-changed').map((text) => text?.trim());
+const longList = (edits: Readonly<Record<number, string | null>> = {}): string[] =>
+  Array.from(
+    { length: 24 },
+    (_, i) => [i + 1, edits[i + 1] === undefined ? `item ${pad2(i + 1)} ${FILLER}` : edits[i + 1]] as const,
+  )
+    .filter(([, text]) => text !== null)
+    .map(([, text]) => `- ${text}`);
+
+test('rendered: a changed word in a long list is marked in its own item only', () => {
+  assert.ok(longList().join('\n').length > MAX_HIGHLIGHT_LENGTH);
+  tableDiff(longList(), longList({ 12: `item 12 ${FILLER.replace('dolor', 'color')}` }));
+  assert.deepEqual(marked('before'), ['dolor']);
+  assert.deepEqual(marked('after'), ['color']);
+  assert.equal(
+    [...listIn('after').querySelectorAll(':scope > li')].filter((li) => li.querySelector('.md-word')).length,
+    1,
+  );
+});
+
+test('rendered: an item over the limit is marked whole and the others keep their word marks', () => {
+  const huge = (word: string) => `huge ${'word '.repeat(MAX_HIGHLIGHT_LENGTH / 5)}${word}`;
+  tableDiff(
+    longList({ 3: huge('old'), 12: `item 12 ${FILLER}` }),
+    longList({ 3: huge('new'), 12: `item 12 ${FILLER.replace('dolor', 'color')}` }),
+  );
+  assert.deepEqual(marked('before'), ['dolor']);
+  assert.deepEqual(marked('after'), ['color']);
+  assert.deepEqual(tinted('before'), [`${huge('old')}`]);
+  assert.deepEqual(tinted('after'), [`${huge('new')}`]);
+});
+
+test('rendered: an added or removed list item is marked whole', () => {
+  tableDiff(longList(), [...longList({ 5: null }), '- extra item']);
+  assert.deepEqual(marked('before'), [`item 05 ${FILLER}`.trim()]);
+  assert.deepEqual(marked('after'), ['extra item']);
+});
+
+test('rendered: a word changed in a nested list item is marked', () => {
+  const nested = (word: string) => [
+    ...longList().slice(0, 11),
+    '- parent',
+    `  - child ${word} here`,
+    ...longList().slice(12),
+  ];
+  tableDiff(nested('old'), nested('new'));
+  assert.deepEqual(marked('before'), ['old']);
+  assert.deepEqual(marked('after'), ['new']);
+});
+
+const editedItems = (edits: Readonly<Record<number, string>>): string[] => longList(edits);
+
+test('rendered: two changed items far apart are each marked in their own item', () => {
+  const edit = (a: string, b: string) => ({ 4: `item 04 ${a} ${FILLER}`, 20: `item 20 ${b} ${FILLER}` });
+  tableDiff(editedItems(edit('red', 'north')), editedItems(edit('blue', 'south')));
+  assert.deepEqual(marked('before'), ['red', 'north']);
+  assert.deepEqual(marked('after'), ['blue', 'south']);
+});
+
+test('rendered: an inserted item does not shift the word marks of an edited item after it', () => {
+  const before = longList();
+  const after = [...before.slice(0, 5), '- inserted item', ...before.slice(5)];
+  after[16] = `- item 16 ${FILLER.replace('sit', 'stand')}`;
+  tableDiff(before, after);
+  assert.deepEqual(marked('before'), ['sit']);
+  assert.deepEqual(marked('after'), ['inserted item', 'stand']);
+});
+
+test('rendered: a changed word in an ordered list is marked in its own item', () => {
+  const numbered = (word: string) =>
+    longList({ 7: `item 07 ${word} ${FILLER}` }).map((l, i) => `${i + 1}. ${l.slice(2)}`);
+  tableDiff(numbered('red'), numbered('blue'));
+  assert.equal(listIn('after').localName, 'ol');
+  assert.deepEqual([marked('before'), marked('after')], [['red'], ['blue']]);
+});
+
+test('rendered: a changed word in a loose list is marked in its own item', () => {
+  const loose = (word: string) => longList({ 7: `item 07 ${word} ${FILLER}` }).flatMap((l) => [l, '']);
+  tableDiff(loose('red'), loose('blue'));
+  assert.deepEqual([marked('before'), marked('after')], [['red'], ['blue']]);
+});
+
+test('rendered: a removed item with inline markup is marked whole across its text pieces', () => {
+  const item = '- **bold** and [link](https://a.example) tail';
+  tableDiff([...longList().slice(0, 3), item, ...longList().slice(3)], longList());
+  assert.equal(marked('before').join(''), 'bold and link tail');
+  assert.deepEqual(marked('after'), []);
+});
+
+test('rendered: marking a removed item whole leaves out the list nested in it', () => {
+  tableDiff([...longList().slice(0, 3), '- parent', '  - child', ...longList().slice(3)], longList());
+  // The line breaks of the markup around the nested list sit in their own text nodes.
+  assert.deepEqual(
+    marked('before').flatMap((m) => (m?.trim() ? [m.trim()] : [])),
+    ['parent'],
+  );
+});
+
+test('rendered: compares only the own words of an item when a nested list is on one side only', () => {
+  const rest = longList().slice(1);
+  tableDiff(['- parent red', '  - child', ...rest], ['- parent blue', ...rest]);
+  assert.deepEqual([marked('before'), marked('after')], [['red', 'child'], ['blue']]);
+});
+
+const EDITED = `- item 12 ${FILLER.replace('dolor', 'color')}`;
+
+test('rendered: an item inserted right before an edited one does not take its pair', () => {
+  const list = longList();
+  tableDiff(list, [...list.slice(0, 11), '- brand new thing', EDITED, ...list.slice(12)]);
+  assert.deepEqual([marked('before'), marked('after')], [['dolor'], ['brand new thing', 'color']]);
+});
+
+test('rendered: an item removed right before an edited one does not take its pair', () => {
+  const list = longList({ 11: 'something else' });
+  tableDiff(list, [...list.slice(0, 10), EDITED, ...list.slice(12)]);
+  assert.deepEqual([marked('before'), marked('after')], [['something else', 'dolor'], ['color']]);
+});
+
+const linkAndBox = (link: string, box: string, word = 'same'): string[] =>
+  longList({ 4: `item 04 ${word}`, 15: `see [doc](${link})`, 16: `[${box}] task` });
+
+test('rendered: an item whose link target or checkbox alone changed is marked', () => {
+  tableDiff(linkAndBox('a.md', ' '), linkAndBox('b.md', 'x'));
+  assert.deepEqual(
+    [tinted('before'), tinted('after')],
+    [
+      ['see doc', 'task'],
+      ['see doc', 'task'],
+    ],
+  );
+  assert.deepEqual([marked('before'), marked('after')], [[], []]);
+});
+
+test('rendered diff: does not fold an item whose link target or checkbox alone changed', () => {
+  tableDiff(linkAndBox('a.md', ' ', 'red'), linkAndBox('b.md', 'x', 'blue'));
+  const shown = itemsShown('after').map((text) => text?.trim());
+  assert.ok(shown.includes('see doc'));
+  assert.ok(shown.includes('task'));
+});
+
+test('rendered: a link target changed in an item is marked beside a word changed in its nested list', () => {
+  const doc = (link: string, word: string) => [`- see [doc](${link})`, `  - child ${word}`, '- last'];
+  tableDiff(doc('a.md', 'red'), doc('b.md', 'blue'));
+  assert.equal(tinted('after').length, 1);
+  assert.deepEqual([marked('before'), marked('after')], [['red'], ['blue']]);
+});
+
+test('rendered: a nested list on one side only is marked', () => {
+  const rest = longList().slice(1);
+  tableDiff(['- parent', ...rest], ['- parent', '  - child one', '  - child two', ...rest]);
+  assert.deepEqual([marked('before'), marked('after')], [[], ['child one', 'child two']]);
+  tableDiff(['- parent', '  - child one', ...rest], ['- parent', ...rest]);
+  assert.deepEqual([marked('before'), marked('after')], [['child one'], []]);
+});
+
+test('rendered: an item written differently, loosened or renumbered is not a change', () => {
+  tableDiff(['- **bold** one', '- two', '- red'], ['- __bold__ one', '', '- two', '', '- blue']);
+  assert.deepEqual([marked('before'), marked('after')], [['red'], ['blue']]);
+  assert.deepEqual([tinted('before'), tinted('after')], [[], []]);
+  tableDiff(['1. one', '2. two', '3. red'], ['1. zero', '2. one', '3. two', '4. blue']);
+  assert.deepEqual([tinted('before'), tinted('after')], [[], []]);
+  tableDiff(['1. one', '1. two'], ['1. one', '2. two']);
+  assert.equal(root.querySelectorAll('.md-row[data-change=changed]').length, 0);
+});
+
+test('rendered unified: shows an item twice when its link target changed beside its nested list', () => {
+  const doc = (link: string, word: string) => [`- see [doc](${link})`, `  - child ${word}`, '- last'];
+  tableDiff(doc('a.md', 'red'), doc('b.md', 'blue'));
+  const kinds = [...(merged()?.querySelector('ul')?.children ?? [])].map((li) => li.getAttribute('data-merge'));
+  assert.deepEqual(kinds, ['del', 'add', 'same']);
+});
+
+// The change band of Split: what each side marks with it, by the text of the rows or items, and whether the block as a whole has it.
+const banded = (side: 'before' | 'after', root_: Element | undefined = sides(side)[0]): (string | undefined)[] =>
+  [...(root_?.querySelectorAll('[data-band]') ?? [])].map((el) =>
+    [...el.childNodes]
+      .filter((n) => !(n instanceof Element && /^(ul|ol)$/.test(n.localName)))
+      .map((n) => n.textContent)
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
+const wholeBand = (side: 'before' | 'after'): boolean => !sides(side)[0]!.classList.contains('md-banded');
+
+test('rendered split: marks only the changed row of an edited table', () => {
+  tableDiff(small(['| a | 1 |', '| b | 2 |', '| c | 3 |']), small(['| a | 1 |', '| b | 20 |', '| c | 3 |']));
+  assert.deepEqual([banded('before'), banded('after')], [['b 2'], ['b 20']]);
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [false, false]);
+});
+
+test('rendered split: marks an added row on the after side and a removed row on the before side only', () => {
+  tableDiff(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| c | 3 |', '| d | 4 |']));
+  assert.deepEqual(banded('before'), ['b 2']);
+  assert.deepEqual(banded('after'), ['c 3', 'd 4']);
+  assert.deepEqual(
+    [...sides('before')[0]!.querySelectorAll('tbody tr')].map((tr) => tr.textContent?.replace(/\s+/g, ' ').trim()),
+    ['a 1', 'b 2'],
+  );
+  tableDiff(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |']));
+  assert.deepEqual([banded('before'), banded('after')], [['b 2'], []]);
+});
+
+test('rendered split: marks the header row of a table whose header changed', () => {
+  tableDiff(['| name | value |', '| - | - |', '| a | 1 |'], ['| name | amount |', '| - | - |', '| a | 1 |']);
+  assert.deepEqual([banded('before'), banded('after')], [['name value'], ['name amount']]);
+});
+
+test('rendered split: marks only the changed items of an edited list', () => {
+  tableDiff(['- one', '- two', '- three'], ['- one', '- 2', '- three', '- four']);
+  assert.deepEqual([banded('before'), banded('after')], [['two'], ['2', 'four']]);
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [false, false]);
+});
+
+test('rendered split: marks a changed item of a nested list', () => {
+  tableDiff(
+    ['- first', '- second', '  - c1', '  - c2', '- third'],
+    ['- first', '- second', '  - c1', '  - c2x', '- third'],
+  );
+  assert.deepEqual([banded('before'), banded('after')], [['c2'], ['c2x']]);
+});
+
+test('rendered split: marks an item whose own text changed as a whole, nested items with it', () => {
+  tableDiff(
+    ['- first', '- second', '  - c1', '  - c2', '- third'],
+    ['- first', '- second renamed', '  - c1', '  - c2x', '- third'],
+  );
+  assert.deepEqual([banded('before'), banded('after')], [['second'], ['second renamed']]);
+  assert.equal(root.querySelector('li li[data-band]') === null, true);
+});
+
+test('rendered split: marks a removed item on the before side only', () => {
+  tableDiff(['- one', '- two', '- three'], ['- one', '- three']);
+  assert.deepEqual([banded('before'), banded('after')], [['two'], []]);
+});
+
+test('rendered split: marks only the changed step of an ordered list', () => {
+  tableDiff(['1. a', '2. b', '3. c'], ['1. a', '2. bb', '3. c']);
+  assert.deepEqual([banded('before'), banded('after')], [['b'], ['bb']]);
+});
+
+test('rendered unified: keeps the bands of Split out of the merged drawing', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  assert.equal(merged()?.querySelector('[data-band]') === null, true);
+  assert.equal(merged()?.querySelector('[data-merge=del]') === null, false);
+});
+
+test('rendered split: still marks a whole changed paragraph', () => {
+  rendered(['-old text', '+new text']);
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [true, true]);
+  assert.equal(root.querySelector('[data-band]') === null, true);
+});
+
+test('rendered split: marks the whole table past the size limit', () => {
+  const rows = (edit: string): string[] =>
+    small(Array.from({ length: MAX_HIGHLIGHT_ROWS + 1 }, (_, i) => `| r${i} | ${i === 3 ? edit : 'v'} |`));
+  tableDiff(rows('old'), rows('new'));
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [true, true]);
+  assert.equal(root.querySelector('[data-band]') === null, true);
+});
+
+test('rendered split: marks the whole table past the length limit', () => {
+  const rows = (edit: string): string[] => small(['| a | 1 |', `| b | ${edit}${'x'.repeat(MAX_MERGE_LENGTH)} |`]);
+  tableDiff(rows('old'), rows('new'));
+  assert.deepEqual([wholeBand('before'), wholeBand('after')], [true, true]);
+});
+
+test('rendered split: leaves the folded and the kept unchanged rows without a band', () => {
+  tableDiff(longTable(24), longTable(24, { 12: 'changed' }));
+  assert.deepEqual(banded('before'), ['item-12 v12']);
+  assert.deepEqual(banded('after'), ['item-12 changed']);
+  const kept = [...sides('after')[0]!.querySelectorAll('tbody tr:not([hidden]):not(.md-fold-row)')];
+  assert.equal(kept.length > 1, true);
+  assert.equal(kept.filter((tr) => !tr.hasAttribute('data-band')).length, kept.length - 1);
+});
+
+test('rendered split: lets the band of a row reach the edges of the block like the one of Unified', () => {
+  for (const [side, colour] of [
+    ['del', '--diff-del'],
+    ['add', '--diff-add'],
+  ] as const) {
+    assert.match(
+      RENDERED_CSS,
+      new RegExp(
+        `\\.md-banded tr\\[data-band=${side}\\] > :first-child::before \\{[^}]*box-shadow:inset 3px 0 0 var\\(${colour}\\)`,
+      ),
+    );
+    assert.match(
+      RENDERED_CSS,
+      new RegExp(`\\.md-banded li\\[data-band=${side}\\] \\{ box-shadow:inset 3px 0 0 var\\(${colour}\\)`),
+    );
+  }
+  assert.match(RENDERED_CSS, /\.md-doc:not\(\.stacked\) \.md-row \.md-block\.md-banded \{/);
+  // A box that reaches past the block makes it scroll sideways.
+  assert.equal(/:last-child::after/.test(RENDERED_CSS), false);
+  assert.match(
+    RENDERED_CSS,
+    /\.md-banded tr\[data-band=add\] > :last-child \{ outline:2000px solid var\(--diff-add-bg\) \}/,
+  );
 });

@@ -18,7 +18,9 @@ export type Pane = {
   readonly id: PaneId;
   readonly size: PaneSize;
   readonly title: string | HTMLElement;
-  readonly count?: number;
+  readonly count?: number | string;
+  /** What `count` shrinks to when the header is short of room; the whole stays in the tooltip. */
+  readonly countShort?: string;
   /** Stays next to the count, also while the pane is collapsed. */
   readonly aside?: Child;
   /** Buttons at the end of the pane header. */
@@ -121,7 +123,18 @@ const viewGrip = (id: MovablePane, head: () => HTMLElement): HTMLElement =>
     '⋮⋮',
   );
 
-export const viewPane = ({ id, size, title, count, aside, actions = [], lead, body, scrollKey }: Pane): HTMLElement => {
+export const viewPane = ({
+  id,
+  size,
+  title,
+  count,
+  countShort,
+  aside,
+  actions = [],
+  lead,
+  body,
+  scrollKey,
+}: Pane): HTMLElement => {
   const open = size.type !== 'collapsed';
   const movable = isMovablePane(id) ? id : undefined;
   // The commit pane follows the repo pane, so a move onto it is a move onto the pair.
@@ -184,7 +197,12 @@ export const viewPane = ({ id, size, title, count, aside, actions = [], lead, bo
           },
         },
         h('span', { class: 'pane-title' }, title),
-        count !== undefined && h('span', { class: 'cnt' }, String(count)),
+        count !== undefined &&
+          h(
+            'span',
+            { class: 'cnt', ...(countShort !== undefined && { 'data-full': String(count), 'data-short': countShort }) },
+            String(count),
+          ),
         aside,
       ),
       ...actions,

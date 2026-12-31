@@ -4,7 +4,7 @@ import { test } from 'vitest';
 import type { ReadableRepo, UnreadableRepo } from '../../src/protocol/protocol';
 
 import { t } from '../../src/core/i18n/i18n';
-import { branchGroups, fetchReport, statusBarState, summarize } from '../../src/core/repo/summary';
+import { branchGroups, fetchReport, needsAttention, statusBarState, summarize } from '../../src/core/repo/summary';
 
 const broken = (error: string, name = 'r'): UnreadableRepo => ({ name, path: `/${name}`, error });
 
@@ -115,4 +115,17 @@ test('fetchReport: one line per repo, with outcome and error', () => {
     ),
     'Fetch failed on 1 of 2\n✓ a\n✗ b: no remote',
   );
+});
+
+test('needsAttention: an unreadable or conflicted repo, and no other', () => {
+  assert.equal(needsAttention(broken('fatal: bad object HEAD')), true);
+  assert.equal(needsAttention(repo({ conflicts: 1 })), true);
+  assert.equal(needsAttention(repo({ staged: 1, unstaged: 2, untracked: 3, behind: 4 })), false);
+  assert.equal(needsAttention(repo()), false);
+});
+
+test('needsAttention: the repos it picks are the unreadable ones plus the conflicted ones of the summary', () => {
+  const repos = [repo(), repo({ conflicts: 2 }), broken('x', 'a'), broken('y', 'b'), repo({ unstaged: 1 })];
+  const s = summarize(repos);
+  assert.equal(repos.filter(needsAttention).length, s.errors + s.conflicts);
 });

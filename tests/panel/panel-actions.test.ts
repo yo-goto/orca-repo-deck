@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import { SCENARIOS } from '../../tools/preview/fixtures';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { setTree, setView, switchView, viewChecked } from './view-menu';
 
 const ROOT = '/Users/dev/work';
 const API = `${ROOT}/api`;
@@ -44,6 +45,14 @@ const rowNamed = (name: string): HTMLElement =>
 const folder = (name: string): HTMLElement =>
   $$('details.dir > summary').find((s) => s.querySelector('.stitle')?.textContent === name)!;
 const text = () => $('#app')!.textContent;
+const fetchAll = async (): Promise<void> => {
+  await panel.click(button('Refresh and fetch menu'));
+  await panel.click(
+    [...panel.document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')].find((el) =>
+      el.textContent.startsWith('Fetch'),
+    )!,
+  );
+};
 const fire = async (el: Element, type: string, props: Record<string, unknown> = {}): Promise<void> => {
   const event = new panel.document.defaultView!.Event(type);
   Object.assign(event, props);
@@ -73,14 +82,14 @@ test('panel: the open button asks for the repo workspace', async () => {
 });
 
 test('panel: the list and tree buttons are remembered for files and repos', async () => {
-  await panel.click(button('Flat list'));
+  await setTree(panel, false);
   assert.equal(panel.storage.get('fileView'), 'flat');
   assert.equal(rowNamed('session.ts').querySelector('.desc')?.textContent, 'src/auth');
-  await panel.click(button('Tree by folder'));
+  await setTree(panel, true);
   assert.equal(panel.storage.get('fileView'), 'tree');
-  await panel.click(button('Flat list of repos'));
+  await setView(panel, $('.pane-repos .pane-head')!, 'Tree by folder', false);
   assert.equal(panel.storage.get('repoView'), 'flat');
-  await panel.click(button('Repos grouped by folder (collapsible)'));
+  await setView(panel, $('.pane-repos .pane-head')!, 'Tree by folder', true);
   assert.equal(panel.storage.get('repoView'), 'tree');
 });
 
@@ -121,10 +130,10 @@ test('panel: bookmarks can be added, listed, filtered and removed', async () => 
   await tab('Bookmarks');
   assert.ok(folder('src') !== undefined);
   assert.ok(rowNamed('README.md') !== undefined);
-  await panel.click(button('Only with changes', $('.pane-repo')!));
+  await switchView(panel, $('.pane-repo')!, 'Only with changes');
   assert.equal(panel.storage.get('bookmarksChanged'), true);
   assert.ok(rowNamed('README.md') === undefined);
-  await panel.click(button('Only with changes', $('.pane-repo')!));
+  await switchView(panel, $('.pane-repo')!, 'Only with changes');
   await panel.click(button('Remove the bookmark', rowNamed('README.md')));
   await panel.click(button('Remove the bookmark', folder('src')));
   assert.deepEqual(panel.storage.get('bookmarks'), {});
@@ -178,15 +187,15 @@ test('panel: hiding a repo is remembered and can be shown again', async () => {
   assert.deepEqual(panel.storage.get('hidden'), []);
 });
 
-test('panel: "only with changes" in the Repositories header hides clean repos', async () => {
-  const filter = () => button('Only with changes', $('.pane-repos .pane-head')!);
-  assert.equal(filter()!.getAttribute('aria-pressed'), 'false');
-  await panel.click(filter());
-  assert.equal(filter()!.getAttribute('aria-pressed'), 'true');
+test('panel: "only with changes" in the Repositories header View menu hides clean repos', async () => {
+  const head = () => $('.pane-repos .pane-head')!;
+  assert.equal(await viewChecked(panel, head(), 'Only with changes'), false);
+  await switchView(panel, head(), 'Only with changes');
+  assert.equal(await viewChecked(panel, head(), 'Only with changes'), true);
   assert.equal(panel.storage.get('onlyDirty'), true);
   assert.ok(rowNamed('docs') === undefined);
-  await panel.click(filter());
-  assert.equal(filter()!.getAttribute('aria-pressed'), 'false');
+  await switchView(panel, head(), 'Only with changes');
+  assert.equal(await viewChecked(panel, head(), 'Only with changes'), false);
   assert.ok(rowNamed('docs') !== undefined);
 });
 
@@ -208,7 +217,7 @@ test('panel: trusting a skipped folder adds it and rescans', async () => {
 });
 
 test('panel: fetch all fetches each visible repo once, then rescans', async () => {
-  await panel.click($('.ico-btn[aria-label^="Fetch"]'));
+  await fetchAll();
   const paths = (panel.requests('repo.fetch') as { path: string }[]).map((i) => i.path);
   assert.deepEqual(paths.sort(), scan.repos.map((r) => r.path).sort());
   assert.equal(panel.requests('repos.list').length, 1);
@@ -225,7 +234,7 @@ const fetchAllCountingNoteTimers = async (): Promise<number> => {
     return real(() => undefined, 0);
   }) as typeof setTimeout;
   try {
-    await panel.click($('.ico-btn[aria-label^="Fetch"]'));
+    await fetchAll();
   } finally {
     globalThis.setTimeout = real;
   }

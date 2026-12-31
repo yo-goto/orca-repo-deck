@@ -39,7 +39,7 @@
       "caption": "See Mermaid diagrams, math, tables and images of a markdown diff drawn, before and after"
     }
   ],
-  "version": "0.16.0",
+  "version": "0.17.0",
   "license": "MIT",
   "description": "See every git repo of a folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
@@ -72,7 +72,7 @@
       {
         "key": "showIgnored",
         "title": "Show ignored files",
-        "description": "Show the files and folders ignored by .gitignore in Explorer, dimmed. A folder is read when opened. Off by default. A change applies the next time the file list is read (a refresh, or the panel shown again).",
+        "description": "Whether Explorer lists the files and folders ignored by .gitignore at first: dimmed, in italics, with a ⊘. Show ignored files in the View menu of the list turns them on and off, and once switched it decides. A folder is read when opened. Off by default. A change applies when the panel is shown again.",
         "type": "string",
         "enum": ["on", "off"],
         "enumLabels": ["On", "Off"],
@@ -202,7 +202,16 @@
       {
         "key": "diagramHighlight",
         "title": "Highlight changes inside diagrams",
-        "description": "Experimental. In a rendered Markdown diff, mark what changed inside a flowchart or a sequence diagram, instead of only marking the block. On by default. Applies to diffs opened after the change.",
+        "description": "Experimental. In a rendered Markdown diff, mark what changed inside a flowchart, a sequence diagram or an ER diagram, instead of only marking the block. On by default. Applies to diffs opened after the change.",
+        "type": "string",
+        "enum": ["on", "off"],
+        "enumLabels": ["On", "Off"],
+        "default": "on"
+      },
+      {
+        "key": "foldInBlock",
+        "title": "Fold inside long tables and lists",
+        "description": "Experimental. In a rendered Markdown diff, fold what did not change in a long table or list, keeping what is around each change, instead of showing the whole block. On by default. Applies to diffs opened after the change.",
         "type": "string",
         "enum": ["on", "off"],
         "enumLabels": ["On", "Off"],
@@ -229,6 +238,24 @@
           "First letters (p/w/s/table)"
         ],
         "default": "start"
+      },
+      {
+        "key": "graphScheme",
+        "title": "Graph colours",
+        "description": "The colours of the lanes in the Graph tab. Some schemes have a light and a dark variant that follow the theme of Orca. Takes effect when the panel is shown again.",
+        "type": "string",
+        "enum": ["default", "colour-blind", "muted", "vivid", "catppuccin", "gruvbox", "tableau", "carto-safe"],
+        "enumLabels": [
+          "Default",
+          "Colour-blind safe (Okabe-Ito)",
+          "Muted (Paul Tol)",
+          "Vivid",
+          "Catppuccin (Latte / Mocha)",
+          "Gruvbox",
+          "Tableau 10",
+          "CARTO Safe"
+        ],
+        "default": "default"
       },
       {
         "key": "refreshSeconds",

@@ -13,6 +13,7 @@ import type {
 import type { Revocation } from '../../protocol/trust';
 
 import { isSearchable } from '../git/grep';
+import type { GraphScheme } from '../graph/palette';
 import {
   applyGraph,
   beginCommit,
@@ -113,6 +114,8 @@ export type PanelState = {
   /** How an action ended, while its button still shows it. */
   readonly finished: ReadonlyMap<string, ActionOutcome>;
   readonly onlyDirty: boolean;
+  /** Not stored: a filter left on by an earlier session would hide repos without a sign. */
+  readonly onlyAttention: boolean;
   readonly reposBookmarked: boolean;
   readonly repoBookmarks: ReadonlySet<string>;
   readonly repoSearch: RepoSearch;
@@ -138,6 +141,9 @@ export type PanelState = {
   readonly switchNotice: { readonly ok: boolean; readonly message: string } | undefined;
   readonly graph: GraphView | undefined;
   readonly graphRemotes: boolean;
+  /** The button of Explorer; `undefined` until pressed, when `ignoredByDefault` (the setting) decides. */
+  readonly showIgnored: boolean | undefined;
+  readonly ignoredByDefault: boolean;
   readonly tree: Remote<FileTree>;
   /** The ignored folders opened in Explorer of the selected repo, by path. */
   readonly ignoredDirs: Readonly<Record<string, Remote<IgnoredChildren>>>;
@@ -161,6 +167,7 @@ export type PanelState = {
   readonly prEnabled: boolean;
   readonly fileIcons: boolean;
   readonly bookmarkPathDisplay: PathDisplay;
+  readonly graphScheme: GraphScheme;
   readonly commitMsg: ReadonlyMap<string, string>;
   readonly commitHeight: string;
   readonly committing: boolean;
@@ -237,6 +244,7 @@ export const initialState: PanelState = {
   busy: new Set(),
   finished: new Map(),
   onlyDirty: false,
+  onlyAttention: false,
   reposBookmarked: false,
   repoBookmarks: new Set(),
   repoSearch: { type: 'closed' },
@@ -260,6 +268,8 @@ export const initialState: PanelState = {
   switchNotice: undefined,
   graph: undefined,
   graphRemotes: true,
+  showIgnored: undefined,
+  ignoredByDefault: false,
   tree: LOADING,
   ignoredDirs: {},
   fileView: 'tree',
@@ -271,7 +281,7 @@ export const initialState: PanelState = {
   repoGreps: {},
   repoContents: {},
   sort: DEFAULT_SORTS,
-  query: { changes: '', explorer: '', bookmarks: '', branches: '' },
+  query: { changes: '', explorer: '', bookmarks: '', branches: '', graph: '' },
   searchMode: { explorer: 'path', bookmarks: 'path' },
   grep: { explorer: undefined, bookmarks: undefined },
   changesLayout: 'vscode',
@@ -280,6 +290,7 @@ export const initialState: PanelState = {
   prEnabled: false,
   fileIcons: false,
   bookmarkPathDisplay: 'start',
+  graphScheme: 'default',
   commitMsg: new Map(),
   commitHeight: '',
   committing: false,
@@ -311,6 +322,7 @@ export type Pref =
   | 'bookmarksChanged'
   | 'changesBookmarked'
   | 'graphRemotes'
+  | 'showIgnored'
   | 'fileView'
   | 'reposR'
   | 'bookmarksR'
@@ -318,6 +330,10 @@ export type Pref =
   | 'paneOrder'
   | 'graphLanesW'
   | 'sort';
+
+/** Whether Explorer lists the ignored files and folders: the button, else the setting. */
+export const showsIgnored = (s: Pick<PanelState, 'showIgnored' | 'ignoredByDefault'>): boolean =>
+  s.showIgnored ?? s.ignoredByDefault;
 
 export type Prefs = Partial<Pick<PanelState, Pref>>;
 
@@ -333,6 +349,7 @@ type Startup = Pick<
   | 'tab'
   | 'tabOrder'
   | 'graphRemotes'
+  | 'showIgnored'
   | 'bookmarks'
   | 'bookmarksChanged'
   | 'changesBookmarked'
@@ -349,6 +366,8 @@ type Startup = Pick<
   | 'prEnabled'
   | 'fileIcons'
   | 'bookmarkPathDisplay'
+  | 'graphScheme'
+  | 'ignoredByDefault'
 > &
   Partial<Pick<PanelState, 'workspaces' | 'selected' | 'restoreScroll' | 'restoreReposScroll'>>;
 
@@ -408,6 +427,7 @@ export type Msg =
   | { readonly type: 'fetchRepo'; readonly path: string; readonly running: boolean }
   | { readonly type: 'fetchDone'; readonly notice: string }
   | { readonly type: 'showHidden'; readonly on: boolean }
+  | { readonly type: 'onlyAttention'; readonly on: boolean }
   | { readonly type: 'hide'; readonly paths: readonly string[]; readonly hide: boolean }
   | { readonly type: 'repoSearch'; readonly search: RepoSearch }
   | { readonly type: 'skippedOpen' }
@@ -962,6 +982,8 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, fetching: withItem(s.fetching, msg.path, msg.running) };
     case 'fetchDone':
       return { ...s, notice: msg.notice, fetching: new Set() };
+    case 'onlyAttention':
+      return { ...s, onlyAttention: msg.on };
     case 'showHidden': {
       const next = { ...s, showHidden: msg.on };
       return losesSelection(s.selected, s.hidden, msg.on) ? resetRepoPane(next, undefined) : next;

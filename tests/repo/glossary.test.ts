@@ -21,8 +21,7 @@ const LAYERS = ['core', 'protocol', 'worker', 'panel', 'editor', 'dom'];
 const UNCHECKED = [
   'hidden', // a Hidden repo, which a Skipped repo must not be called
   'skipped', // a Skipped repo, which a Hidden repo must not be called
-  'chip', // a Summary chip, which a Count pill must not be called
-  'pill', // a Count pill, which a Summary chip must not be called
+  'chip', // the Pull request tab's status label, which a Count pill must not be called
 ];
 
 // Names that use an alias in another sense. Add one only when it does not mean the glossary's concept.

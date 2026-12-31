@@ -1,10 +1,15 @@
 // Runs inside the previewed panel: presses what the figure asks for, then reports where its parts are.
+import { sameRects, type Rect } from './anatomy-layout';
 import { FIGURES, type Figure } from './anatomy-parts';
 
 const SETTLE_MS = 1500;
 const STEP_MS = 300;
+const POLL_MS = 100;
+// The parts must stay put for this many polls in a row before they are reported.
+const STABLE_POLLS = 3;
+const GIVE_UP_MS = 6000;
 
-const visibleRect = (selector: string) => {
+const visibleRect = (selector: string): Rect | false => {
   const el = document.querySelector(selector);
   if (!el) return false;
   const { x, y, width, height } = el.getBoundingClientRect();
@@ -13,8 +18,22 @@ const visibleRect = (selector: string) => {
   return shown && (el.contains(hit) || hit.contains(el)) ? { x, y, width, height } : false;
 };
 
-const report = ({ parts }: Figure): void =>
-  parent.postMessage(JSON.stringify(parts.map((p) => visibleRect(p.selector))), '*');
+const measureAll = ({ parts }: Figure): (Rect | false)[] => parts.map((p) => visibleRect(p.selector));
+
+// The panel loads its data after it is drawn, so a fixed wait can report parts on their way to another place.
+const reportWhenSettled = (figure: Figure): void => {
+  const started = Date.now();
+  let last: (Rect | false)[] | undefined;
+  let steady = 0;
+  const poll = (): void => {
+    const now = measureAll(figure);
+    steady = last !== undefined && sameRects(last, now) ? steady + 1 : 0;
+    last = now;
+    if (steady >= STABLE_POLLS || Date.now() - started > GIVE_UP_MS) parent.postMessage(JSON.stringify(now), '*');
+    else setTimeout(poll, POLL_MS);
+  };
+  poll();
+};
 
 export const measure = (name: string): void => {
   const figure = FIGURES.find((f) => f.name === name);
@@ -23,7 +42,7 @@ export const measure = (name: string): void => {
   const press = (i: number): void => {
     const selector = steps[i];
     if (selector === undefined) {
-      setTimeout(() => report(figure), STEP_MS);
+      setTimeout(() => reportWhenSettled(figure), STEP_MS);
       return;
     }
     document.querySelector<HTMLElement>(selector)?.click();

@@ -5,9 +5,10 @@ import { type Remote } from '../core/remote';
 import { allFiles, buildTree, childDirs, type TreeNode } from '../core/repo/filetree';
 import { folderFolds, folderKey, type Fold } from '../core/repo/folds';
 
-import { type Child, h, muted, viewToggle } from './dom';
+import { type Child, h, muted } from './dom';
 import { stCls, rowIcon, dirTitle, viewStatusLetter } from './file-icons';
 import { foldActions } from './folds';
+import { type ViewSwitch } from './list-tools';
 import { assertNever } from './never';
 import { setPref } from './persist';
 import { type RowActions } from './row-menu';
@@ -167,8 +168,10 @@ const setFileView = (v: 'flat' | 'tree'): void => {
   setPref('fileView', v);
 };
 
-export const fileViewToggle = (): HTMLElement => {
-  return viewToggle(S.fileView, [t('tipFlat'), t('tipTree')], setFileView);
+/** Flat or tree is how the list is drawn, not a narrowing of it: it never marks the View button. */
+export const treeSwitch = (): ViewSwitch => {
+  const tree = S.fileView === 'tree';
+  return { label: t('tipTree'), checked: tree, changed: false, toggle: () => setFileView(tree ? 'flat' : 'tree') };
 };
 
 export const remoteView = <T, R extends Node | Node[]>(r: Remote<T>, ready: (value: T) => R): R | HTMLElement => {

@@ -90,6 +90,14 @@ export const folderStatusLetters = (files: readonly ExplorerFile[]): ReadonlyMap
   );
 };
 
+/** The path from the workspace folder (`.` for the folder itself), or nothing when the path is not inside it. */
+export const workspaceRelative = (workspacePath: string, absolute: string): string | undefined => {
+  const base = workspacePath.replace(/[\\/]+$/, '');
+  if (base === '') return undefined;
+  if (absolute === base) return '.';
+  return absolute.startsWith(`${base}/`) ? absolute.slice(base.length + 1) : undefined;
+};
+
 const PLAIN = /^[\w@%+=:,./~-]+$/;
 
 export const agentRef = (workspacePath: string, path: string): string => {

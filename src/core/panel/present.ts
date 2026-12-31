@@ -19,9 +19,27 @@ export const sourceText = (source: string, t: Translate): string => {
   return t(source === 'ambiguous' ? 'sourceAmbiguous' : 'sourceSetting');
 };
 
-type Chip = { readonly key: Key; readonly n: number; readonly status: SemanticStatus };
+type SourceLine = { readonly tone: 'plain' | 'warn'; readonly text: string };
 
-export const summaryChips = (s: Summary): readonly Chip[] => [
+/** The second row of the header: a workspace is just named, any other source is a warning. */
+export const sourceLine = (source: string, t: Translate): SourceLine =>
+  source.startsWith('workspace:')
+    ? { tone: 'plain', text: source.slice(10) }
+    : { tone: 'warn', text: t(source === 'ambiguous' ? 'sourceAmbiguous' : 'sourceSetting') };
+
+type Attention = { readonly n: number; readonly title: string };
+
+/** Repos that are unreadable or in conflict, counted once each, with the two counts named for a tooltip. */
+export const attentionOf = (s: Summary, t: Translate): Attention | undefined => {
+  const parts = attentionParts(s);
+  return parts.length === 0
+    ? undefined
+    : { n: parts.reduce((sum, c) => sum + c.n, 0), title: parts.map((c) => t(c.key, { n: c.n })).join(', ') };
+};
+
+type AttentionPart = { readonly key: Key; readonly n: number; readonly status: SemanticStatus };
+
+export const attentionParts = (s: Summary): readonly AttentionPart[] => [
   ...(s.errors > 0 ? [{ key: 'sumErrors', n: s.errors, status: 'danger' } as const] : []),
   ...(s.conflicts > 0 ? [{ key: 'sumConflicts', n: s.conflicts, status: 'danger' } as const] : []),
 ];

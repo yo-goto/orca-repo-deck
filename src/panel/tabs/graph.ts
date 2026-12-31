@@ -2,11 +2,14 @@ import { type GraphCommit, type ReadableRepo } from '../../protocol/protocol';
 
 import { focusScroll } from '../../core/graph/focus';
 import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
+import { paletteFor } from '../../core/graph/palette';
+import { stepMatch } from '../../core/graph/search';
 import {
   graphTabView,
   rowRefs,
   switchTarget,
   type BranchOption,
+  type Found,
   type GraphLine as GraphTabLine,
   type GraphTabView,
 } from '../../core/panel/graph-tab';
@@ -15,11 +18,14 @@ import { lanesColumn } from '../../core/panel/place';
 
 import { renderGraphSvg } from '../../dom/graph-svg';
 
+import { copyHash } from '../actions';
 import { type Child, h, btn, muted, checkbox } from '../dom';
 import { fmtDate } from '../format';
+import { graphSearchBox } from '../list-tools';
 import { loadGraph } from '../loaders';
 import { openPopup } from '../menu';
 import { setPref } from '../persist';
+import { closing, menuButton } from '../row-menu';
 import { req } from '../rpc';
 import { columnSplitter } from '../splitter';
 import { t, GRAPH_PAGE, S, dispatch, knownBranches, msg, renderNow } from '../state';
@@ -35,11 +41,43 @@ type LineOptions = {
   readonly cls: string;
   readonly hash: string | undefined;
   readonly onclick: () => void;
+  readonly onmenu: ((e: MouseEvent) => void) | undefined;
   readonly title: string;
 };
 
 /** SVG already built for the layout: reused until the layout changes. */
-let drawn: { readonly key: string; readonly layout: GraphLayout; readonly svg: SVGSVGElement } | undefined;
+let drawn:
+  | {
+      readonly key: string;
+      readonly paletteKey: string;
+      readonly layout: GraphLayout;
+      readonly svg: SVGSVGElement;
+    }
+  | undefined;
+
+/** The match the search stands on. It starts again from the first match when the text changes. */
+let searchCursor = { query: '', index: 0 };
+
+const cursorFor = (query: string): number => (searchCursor.query === query ? searchCursor.index : 0);
+
+const stepSearch = (v: ReadyView, back: boolean): void => {
+  const index = stepMatch({
+    count: v.search.matches,
+    current: v.search.position ?? 0,
+    direction: back ? 'previous' : 'next',
+  });
+  if (index === undefined) return;
+  searchCursor = { query: S.query.graph, index };
+  renderNow();
+  document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+};
+
+const countLabel = (v: ReadyView): string => {
+  if (S.query.graph.trim() === '') return '';
+  return v.search.position === undefined
+    ? t('graphNoMatch')
+    : t('graphMatchCount', { pos: v.search.position + 1, n: v.search.matches });
+};
 
 const selectCommit = async (repoPath: string, c: GraphCommit): Promise<void> => {
   const session = S.graph?.session;
@@ -80,6 +118,18 @@ const toolbar = (repo: ReadableRepo, v: ReadyView): HTMLElement =>
   h(
     'div',
     { class: 'hstack gtools' },
+    graphSearchBox({
+      count: countLabel(v),
+      found: v.search.matches > 0,
+      onChange: () => {
+        searchCursor = { query: S.query.graph, index: 0 };
+        renderNow();
+        document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+      },
+      onStep: (back) => {
+        stepSearch(v, back);
+      },
+    }),
     h(
       'span',
       { class: 'select' },
@@ -147,6 +197,22 @@ const openMoreRefs = (anchor: HTMLElement, refs: readonly GraphCommit['refs'][nu
   );
 };
 
+const openCommitMenu = (e: MouseEvent, repo: ReadableRepo, c: GraphCommit): void => {
+  e.preventDefault();
+  const back = e.currentTarget instanceof HTMLElement ? e.currentTarget : undefined;
+  const popup = openPopup({ x: e.clientX, y: e.clientY, back }, c.hash.slice(0, 7), [
+    h('div', { class: 'menu-head mono' }, c.hash.slice(0, 7)),
+    menuButton(
+      closing({ label: t('menuCopyHash') }, () => void copyHash(repo, c.hash, 'full')),
+      () => popup,
+    ),
+    menuButton(
+      closing({ label: t('menuCopyShortHash') }, () => void copyHash(repo, c.hash, 'short')),
+      () => popup,
+    ),
+  ]);
+};
+
 const graphRefs = (c: GraphCommit): Child[] => {
   const { shown, hidden } = rowRefs(c.refs);
   if (shown === undefined) return [];
@@ -182,6 +248,7 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
       {
         cls: 'unc',
         hash: undefined,
+        onmenu: undefined,
         onclick: () => {
           setPref('tab', 'changes');
         },
@@ -191,22 +258,35 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
   const c = line.commit;
   return linePair(
     [
+      h('span', { class: 'ghash mono' }, c.hash.slice(0, 7)),
       ...graphRefs(c),
       h('span', { class: 'gsub' }, c.subject),
       h('span', { class: 'gmeta' }, c.author),
       h('span', { class: 'gmeta' }, fmtDate(c.at)),
-      h('span', { class: 'gmeta mono' }, c.hash.slice(0, 7)),
     ],
     {
-      cls: line.current ? 'cur' : '',
+      cls: `${line.current ? 'cur' : ''} ${foundClass(line.found)}`.trim(),
       hash: c.hash,
+      onmenu: (e) => {
+        openCommitMenu(e, repo, c);
+      },
       onclick: () => void selectCommit(repo.path, c),
       title: `${c.hash.slice(0, 7)} · ${c.author} · ${fmtDate(c.at)}`,
     },
   );
 };
 
-const linePair = (children: Child[], { cls, hash, onclick, title }: LineOptions): LinePair => {
+const foundClass = (found: Found): string => ({ none: '', miss: 'gmiss', hit: 'ghit', focus: 'ghit gfocus' })[found];
+
+/** One band across both columns for each line the search marks, so a marked line reads as one rectangle. */
+const stripes = (lines: readonly GraphTabLine[]): HTMLElement[] =>
+  lines.flatMap((line, i) => {
+    if (line.type !== 'commit' || (line.found !== 'hit' && line.found !== 'focus')) return [];
+    const cls = line.found === 'focus' ? 'ghit gfocus' : 'ghit';
+    return [h('div', { class: `gstripe ${cls}`, style: `top:${i * GRAPH_ROW}px;height:${GRAPH_ROW}px` })];
+  });
+
+const linePair = (children: Child[], { cls, hash, onclick, onmenu, title }: LineOptions): LinePair => {
   const style = `height:${GRAPH_ROW}px`;
   const text = h('div', { class: 'grow ' + cls, style, title, onclick }, ...children);
   // The lanes half is for the pointer only: the keyboard reaches the row through its text half.
@@ -218,6 +298,7 @@ const linePair = (children: Child[], { cls, hash, onclick, title }: LineOptions)
     ...(hash !== undefined && { 'data-hash': hash }),
   });
   lane.addEventListener('click', onclick);
+  if (onmenu !== undefined) for (const el of [lane, text]) el.addEventListener('contextmenu', onmenu);
   const hover = (on: boolean): void => {
     for (const el of [lane, text]) el.classList.toggle('hover', on);
   };
@@ -229,7 +310,13 @@ const linePair = (children: Child[], { cls, hash, onclick, title }: LineOptions)
 };
 
 export const viewGraph = (repo: ReadableRepo): HTMLElement => {
-  const v = graphTabView({ graph: S.graph, repo, branches: knownBranches(), remotes: S.graphRemotes });
+  const v = graphTabView({
+    graph: S.graph,
+    repo,
+    branches: knownBranches(),
+    remotes: S.graphRemotes,
+    search: { query: S.query.graph, cursor: cursorFor(S.query.graph) },
+  });
   const root = h('div', { class: 'stack gfill' });
   if (v.type === 'loading') {
     root.append(muted(t('loading')));
@@ -238,9 +325,16 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
   root.append(toolbar(repo, v), ...switchPrompt(repo));
   if (v.notice !== undefined) root.append(h('div', { class: 'notice warn' }, v.notice));
 
-  if (drawn?.key !== v.layout.key) {
-    const layout = layoutGraph(v.layout.rows, v.layout.head);
-    drawn = { key: v.layout.key, layout, svg: renderGraphSvg(layout) };
+  const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  const paletteKey = `${S.graphScheme}/${theme}`;
+  if (drawn?.key !== v.layout.key || drawn.paletteKey !== paletteKey) {
+    const layout = drawn?.key === v.layout.key ? drawn.layout : layoutGraph(v.layout.rows, v.layout.head);
+    drawn = {
+      key: v.layout.key,
+      paletteKey,
+      layout,
+      svg: renderGraphSvg(layout, paletteFor(S.graphScheme, theme)),
+    };
   }
   const { layout, svg } = drawn;
   const lines = v.lines.map((line) => graphLine(line, repo));
@@ -286,6 +380,7 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
       h(
         'div',
         { class: 'ginner' },
+        ...stripes(v.lines),
         lanes,
         column.resizable ? columnSplitter(lanes, layout.width) : h('div', { class: 'gline' }),
         texts,

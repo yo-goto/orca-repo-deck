@@ -3,6 +3,7 @@ import { type ChangedFile, type RepoStatus, type WriteOutcome } from '../protoco
 import { type Key } from '../core/i18n/i18n';
 import { filterFiles } from '../core/panel/listquery';
 import { changesUnder, diffTarget, stageTargets } from '../core/repo/changes';
+import { workspaceRelative } from '../core/repo/explorer';
 import { entryKind, newEntryPath, targetDir, type NameProblem, type NewKind } from '../core/repo/newentry';
 import { isHtml } from '../core/repo/render';
 
@@ -106,7 +107,7 @@ const showInChanges = (repo: RepoStatus, path: string): void => {
   saveView();
 };
 
-const showInExplorerAction = (repo: RepoStatus, path: string): MenuAction =>
+export const showInExplorerAction = (repo: RepoStatus, path: string): MenuAction =>
   closing({ label: t('showInDetails') }, () => void showInExplorer(repo.path, path));
 
 const showChangesAction = (repo: RepoStatus, path: string): MenuAction | undefined => {
@@ -142,9 +143,14 @@ const stageActions = (repo: RepoStatus, path: string, query: string): RowActions
 export const finderAction = (repo: RepoStatus, path: string): MenuAction =>
   closing({ label: t('menuRevealInFinder') }, () => void revealInFinder(repo, path));
 
-const copyActions = (repo: RepoStatus, path: string): RowActions => ({
+/** Nothing for a repository outside the workspace: the path from the workspace does not exist. */
+export const copyActions = (repo: RepoStatus, path: string): RowActions => ({
   'copy-path': closing({ label: t('menuCopyPath') }, () => void copyPath(repo, path, 'absolute')),
   'copy-relative-path': closing({ label: t('menuCopyRelativePath') }, () => void copyPath(repo, path, 'relative')),
+  'copy-workspace-path':
+    workspaceRelative(S.workspacePath, repo.path) === undefined
+      ? undefined
+      : closing({ label: t('menuCopyWorkspacePath') }, () => void copyPath(repo, path, 'workspace')),
 });
 
 export const bookmarkAction = (repo: RepoStatus, path: string): MenuAction =>
@@ -158,10 +164,13 @@ export const otherWayAction = (repo: RepoStatus, path: string): MenuAction | und
     : closing({ label: t('menuOpenRendered') }, () => void renderFile(repo, { path }));
 };
 
+export const revealAction = (repo: RepoStatus, path: string): MenuAction =>
+  closing({ label: t('menuReveal'), title: t('tipReveal') }, () => void revealFile(repo, { path }));
+
 const fileOnlyActions = (repo: RepoStatus, path: string, row: HTMLElement | undefined): RowActions => ({
   'open-other': otherWayAction(repo, path),
   previous: closing({ label: t('menuPrevious'), title: t('tipPrevious') }, () => void previewPrevious(repo, { path })),
-  reveal: closing({ label: t('menuReveal'), title: t('tipReveal') }, () => void revealFile(repo, { path })),
+  reveal: revealAction(repo, path),
   'send-to-agent':
     row &&
     closing({ label: t('menuSendToAgent'), title: t('tipSendToAgent') }, () => void sendToAgent(repo, { path }, row)),

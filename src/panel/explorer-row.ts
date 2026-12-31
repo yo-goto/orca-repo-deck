@@ -7,7 +7,7 @@ import { agentRef, type ExplorerFile } from '../core/repo/explorer';
 import { isBookmarked, clickFile, previewDiff, toggleBookmark } from './actions';
 import { h, iconBtn, rowBtn } from './dom';
 import { entryMenu } from './entry-menu';
-import { stCls, rowIcon, viewStatusLetter } from './file-icons';
+import { ignoredMark, stCls, rowIcon, viewStatusLetter } from './file-icons';
 import { pathStageBtns } from './stage';
 import { t, S, repoChanges } from './state';
 
@@ -20,20 +20,17 @@ export const bookmarkBtn = (repo: RepoStatus, path: string, cls: string): HTMLEl
 };
 
 /** The repo's own folder has no row to carry a star: its button heads the list. */
-export const repoFolderBtn = (repo: RepoStatus, compact = false): HTMLElement => {
+export const repoFolderBtn = (repo: RepoStatus): HTMLElement => {
   const label = t('bookmarkRepoFolder');
   const on = isBookmarked(repo, REPO_FOLDER_BOOKMARK);
   const b = iconBtn({
     icon: 'star',
     title: label,
-    ...(compact ? { active: on } : {}),
     onclick: () => toggleBookmark(repo, REPO_FOLDER_BOOKMARK),
   });
   b.classList.add('repo-folder-bm');
-  if (!compact) {
-    b.setAttribute('aria-pressed', String(on));
-    b.append(label);
-  }
+  b.setAttribute('aria-pressed', String(on));
+  b.append(label);
   return b;
 };
 
@@ -66,7 +63,7 @@ export const explorerRow = (
   f: ExplorerFile,
   { withDir = false, bookmarked = false, star = true }: RowPlace = {},
 ): HTMLElement => {
-  const cls = f.ignored === true ? 'dim' : f.statusLetter !== undefined ? stCls(f.statusLetter) : '';
+  const cls = f.ignored === true ? 'dim ignored' : f.statusLetter !== undefined ? stCls(f.statusLetter) : '';
   const i = f.path.lastIndexOf('/');
   return h(
     'div',
@@ -95,6 +92,7 @@ export const explorerRow = (
       ...pathStageBtns(repo, f.path, { cls: 'act-btn' }),
       stagedMark(repo.path, f.path),
       f.statusLetter !== undefined && viewStatusLetter(f.statusLetter),
+      f.ignored === true && ignoredMark(),
     ),
     withDir && i >= 0 && h('div', { class: 'desc' }, f.path.slice(0, i)),
   );

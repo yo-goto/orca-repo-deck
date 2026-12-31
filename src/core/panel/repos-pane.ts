@@ -21,6 +21,7 @@ export type ReposPaneState = SkippedNotice & {
   readonly hidden: ReadonlySet<string>;
   readonly showHidden: boolean;
   readonly onlyDirty: boolean;
+  readonly onlyAttention: boolean;
   readonly reposBookmarked: boolean;
   readonly repoBookmarks: ReadonlySet<string>;
   readonly repoView: ListView;
@@ -87,6 +88,8 @@ export type ReposActions = {
 
 export type ReposPaneView = {
   readonly count: number;
+  /** The count for the header: the total alone, or `shown / total` while a filter or the search narrows the list. */
+  readonly countLabel: string;
   /** `undefined` while the pane is collapsed. */
   readonly actions: ReposActions | undefined;
   /** The text of the search box, `undefined` while there is no box to show. */
@@ -167,8 +170,10 @@ export const reposPaneView = (s: ReposPaneState, collapsed: boolean): ReposPaneV
   const listed = shownRepos(s.repos, s);
   const query = queryOf(s);
   const shown = query === '' ? listed : listed.filter((r) => matchesRepo(r, query));
+  const total = s.showHidden ? s.repos.length : s.repos.filter((r) => !s.hidden.has(r.path)).length;
   return {
     count: shown.length,
+    countLabel: shown.length === total ? String(total) : `${shown.length} / ${total}`,
     actions: collapsed ? undefined : actionsOf(s),
     query: collapsed || s.repoSearch.type === 'closed' ? undefined : s.repoSearch.query,
     body: bodyOf(s, listed, shown),

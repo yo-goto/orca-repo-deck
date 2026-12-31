@@ -5,6 +5,7 @@ import type { ChangedFile, ChangeGroup } from '../../src/protocol/protocol';
 
 import {
   agentRef,
+  workspaceRelative,
   explorerFiles,
   folderStatusLetters,
   ignoredFiles,
@@ -146,4 +147,17 @@ test('onDisk: a folder that holds an ignored folder is on disk', () => {
   assert.equal(onDisk('src/dist/', tree, []), true);
   assert.equal(onDisk('src/', tree, []), true);
   assert.equal(onDisk('docs/', tree, []), false);
+});
+
+test('workspaceRelative: a path inside the workspace is relative to it, the workspace itself is `.`', () => {
+  assert.equal(workspaceRelative('/w', '/w/repo/docs/a.md'), 'repo/docs/a.md');
+  assert.equal(workspaceRelative('/w/', '/w/repo'), 'repo');
+  assert.equal(workspaceRelative('/w//', '/w/repo'), 'repo');
+  assert.equal(workspaceRelative('/w', '/w'), '.');
+});
+
+test('workspaceRelative: a path outside the workspace, or an unknown workspace, has none', () => {
+  assert.equal(workspaceRelative('/w', '/other/a.md'), undefined);
+  assert.equal(workspaceRelative('/w', '/wx/a.md'), undefined);
+  assert.equal(workspaceRelative('', '/w/a.md'), undefined);
 });

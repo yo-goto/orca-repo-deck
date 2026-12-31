@@ -37,6 +37,8 @@ export type DiffPayload = {
   readonly mathHighlight?: boolean;
   /** Experimental, off unless `true`: mark the changed nodes and edges inside the diagrams of a rendered diff. */
   readonly diagramHighlight?: boolean;
+  /** Experimental, on unless `false`: fold the unchanged rows and items inside a long table or list of a rendered diff. */
+  readonly foldInBlock?: boolean;
 };
 
 const isRevision = (v: unknown): v is PayloadRevision =>
@@ -81,6 +83,8 @@ export const parseDocView = (v: unknown): DocView => (v === 'text' ? 'text' : 'r
 export const parseMathHighlight = (v: unknown): boolean => v !== 'off';
 
 export const parseDiagramHighlight = (v: unknown): boolean => v !== 'off';
+
+export const parseFoldInBlock = (v: unknown): boolean => v !== 'off';
 
 export const parseSplitMinWidth = (v: unknown): number => {
   const n = v === null || v === undefined || v === '' ? NaN : Number(v);

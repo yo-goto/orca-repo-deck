@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import type { ChangedFile } from '../../src/protocol/protocol';
 
 import { mountPanel, type MountedPanel } from './panel-harness';
+import { switchView } from './view-menu';
 
 const ROOT = '/Users/dev/work';
 const DOCS = `${ROOT}/docs`;
@@ -104,11 +105,11 @@ test('bookmarks pane: a repo bookmarked for the first time is read and listed', 
   await panel.pick('ui');
   await panel.click(panel.document.querySelector('.pane-repo button.tab[aria-label="Explorer"]'));
   panel.calls.length = 0;
-  await panel.click(button(panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder'));
+  await switchView(panel, panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder');
   assert.ok(headings().map(title).includes('packages/ui'));
   assert.ok(panel.requests('repo.tree').some((r) => (r as Input).path.endsWith('/packages/ui')));
   assert.equal(heading('packages/ui').querySelector('.row .fname') === null, false);
-  await panel.click(button(panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder'));
+  await switchView(panel, panel.document.querySelector('.pane-repo')!, 'Bookmark the repo folder');
 });
 
 test('bookmarks pane: focus stays on the row of the pane it was on', async () => {
@@ -120,7 +121,7 @@ test('bookmarks pane: focus stays on the row of the pane it was on', async () =>
     (r) => r.querySelector('.fname')?.textContent === 'README.md',
   )!;
   own.focus();
-  await panel.click(panel.document.querySelector('.header button[aria-label="Refresh all repos"]'));
+  await panel.click(panel.document.querySelector('.pane-repos button[aria-label="Refresh all repos"]'));
   assert.equal(focused(), 'repo');
 });
 
@@ -132,12 +133,12 @@ test('bookmarks pane: a row opens the file of its own repo, not of the selected 
 test('bookmarks pane: stage takes the changes of the repo of the row and reads that repo again', async () => {
   await panel.click(button(row('infra', 'README.md'), 'Stage (git add)'));
   assert.deepEqual(panel.requests('file.stage'), [{ path: `${ROOT}/infra`, files: ['README.md'], op: 'stage' }]);
-  assert.deepEqual(panel.requests('repo.tree'), [{ path: `${ROOT}/infra` }]);
+  assert.deepEqual(panel.requests('repo.tree'), [{ path: `${ROOT}/infra`, showIgnored: false }]);
 });
 
 test('bookmarks pane: a repo that cannot be read says so under its heading, the others stay', async () => {
   infraFails = true;
-  await panel.click(panel.document.querySelector('.header button[aria-label="Refresh all repos"]'));
+  await panel.click(panel.document.querySelector('.pane-repos button[aria-label="Refresh all repos"]'));
   assert.ok(row('web', 'package.json') !== undefined);
   assert.equal(panel.document.querySelector('.header .notice.err')?.textContent, 'boom');
   assert.ok(row('infra', 'README.md') !== undefined, 'a failed reload keeps the rows');
@@ -156,7 +157,7 @@ test('bookmarks pane: the path filter leaves only the repos with a match', async
 });
 
 test('bookmarks pane: Only with changes drops the clean bookmarks', async () => {
-  const onlyChanged = () => panel.click(button(view(), 'Only with changes'));
+  const onlyChanged = () => switchView(panel, view(), 'Only with changes');
   await onlyChanged();
   // web's file is clean and goes; a clean folder bookmark stays, as in the tab
   assert.deepEqual(headings().map(title), ['api', 'docs', 'infra']);

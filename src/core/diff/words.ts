@@ -11,6 +11,9 @@ export type TextMarks = {
 /** Past this many characters on either side the words are not compared: the block is marked whole. */
 export const MAX_HIGHLIGHT_LENGTH = 2000;
 
+/** Common words between two changes are marked with them up to this many characters, when neither change is shorter. */
+export const MAX_JOINED_GAP = 20;
+
 /** A changed table cell shorter than this is marked whole; a longer one also gets its changed words marked. */
 export const MIN_CELL_WORDS_LENGTH = 40;
 
@@ -104,31 +107,62 @@ const rangesOf = (all: readonly Token[], changed: readonly number[], source: str
       return [[start, start + word.length]];
     });
 
+type Side = {
+  readonly source: string;
+  readonly tokens: readonly Token[];
+};
+
+const sideOf = (source: string): Side => ({ source, tokens: tokens(source) });
+
+// The characters of the tokens from one index up to another, without the blanks around them.
+const lengthBetween = ({ source, tokens: all }: Side, from: number, to: number): number =>
+  source.slice(all[from]?.start ?? source.length, all[to]?.start ?? source.length).trim().length;
+
+type Run = readonly Pair[];
+
+// Pairs that follow one another on both sides.
+const runsOf = (pairs: readonly Pair[]): readonly Run[] => {
+  const starts = pairs.flatMap(([b, a], i) => {
+    const last = pairs[i - 1];
+    return last && last[0] === b - 1 && last[1] === a - 1 ? [] : [i];
+  });
+  return starts.map((start, i) => pairs.slice(start, starts[i + 1]));
+};
+
+// In a rewritten sentence the words both sides happen to share (`a`, `the`, `の`) would cut the mark into pieces.
+// Leaving one out makes the change around it longer, which can leave out the next one, hence the repetition.
+const withoutShortRuns = (runs: readonly Run[], before: Side, after: Side): readonly Run[] => {
+  const changes = Array.from({ length: runs.length + 1 }, (_, i) => {
+    const [b, a] = runs[i - 1]?.at(-1) ?? [-1, -1];
+    const [nextB, nextA] = runs[i]?.[0] ?? [before.tokens.length, after.tokens.length];
+    return Math.max(lengthBetween(before, b + 1, nextB), lengthBetween(after, a + 1, nextA));
+  });
+  const kept = runs.filter((run, i) => {
+    const length = lengthBetween(before, run[0]?.[0] ?? 0, (run.at(-1)?.[0] ?? 0) + 1);
+    return length > Math.min(MAX_JOINED_GAP, changes[i] ?? 0, changes[i + 1] ?? 0);
+  });
+  return kept.length === runs.length ? runs : withoutShortRuns(kept, before, after);
+};
+
 /** The changed words of each side; `undefined` when either text is too long to compare. */
 export const changedWords = (before: string, after: string): TextMarks | undefined => {
   if (before.length > MAX_HIGHLIGHT_LENGTH || after.length > MAX_HIGHLIGHT_LENGTH) return undefined;
-  const a = tokens(before);
-  const b = tokens(after);
+  const [b, a] = [sideOf(before), sideOf(after)];
   const pairs = commonPairs(
-    a.map((t) => t.text),
-    b.map((t) => t.text),
+    b.tokens.map((t) => t.text),
+    a.tokens.map((t) => t.text),
   );
+  const kept = withoutShortRuns(runsOf(pairs), b, a).flat();
+  const marksOf = ({ source, tokens: all }: Side, matched: readonly number[]): readonly Range[] =>
+    rangesOf(all, unmatched(all.length, matched), source);
   return {
-    before: rangesOf(
-      a,
-      unmatched(
-        a.length,
-        pairs.map((p) => p[0]),
-      ),
-      before,
-    ),
-    after: rangesOf(
+    before: marksOf(
       b,
-      unmatched(
-        b.length,
-        pairs.map((p) => p[1]),
-      ),
-      after,
+      kept.map((p) => p[0]),
+    ),
+    after: marksOf(
+      a,
+      kept.map((p) => p[1]),
     ),
   };
 };
@@ -176,27 +210,14 @@ type Grid = readonly (readonly string[])[];
 const wholeRow = (grid: Grid, row: number): readonly Cell[] =>
   Array.from({ length: grid[row]?.length ?? 0 }, (_, col) => ({ row, col }));
 
-// Two rows of a gap that stand for one another: the cells that differ, or are missing on one side.
-const editedRow = (grid: readonly [Grid, Grid], rows: readonly [number, number]): CellMarks => {
-  const [b, a] = [grid[0][rows[0]] ?? [], grid[1][rows[1]] ?? []];
-  const cols = Math.max(b.length, a.length);
-  const differing = Array.from({ length: cols }, (_, col) => col).filter((col) => b[col] !== a[col]);
-  return {
-    before: differing.filter((col) => col < b.length).map((col) => ({ row: rows[0], col })),
-    after: differing.filter((col) => col < a.length).map((col) => ({ row: rows[1], col })),
-  };
-};
-
 type Gap = {
   readonly removed: readonly number[];
   readonly added: readonly number[];
 };
 
-// The rows between the rows that both sides share: the ones only the before side has, and the ones only the after side has.
-const rowGaps = (before: Grid, after: Grid): readonly Gap[] => {
-  const key = (row: readonly string[]): string => row.join('\u0001');
-  const same = commonPairs(before.map(key), after.map(key));
-  const ends: readonly Pair[] = [...same, [before.length, after.length]];
+// The indexes between the pairs of a common subsequence: the ones only the before side has, and the ones only the after side has.
+const gapsBetween = (lengths: Pair, same: readonly Pair[]): readonly Gap[] => {
+  const ends: readonly Pair[] = [...same, lengths];
   return ends.map((end, i): Gap => {
     const from = same[i - 1] ?? [-1, -1];
     return {
@@ -206,22 +227,79 @@ const rowGaps = (before: Grid, after: Grid): readonly Gap[] => {
   });
 };
 
+const pairedByPosition = ({ removed, added }: Gap): readonly Pair[] =>
+  Array.from({ length: Math.min(removed.length, added.length) }, (_, n): Pair => [removed[n] ?? 0, added[n] ?? 0]);
+
+const widest = (grid: Grid): number => grid.reduce((width, row) => Math.max(width, row.length), 0);
+
+// A heading that no heading of the other side can equal, standing for a column the heading row does not reach.
+const headings = (grid: Grid, side: string): readonly string[] =>
+  Array.from({ length: widest(grid) }, (_, col) => grid[0]?.[col] ?? `\u0002${side}${col}`);
+
+// The columns that stand for one another: the ones with the same heading, and between them, by position, the ones without.
+// The columns left out of the pairs exist on one side only.
+const columnPairs = (before: Grid, after: Grid): readonly Pair[] => {
+  const [b, a] = [headings(before, 'before'), headings(after, 'after')];
+  const same = commonPairs(b, a);
+  return [...same, ...gapsBetween([b.length, a.length], same).flatMap(pairedByPosition)].sort((x, y) => x[0] - y[0]);
+};
+
+// The columns of a side that are in no pair.
+const unpairedColumns = (width: number, pairs: readonly Pair[], side: 0 | 1): readonly number[] =>
+  Array.from({ length: width }, (_, col) => col).filter((col) => !pairs.some((pair) => pair[side] === col));
+
+// The rows between the rows that both sides share, comparing only the cells of paired columns:
+// the rows only the before side has, and the rows only the after side has.
+const rowGaps = (before: Grid, after: Grid, columns: readonly Pair[]): readonly Gap[] => {
+  const key = (row: readonly string[], side: 0 | 1): string =>
+    columns.map((pair) => row[pair[side]] ?? '\u0003').join('\u0001');
+  const same = commonPairs(
+    before.map((row) => key(row, 0)),
+    after.map((row) => key(row, 1)),
+  );
+  return gapsBetween([before.length, after.length], same);
+};
+
+// Two rows of a gap that stand for one another: the cells of paired columns that differ, or are missing on one side.
+const editedRow = (grid: readonly [Grid, Grid], rows: Pair, columns: readonly Pair[]): CellMarks => {
+  const [b, a] = [grid[0][rows[0]] ?? [], grid[1][rows[1]] ?? []];
+  const differing = columns.filter(([cb, ca]) => b[cb] !== a[ca]);
+  return {
+    before: differing.filter(([cb]) => cb < b.length).map(([cb]) => ({ row: rows[0], col: cb })),
+    after: differing.filter(([, ca]) => ca < a.length).map(([, ca]) => ({ row: rows[1], col: ca })),
+  };
+};
+
+const columnCells = (grid: Grid, cols: readonly number[]): readonly Cell[] =>
+  grid.flatMap((row, r) => cols.filter((col) => col < row.length).map((col) => ({ row: r, col })));
+
+const withoutDuplicates = (cells: readonly Cell[]): readonly Cell[] =>
+  cells.filter((cell, i) => cells.findIndex((c) => c.row === cell.row && c.col === cell.col) === i);
+
 const tooLarge = (before: Grid, after: Grid): boolean =>
   before.length > MAX_HIGHLIGHT_ROWS || after.length > MAX_HIGHLIGHT_ROWS;
 
 /** The changed cells of each side of a table, from the text of its cells; `undefined` when it is too large. */
 export const changedCells = (before: Grid, after: Grid): CellMarks | undefined => {
   if (tooLarge(before, after)) return undefined;
-  const gaps = rowGaps(before, after).map(({ removed, added }): CellMarks => {
-    const paired = Array.from({ length: Math.min(removed.length, added.length) }, (_, n): CellMarks => {
-      return editedRow([before, after], [removed[n] ?? 0, added[n] ?? 0]);
-    });
+  const columns = columnPairs(before, after);
+  const gaps = rowGaps(before, after, columns).map(({ removed, added }): CellMarks => {
+    const paired = pairedByPosition({ removed, added }).map((rows) => editedRow([before, after], rows, columns));
     return {
       before: [...paired.flatMap((p) => p.before), ...removed.slice(added.length).flatMap((r) => wholeRow(before, r))],
       after: [...paired.flatMap((p) => p.after), ...added.slice(removed.length).flatMap((r) => wholeRow(after, r))],
     };
   });
-  return { before: gaps.flatMap((g) => g.before), after: gaps.flatMap((g) => g.after) };
+  return {
+    before: withoutDuplicates([
+      ...gaps.flatMap((g) => g.before),
+      ...columnCells(before, unpairedColumns(widest(before), columns, 0)),
+    ]),
+    after: withoutDuplicates([
+      ...gaps.flatMap((g) => g.after),
+      ...columnCells(after, unpairedColumns(widest(after), columns, 1)),
+    ]),
+  };
 };
 
 export type CellPair = {
@@ -235,17 +313,15 @@ export type CellPair = {
  */
 export const editedCells = (before: Grid, after: Grid): readonly CellPair[] => {
   if (tooLarge(before, after)) return [];
-  const candidates = rowGaps(before, after).flatMap(({ removed, added }) =>
-    Array.from(
-      { length: Math.min(removed.length, added.length) },
-      (_, n) => [removed[n] ?? 0, added[n] ?? 0] as const,
-    ).flatMap(([rb, ra]) => {
+  const columns = columnPairs(before, after);
+  const candidates = rowGaps(before, after, columns).flatMap((gap) =>
+    pairedByPosition(gap).flatMap(([rb, ra]) => {
       const [b, a] = [before[rb] ?? [], after[ra] ?? []];
-      return Array.from({ length: Math.min(b.length, a.length) }, (_, col) => col)
-        .filter((col) => b[col] !== a[col])
-        .map((col) => ({
-          pair: { before: { row: rb, col }, after: { row: ra, col } } satisfies CellPair,
-          length: Math.max(b[col]?.length ?? 0, a[col]?.length ?? 0),
+      return columns
+        .filter(([cb, ca]) => cb < b.length && ca < a.length && b[cb] !== a[ca])
+        .map(([cb, ca]) => ({
+          pair: { before: { row: rb, col: cb }, after: { row: ra, col: ca } } satisfies CellPair,
+          length: Math.max(b[cb]?.length ?? 0, a[ca]?.length ?? 0),
         }));
     }),
   );

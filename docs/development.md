@@ -28,8 +28,9 @@ nu tools/dev/changelog.nu 1.2.3            # draft a release section (--write)
 nu tools/dev/dev-plugin.nu                 # load a copy of this worktree into Orca (unload to remove it)
 ```
 
-`check.nu` writes the time each test file took to `.test-cost/latest.md`, and warns when lint, type or test
-settings changed. It also records the requests the panel and editor tests send and checks them against the write-then-read
+`check.nu` writes the time each test file took to `.test-cost/latest.md`, together with the load before the run, and
+warns when that load is above half of the CPUs (times measured on a busy machine can be 2 to 6 times too long) or when
+lint, type or test settings changed. It also records the requests the panel and editor tests send and checks them against the write-then-read
 model (`trace` step, `tools/testing/trace-check.ts`): a forbidden write fails the step; requests that no test sends or
 names only warn. Reports: `.test-cost/trace-check.md` and `.test-cost/protocol-coverage.md`. `dev-plugin.nu` copies the worktree to `.dev-plugin/` in the main worktree and loads that copy.
 
@@ -74,6 +75,6 @@ The bundle of markdown-it and Pele (the rendered diff) is regenerated the same w
 
 `node tools/preview/anatomy.ts` (or `nu tools/dev/preview.nu --anatomy`) writes `tools/preview/out/anatomy.html`. It draws
 the panel for each figure from the preview's made-up data, numbers its parts live and names them with the words of
-`GLOSSARY.md`. Nothing is committed, so it is never behind the panel. Open the file in a browser. The table of
+`GLOSSARY.md`. Nothing is committed, so it is never behind the panel. Open the file in a browser. From 820px wide, each figure and its table sit side by side, and the table stays on screen beside a tall figure; narrower, the table is under the figure. The panels are pictures: they are measured once, after their parts stop moving, and cannot be pressed. Pressing a row of a table, or a number or outline on a figure, highlights the pair and dims the rest; pressing it again, the margin or `Esc` clears it. The table of
 parts is `tools/preview/anatomy-parts.ts`, which the tests keep in step with the panel and `GLOSSARY.md`.
 
