@@ -241,3 +241,6 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | ignored-toggle-wins-over-setting | core/ignored-toggle-properties.test.ts |
 | ignored-toggle-reads-only-its-own-values | core/ignored-toggle-properties.test.ts |
 | ignored-setting-is-on-only-when-on | core/ignored-toggle-properties.test.ts |
+| graph-lane-colour-from-palette | core/graph-palette-properties.test.ts |
+| graph-lane-colour-cycles | core/graph-palette-properties.test.ts |
+| graph-scheme-setting-total | core/graph-palette-properties.test.ts |
