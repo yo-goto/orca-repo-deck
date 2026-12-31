@@ -33,8 +33,11 @@ const section = (figure: Figure, terms: ReadonlyMap<string, string>): string =>
     '</section>',
   ].join('\n');
 
+// A figure is 508px wide, so the table gets what is left of this width after the margins and the gap.
+const WIDE = 820;
+
 const STYLE = `
-body { margin:24px auto; max-width:760px; font:14px/1.5 system-ui, sans-serif; color:#222 }
+body { margin:24px auto; padding:0 24px; box-sizing:border-box; max-width:760px; font:14px/1.5 system-ui, sans-serif; color:#222 }
 .canvas { position:relative; overflow:hidden; background:#fff; margin:12px 0 }
 .canvas iframe { position:absolute; border:0 }
 .canvas svg { position:absolute; left:0; top:0 }
@@ -57,7 +60,7 @@ tr[data-part]:focus-visible { outline:2px solid #2a6df4; outline-offset:-2px }
 tr[aria-disabled="true"] { opacity:.5; cursor:not-allowed }
 th, td { text-align:left; padding:4px 8px; border-bottom:1px solid #ddd; vertical-align:top }
 /* Wide: the figure and its table side by side. The column is as tall as the figure, so the table has room to stay on screen. */
-@media (min-width: 960px) {
+@media (min-width: ${WIDE}px) {
   body { max-width:1040px }
   .pair { display:flex; gap:24px; align-items:stretch }
   .canvas { flex:none }

@@ -173,10 +173,15 @@ test('anatomy: a figure and its table share one row container', () => {
   }
 });
 
-test('anatomy: the table stays on screen beside a figure taller than the window, from 960px', () => {
+test('anatomy: the table stays on screen beside a figure taller than the window, from 820px', () => {
   const html = page({ terms, script: '' });
-  const wide = /@media \(min-width: 960px\) \{([^@]*)\}\n/.exec(html)?.[1] ?? '';
+  const wide = /@media \(min-width: 820px\) \{([^@]*)\}\n/.exec(html)?.[1] ?? '';
   assert.match(wide, /\.pair \{[^}]*display:flex[^}]*align-items:stretch/);
   assert.match(wide, /\.sticky \{[^}]*position:sticky[^}]*max-height:calc\(100vh - 16px\)[^}]*overflow:auto/);
   assert.match(wide, /body \{[^}]*max-width:1040px/);
+});
+
+test('anatomy: the page keeps a margin at its sides, narrow or wide', () => {
+  const html = page({ terms, script: '' });
+  assert.match(html, /body \{[^}]*padding:0 24px[^}]*box-sizing:border-box/);
 });
