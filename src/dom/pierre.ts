@@ -12,6 +12,7 @@ import { threadList } from './threads';
 
 let drawn: FileDiff<string> | undefined;
 let observer: ResizeObserver | undefined;
+let pendingUpdate: number | undefined;
 let chosen: DiffMode | undefined;
 // Kept like the chosen mode: it stays for the next document of the tab.
 let chosenView: DocView | undefined;
@@ -28,6 +29,8 @@ export const disposeDiff = (): void => {
   drawn?.cleanUp();
   drawn = undefined;
   observer?.disconnect();
+  if (pendingUpdate !== undefined) cancelAnimationFrame(pendingUpdate);
+  pendingUpdate = undefined;
 };
 
 type Source = Parameters<FileDiff<string>['render']>[0];
@@ -105,7 +108,14 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     chosen = next;
     update();
   };
-  observer = new ResizeObserver(update);
+  // Drawing inside the callback changes the height of root, and the browser reports undelivered notifications as an error.
+  observer = new ResizeObserver(() => {
+    if (pendingUpdate !== undefined) cancelAnimationFrame(pendingUpdate);
+    pendingUpdate = requestAnimationFrame(() => {
+      pendingUpdate = undefined;
+      update();
+    });
+  });
   observer.observe(root);
   const controls = draw(mode);
   if (controls.views !== 'none' && controls.body !== 'table') {
