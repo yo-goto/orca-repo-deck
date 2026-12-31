@@ -192,6 +192,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | diff-images-stay-inside | core/diff-images-properties.test.ts |
 | word-highlight | dom/diff-rendered-properties.test.ts |
 | word-highlight-table-cells | dom/diff-rendered-properties.test.ts |
+| word-highlight-list | dom/diff-rendered-properties.test.ts |
 | word-marks-identical-text | core/diff-words-properties.test.ts |
 | word-marks-leave-the-rest | core/diff-words-properties.test.ts |
 | string-marks-identical-list | core/diff-words-properties.test.ts |
