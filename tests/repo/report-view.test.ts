@@ -276,11 +276,23 @@ test('report view: a summary count that cannot be known is shown as missing, not
   }
 });
 
-test('report view: the scatter table lists the most expensive tests without unique kills', () => {
+test('report view: the scatter table lists the slowest files that have tests without unique kills', () => {
   const html = renderReport(source());
-  // A and D are the only tests that kill something alone; B costs 50 ms and C 30 ms
-  assert.deepEqual(rows(html, 'scatter', 'data-test'), [B, C]);
-  assert.deepEqual(rows(html, 'scatter', 'data-ms'), ['50.0', '30.0']);
+  // a.test.ts takes 100 ms (B has no unique kill), b.test.ts 30 ms (C). p.test.ts has none: D kills m4 alone.
+  assert.deepEqual(rows(html, 'scatter', 'data-file'), ['tests/core/a.test.ts', 'tests/core/b.test.ts']);
+  assert.deepEqual(rows(html, 'scatter', 'data-ms'), ['100.0', '30.0']);
+  assert.deepEqual(rows(html, 'scatter', 'data-tests'), ['2', '1']);
+  assert.deepEqual(rows(html, 'scatter', 'data-no-unique'), ['1', '1']);
+  assert.deepEqual(
+    [...html.matchAll(/data-listed-test="([^"]*)"/g)].map((m) => m[1]),
+    [B, C],
+  );
+});
+
+test('report view: a file without a cost entry is left out of the scatter table, not shown as free', () => {
+  const html = renderReport(source({ costFiles: [{ file: '/work/tests/core/b.test.ts', tests: 1, durationMs: 30 }] }));
+  assert.deepEqual(rows(html, 'scatter', 'data-file'), ['tests/core/b.test.ts']);
+  assert.equal(count(renderReport(source({ costFiles: undefined })), 'data-look="scatter"'), 0);
 });
 
 test('report view: the matrix table lists invariants without evidence', () => {

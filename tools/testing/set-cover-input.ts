@@ -34,9 +34,17 @@ export const fileOf = (testId: string): string => testId.split('#')[0] ?? '';
 const titleOf = (testId: string): string => testId.slice(testId.indexOf('#') + 1);
 
 // The cost report only has file times, so a test costs its file's time divided by the number of tests in the file.
+export const costFileResolver =
+  (costFiles: readonly CostFile[]): ((test: string) => CostFile | undefined) =>
+  (test) =>
+    costFiles.find((c) => c.file.endsWith(`/${fileOf(test)}`));
+
 export const costResolver = (costFiles: readonly CostFile[]): ((test: string) => number | undefined) => {
-  const perTest = new Map(costFiles.map((c) => [c.file, c.durationMs / Math.max(c.tests, 1)] as const));
-  return (test) => [...perTest].find(([path]) => path.endsWith(`/${fileOf(test)}`))?.[1];
+  const costFileOf = costFileResolver(costFiles);
+  return (test) => {
+    const costFile = costFileOf(test);
+    return costFile === undefined ? undefined : costFile.durationMs / Math.max(costFile.tests, 1);
+  };
 };
 
 // Only a Killed mutant has killers, and an incomplete test is not counted as one. Everything else is a target nobody covers.

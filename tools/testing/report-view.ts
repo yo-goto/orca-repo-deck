@@ -1,7 +1,15 @@
 import { idOf, type Row } from './ledger-coverage.ts';
 import { JA } from './report-view-ja.ts';
 import { MESSAGES, type MessageKey } from './report-view-messages.ts';
-import { costResolver, coverInput, EXECUTED, fileOf, type CostFile, type KillMatrixReport } from './set-cover-input.ts';
+import {
+  costFileResolver,
+  costResolver,
+  coverInput,
+  EXECUTED,
+  fileOf,
+  type CostFile,
+  type KillMatrixReport,
+} from './set-cover-input.ts';
 import { setCover } from './set-cover.ts';
 
 // Each source can be absent. An absent source is drawn as missing, never as zero.
@@ -180,9 +188,16 @@ const scatter = (source: ViewSource, kills: Kills, tiers: ReadonlyMap<string, Ti
     '',
   );
   const incomplete = kills.incomplete.map((test) => `<li data-incomplete="1">${esc(test)}</li>`).join('');
-  const costly = points
-    .flatMap((p) => (p.cost === undefined || p.unique > 0 ? [] : [{ test: p.test, cost: p.cost, tier: p.tier }]))
-    .sort((a, b) => b.cost - a.cost || byName(a.test, b.test))
+  const costFileOf = source.costFiles === undefined ? undefined : costFileResolver(source.costFiles);
+  const slowFiles = [...Map.groupBy(points, (p) => fileOf(p.test))]
+    .flatMap(([file, filePoints]) => {
+      const costFile = filePoints[0] === undefined ? undefined : costFileOf?.(filePoints[0].test);
+      const noUniqueTests = filePoints.filter((p) => p.unique === 0);
+      return costFile === undefined || noUniqueTests.length === 0
+        ? []
+        : [{ file, time: costFile.durationMs, tests: filePoints.length, noUniqueTests }];
+    })
+    .sort((a, b) => b.time - a.time || byName(a.file, b.file))
     .slice(0, LOOK_LIMIT);
   const look =
     source.costFiles === undefined
@@ -190,12 +205,20 @@ const scatter = (source: ViewSource, kills: Kills, tiers: ReadonlyMap<string, Ti
       : lookHere(
           msg('scatterLook', LOOK_LIMIT),
           table(
-            [msg('colTest'), msg('colMs'), msg('colClass')],
-            costly.map(
-              (p) =>
-                `<tr data-look="scatter" data-test="${esc(p.test)}" data-ms="${one(p.cost)}"><td>${esc(p.test)}</td><td>${one(p.cost)}</td><td>${p.tier}</td></tr>`,
+            [msg('colFile'), msg('colMs'), msg('colTests'), msg('colNoUnique')],
+            slowFiles.map(
+              ({ file, time, tests, noUniqueTests }) =>
+                `<tr data-look="scatter" data-file="${esc(file)}" data-ms="${one(time)}" data-tests="${tests}" data-no-unique="${noUniqueTests.length}">` +
+                `<td><details><summary>${esc(file)}</summary><ul>${noUniqueTests
+                  .map(
+                    (p) =>
+                      `<li data-listed-test="${esc(p.test)}" data-tier="${p.tier}">${esc(p.test.slice(p.test.indexOf('#') + 1))} (${p.tier})</li>`,
+                  )
+                  .join(
+                    '',
+                  )}</ul></details></td><td>${one(time)}</td><td>${tests}</td><td>${noUniqueTests.length}</td></tr>`,
             ),
-          ),
+          ) + el('p', msg('fileTimeNote'), ' class="note"'),
         );
   const noUnique = points.filter((p) => p.unique === 0).length;
   return panel({
@@ -452,7 +475,7 @@ svg{width:100%;max-width:760px;height:auto;display:block}svg text{font-size:10px
 .axis{stroke:var(--axis)}.cell{stroke:var(--cell-line)}.idle-cell{fill:var(--idle)}.diag{fill:var(--diag)}
 .legend{margin:4px 0}.key{margin-right:12px;font-size:12px}.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
 .look{margin-top:16px}.views{display:flex;gap:8px;margin:6px 0 10px}
-table{border-collapse:collapse;width:100%;font-size:12px;margin-top:4px}th,td{border-bottom:1px solid var(--cell-line);padding:3px 8px;text-align:left;word-break:break-all}th{color:var(--muted);font-weight:600}td:last-child{white-space:nowrap;word-break:normal}
+table{border-collapse:collapse;width:100%;font-size:12px;margin-top:4px}th,td{border-bottom:1px solid var(--cell-line);padding:3px 8px;text-align:left;word-break:break-all}th{color:var(--muted);font-weight:600}td:last-child{white-space:nowrap;word-break:normal}td{vertical-align:top}
 details{margin-top:8px;font-size:12px}details.how{margin-top:12px}summary{cursor:pointer}.controls{display:flex;gap:8px}`;
 
 const SCRIPT = [
