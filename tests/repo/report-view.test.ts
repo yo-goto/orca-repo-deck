@@ -33,6 +33,10 @@ const source = (overrides: Partial<ViewSource> = {}): ViewSource => ({
     { file: '/work/tests/panel/p.test.ts', tests: 1, durationMs: 10 },
   ],
   ledger: [{ id: 'a-one', file: 'core/a.test.ts' }],
+  sources: {
+    matrix: { commit: '75d0838', modifiedAt: '2026-12-30T10:00:00.000Z' },
+    costs: { measuredAt: '2026-12-31T08:52:08.794Z', loadBefore: 2.5, cpus: 8 },
+  },
   ...overrides,
 });
 
@@ -119,6 +123,7 @@ test('report view: output is deterministic', () => {
       killMatrix: { observations: [...report.killMatrix.observations].reverse() },
     },
     costFiles: [...costFiles].reverse(),
+    sources: given.sources,
     ledger: given.ledger,
   });
   assert.equal(shuffled, renderReport(given));
@@ -376,4 +381,59 @@ test('report view: the heatmap lists every layer with the number of files it dra
     ['core', '2'],
     ['panel', '1'],
   ]);
+});
+
+const sourcesLine = (html: string): string => /<p class="sources[^"]*"[^>]*>(.*?)<\/p>/s.exec(html)?.[1] ?? '';
+const plain = (html: string): string => html.replace(/<[^>]*>/g, '');
+
+test('report view: the sources line names the matrix commit and date and when the costs were measured', () => {
+  const line = plain(sourcesLine(renderReport(source())));
+  assert.ok(line.includes('commit 75d0838'));
+  assert.ok(line.includes('2026-12-30T10:00:00.000Z'));
+  assert.ok(line.includes('2026-12-31T08:52:08.794Z'));
+  assert.ok(line.includes('load 2.5 on 8 CPUs'));
+});
+
+test('report view: a part of the sources that is not known is shown as ?, not made up', () => {
+  const line = plain(
+    sourcesLine(
+      renderReport(
+        source({
+          sources: {
+            matrix: { commit: undefined, modifiedAt: '2026-12-30T10:00:00.000Z' },
+            costs: { measuredAt: '2026-12-31T08:52:08.794Z', loadBefore: undefined, cpus: undefined },
+          },
+        }),
+      ),
+    ),
+  );
+  assert.ok(line.includes('commit ?'));
+  assert.ok(line.includes('load ? on ? CPUs'));
+});
+
+test('report view: a source that was not found is named as not found', () => {
+  const line = plain(sourcesLine(renderReport(source({ sources: { matrix: undefined, costs: undefined } }))));
+  assert.ok(line.includes('Kill matrix: not found'));
+  assert.ok(line.includes('Cost report: not found'));
+});
+
+test('report view: the costs are warned about when the machine was busy, and not otherwise', () => {
+  const costs = (loadBefore: number) => ({ measuredAt: '2026-12-31T08:52:08.794Z', loadBefore, cpus: 8 });
+  const busy = renderReport(source({ sources: { matrix: undefined, costs: costs(12) } }));
+  assert.equal(count(busy, 'data-busy'), 1);
+  assert.ok(plain(sourcesLine(busy)).includes('busy'));
+  const idle = renderReport(source({ sources: { matrix: undefined, costs: costs(3) } }));
+  assert.equal(count(idle, 'data-busy'), 0);
+});
+
+test('report view: the sources line is translated when the language button is pressed', () => {
+  const page = open(renderReport(source({ sources: { matrix: undefined, costs: undefined } })));
+  const line = page.document.querySelector('.sources');
+  assert.ok(line !== null);
+  const english = line.textContent;
+  const button = page.document.getElementById('language');
+  assert.ok(button instanceof page.window.HTMLElement);
+  button.click();
+  assert.ok(line.textContent !== english);
+  assert.ok(line.textContent.includes('見つかりません'));
 });
