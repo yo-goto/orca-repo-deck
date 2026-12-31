@@ -117,3 +117,21 @@ test('graph scheme menu: the scheme chosen last is the one marked when the menu 
     ['tableau'],
   );
 });
+
+test('graph scheme menu: when the setting cannot be written, the graph goes back to the saved scheme', async () => {
+  const settings = (panel.orca as { settings: { set: (key: string, value: unknown) => Promise<void> } }).settings;
+  const write = settings.set;
+  settings.set = async () => {
+    throw new Error('refused');
+  };
+  try {
+    await panel.click(button());
+    await panel.click(item('vivid'));
+    await settled();
+    assert.equal(panel.settings.graphScheme, 'default');
+    assert.equal(firstLaneColour(), paletteFor('default', 'dark').lanes[0]);
+    assert.deepEqual(swatches(button()), paletteFor('default', 'dark').lanes.slice(0, 6));
+  } finally {
+    settings.set = write;
+  }
+});

@@ -21,6 +21,7 @@ import { renderGraphSvg, renderSwatches } from '../../dom/graph-svg';
 import { copyHash } from '../actions';
 import { type Child, h, btn, muted, checkbox } from '../dom';
 import { fmtDate } from '../format';
+import { syncGraphScheme } from '../graph-scheme';
 import { graphSearchBox } from '../list-tools';
 import { loadGraph } from '../loaders';
 import { openPopup } from '../menu';
@@ -121,10 +122,10 @@ const SWATCH_COUNT = 6;
 const swatches = (scheme: GraphScheme): SVGElement =>
   renderSwatches(paletteFor(scheme, currentTheme()).lanes.slice(0, SWATCH_COUNT));
 
-// The setting is the one source: the Settings screen and this menu write and read the same value.
+// The graph changes first; a setting that refuses the write puts it back to the saved scheme.
 const chooseScheme = (scheme: GraphScheme): void => {
   dispatch({ type: 'graphScheme', scheme });
-  void orca.settings.set('graphScheme', scheme);
+  orca.settings.set('graphScheme', scheme).catch(syncGraphScheme);
 };
 
 const openSchemeMenu = (anchor: HTMLElement): void => {
