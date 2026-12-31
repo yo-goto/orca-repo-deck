@@ -4,7 +4,7 @@ import { test } from 'vitest';
 
 import type { DiffImages } from '../../src/protocol/protocol';
 
-import { FOLD_CONTEXT, FOLD_STEP, MIN_FOLD_RUN, MIN_FOLD_UNITS } from '../../src/core/diff/fold-runs';
+import { FOLD_CONTEXT, FOLD_STEP, MAX_MERGE_LENGTH, MIN_FOLD_RUN, MIN_FOLD_UNITS } from '../../src/core/diff/fold-runs';
 import { MAX_HIGHLIGHT_LENGTH, MAX_HIGHLIGHT_ROWS, MIN_CELL_WORDS_LENGTH } from '../../src/core/diff/words';
 
 import { DIAGRAM_MARKS_CSS } from '../../src/dom/diagram-marks';
@@ -1971,6 +1971,281 @@ test('rendered diff: folds a long list but not the short nested list that holds 
   assert.equal(listBars('after', 0).length, 2);
   assert.equal(listBars('after', 1).length, 0);
   assert.equal(itemsShown('after', 1).length, MIN_FOLD_UNITS - 1);
+});
+
+// Unified merges an edited table or list into one block: what is unchanged shows once.
+const merged = (): Element | null => root.querySelector('.md-row[data-change=changed] .md-merged');
+const mergedRows = (): (string | undefined)[][] =>
+  [...(merged()?.querySelectorAll('tbody tr:not([hidden]):not(.md-fold-row)') ?? [])].map((tr) => [
+    tr.getAttribute('data-merge') ?? undefined,
+    tr.textContent?.replace(/\s+/g, ' ').trim(),
+  ]);
+const mergedItems = (list: Element | null | undefined): (string | undefined)[][] =>
+  [...(list?.querySelectorAll(':scope > li:not([hidden]):not(.md-fold-row)') ?? [])].map((li) => [
+    li.getAttribute('data-merge') ?? undefined,
+    [...li.childNodes]
+      .filter((n) => !(n instanceof Element && /^(ul|ol)$/.test(n.localName)))
+      .map((n) => n.textContent)
+      .join('')
+      .trim(),
+  ]);
+const unifiedTable = (before: readonly string[], after: readonly string[]): void => {
+  tableDiff(before, after);
+  button('Unified')?.click();
+};
+const small = (rows: readonly string[]): string[] => ['| name | value |', '| - | - |', ...rows];
+
+test('rendered unified: merges an edited table into one table with each unchanged row once', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |', '| c | 3 |']), small(['| a | 1 |', '| b | 20 |', '| c | 3 |']));
+  assert.equal(merged()?.querySelectorAll('table').length, 1);
+  assert.deepEqual(
+    mergedRows().map(([, text]) => text),
+    ['a 1', 'b 2', 'b 20', 'c 3'],
+  );
+});
+
+test('rendered unified: shows the old row and the new row of a changed row one after the other', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  assert.deepEqual(mergedRows(), [
+    ['same', 'a 1'],
+    ['del', 'b 2'],
+    ['add', 'b 20'],
+  ]);
+});
+
+test('rendered unified: shows an added row and a removed row once', () => {
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 2 |', '| c | 3 |']));
+  assert.deepEqual(mergedRows(), [
+    ['same', 'a 1'],
+    ['same', 'b 2'],
+    ['add', 'c 3'],
+  ]);
+  unifiedTable(small(['| a | 1 |', '| b | 2 |', '| c | 3 |']), small(['| a | 1 |', '| c | 3 |']));
+  assert.deepEqual(mergedRows(), [
+    ['same', 'a 1'],
+    ['del', 'b 2'],
+    ['same', 'c 3'],
+  ]);
+});
+
+test('rendered unified: keeps two tables when the header changed', () => {
+  unifiedTable(['| name | value |', '| - | - |', '| a | 1 |'], ['| name | amount |', '| - | - |', '| a | 2 |']);
+  assert.equal(merged() === null, true);
+  assert.equal(sides('before').length + sides('after').length, 2);
+});
+
+test('rendered unified: falls back to two tables past the size limit', () => {
+  const rows = (edit: string): string[] =>
+    small(Array.from({ length: MAX_HIGHLIGHT_ROWS + 1 }, (_, i) => `| r${i} | ${i === 3 ? edit : 'v'} |`));
+  unifiedTable(rows('old'), rows('new'));
+  assert.equal(merged() === null, true);
+});
+
+test('rendered unified: falls back to two tables past the length limit', () => {
+  const rows = (edit: string): string[] => small(['| a | 1 |', `| b | ${edit}${'x'.repeat(MAX_MERGE_LENGTH)} |`]);
+  unifiedTable(rows('old'), rows('new'));
+  assert.equal(merged() === null, true);
+  unifiedTable(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  assert.equal(merged() === null, false);
+});
+
+test('rendered unified: merges an edited list item by item', () => {
+  unifiedTable(['- one', '- two', '- three'], ['- one', '- 2', '- three']);
+  assert.deepEqual(mergedItems(merged()?.querySelector('ul')), [
+    ['same', 'one'],
+    ['del', 'two'],
+    ['add', '2'],
+    ['same', 'three'],
+  ]);
+});
+
+test('rendered unified: merges a nested list inside a changed item', () => {
+  unifiedTable(
+    ['- first', '- second', '  - c1', '  - c2', '- third'],
+    ['- first', '- second', '  - c1', '  - c2x', '- third'],
+  );
+  const top = merged()?.querySelector('ul');
+  assert.deepEqual(mergedItems(top), [
+    ['same', 'first'],
+    ['same', 'second'],
+    ['same', 'third'],
+  ]);
+  assert.deepEqual(mergedItems(top?.querySelector(':scope > li:nth-child(2) > ul')), [
+    ['same', 'c1'],
+    ['del', 'c2'],
+    ['add', 'c2x'],
+  ]);
+});
+
+test('rendered unified: keeps the numbers of a merged ordered list', () => {
+  unifiedTable(['1. a', '2. b', '3. c'], ['1. a', '2. B', '3. c']);
+  const values = [...(merged()?.querySelectorAll('ol > li') ?? [])].map((li) => li.getAttribute('value'));
+  assert.deepEqual(values, ['1', '2', '2', '3']);
+});
+
+test('rendered unified: folds the unchanged rows of a long merged table around a change', () => {
+  unifiedTable(longTable(24), longTable(24, { 12: 'changed' }));
+  const shown = mergedRows().map(([, text]) => text?.split(' ')[0]);
+  assert.deepEqual(shown, [...names(10, 12), ...names(12, 14)]);
+  assert.equal(merged()?.querySelectorAll('tr.md-fold-row').length, 2);
+});
+
+test('rendered unified: styles the merge only in the stacked layout', () => {
+  assert.match(RENDERED_CSS, /\.md-merged \{ display:none \}/);
+  assert.match(RENDERED_CSS, /\.md-doc\.stacked \.md-row\.has-merge/);
+});
+
+test('rendered unified: gives an old and a new row or item the change band, with its line at the left edge', () => {
+  for (const [merge, colour] of [
+    ['del', '--diff-del'],
+    ['add', '--diff-add'],
+  ] as const) {
+    assert.match(
+      RENDERED_CSS,
+      new RegExp(
+        `tr\\[data-merge=${merge}\\] > :first-child::before \\{[^}]*box-shadow:inset 3px 0 0 var\\(${colour}\\)`,
+      ),
+    );
+    assert.match(
+      RENDERED_CSS,
+      new RegExp(`li\\[data-merge=${merge}\\] \\{ box-shadow:inset 3px 0 0 var\\(${colour}\\)`),
+    );
+  }
+});
+
+test('rendered split: still shows the two tables of an edited table', () => {
+  tableDiff(small(['| a | 1 |', '| b | 2 |']), small(['| a | 1 |', '| b | 20 |']));
+  button('Split')?.click();
+  assert.equal(stacked(), false);
+  assert.deepEqual(
+    [sides('before'), sides('after')].map((s) => s.length),
+    [1, 1],
+  );
+});
+
+test('rendered unified: folds a merged table with several changes', () => {
+  unifiedTable(longTable(30), longTable(30, { 3: 'x', 15: 'x', 28: 'x' }));
+  const shown = mergedRows().map(([, text]) => text?.split(' ')[0]);
+  assert.deepEqual(shown, [
+    ...names(1, 3),
+    ...names(3, 5),
+    ...names(13, 15),
+    ...names(15, 17),
+    ...names(26, 28),
+    ...names(28, 30),
+  ]);
+  assert.equal(merged()?.querySelectorAll('tr.md-fold-row').length, 2);
+});
+
+const mergedBars = (): Element[] => [...(merged()?.querySelectorAll('tr.md-fold-row') ?? [])];
+const mergedNames = (): (string | undefined)[] => mergedRows().map(([, text]) => text?.split(' ')[0]);
+const pressMerged = (selector: string): void => {
+  const target = merged()?.querySelector<HTMLElement>(selector);
+  assert.ok(target, `nothing matches ${selector}`);
+  target.click();
+};
+
+test('rendered unified: keeps two tables when the columns differ', () => {
+  unifiedTable(['| a | b |', '| - | - |', '| 1 | 2 |'], ['| a | b | c |', '| - | - | - |', '| 1 | 2 | 3 |']);
+  assert.equal(merged() === null, true);
+  assert.equal(sides('before').length + sides('after').length, 2);
+});
+
+test('rendered unified: shows an item added to a list and an item removed from it once', () => {
+  unifiedTable(['- a', '- b'], ['- a', '- b', '- c']);
+  assert.deepEqual(mergedItems(merged()?.querySelector('ul')), [
+    ['same', 'a'],
+    ['same', 'b'],
+    ['add', 'c'],
+  ]);
+  unifiedTable(['- a', '- b', '- c'], ['- a', '- c']);
+  assert.deepEqual(mergedItems(merged()?.querySelector('ul')), [
+    ['same', 'a'],
+    ['del', 'b'],
+    ['same', 'c'],
+  ]);
+});
+
+test('rendered unified: keeps the old and the new item whole when the text of the item itself changed', () => {
+  unifiedTable(['- one', '  - x', '- two'], ['- ONE', '  - x', '- two']);
+  const top = merged()?.querySelector('ul');
+  assert.deepEqual(mergedItems(top), [
+    ['del', 'one'],
+    ['add', 'ONE'],
+    ['same', 'two'],
+  ]);
+  assert.equal(top?.querySelectorAll(':scope > li[data-merge=del] > ul, :scope > li[data-merge=add] > ul').length, 2);
+});
+
+test('rendered unified: numbers a merged ordered list from where it starts', () => {
+  unifiedTable(['5. a', '6. b'], ['5. a', '6. B']);
+  const values = [...(merged()?.querySelectorAll('ol > li') ?? [])].map((li) => li.getAttribute('value'));
+  assert.deepEqual(values, ['5', '6', '6']);
+});
+
+test('rendered unified: folds a long nested list around a change inside it', () => {
+  unifiedTable(nestedList(24, undefined), nestedList(24, 12));
+  const nested = merged()?.querySelector(':scope ul > li:nth-child(2) > ul');
+  assert.deepEqual(mergedItems(nested), [
+    ['same', 'child 10'],
+    ['same', 'child 11'],
+    ['del', 'child 12'],
+    ['add', 'child 12 edited'],
+    ['same', 'child 13'],
+    ['same', 'child 14'],
+  ]);
+  assert.equal(nested?.querySelectorAll(':scope > li.md-fold-row').length, 2);
+});
+
+test('rendered unified: opens a folded run of a merged table a few rows at a time', () => {
+  unifiedTable(longTable(40), longTable(40, { 20: 'changed' }));
+  pressMerged('tr.md-fold-row [data-action=up]');
+  assert.deepEqual(mergedNames(), [...names(20 - FOLD_CONTEXT - FOLD_STEP, 20), ...names(20, 20 + FOLD_CONTEXT)]);
+});
+
+test('rendered unified: opens and folds a whole merged table with the button of the block', () => {
+  unifiedTable(longTable(40), longTable(40, { 20: 'changed' }));
+  pressMerged('[data-action=open-block]');
+  const folded = (): number => merged()?.querySelectorAll('tr.md-fold-row [data-action=all]').length ?? 0;
+  assert.deepEqual(mergedNames(), [...names(1, 20), ...names(20, 40)]);
+  assert.equal(folded(), 0);
+  pressMerged('[data-action=fold-block]');
+  assert.equal(folded(), 2);
+  assert.deepEqual(mergedNames(), [...names(18, 20), ...names(20, 22)]);
+});
+
+test('rendered unified: keeps a merged table whole, with no fold tools, when the setting to fold is off', () => {
+  rendered([...longTable(24).map((l) => `-${l}`), ...longTable(24, { 12: 'changed' }).map((l) => `+${l}`)], {
+    foldInBlock: false,
+  });
+  button('Unified')?.click();
+  assert.deepEqual(mergedNames(), [...names(1, 12), ...names(12, 24)]);
+  assert.equal(merged()?.querySelector('.md-fold-tools') === null, true);
+});
+
+test('rendered unified: keeps the changed words marked in the old and the new row', () => {
+  unifiedTable(oneCell(padded('old', MIN_CELL_WORDS_LENGTH)), oneCell(padded('new', MIN_CELL_WORDS_LENGTH)));
+  const marks = (merge: string): (string | null)[] =>
+    [...(merged()?.querySelectorAll(`tr[data-merge=${merge}] mark.md-word`) ?? [])].map((m) => m.textContent);
+  assert.deepEqual([marks('del'), marks('add')], [['old'], ['new']]);
+});
+
+test('rendered unified: merges nothing but a table or a list', () => {
+  unifiedTable(['old text'], ['new text']);
+  assert.equal(merged() === null, true);
+  assert.equal(root.querySelector('.has-merge') === null, true);
+  unifiedTable(['> - a', '> - b'], ['> - a', '> - B']);
+  assert.equal(root.querySelector('.md-row[data-change=changed]') === null, false);
+  assert.equal(merged() === null, true);
+});
+
+test('rendered unified: keeps the opened folds of a merged table when the layout changes', () => {
+  unifiedTable(longTable(40), longTable(40, { 20: 'changed' }));
+  pressMerged('tr.md-fold-row [data-action=all]');
+  const before = mergedBars().length;
+  button('Split')?.click();
+  button('Unified')?.click();
+  assert.equal(mergedBars().length, before);
 });
 
 // Word marks in a list longer than the limit: the items are compared in pairs, not the list as a whole.

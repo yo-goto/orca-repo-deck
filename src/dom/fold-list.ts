@@ -43,5 +43,5 @@ const foldersOf = (before: Element, after: Element): readonly Folder[] => {
  */
 export const foldList = (before: Element, after: Element): void => {
   const [lb, la] = [before.querySelector('ul, ol'), after.querySelector('ul, ol')];
-  if (lb && la) addFoldTools({ before, after }, foldersOf(lb, la));
+  if (lb && la) addFoldTools([before, after], foldersOf(lb, la));
 };
