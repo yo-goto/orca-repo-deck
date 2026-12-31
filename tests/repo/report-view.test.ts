@@ -185,3 +185,22 @@ test('report view: a notice about missing data is translated and keeps its marke
   assert.equal(notices().length, 3);
   assert.ok(notices().every((node) => JAPANESE.test(node.textContent ?? '')));
 });
+
+const DARK = '@media (prefers-color-scheme: dark)';
+const NEUTRAL_COLORS = ['#fff', '#111827', '#4b5563', '#888', '#b91c1c', '#d1d5db', '#e5e7eb'];
+
+test('report view: every themed color is a variable that the dark scheme overrides', () => {
+  const html = renderReport(source());
+  const style = /<style>(.*?)<\/style>/s.exec(html)?.[1] ?? '';
+  const [light = '', dark = ''] = style.split(DARK);
+  const names = (css: string): readonly string[] => [...css.matchAll(/(--[a-z-]+):/g)].map((m) => m[1] ?? '').sort();
+  assert.ok(names(light).length > 5);
+  assert.deepEqual(names(dark), names(light));
+  assert.match(style, /color-scheme:\s*light dark/);
+});
+
+test('report view: the figures use no fixed neutral color that would break in the dark scheme', () => {
+  const html = renderReport(source());
+  const markup = html.slice(html.indexOf('</style>'));
+  for (const color of NEUTRAL_COLORS) assert.equal(count(markup, color), 0, color);
+});

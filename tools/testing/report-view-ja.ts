@@ -18,7 +18,7 @@ export const JA: Readonly<Record<MessageKey, string>> = {
   incompleteSummary: 'incomplete のテスト {0} 件（検出能力の根拠から外しています）',
   matrixTitle: '仕様（台帳の不変条件）× 検証手段（テストの層）',
   matrixNote:
-    'セルは、その不変条件のテストが殺す変異のうち、その層のテストも殺している割合（濃さ）と件数。自分の層は常に 100%。他の層が濃いほど、別の手段でも確かめられています。赤の斜線は kill matrix にそのテストがない不変条件、灰色はテストはあるが殺した変異が観測できない不変条件です。',
+    'セルは、その不変条件のテストが殺す変異のうち、その層のテストも殺している割合（色の強さ）と件数。自分の層は常に 100%。他の層が濃いほど、別の手段でも確かめられています。赤の斜線は kill matrix にそのテストがない不変条件、灰色はテストはあるが殺した変異が観測できない不変条件です。',
   matrixLabel: '仕様と検証手段のマトリクス',
   ledgerMissing: '台帳（docs/invariants.md）がありません。',
   testNotInMatrix: '{0}: kill matrix にテストがありません',

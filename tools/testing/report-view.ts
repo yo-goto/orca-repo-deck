@@ -133,14 +133,14 @@ const scatter = (source: ViewSource, kills: Kills): string => {
     .join('');
   const xTicks = [0, 0.25, 0.5, 1].map((f) => {
     const x = LEFT + Math.sqrt(f) * PLOT_W;
-    return `<line x1="${one(x)}" x2="${one(x)}" y1="${TOP + PLOT_H}" y2="${TOP + PLOT_H + 4}" stroke="#888"/><text x="${one(x)}" y="${TOP + PLOT_H + 16}" text-anchor="middle">${one(maxCost * f)} ms</text>`;
+    return `<line x1="${one(x)}" x2="${one(x)}" y1="${TOP + PLOT_H}" y2="${TOP + PLOT_H + 4}" class="axis"/><text x="${one(x)}" y="${TOP + PLOT_H + 16}" text-anchor="middle">${one(maxCost * f)} ms</text>`;
   });
   const svg =
     `<svg viewBox="0 0 ${W} ${TOP + PLOT_H + 44}" role="img" ${label(msg('scatterLabel'))}>` +
-    `<line x1="${LEFT}" x2="${LEFT}" y1="${TOP}" y2="${TOP + PLOT_H}" stroke="#888"/>` +
-    `<line x1="${LEFT}" x2="${W - 60}" y1="${TOP + PLOT_H}" y2="${TOP + PLOT_H}" stroke="#888"/>` +
+    `<line x1="${LEFT}" x2="${LEFT}" y1="${TOP}" y2="${TOP + PLOT_H}" class="axis"/>` +
+    `<line x1="${LEFT}" x2="${W - 60}" y1="${TOP + PLOT_H}" y2="${TOP + PLOT_H}" class="axis"/>` +
     `${[0, 0.25, 0.5, 1].map((f) => `<text x="${LEFT - 6}" y="${one(TOP + PLOT_H - Math.sqrt(f) * PLOT_H + 3)}" text-anchor="end">${Math.round(maxUnique * f)}</text>`).join('')}` +
-    el('text', msg('noCost'), ` x="${GUTTER_X}" y="${TOP + PLOT_H + 30}" text-anchor="middle" fill="#dc2626"`) +
+    el('text', msg('noCost'), ` x="${GUTTER_X}" y="${TOP + PLOT_H + 30}" text-anchor="middle" class="alert"`) +
     `${xTicks.join('')}${dots}</svg>`;
   const legend = (Object.keys(TIER_COLOR) as readonly Tier[])
     .map((tier) => `<span class="key"><i style="background:${TIER_COLOR[tier]}"></i>${tier}</span>`)
@@ -180,7 +180,7 @@ const matrix = ({ ledger }: ViewSource, kills: Kills): string => {
     }
     const own = [...targetsOf(kills, tests)];
     if (own.length === 0) {
-      return `${label}<rect x="${LABEL}" y="${y}" width="${CELL * layers.length}" height="${ROW - 2}" fill="#e5e7eb" data-invariant="${esc(row.id)}" data-missing="kills">${el('title', msg('noKillsObserved', row.id))}</rect>`;
+      return `${label}<rect x="${LABEL}" y="${y}" width="${CELL * layers.length}" height="${ROW - 2}" class="idle-cell" data-invariant="${esc(row.id)}" data-missing="kills">${el('title', msg('noKillsObserved', row.id))}</rect>`;
     }
     return (
       label +
@@ -190,7 +190,7 @@ const matrix = ({ ledger }: ViewSource, kills: Kills): string => {
             (kills.killers.get(target) ?? []).some((t) => layerOf(t) === layer),
           ).length;
           const alpha = own.length === 0 ? 0 : count / own.length;
-          return `<rect x="${LABEL + j * CELL}" y="${y}" width="${CELL - 2}" height="${ROW - 2}" fill="#2563eb" fill-opacity="${alpha.toFixed(2)}" stroke="#d1d5db" data-invariant="${esc(row.id)}" data-layer="${esc(layer)}" data-count="${count}"><title>${esc(row.id)} × ${esc(layer)}: ${count} / ${own.length}</title></rect>`;
+          return `<rect x="${LABEL + j * CELL}" y="${y}" width="${CELL - 2}" height="${ROW - 2}" class="cell" fill="#2563eb" fill-opacity="${alpha.toFixed(2)}" data-invariant="${esc(row.id)}" data-layer="${esc(layer)}" data-count="${count}"><title>${esc(row.id)} × ${esc(layer)}: ${count} / ${own.length}</title></rect>`;
         })
         .join('')
     );
@@ -226,7 +226,7 @@ const heatmap = (kills: Kills): string => {
       const similarity = shared / (a.targets.size + b.targets.size - shared);
       if (i !== j && similarity < MIN_SIMILARITY) return [];
       return [
-        `<rect x="${OFFSET + j * CELL}" y="${OFFSET + i * CELL}" width="${CELL}" height="${CELL}" fill="${i === j ? '#111827' : '#d97706'}" fill-opacity="${i === j ? 0.9 : similarity.toFixed(2)}" data-a="${esc(a.file)}" data-b="${esc(b.file)}" data-sim="${similarity.toFixed(2)}"><title>${esc(a.file)} × ${esc(b.file)}: ${similarity.toFixed(2)}</title></rect>`,
+        `<rect x="${OFFSET + j * CELL}" y="${OFFSET + i * CELL}" width="${CELL}" height="${CELL}" ${i === j ? 'class="diag"' : 'fill="#d97706"'} fill-opacity="${i === j ? 0.9 : similarity.toFixed(2)}" data-a="${esc(a.file)}" data-b="${esc(b.file)}" data-sim="${similarity.toFixed(2)}"><title>${esc(a.file)} × ${esc(b.file)}: ${similarity.toFixed(2)}</title></rect>`,
       ];
     }),
   );
@@ -243,11 +243,14 @@ const heatmap = (kills: Kills): string => {
   );
 };
 
-const STYLE = `body{margin:0;padding:24px;font:14px/1.6 system-ui,sans-serif;color:#111827;background:#fff}
+const STYLE = `:root{color-scheme:light dark;--bg:#fff;--fg:#111827;--muted:#4b5563;--line:#9ca3af;--axis:#888;--cell-line:#d1d5db;--idle:#e5e7eb;--diag:#111827;--alert:#b91c1c}
+@media (prefers-color-scheme: dark){:root{--bg:#111827;--fg:#e5e7eb;--muted:#9ca3af;--line:#4b5563;--axis:#9ca3af;--cell-line:#374151;--idle:#374151;--diag:#e5e7eb;--alert:#f87171}}
+body{margin:0;padding:24px;font:14px/1.6 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
 header{display:flex;justify-content:space-between;align-items:center}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:32px 0 4px}
-button{font:inherit;padding:2px 12px;border:1px solid #9ca3af;border-radius:6px;background:#fff;cursor:pointer}
-.note{color:#4b5563;font-size:13px;margin:0 0 8px}.missing{border:1px dashed #dc2626;color:#b91c1c;padding:8px 12px;border-radius:6px}
-svg{width:100%;height:auto;display:block}svg text{font-size:10px;fill:#4b5563}
+button{font:inherit;padding:2px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}
+.note{color:var(--muted);font-size:13px;margin:0 0 8px}.missing{border:1px dashed var(--alert);color:var(--alert);padding:8px 12px;border-radius:6px}
+svg{width:100%;height:auto;display:block}svg text{font-size:10px;fill:var(--muted)}svg text.alert{fill:var(--alert)}
+.axis{stroke:var(--axis)}.cell{stroke:var(--cell-line)}.idle-cell{fill:var(--idle)}.diag{fill:var(--diag)}
 .legend{margin:4px 0}.key{margin-right:12px;font-size:12px}.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
 details{margin-top:8px;font-size:12px}`;
 
