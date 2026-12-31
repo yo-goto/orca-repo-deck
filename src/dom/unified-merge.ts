@@ -104,8 +104,8 @@ const columnsOf = (table: Element): number | undefined => table.querySelector('t
 
 const mergeTable = ({ before, after, fold: folding }: Pair): Merged | undefined => {
   const [tb, ta] = [before.querySelector('table'), after.querySelector('table')];
-  if (!tb || !ta || columnsOf(tb) !== columnsOf(ta)) return undefined;
-  // The header shows once, so a header that changed has no place in the merge.
+  if (!tb || !ta) return undefined;
+  // The header shows once, so a header that changed (a column added or removed too) has no place in the merge.
   if (tb.querySelector('thead .md-cell-changed') || ta.querySelector('thead .md-cell-changed')) return undefined;
   const [rb, ra] = [bodyRows(tb), bodyRows(ta)];
   const units = alignUnits({
