@@ -2532,4 +2532,10 @@ test('rendered split: lets the band of a row reach the edges of the block like t
     );
   }
   assert.match(RENDERED_CSS, /\.md-doc:not\(\.stacked\) \.md-row \.md-block\.md-banded \{/);
+  // A box that reaches past the block makes it scroll sideways.
+  assert.equal(/:last-child::after/.test(RENDERED_CSS), false);
+  assert.match(
+    RENDERED_CSS,
+    /\.md-banded tr\[data-band=add\] > :last-child \{ outline:2000px solid var\(--diff-add-bg\) \}/,
+  );
 });
