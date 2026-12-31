@@ -1,4 +1,4 @@
-export type FitItem<K extends string> = {
+export type FitButton<K extends string> = {
   readonly key: K;
   readonly width: number;
   /** A lower rank folds into the overflow first. */
@@ -13,7 +13,7 @@ type FitInput<K extends string> = {
   readonly fixed: number;
   readonly overflowWidth: number;
   /** Only the items that exist, in display order. */
-  readonly items: readonly FitItem<K>[];
+  readonly items: readonly FitButton<K>[];
 };
 
 type Fit<K extends string> = {
@@ -22,7 +22,7 @@ type Fit<K extends string> = {
   readonly overflowDot: boolean;
 };
 
-const widthOf = <K extends string>(items: readonly FitItem<K>[]): number =>
+const widthOf = <K extends string>(items: readonly FitButton<K>[]): number =>
   items.reduce((sum, item) => sum + item.width, 0);
 
 /** Folds buttons into the overflow, lowest rank first, until the rest fits. The overflow button takes room only while something is folded. */
@@ -31,11 +31,11 @@ export const fitActions = <K extends string>({ available, fixed, overflowWidth, 
   const fits = (foldedCount: number): boolean =>
     fixed + (foldedCount > 0 ? overflowWidth : 0) + widthOf(foldOrder.slice(foldedCount)) <= available;
   const foldedCount = Array.from({ length: items.length + 1 }, (_, n) => n).find(fits) ?? items.length;
-  const foldedItems = foldOrder.slice(0, foldedCount);
-  const isFolded = (item: FitItem<K>): boolean => foldedItems.includes(item);
+  const foldedButtons = foldOrder.slice(0, foldedCount);
+  const isFolded = (item: FitButton<K>): boolean => foldedButtons.includes(item);
   return {
     visible: items.filter((item) => !isFolded(item)).map((item) => item.key),
     folded: items.filter(isFolded).map((item) => item.key),
-    overflowDot: foldedItems.some((item) => item.attention),
+    overflowDot: foldedButtons.some((item) => item.attention),
   };
 };

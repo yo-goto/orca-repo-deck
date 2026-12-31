@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { fitActions, type FitItem } from '../../src/core/panel/header-actions';
+import { fitActions, type FitButton } from '../../src/core/panel/header-actions';
 
 type Key = 'search' | 'skipped' | 'hidden' | 'view';
 
 // Display order. A lower rank folds first: hidden, skipped, view, then search.
-const ITEMS: readonly FitItem<Key>[] = [
+const ITEMS: readonly FitButton<Key>[] = [
   { key: 'search', width: 22, foldRank: 3, attention: false },
   { key: 'skipped', width: 36, foldRank: 1, attention: true },
   { key: 'hidden', width: 36, foldRank: 0, attention: false },
@@ -17,7 +17,7 @@ const OVERFLOW = 24;
 const FIXED = 100;
 const ALL = FIXED + 22 + 36 + 36 + 28;
 
-const fit = (available: number, items: readonly FitItem<Key>[] = ITEMS) =>
+const fit = (available: number, items: readonly FitButton<Key>[] = ITEMS) =>
   fitActions({ available, fixed: FIXED, overflowWidth: OVERFLOW, items });
 
 test('header actions: the overflow disappears when every button fits', () => {
