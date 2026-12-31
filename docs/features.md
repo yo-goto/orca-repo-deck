@@ -151,6 +151,7 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
+- The search box above the graph finds commits by their hash and message (a part of either, case ignored; words separated by spaces must all be found). Only the commits already loaded are searched. Every row stays: the commits that match are marked, the others are dimmed, and the box shows the place of the current match (`2 / 5`). Enter, or the down arrow button in the box, goes to the next match, and Shift+Enter, or the up arrow button, to the previous one, wrapping around; the buttons are off while nothing matches. Escape clears the search. The text is not saved.
 - The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter (a thin line with a knob) between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.

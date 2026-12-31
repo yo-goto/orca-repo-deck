@@ -26,7 +26,7 @@ test('every word of the branch filter must be in the name', () => {
 });
 
 test('a new panel starts with every search box empty', () => {
-  assert.deepEqual(initialState.query, { changes: '', explorer: '', bookmarks: '', branches: '' });
+  assert.deepEqual(initialState.query, { changes: '', explorer: '', bookmarks: '', branches: '', graph: '' });
 });
 
 test('emptying the branch filter leaves the content searches alone', () => {

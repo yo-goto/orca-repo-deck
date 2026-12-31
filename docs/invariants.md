@@ -241,3 +241,5 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | ignored-toggle-wins-over-setting | core/ignored-toggle-properties.test.ts |
 | ignored-toggle-reads-only-its-own-values | core/ignored-toggle-properties.test.ts |
 | ignored-setting-is-on-only-when-on | core/ignored-toggle-properties.test.ts |
+| graph-search-matches-hash-and-message | core/graph-search-properties.test.ts |
+| graph-search-step-stays-in-range | core/graph-search-properties.test.ts |

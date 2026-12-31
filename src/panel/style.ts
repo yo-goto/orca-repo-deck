@@ -176,7 +176,10 @@ details:not(.dir) > .list { padding-left:12px }
 .vsplit:focus-visible { outline:1px solid var(--ring); outline-offset:-1px }
 .cmsg-one { font-size:var(--text-sm); opacity:.9 }
 .gscroll { flex:1 1 0; overflow:auto; scrollbar-gutter:stable; min-height:80px; container-type:inline-size; border:1px solid var(--line); border-radius:var(--radius) }
-.ginner { display:flex; align-items:flex-start }
+.ginner { position:relative; display:flex; align-items:flex-start }
+.gstripe { position:absolute; left:0; right:0; pointer-events:none }
+.gstripe.ghit { background:color-mix(in srgb, var(--sel) 50%, transparent) }
+.gstripe.gfocus { background:var(--sel); outline:1px solid var(--ring); outline-offset:-1px }
 .gmore { display:flex; flex-direction:column; padding:4px }
 .glanes { flex:none; min-width:32px; max-width:calc(100% - 85px); overflow:auto hidden }
 .gline { flex:none; align-self:stretch; width:1px; background:var(--line) }
@@ -196,6 +199,10 @@ details:not(.dir) > .list { padding-left:12px }
 .glane { cursor:pointer }
 .glane.hover, .grow.hover { background:var(--hover) }
 .glane.cur, .grow.cur { background:var(--sel) }
+.grow.gmiss, .glane.gmiss { opacity:.4 }
+.gcount { flex:none; padding:0 2px 0 0; white-space:nowrap }
+#q-graph { padding-right:0 }
+.search-box > .btn.gstep { padding:1px 0 }
 .gsub { flex:none } .grow.unc .gsub { font-style:italic; opacity:.8 }
 .gmeta { display:none; font-size:var(--text-xs); color:var(--dim) }
 .ghash { flex:none; font-size:var(--text-xs); color:var(--dim) }
