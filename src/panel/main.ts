@@ -6,6 +6,7 @@ import { tip } from '../dom/tooltip';
 
 import { latest } from './async';
 import { h } from './dom';
+import { syncGraphScheme } from './graph-scheme';
 import { refresh, showActiveWorkspace, takeReveal, trustChanged } from './loaders';
 import { app, saveView } from './persist';
 import { probe, applyColorScheme, draw } from './render';
@@ -87,6 +88,12 @@ const shownChanged = async (shown: boolean): Promise<void> => {
   restartAutoRefresh(sec);
   await refresh();
 };
+
+// The Settings screen and the menu of the Graph tab write the same setting.
+orca.settings.onDidChange(({ key }) => {
+  if (key !== 'graphScheme') return;
+  void syncGraphScheme();
+});
 
 // startup: saved preferences, first load, events, auto-refresh
 void (async () => {

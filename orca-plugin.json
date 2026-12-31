@@ -242,7 +242,7 @@
       {
         "key": "graphScheme",
         "title": "Graph colours",
-        "description": "The colours of the lanes in the Graph tab. Some schemes have a light and a dark variant that follow the theme of Orca. Takes effect when the panel is shown again.",
+        "description": "The colours of the lanes in the Graph tab. Some schemes have a light and a dark variant that follow the theme of Orca. The Graph tab also has a menu with colour swatches for this setting.",
         "type": "string",
         "enum": ["default", "colour-blind", "muted", "vivid", "catppuccin", "gruvbox", "tableau", "carto-safe"],
         "enumLabels": [
