@@ -168,3 +168,34 @@ test('panel: the filter stays on and says no match when nothing matches', async 
   assert.equal(filterButton().getAttribute('aria-pressed'), 'true');
   await press('Escape');
 });
+
+const openRow = async (text: string): Promise<void> => {
+  await panel.click($$('.grow:not(.unc)').find((r) => r.textContent.includes(text)) ?? null);
+};
+const openIndex = (): number => $$('.glane').findIndex((el) => el.classList.contains('cur'));
+const scroller = (): HTMLElement => $('.gscroll')!;
+
+test('panel: clearing the search after a filter keeps the opened commit where it stood in the view', async () => {
+  await panel.type(box(), 'feat');
+  await press('Enter', false, true);
+  await openRow('initial commit');
+  scroller().scrollTop = 10;
+  const before = openIndex();
+  await press('Escape');
+  const after = openIndex();
+  assert.ok(after > before);
+  assert.equal(scroller().scrollTop, after * 24 - (before * 24 - 10));
+});
+
+test('panel: turning the filter off keeps the opened commit where it stood in the view', async () => {
+  await panel.type(box(), 'feat');
+  await press('Enter', false, true);
+  await openRow('initial commit');
+  scroller().scrollTop = 10;
+  const before = openIndex();
+  await press('Enter', false, true);
+  const after = openIndex();
+  assert.ok(after > before);
+  assert.equal(scroller().scrollTop, after * 24 - (before * 24 - 10));
+  await press('Escape');
+});

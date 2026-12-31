@@ -74,6 +74,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | graph-first-parent-continues-straight | core/graph-properties.test.ts |
 | graph-focus-node-in-view | core/graph-focus-properties.test.ts |
 | graph-focus-stable | core/graph-focus-properties.test.ts |
+| graph-row-keeps-its-place-in-the-view | core/graph-focus-properties.test.ts |
 | graph-column-drag-bounds | core/column-properties.test.ts |
 | graph-column-within-graph | core/column-properties.test.ts |
 | graph-full-history-no-line-off-bottom | core/graph-properties.test.ts |

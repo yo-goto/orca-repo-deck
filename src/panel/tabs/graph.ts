@@ -1,6 +1,6 @@
 import { type GraphCommit, type ReadableRepo } from '../../protocol/protocol';
 
-import { focusScroll } from '../../core/graph/focus';
+import { focusScroll, scrollToKeepRow } from '../../core/graph/focus';
 import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
 import { stepMatch } from '../../core/graph/search';
 import {
@@ -64,6 +64,26 @@ const stepSearch = (v: ReadyView, back: boolean): void => {
   document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
 };
 
+type OpenRowPlace = { readonly hash: string; readonly index: number; readonly scrollTop: number };
+
+/** Where the opened commit stands in the drawn graph, to bring it back there once the rows around it change. */
+const openRowPlace = (): OpenRowPlace | undefined => {
+  const scroller = document.querySelector<HTMLElement>('.gscroll');
+  const lanes = [...document.querySelectorAll<HTMLElement>('.glane')];
+  const index = lanes.findIndex((el) => el.classList.contains('cur'));
+  const hash = lanes[index]?.dataset.hash;
+  if (scroller === null || hash === undefined) return undefined;
+  return { hash, index, scrollTop: scroller.scrollTop };
+};
+
+/** Scrolls the redrawn graph so that the commit stands as far from the top of the view as it did at `place`. */
+const keepOpenRow = (place: OpenRowPlace): void => {
+  const scroller = document.querySelector<HTMLElement>('.gscroll');
+  const to = [...document.querySelectorAll<HTMLElement>('.glane')].findIndex((el) => el.dataset.hash === place.hash);
+  if (scroller === null || to < 0) return;
+  scroller.scrollTop = scrollToKeepRow({ from: place, to, rowHeight: GRAPH_ROW });
+};
+
 const countLabel = (v: ReadyView): string => {
   if (S.query.graph.trim() === '') return '';
   return v.search.position === undefined
@@ -115,14 +135,20 @@ const toolbar = (repo: ReadableRepo, v: ReadyView): HTMLElement =>
       found: v.search.matches > 0,
       filter: v.search.filter,
       onFilter: () => {
+        // Back to every commit, the opened one stays where it is in the view; otherwise the current match is brought in.
+        const place = v.search.filter ? openRowPlace() : undefined;
         dispatch({ type: 'graphFilter', on: !v.search.filter });
         renderNow();
-        document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+        if (place) keepOpenRow(place);
+        else document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
       },
       onChange: () => {
+        // Emptying the box ends the filter: the opened commit stays where it is in the view.
+        const place = v.search.filter && !S.graphFilter ? openRowPlace() : undefined;
         searchCursor = { query: S.query.graph, index: 0 };
         renderNow();
-        document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+        if (place) keepOpenRow(place);
+        else document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
       },
       onStep: (back) => {
         stepSearch(v, back);
