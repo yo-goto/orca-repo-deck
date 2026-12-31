@@ -81,6 +81,7 @@ const en = {
   tipFolderRepoCount1: '1 repo in {folder}',
   tipRefresh: 'Refresh all repos',
   tipRefreshMenu: 'Refresh and fetch menu',
+  tipMoreActions: 'More actions',
   menuRefreshAll: 'Refresh all {n} repos',
   menuFetchAll: 'Fetch all {n} repos (git fetch)',
   tipAttentionOnly: 'show only these repos',

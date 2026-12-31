@@ -58,7 +58,7 @@ export type ViewSwitch = {
   readonly toggle: () => void;
 };
 
-const menuItem = (sw: ViewSwitch, close: () => void): HTMLElement =>
+export const menuItem = (sw: ViewSwitch, close: () => void): HTMLElement =>
   h(
     'button',
     {
