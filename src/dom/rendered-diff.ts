@@ -12,6 +12,7 @@ import { foldTable } from './fold-table';
 import { FOLD_CSS } from './fold-units';
 import { INLINE_MARKS_CSS, markChanges, markMath } from './inline-marks';
 import { markdownBlocks, type MarkdownBlock } from './markdown';
+import { BAND_CSS, bandBlock } from './split-band';
 import { MERGED_CSS, mergeBlock } from './unified-merge';
 import { markZoomable, zoomOnActivate } from './zoom';
 
@@ -45,6 +46,7 @@ export const RENDERED_CSS = `
 .md-fold:hover, .md-all:hover { opacity:1 }
 ${FOLD_CSS}
 ${MERGED_CSS}
+${BAND_CSS}
 ${INLINE_MARKS_CSS}
 ${DIAGRAM_MARKS_CSS}`;
 
@@ -85,6 +87,7 @@ const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOpt
       el.classList.add('has-merge');
       el.append(mergedCell);
     }
+    bandBlock({ kind: row.after.kind, before, after });
     if (options.foldInBlock === true) {
       if (row.after.kind === 'table') foldTable(before, after);
       if (row.after.kind === 'bullet_list' || row.after.kind === 'ordered_list') foldList(before, after);
