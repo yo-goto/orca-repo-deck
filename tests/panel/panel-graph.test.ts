@@ -235,7 +235,7 @@ test('graph: a commit row starts with the first 7 characters of its hash, before
   for (const [i, row] of rows.entries()) {
     assert.equal(row.querySelectorAll('.ghash').length, 1);
     const hash = row.querySelector('.ghash');
-    assert.equal(row.firstElementChild, hash);
+    assert.equal(row.firstElementChild === hash, true);
     assert.equal(hash?.textContent, commits[i]!.hash.slice(0, 7));
   }
 });
