@@ -236,3 +236,132 @@ test('report view: the label of the theme button follows the language', () => {
   press(page);
   assert.match(label(), JAPANESE);
 });
+
+const stat = (html: string, id: string): string | undefined =>
+  new RegExp(`data-stat="${id}" data-value="([^"]*)"`).exec(html)?.[1];
+const rows = (html: string, kind: string, attribute: string): readonly (string | undefined)[] =>
+  [...html.matchAll(new RegExp(`data-look="${kind}"[^>]*? ${attribute}="([^"]*)"`, 'g'))].map((m) => m[1]);
+
+test('report view: the summary counts come from the data', () => {
+  const html = renderReport(
+    source({
+      ledger: [
+        { id: 'a-one', file: 'core/a.test.ts' },
+        { id: 'gone', file: 'dom/z.test.ts' },
+      ],
+    }),
+  );
+  assert.equal(stat(html, 'tests'), '4');
+  assert.equal(stat(html, 'incomplete'), '0');
+  // m5 survives, so nothing detects it
+  assert.equal(stat(html, 'uncovered'), '1');
+  assert.equal(stat(html, 'tiers'), '1/1/2');
+  assert.equal(stat(html, 'gaps'), '1');
+});
+
+test('report view: a summary count that cannot be known is shown as missing, not zero', () => {
+  const noCosts = renderReport(source({ costFiles: undefined }));
+  assert.equal(count(noCosts, 'data-stat-missing="tiers"'), 1);
+  assert.equal(stat(noCosts, 'tiers'), undefined);
+  assert.equal(stat(noCosts, 'tests'), '4');
+
+  const noLedger = renderReport(source({ ledger: undefined }));
+  assert.equal(count(noLedger, 'data-stat-missing="gaps"'), 1);
+  assert.equal(count(noLedger, 'data-stat-missing="tiers"'), 1);
+
+  const noMatrix = renderReport(source({ report: undefined }));
+  for (const id of ['tests', 'incomplete', 'uncovered', 'tiers', 'gaps']) {
+    assert.equal(count(noMatrix, `data-stat-missing="${id}"`), 1, id);
+    assert.equal(stat(noMatrix, id), undefined, id);
+  }
+});
+
+test('report view: the scatter table lists the most expensive tests without unique kills', () => {
+  const html = renderReport(source());
+  // A and D are the only tests that kill something alone; B costs 50 ms and C 30 ms
+  assert.deepEqual(rows(html, 'scatter', 'data-test'), [B, C]);
+  assert.deepEqual(rows(html, 'scatter', 'data-ms'), ['50.0', '30.0']);
+});
+
+test('report view: the matrix table lists invariants without evidence', () => {
+  const E = 'tests/core/e.test.ts#invariant: e-one: nothing';
+  const base = source();
+  const report = base.report;
+  assert.ok(report !== undefined);
+  const html = renderReport({
+    ...base,
+    report: {
+      ...report,
+      killMatrix: { observations: [...report.killMatrix.observations, { test: E, incomplete: 0 }] },
+    },
+    ledger: [
+      { id: 'gone', file: 'dom/z.test.ts' },
+      { id: 'e-one', file: 'core/e.test.ts' },
+      { id: 'a-one', file: 'core/a.test.ts' },
+    ],
+  });
+  assert.deepEqual(rows(html, 'matrix', 'data-invariant'), ['e-one', 'gone']);
+  assert.deepEqual(rows(html, 'matrix', 'data-state'), ['no-kills', 'no-test']);
+});
+
+test('report view: the heatmap table lists the most alike pairs of test files', () => {
+  const html = renderReport(source());
+  // b.test.ts kills {m3}, p.test.ts kills {m3, m4}; a.test.ts shares nothing with them
+  assert.deepEqual(rows(html, 'heatmap', 'data-a'), ['tests/core/b.test.ts']);
+  assert.deepEqual(rows(html, 'heatmap', 'data-b'), ['tests/panel/p.test.ts']);
+  assert.deepEqual(rows(html, 'heatmap', 'data-sim'), ['0.50']);
+});
+
+test('report view: the matrix shows the gaps first and a button shows every row', () => {
+  const page = open(renderReport(source()));
+  const { document } = page;
+  const hidden = (id: string): boolean => document.getElementById(id)?.hasAttribute('hidden') === true;
+  const pressed = (id: string): string | null => document.getElementById(id)?.getAttribute('aria-pressed') ?? null;
+  assert.equal(hidden('matrix-gaps'), false);
+  assert.equal(hidden('matrix-all'), true);
+  assert.equal(pressed('view-gaps'), 'true');
+
+  press(page, 'view-all');
+  assert.equal(hidden('matrix-gaps'), true);
+  assert.equal(hidden('matrix-all'), false);
+  assert.equal(pressed('view-all'), 'true');
+
+  press(page, 'view-gaps');
+  assert.equal(hidden('matrix-all'), true);
+});
+
+test('report view: every navigation link points at a section, even when data is missing', () => {
+  for (const given of [source(), source({ report: undefined })]) {
+    const { document } = open(renderReport(given));
+    const targets = [...document.querySelectorAll('nav a')].map((link) => link.getAttribute('href') ?? '');
+    assert.ok(targets.length >= 4);
+    assert.ok(targets.every((href) => href.startsWith('#') && document.getElementById(href.slice(1)) !== null));
+  }
+});
+
+test('report view: a mutant only incomplete tests detect counts as one no test detects', () => {
+  const base = source();
+  const report = base.report;
+  assert.ok(report !== undefined);
+  const html = renderReport({
+    ...base,
+    report: {
+      ...report,
+      killMatrix: { observations: [A, B, C, D].map((t) => ({ test: t, incomplete: t === A ? 1 : 0 })) },
+    },
+  });
+  // m2 is killed by A alone, and A is incomplete; m5 survives
+  assert.equal(stat(html, 'uncovered'), '2');
+  assert.equal(stat(html, 'incomplete'), '1');
+  assert.equal(stat(html, 'tests'), '3');
+});
+
+test('report view: the heatmap lists every layer with the number of files it draws', () => {
+  const html = renderReport(source());
+  // a.test.ts and b.test.ts are in core, p.test.ts is in panel
+  const blocks = [...html.matchAll(/data-block="([^"]*)" data-files="(\d+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(blocks, [
+    ['core', '2'],
+    ['panel', '1'],
+  ]);
+});

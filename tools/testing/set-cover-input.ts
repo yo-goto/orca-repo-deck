@@ -28,7 +28,7 @@ export type CoverInputSource = {
 };
 
 // Mutants that no test could have killed are left out; the rest are targets.
-const EXECUTED = ['Killed', 'Survived', 'NoCoverage', 'Timeout'];
+export const EXECUTED = ['Killed', 'Survived', 'NoCoverage', 'Timeout'];
 
 export const fileOf = (testId: string): string => testId.split('#')[0] ?? '';
 const titleOf = (testId: string): string => testId.slice(testId.indexOf('#') + 1);
