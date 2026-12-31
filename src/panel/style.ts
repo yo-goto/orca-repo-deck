@@ -101,8 +101,8 @@ hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0 }
 .root-head { gap:4px; min-height:var(--pane-action) } .root-name { font-size:var(--text-base) }
 .root-source { gap:4px; min-width:0; color:var(--dim); font-size:var(--text-sm) } .root-source.warn { color:var(--c-warn) }
 .root-source-icon { display:inline-flex; flex:none }
-.header-actions .btn.attn-btn { color:var(--c-danger); font-size:var(--text-2xs); font-weight:600 }
-.header-actions .btn.attn-btn.primary { background:var(--sel) }
+.btn.attn-btn { color:var(--c-danger); font-size:var(--text-2xs); font-weight:600 }
+.btn.attn-btn.primary { background:var(--sel) }
 .list { display:flex; flex-direction:column }
 .row { padding:4px 8px; cursor:pointer } .row:hover { background:var(--hover) }
 .row.cur { background:var(--sel) }

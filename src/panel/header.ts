@@ -1,12 +1,11 @@
-import { attentionOf, sourceLine, sourceText } from '../core/panel/present';
+import { sourceLine, sourceText } from '../core/panel/present';
 import { noticeOpen } from '../core/panel/skipped';
 import { untrustedShown } from '../core/panel/untrusted';
 import { lastSegment } from '../core/repo/repotree';
-import { summarize } from '../core/repo/summary';
 
 import { type Child, h, iconBtn, svgIcon } from './dom';
 import { SKIP_KEYS, dismissSkipped, trustBtn } from './repo-list';
-import { t, S, dispatch, activeRepos, rootName } from './state';
+import { t, S, dispatch, rootName } from './state';
 import { restoreTrustButton } from './trust-menu';
 
 const untrustedButton = (): HTMLElement => {
@@ -21,23 +20,6 @@ const untrustedButton = (): HTMLElement => {
   button.classList.add('count-btn');
   button.append(h('span', { class: 'cnt' }, count === undefined ? '!' : String(count)));
   return button;
-};
-
-const attentionButton = (): HTMLElement | undefined => {
-  const attention = attentionOf(summarize(activeRepos()), t);
-  if (attention === undefined) return undefined;
-  const title = `${attention.title}: ${t('tipAttentionOnly')}`;
-  return h(
-    'button',
-    {
-      class: 'btn attn-btn count-btn' + (S.onlyAttention ? ' primary' : ''),
-      title,
-      'aria-label': title,
-      'aria-pressed': String(S.onlyAttention),
-      onclick: () => dispatch({ type: 'onlyAttention', on: !S.onlyAttention }),
-    },
-    `!${attention.n}`,
-  );
 };
 
 const viewSource = (): HTMLElement => {
@@ -63,7 +45,7 @@ export const viewHeader = (): Child[] => {
         'div',
         { class: 'hstack between root-head' },
         h('b', { class: 'trunc root-name', title: S.root }, rootName()),
-        h('span', { class: 'header-actions' }, untrustedShown(S) && untrustedButton(), attentionButton()),
+        h('span', { class: 'header-actions' }, untrustedShown(S) && untrustedButton()),
       ),
       S.root && viewSource(),
     ),

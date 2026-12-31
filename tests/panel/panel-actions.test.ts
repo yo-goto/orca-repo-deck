@@ -49,7 +49,7 @@ const fetchAll = async (): Promise<void> => {
   await panel.click(button('Refresh and fetch menu'));
   await panel.click(
     [...panel.document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')].find((el) =>
-      /^Fetch/.test(el.textContent),
+      el.textContent.startsWith('Fetch'),
     )!,
   );
 };

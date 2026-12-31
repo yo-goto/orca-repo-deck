@@ -92,7 +92,7 @@ export const FIGURES: readonly Figure[] = [
     scenario: 'headerSetting',
     height: 260,
     parts: [
-      { term: 'Attention button', selector: '.header .attn-btn', side: 'left' },
+      { term: 'Attention button', selector: '.pane-repos .attn-btn', side: 'left' },
       { term: 'Source line', selector: '.header .root-source', side: 'left' },
     ],
   },

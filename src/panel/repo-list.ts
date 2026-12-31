@@ -13,6 +13,7 @@ import {
 
 import { folderKey, progressOf } from './action-progress';
 import { noticeError } from './actions';
+import { attentionButton } from './attention-button';
 import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass, viewToggle } from './dom';
 import { searchBox } from './list-tools';
 import { refresh, refreshFolder, select } from './loaders';
@@ -268,8 +269,9 @@ const repoSearchRow = (query: string): HTMLElement =>
     }),
   );
 
-/** The refresh button stays while the pane is collapsed: it acts on every repo, not on the list. */
+/** The attention and refresh buttons stay while the pane is collapsed: they act on every repo, not on the list. */
 const repoActions = (a: ReposActions | undefined): Child[] => [
+  attentionButton(),
   ...(a === undefined
     ? []
     : [

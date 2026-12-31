@@ -29,7 +29,7 @@ const refreshButton = () => paneHead().querySelector('button[aria-label="Refresh
 const menuButton = () => paneHead().querySelector('button[aria-label="Refresh and fetch menu"]');
 const menuItems = () => [...panel.document.querySelectorAll('.menu [role="menuitem"]')];
 const later = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const attention = () => $('.header .attn-btn');
+const attention = () => $('.pane-repos .pane-head .attn-btn');
 const listed = () => [...panel.document.querySelectorAll('.pane-repos .row.repo .fname')].map((el) => el.textContent);
 const paneCount = () => $('.pane-repos .pane-head .cnt')?.textContent;
 const hide = (name: string) =>
@@ -39,10 +39,11 @@ const hide = (name: string) =>
       .querySelector('.hide-btn'),
   );
 
-test('header: the first row holds the root name and the attention button, the second the source', () => {
+test('header: the first row holds the root name alone, the second the source', () => {
   const head = $('.header .root-head')!;
   assert.equal(head.querySelector('.root-name')?.textContent, 'work');
   assert.ok(head.querySelector('button[aria-label="Refresh all repos"]') === null);
+  assert.ok(head.querySelector('.attn-btn') === null);
   assert.ok(head.querySelector('button[aria-label^="Fetch every repo"]') === null);
   assert.equal($('.header .root-source')?.textContent, 'work');
   assert.ok(head.nextElementSibling?.classList.contains('root-source') === true);
@@ -57,6 +58,12 @@ test('header: the refresh button and its menu arrow sit at the end of the Reposi
   assert.ok(buttons.at(-2) === refreshButton() && buttons.at(-1) === menuButton());
   assert.equal(menuButton()?.getAttribute('aria-haspopup'), 'menu');
   assert.ok($('.pane-repos button[aria-label^="Fetch every repo"]') === null);
+});
+
+test('header: the attention button sits in the Repositories pane header, before the list buttons', () => {
+  const buttons = [...paneHead().querySelectorAll('button.btn')].filter((el) => !el.classList.contains('pane-toggle'));
+  assert.ok(attention());
+  assert.ok(buttons.find((el) => !el.classList.contains('pane-grip')) === attention());
 });
 
 test('header: the refresh button runs refresh only, and the arrow opens the menu', async () => {
@@ -101,12 +108,13 @@ test('header: the refresh button shows progress while a fetch runs', async () =>
   fetchGate = Promise.resolve();
 });
 
-test('header: a collapsed Repositories pane keeps its refresh menu', async () => {
+test('header: a collapsed Repositories pane keeps its refresh menu and attention button', async () => {
   const toggle = () => $('.pane-repos .pane-toggle');
   await panel.click(toggle());
   assert.ok($('.pane-repos.collapsed'));
   assert.ok(refreshButton());
   assert.ok(menuButton());
+  assert.equal(attention()?.textContent, '!2');
   assert.ok(paneHead().querySelector('button[aria-label="Filter by path or branch"]') === null);
   await panel.click(toggle());
   assert.ok($('.pane-repos.collapsed') === null);
