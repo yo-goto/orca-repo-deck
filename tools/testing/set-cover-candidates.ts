@@ -4,9 +4,9 @@ import { gunzipSync } from 'node:zlib';
 
 import { parseLedger } from './ledger-coverage.ts';
 import { coverInput, type CostFile, type KillMatrixReport } from './set-cover-input.ts';
-import { setCover, substitutesFor } from './set-cover.ts';
+import { setCover, substitutesFor, tierFor, type Tier } from './set-cover.ts';
 
-// Usage: set-cover-candidates.ts <mutation.json[.gz]> [--costs <.test-cost/latest.json>] [--list] [--file <tests/...test.ts>]
+// Usage: set-cover-candidates.ts <mutation.json[.gz]> [--costs <.test-cost/latest.json>] [--list] [--all] [--file <tests/...test.ts>]
 const args = process.argv.slice(2);
 const [reportPath = ''] = args;
 const costsAt = args.indexOf('--costs');
@@ -44,21 +44,36 @@ console.log(
   `Candidates for review: ${result.candidates.length}, cost ${Math.round(total(result.candidates))} ms. ` +
     'A candidate is a place to look, not a test to delete.',
 );
-const perFile = Map.groupBy(result.candidates, (test) => test.split('#')[0] ?? '');
+const tiers = new Map<string, Tier>(
+  result.candidates.map((test) => [test, tierFor({ targets: input.targets, kept: result.kept, candidate: test })]),
+);
+const countOf = (tier: Tier) => [...tiers.values()].filter((t) => t === tier).length;
+console.log(
+  `  strong: ${countOf('strong')} (one kept test of the same layer kills all of it), ` +
+    `check: ${countOf('check')} (thin evidence or another layer), reference: ${countOf('reference')} (only several kept tests together)`,
+);
+
+const shown = result.candidates.filter(
+  (test) =>
+    (args.includes('--all') || tiers.get(test) !== 'reference') &&
+    (onlyFile === undefined || test.startsWith(`${onlyFile}#`)),
+);
 const nameOf = (test: string): string => test.slice(test.indexOf('#') + 1);
 if (args.includes('--list') || onlyFile !== undefined) {
-  for (const test of result.candidates.filter((t) => onlyFile === undefined || t.startsWith(`${onlyFile}#`))) {
+  for (const test of shown) {
     const { kills, substitutes } = substitutesFor({
       targets: input.targets,
       kept: result.kept,
       candidate: test,
       limit: 3,
     });
-    console.log(`  candidate: ${test} (kills ${kills})`);
+    console.log(`  [${tiers.get(test)}] ${test} (kills ${kills})`);
     for (const s of substitutes) console.log(`    shares ${s.shared}: ${s.test}`);
     if (substitutes.length === 0) console.log(`    no kept test shares its targets: ${nameOf(test)}`);
   }
 } else {
-  for (const [file, tests] of perFile) console.log(`  candidate: ${file} (${tests.length})`);
-  console.log('  Pass --list (all) or --file <test file> to see what kills the same targets.');
+  for (const [file, tests] of Map.groupBy(shown, (test) => test.split('#')[0] ?? '')) {
+    console.log(`  ${file} (${tests.length})`);
+  }
+  console.log('  Pass --list or --file <test file> to see what kills the same targets, --all to include reference.');
 }

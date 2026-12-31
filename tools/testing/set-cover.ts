@@ -88,3 +88,27 @@ export const substitutesFor = ({ targets, kept, candidate, limit }: SubstitutesI
     .slice(0, limit);
   return { kills: killed.length, substitutes };
 };
+
+export type Tier = 'strong' | 'check' | 'reference';
+
+export type TierInput = {
+  readonly targets: CoverInput['targets'];
+  readonly kept: readonly string[];
+  readonly candidate: string;
+};
+
+// A candidate with fewer targets than this is as likely unmeasured as redundant.
+const MIN_KILLS = 3;
+
+// The layer is the first directory under tests/ in `tests/<layer>/<file>#<name>`.
+const layerOf = (test: string): string => test.split('/')[1] ?? '';
+
+// strong: one kept test of the same layer kills everything the candidate kills, and there is enough to compare.
+// check: one kept test kills it all, but the evidence is thin or crosses a layer. reference: only several kept tests together do.
+export const tierFor = ({ targets, kept, candidate }: TierInput): Tier => {
+  const { kills, substitutes } = substitutesFor({ targets, kept, candidate, limit: Infinity });
+  const whole = substitutes.filter((s) => s.shared === kills);
+  if (whole.length === 0) return 'reference';
+  const sameLayer = whole.some((s) => layerOf(s.test) === layerOf(candidate));
+  return sameLayer && kills >= MIN_KILLS ? 'strong' : 'check';
+};

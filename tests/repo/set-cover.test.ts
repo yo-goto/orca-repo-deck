@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { setCover, substitutesFor, type CoverInput } from '../../tools/testing/set-cover.ts';
+import { setCover, substitutesFor, tierFor, type CoverInput } from '../../tools/testing/set-cover.ts';
 
 // The example from the idea note: R1..R6 are targets, the numbers are the cost in ms.
 const COSTS = new Map([
@@ -95,4 +95,43 @@ test('set cover: a candidate whose targets no kept test shares has no substitute
   const found = substitutesFor({ targets, kept: ['T1'], candidate: 'T9', limit: 3 });
   assert.equal(found.kills, 1);
   assert.deepEqual(found.substitutes, []);
+});
+
+// Test ids look like `tests/<layer>/<file>#<name>`; the layer is the first directory under tests/.
+const id = (layer: string, name: string) => `tests/${layer}/f.test.ts#${name}`;
+
+const tierOf = (candidate: string, kept: readonly string[], targets: CoverInput['targets']) =>
+  tierFor({ targets, kept, candidate });
+
+const targetsKilledBy = (count: number, killers: readonly string[]) =>
+  new Map(Array.from({ length: count }, (_, i) => [`R${i}`, killers] as const));
+
+test('set cover: a candidate fully killed by a kept test of the same layer, with enough targets, is strong', () => {
+  const a = id('core', 'a');
+  const b = id('core', 'b');
+  assert.equal(tierOf(a, [b], targetsKilledBy(3, [a, b])), 'strong');
+});
+
+test('set cover: a candidate with fewer than three targets needs a check even when a kept test kills them all', () => {
+  const a = id('core', 'a');
+  const b = id('core', 'b');
+  assert.equal(tierOf(a, [b], targetsKilledBy(2, [a, b])), 'check');
+});
+
+test('set cover: a candidate covered only by a kept test of another layer needs a check', () => {
+  const a = id('core', 'a');
+  const b = id('worker', 'b');
+  assert.equal(tierOf(a, [b], targetsKilledBy(5, [a, b])), 'check');
+});
+
+test('set cover: a candidate no single kept test covers is reference only', () => {
+  const a = id('core', 'a');
+  const b = id('core', 'b');
+  const c = id('core', 'c');
+  const targets = new Map([
+    ['R1', [a, b]],
+    ['R2', [a, c]],
+    ['R3', [a, b]],
+  ]);
+  assert.equal(tierOf(a, [b, c], targets), 'reference');
 });
