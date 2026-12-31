@@ -169,6 +169,7 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   Block: 'A part of a rendered document, not of the panel.',
   'Rendered page': "Shown in Orca's browser tab, which the preview does not draw.",
   'Fold bar': 'A part of a rendered table or list, which these images do not cover.',
+  'Change band': 'A part of a rendered diff, which these images do not cover.',
   'Enlarged view': 'Opened over a rendered diff in the Git Diff tab, which these images do not cover.',
   Swipe: 'A mode of the enlarged view, which these images do not cover.',
   'Marks button': 'A button of the enlarged view, which these images do not cover.',

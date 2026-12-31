@@ -152,6 +152,9 @@ A top-level part of a markdown document (heading, paragraph, list, table, diagra
 **Fold bar**:
 The line of a long table or list of the rendered diff that stands for the unchanged rows or items folded away, with buttons that open a few of them or all of them. A fold bar that stands for what it opened offers to fold it back toward the fold that remains.
 
+**Change band**:
+The coloured area, with a line along its left edge, that marks a changed block of the rendered diff: red for the old version, green for the new one. In Unified, an edited table or list is drawn once, and each old or new row or item of it has a band.
+
 **Enlarged view**:
 A diagram or an image of the rendered diff shown large, over the whole tab.
 
