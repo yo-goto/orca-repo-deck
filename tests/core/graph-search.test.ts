@@ -25,6 +25,12 @@ test('graph search: matches the message without regard to case', () => {
   assert.deepEqual(graphMatches(commits, 'FIX'), [1, 3]);
 });
 
+test('graph search: matches Japanese messages, and a hash in capitals', () => {
+  const all = [commit('abc123', '検索機能を追加する'), commit('def456', 'fix: 別の変更')];
+  assert.deepEqual(graphMatches(all, '検索'), [0]);
+  assert.deepEqual(graphMatches(all, 'DEF4'), [1]);
+});
+
 test('graph search: matches a part of the hash', () => {
   assert.deepEqual(graphMatches(commits, 'c8d7'), [2]);
 });

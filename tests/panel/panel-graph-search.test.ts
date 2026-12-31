@@ -55,6 +55,7 @@ test('panel: the match is searched in the hash too', async () => {
 test('panel: a query without a match says so and marks no commit', async () => {
   await panel.type(box(), 'zzzz');
   assert.deepEqual(rows('ghit'), []);
+  assert.equal($$('.gstripe').length, 0);
   assert.match($('.gcount')!.textContent, /No match/);
 });
 
@@ -77,4 +78,21 @@ test('panel: the arrow buttons step to the next and the previous match, and are 
   await panel.type(box(), 'zzzz');
   assert.ok(button('Next match (Enter)').hasAttribute('disabled'));
   assert.ok(button('Previous match (Shift+Enter)').hasAttribute('disabled'));
+});
+
+test('panel: a new query starts from its first match, not from where the last one stood', async () => {
+  await panel.type(box(), 'feat');
+  const hits = rows('ghit');
+  await press('Enter');
+  assert.equal(rows('gfocus')[0], hits[1]);
+  await panel.type(box(), 'fea');
+  assert.equal(rows('gfocus')[0], hits[0]);
+  assert.match($('.gcount')!.textContent, new RegExp(`^1 / ${hits.length}$`));
+});
+
+test('panel: a blank query shows no count and no band', async () => {
+  await panel.type(box(), '   ');
+  assert.ok($('.gcount') === null);
+  assert.equal($$('.gstripe').length, 0);
+  assert.equal($$('.grow.gmiss').length, 0);
 });

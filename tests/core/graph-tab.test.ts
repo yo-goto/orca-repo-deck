@@ -188,10 +188,12 @@ test('graph search: a query without a match marks every line as a miss', () => {
   assert.deepEqual(ready(searched('zzz')).search, { matches: 0, position: undefined });
 });
 
-test('graph search: the uncommitted line is never marked', () => {
-  const view = ready({ ...searched('s-c'), repo: repo({ unstaged: 1 }) });
-  assert.equal(view.lines[0]?.type, 'uncommitted');
-  assert.equal(view.lines.length, 4);
+test('graph search: with an uncommitted line, the marks stay on their own commits', () => {
+  const view = ready({ ...searched('c2 s-c', 0), repo: repo({ unstaged: 1 }) });
+  assert.deepEqual(
+    view.lines.map((l) => (l.type === 'commit' ? `${l.commit.hash}:${l.found}` : l.type)),
+    ['uncommitted', 'c3:miss', 'c2:focus', 'c1:miss'],
+  );
 });
 
 test('graph search: a blank query is no search, so no line is dimmed', () => {
