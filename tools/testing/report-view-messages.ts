@@ -1,0 +1,34 @@
+// The texts of the verification report. `{0}`, `{1}` are filled in by the renderer.
+// The Japanese texts are in report-view-ja.ts, which must have every key.
+export const MESSAGES = {
+  language: 'English',
+  title: 'Verification report',
+  intro:
+    'Figures drawn from the kill matrix, the cost report and the invariant ledger. Read the numbers as a place to start looking, not as grounds for deletion.',
+  missing: 'Missing:',
+  killMatrixMissing: 'The kill matrix could not be read, so this figure cannot be drawn (this does not mean zero).',
+  scatterTitle: 'Cost × unique kills',
+  scatterNote:
+    'Horizontal: an estimate, the time of the file divided equally among its tests. Vertical: the number of mutants only that test kills (both axes use a square-root scale). The bottom right (high cost, no unique kills) is a place to start looking, not evidence that a test can go.',
+  scatterLabel: 'Scatter plot of cost and unique kills',
+  noCost: 'no cost',
+  costsMissing:
+    'There is no cost report, so tests cannot be placed on the horizontal axis (they are drawn in the "no cost" column on the left).',
+  tiersNote:
+    'Classifying the colors (protected / kept / candidate) needs the ledger and the cost of every test. Something is missing, so they are shown as unknown.',
+  incompleteSummary: '{0} incomplete tests (left out as evidence of detection)',
+  matrixTitle: 'Specification (ledger invariant) × means of verification (test layer)',
+  matrixNote:
+    "A cell shows, among the mutants killed by the invariant's test, the share (shade) and count that tests of that layer also kill. Its own layer is always 100%. The darker another layer is, the more it verifies the same thing by another means. Red stripes: the invariant's test is not in the kill matrix. Gray: the test is there but no mutant killed by it was observed.",
+  matrixLabel: 'Matrix of specifications and means of verification',
+  ledgerMissing: 'There is no invariant ledger (docs/invariants.md).',
+  testNotInMatrix: '{0}: the test is not in the kill matrix',
+  noKillsObserved: '{0}: no mutant killed by this test was observed',
+  heatmapTitle: 'Redundancy (test file × test file)',
+  heatmapNote:
+    'The darker a cell, the more alike the sets of mutants the two files kill (Jaccard index; blank below {0}). Killing the same mutants does not mean verifying the same thing: the files may check different specifications, layers or regressions. This is a place to start looking, not evidence for deletion. Hover a cell for the file names.',
+  heatmapLabel: 'Heatmap of redundancy between test files',
+  emptySummary: '{0} files with no observed kills (similarity cannot be computed, so they are not drawn)',
+} as const;
+
+export type MessageKey = keyof typeof MESSAGES;

@@ -1,4 +1,6 @@
 import { idOf, type Row } from './ledger-coverage.ts';
+import { JA } from './report-view-ja.ts';
+import { MESSAGES, type MessageKey } from './report-view-messages.ts';
 import { costResolver, coverInput, fileOf, type CostFile, type KillMatrixReport } from './set-cover-input.ts';
 import { setCover } from './set-cover.ts';
 
@@ -80,14 +82,25 @@ const TIER_COLOR: Readonly<Record<Tier, string>> = {
   unknown: '#6b7280',
 };
 
-const missing = (source: 'kill-matrix' | 'costs' | 'ledger', text: string): string =>
-  `<p class="missing" data-missing="${source}">Missing: ${esc(text)}</p>`;
+type Message = { readonly key: MessageKey; readonly params: readonly (string | number)[] };
 
-const panel = (title: string, note: string, body: string): string =>
-  `<section><h2>${esc(title)}</h2><p class="note">${esc(note)}</p>${body}</section>`;
+const msg = (key: MessageKey, ...params: readonly (string | number)[]): Message => ({ key, params });
+const fill = (template: string, params: readonly (string | number)[]): string =>
+  template.replace(/\{(\d+)\}/g, (_, index: string) => String(params[Number(index)] ?? ''));
+const english = ({ key, params }: Message): string => fill(MESSAGES[key], params);
+const japanese = ({ key, params }: Message): string => fill(JA[key], params);
 
-const KILL_MATRIX_MISSING =
-  'The kill matrix could not be read, so this figure cannot be drawn (this does not mean zero).';
+// The text is English. The page script swaps in `data-ja` (and `data-ja-label` for aria-label) when the language button is pressed.
+const el = (tag: string, message: Message, attributes = ''): string =>
+  `<${tag}${attributes} data-ja="${esc(japanese(message))}">${esc(english(message))}</${tag}>`;
+const label = (message: Message): string =>
+  `aria-label="${esc(english(message))}" data-ja-label="${esc(japanese(message))}"`;
+
+const missing = (source: 'kill-matrix' | 'costs' | 'ledger', detail: Message): string =>
+  `<p class="missing" data-missing="${source}">${el('span', msg('missing'))} ${el('span', detail)}</p>`;
+
+const panel = (title: Message, note: Message | undefined, body: string): string =>
+  `<section>${el('h2', title)}${note === undefined ? '' : el('p', note, ' class="note"')}${body}</section>`;
 
 const W = 760;
 const LEFT = 60;
@@ -123,47 +136,34 @@ const scatter = (source: ViewSource, kills: Kills): string => {
     return `<line x1="${one(x)}" x2="${one(x)}" y1="${TOP + PLOT_H}" y2="${TOP + PLOT_H + 4}" stroke="#888"/><text x="${one(x)}" y="${TOP + PLOT_H + 16}" text-anchor="middle">${one(maxCost * f)} ms</text>`;
   });
   const svg =
-    `<svg viewBox="0 0 ${W} ${TOP + PLOT_H + 44}" role="img" aria-label="Scatter plot of cost and unique kills">` +
+    `<svg viewBox="0 0 ${W} ${TOP + PLOT_H + 44}" role="img" ${label(msg('scatterLabel'))}>` +
     `<line x1="${LEFT}" x2="${LEFT}" y1="${TOP}" y2="${TOP + PLOT_H}" stroke="#888"/>` +
     `<line x1="${LEFT}" x2="${W - 60}" y1="${TOP + PLOT_H}" y2="${TOP + PLOT_H}" stroke="#888"/>` +
     `${[0, 0.25, 0.5, 1].map((f) => `<text x="${LEFT - 6}" y="${one(TOP + PLOT_H - Math.sqrt(f) * PLOT_H + 3)}" text-anchor="end">${Math.round(maxUnique * f)}</text>`).join('')}` +
-    `<text x="${GUTTER_X}" y="${TOP + PLOT_H + 30}" text-anchor="middle" fill="#dc2626">no cost</text>` +
+    el('text', msg('noCost'), ` x="${GUTTER_X}" y="${TOP + PLOT_H + 30}" text-anchor="middle" fill="#dc2626"`) +
     `${xTicks.join('')}${dots}</svg>`;
   const legend = (Object.keys(TIER_COLOR) as readonly Tier[])
     .map((tier) => `<span class="key"><i style="background:${TIER_COLOR[tier]}"></i>${tier}</span>`)
     .join('');
-  const banners = [
-    source.costFiles === undefined
-      ? missing(
-          'costs',
-          'There is no cost report, so tests cannot be placed on the horizontal axis (they are drawn in the "no cost" column on the left).',
-        )
-      : '',
-    tiersNote(tiers),
-  ].join('');
+  const banners = [source.costFiles === undefined ? missing('costs', msg('costsMissing')) : '', tiersNote(tiers)].join(
+    '',
+  );
   const incomplete = kills.incomplete.map((test) => `<li data-incomplete="1">${esc(test)}</li>`).join('');
   return panel(
-    'Cost × unique kills',
-    'Horizontal: an estimate, the time of the file divided equally among its tests. Vertical: the number of mutants only that test kills (both axes use a square-root scale). The bottom right (high cost, no unique kills) is a place to start looking, not evidence that a test can go.',
+    msg('scatterTitle'),
+    msg('scatterNote'),
     `${banners}<div class="legend">${legend}</div>${svg}` +
       (incomplete === ''
         ? ''
-        : `<details><summary>${kills.incomplete.length} incomplete tests (left out as evidence of detection)</summary><ul>${incomplete}</ul></details>`),
+        : `<details>${el('summary', msg('incompleteSummary', kills.incomplete.length))}<ul>${incomplete}</ul></details>`),
   );
 };
 
 const tiersNote = (tiers: ReadonlyMap<string, Tier>): string =>
-  [...tiers.values()].includes('unknown')
-    ? '<p class="note">Classifying the colors (protected / kept / candidate) needs the ledger and the cost of every test. Something is missing, so they are shown as unknown.</p>'
-    : '';
+  [...tiers.values()].includes('unknown') ? el('p', msg('tiersNote'), ' class="note"') : '';
 
 const matrix = ({ ledger }: ViewSource, kills: Kills): string => {
-  if (ledger === undefined)
-    return panel(
-      'Specification × means of verification',
-      '',
-      missing('ledger', 'There is no invariant ledger (docs/invariants.md).'),
-    );
+  if (ledger === undefined) return panel(msg('matrixTitle'), undefined, missing('ledger', msg('ledgerMissing')));
   const layers = [...new Set(kills.complete.map(layerOf))].sort(byName);
   const CELL = 56;
   const ROW = 14;
@@ -176,11 +176,11 @@ const matrix = ({ ledger }: ViewSource, kills: Kills): string => {
     );
     const label = `<text x="${LABEL - 6}" y="${y + 10}" text-anchor="end">${esc(row.id)}</text>`;
     if (tests.length === 0) {
-      return `${label}<rect x="${LABEL}" y="${y}" width="${CELL * layers.length}" height="${ROW - 2}" fill="url(#hatch)" data-invariant="${esc(row.id)}" data-missing="test"><title>${esc(row.id)}: the test is not in the kill matrix</title></rect>`;
+      return `${label}<rect x="${LABEL}" y="${y}" width="${CELL * layers.length}" height="${ROW - 2}" fill="url(#hatch)" data-invariant="${esc(row.id)}" data-missing="test">${el('title', msg('testNotInMatrix', row.id))}</rect>`;
     }
     const own = [...targetsOf(kills, tests)];
     if (own.length === 0) {
-      return `${label}<rect x="${LABEL}" y="${y}" width="${CELL * layers.length}" height="${ROW - 2}" fill="#e5e7eb" data-invariant="${esc(row.id)}" data-missing="kills"><title>${esc(row.id)}: no mutant killed by this test was observed</title></rect>`;
+      return `${label}<rect x="${LABEL}" y="${y}" width="${CELL * layers.length}" height="${ROW - 2}" fill="#e5e7eb" data-invariant="${esc(row.id)}" data-missing="kills">${el('title', msg('noKillsObserved', row.id))}</rect>`;
     }
     return (
       label +
@@ -199,14 +199,10 @@ const matrix = ({ ledger }: ViewSource, kills: Kills): string => {
     .map((layer, j) => `<text x="${LABEL + j * CELL + CELL / 2}" y="20" text-anchor="middle">${esc(layer)}</text>`)
     .join('');
   const svg =
-    `<svg viewBox="0 0 ${LABEL + CELL * layers.length + 10} ${40 + rows.length * ROW}" role="img" aria-label="Matrix of specifications and means of verification">` +
+    `<svg viewBox="0 0 ${LABEL + CELL * layers.length + 10} ${40 + rows.length * ROW}" role="img" ${label(msg('matrixLabel'))}>` +
     `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#dc2626" stroke-width="2"/></pattern></defs>` +
     `${head}${cells.join('')}</svg>`;
-  return panel(
-    'Specification (ledger invariant) × means of verification (test layer)',
-    "A cell shows, among the mutants killed by the invariant's test, the share (shade) and count that tests of that layer also kill. Its own layer is always 100%. The darker another layer is, the more it verifies the same thing by another means. Red stripes: the invariant's test is not in the kill matrix. Gray: the test is there but no mutant killed by it was observed.",
-    svg,
-  );
+  return panel(msg('matrixTitle'), msg('matrixNote'), svg);
 };
 
 const MIN_SIMILARITY = 0.1;
@@ -235,32 +231,47 @@ const heatmap = (kills: Kills): string => {
     }),
   );
   const size = OFFSET * 2 + drawn.length * CELL;
-  const svg = `<svg viewBox="0 0 ${size} ${size}" style="max-width:${size * 2}px" role="img" aria-label="Heatmap of redundancy between test files">${cells.join('')}</svg>`;
+  const svg = `<svg viewBox="0 0 ${size} ${size}" style="max-width:${size * 2}px" role="img" ${label(msg('heatmapLabel'))}>${cells.join('')}</svg>`;
   const emptyList = empty.map((s) => `<li>${esc(s.file)}</li>`).join('');
   return panel(
-    'Redundancy (test file × test file)',
-    `The darker a cell, the more alike the sets of mutants the two files kill (Jaccard index; blank below ${MIN_SIMILARITY}). Killing the same mutants does not mean verifying the same thing: the files may check different specifications, layers or regressions. This is a place to start looking, not evidence for deletion. Hover a cell for the file names.`,
+    msg('heatmapTitle'),
+    msg('heatmapNote', MIN_SIMILARITY),
     svg +
       (emptyList === ''
         ? ''
-        : `<details><summary>${empty.length} files with no observed kills (similarity cannot be computed, so they are not drawn)</summary><ul>${emptyList}</ul></details>`),
+        : `<details>${el('summary', msg('emptySummary', empty.length))}<ul>${emptyList}</ul></details>`),
   );
 };
 
 const STYLE = `body{margin:0;padding:24px;font:14px/1.6 system-ui,sans-serif;color:#111827;background:#fff}
-h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:32px 0 4px}
+header{display:flex;justify-content:space-between;align-items:center}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:32px 0 4px}
+button{font:inherit;padding:2px 12px;border:1px solid #9ca3af;border-radius:6px;background:#fff;cursor:pointer}
 .note{color:#4b5563;font-size:13px;margin:0 0 8px}.missing{border:1px dashed #dc2626;color:#b91c1c;padding:8px 12px;border-radius:6px}
 svg{width:100%;height:auto;display:block}svg text{font-size:10px;fill:#4b5563}
 .legend{margin:4px 0}.key{margin-right:12px;font-size:12px}.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
 details{margin-top:8px;font-size:12px}`;
 
+const SCRIPT = [
+  "const nodes=[...document.querySelectorAll('[data-ja],[data-ja-label]')];",
+  'for(const n of nodes){',
+  'if(n.dataset.ja!==undefined)n.dataset.en=n.textContent;',
+  "if(n.dataset.jaLabel!==undefined)n.dataset.enLabel=n.getAttribute('aria-label')}",
+  'let ja=false;',
+  "document.getElementById('language').onclick=()=>{ja=!ja;document.documentElement.lang=ja?'ja':'en';",
+  'for(const n of nodes){',
+  'if(n.dataset.ja!==undefined)n.textContent=ja?n.dataset.ja:n.dataset.en;',
+  "if(n.dataset.jaLabel!==undefined)n.setAttribute('aria-label',ja?n.dataset.jaLabel:n.dataset.enLabel)}};",
+].join('');
+
 export const renderReport = (source: ViewSource): string => {
   const kills = source.report === undefined ? undefined : killsOf(source.report);
+  const notDrawn = missing('kill-matrix', msg('killMatrixMissing'));
   const body =
     kills === undefined
-      ? ['Cost × unique kills', 'Specification × means of verification', 'Redundancy']
-          .map((title) => panel(title, '', missing('kill-matrix', KILL_MATRIX_MISSING)))
+      ? [msg('scatterTitle'), msg('matrixTitle'), msg('heatmapTitle')]
+          .map((title) => panel(title, undefined, notDrawn))
           .join('')
       : scatter(source, kills) + matrix(source, kills) + heatmap(kills);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Verification report</title><style>${STYLE}</style></head><body><h1>Verification report</h1><p class="note">Figures drawn from the kill matrix, the cost report and the invariant ledger. Read the numbers as a place to start looking, not as grounds for deletion.</p>${body}</body></html>\n`;
+  const button = `<button id="language" type="button" data-ja="${esc(MESSAGES.language)}">${esc(JA.language)}</button>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${el('title', msg('title'))}<style>${STYLE}</style></head><body><header>${el('h1', msg('title'))}${button}</header>${el('p', msg('intro'), ' class="note"')}${body}<script>${SCRIPT}</script></body></html>\n`;
 };

@@ -1,3 +1,4 @@
+import { Window } from 'happy-dom';
 // The verification report: three figures drawn from the kill matrix, the cost report and the invariant ledger.
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -121,4 +122,66 @@ test('report view: output is deterministic', () => {
     ledger: given.ledger,
   });
   assert.equal(shuffled, renderReport(given));
+});
+
+const JAPANESE = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
+
+const open = (html: string) => {
+  const window = new Window({ settings: { enableJavaScriptEvaluation: true } });
+  window.document.write(html);
+  return { document: window.document, window };
+};
+
+type Page = ReturnType<typeof open>;
+
+const translated = ({ document }: Page) => [...document.querySelectorAll('[data-ja]:not(#language)')];
+const press = ({ document, window }: Page): void => {
+  const button = document.getElementById('language');
+  assert.ok(button instanceof window.HTMLElement);
+  button.click();
+};
+
+test('report view: the language button switches the translated texts and back', () => {
+  const page = open(renderReport(source()));
+  const { document } = page;
+  const english = translated(page).map((node) => node.textContent);
+  assert.ok(english.includes('Verification report'));
+  assert.equal(document.documentElement.getAttribute('lang'), 'en');
+  assert.ok(english.every((text) => !JAPANESE.test(text ?? '')));
+  assert.match(document.getElementById('language')?.textContent ?? '', JAPANESE);
+
+  press(page);
+  assert.equal(document.documentElement.getAttribute('lang'), 'ja');
+  assert.ok(translated(page).every((node) => JAPANESE.test(node.textContent ?? '')));
+  assert.equal(document.getElementById('language')?.textContent, 'English');
+
+  press(page);
+  assert.equal(document.documentElement.getAttribute('lang'), 'en');
+  assert.deepEqual(
+    translated(page).map((node) => node.textContent),
+    english,
+  );
+});
+
+test('report view: the language button also switches the labels of the figures', () => {
+  const page = open(renderReport(source()));
+  const { document } = page;
+  const labels = (): readonly (string | null)[] =>
+    [...document.querySelectorAll('svg[aria-label]')].map((node) => node.getAttribute('aria-label'));
+  const english = labels();
+  assert.equal(english.length, 3);
+  press(page);
+  assert.ok(labels().every((label) => JAPANESE.test(label ?? '')));
+  press(page);
+  assert.deepEqual(labels(), english);
+});
+
+test('report view: a notice about missing data is translated and keeps its marker', () => {
+  const page = open(renderReport(source({ report: undefined })));
+  const { document } = page;
+  const notices = () => [...document.querySelectorAll('[data-missing="kill-matrix"]')];
+  assert.equal(notices().length, 3);
+  press(page);
+  assert.equal(notices().length, 3);
+  assert.ok(notices().every((node) => JAPANESE.test(node.textContent ?? '')));
 });
