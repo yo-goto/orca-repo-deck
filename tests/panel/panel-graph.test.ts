@@ -224,3 +224,11 @@ test('graph: a tag in the more menu is not a button', async () => {
   assert.equal(panel.document.querySelector('.menu')?.textContent?.includes('v2.0.0'), true);
   assert.equal(menuItem('v2.0.0') === null, true);
 });
+
+test('graph: a commit row starts with the first 7 characters of its hash, before the refs and the subject', () => {
+  const row = panel.document.querySelector<HTMLElement>('.grow:not(.unc)')!;
+  const first = row.firstElementChild!;
+  assert.equal(first.classList.contains('ghash'), true);
+  assert.equal(first.textContent, GRAPH[0]!.hash.slice(0, 7));
+  assert.equal(row.querySelectorAll('.ghash').length, 1);
+});
