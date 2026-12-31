@@ -386,7 +386,7 @@ export const SCENARIOS = {
     storage: {},
     settings: {},
     handlers: base(REPOS),
-    click: '.header .attn-btn',
+    click: '.pane-repos .attn-btn',
   },
   headerAllIndicators: {
     title: 'Header and Repositories header with attention, skipped and hidden repos',

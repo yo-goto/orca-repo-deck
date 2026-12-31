@@ -92,6 +92,8 @@ hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0 }
 .pane-head .btn.primary { background:var(--sel); color:inherit }
 .pane-head .btn.count-btn, .header-actions .btn.count-btn { gap:3px; width:auto; padding:0 4px }
 .pane-head .btn.skip-btn { color:var(--c-warn) }
+.pane-head [hidden] { display:none }
+.pane-head .btn.split-arrow { width:14px; margin-left:-3px }
 .commit-box { gap:6px } .commit-actions { align-items:stretch } .commit-actions .primary { flex:1 } .commit-actions .ico-btn { flex:none; aspect-ratio:1 }
 .commit-msg { font:inherit; font-size:var(--text-sm); padding:4px 6px; border-radius:var(--radius); resize:vertical; color:inherit; background:transparent; border:1px solid var(--line) }
 .commit-msg:focus { outline:1px solid var(--ring); outline-offset:-1px }
@@ -100,8 +102,8 @@ hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0 }
 .root-head { gap:4px; min-height:var(--pane-action) } .root-name { font-size:var(--text-base) }
 .root-source { gap:4px; min-width:0; color:var(--dim); font-size:var(--text-sm) } .root-source.warn { color:var(--c-warn) }
 .root-source-icon { display:inline-flex; flex:none }
-.header-actions .btn.attn-btn { color:var(--c-danger); font-size:var(--text-2xs); font-weight:600 }
-.header-actions .btn.attn-btn.primary { background:var(--sel) }
+.btn.attn-btn { color:var(--c-danger); font-size:var(--text-2xs); font-weight:600 }
+.btn.attn-btn.primary { background:var(--sel) }
 .list { display:flex; flex-direction:column }
 .row { padding:4px 8px; cursor:pointer } .row:hover { background:var(--hover) }
 .row.cur { background:var(--sel) }
