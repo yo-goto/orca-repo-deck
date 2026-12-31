@@ -1972,3 +1972,52 @@ test('rendered diff: folds a long list but not the short nested list that holds 
   assert.equal(listBars('after', 1).length, 0);
   assert.equal(itemsShown('after', 1).length, MIN_FOLD_UNITS - 1);
 });
+
+// Word marks in a list longer than the limit: the items are compared in pairs, not the list as a whole.
+const FILLER = 'lorem ipsum dolor sit amet '.repeat(4);
+const longList = (edits: Readonly<Record<number, string | null>> = {}): string[] =>
+  Array.from(
+    { length: 24 },
+    (_, i) => [i + 1, edits[i + 1] === undefined ? `item ${pad2(i + 1)} ${FILLER}` : edits[i + 1]] as const,
+  )
+    .filter(([, text]) => text !== null)
+    .map(([, text]) => `- ${text}`);
+
+test('rendered: a changed word in a long list is marked in its own item only', () => {
+  assert.ok(longList().join('\n').length > MAX_HIGHLIGHT_LENGTH);
+  tableDiff(longList(), longList({ 12: `item 12 ${FILLER.replace('dolor', 'color')}` }));
+  assert.deepEqual(marked('before'), ['dolor']);
+  assert.deepEqual(marked('after'), ['color']);
+  assert.equal(
+    [...listIn('after').querySelectorAll(':scope > li')].filter((li) => li.querySelector('.md-word')).length,
+    1,
+  );
+});
+
+test('rendered: an item over the limit is marked whole and the others keep their word marks', () => {
+  const huge = (word: string) => `huge ${'word '.repeat(MAX_HIGHLIGHT_LENGTH / 5)}${word}`;
+  tableDiff(
+    longList({ 3: huge('old'), 12: `item 12 ${FILLER}` }),
+    longList({ 3: huge('new'), 12: `item 12 ${FILLER.replace('dolor', 'color')}` }),
+  );
+  assert.deepEqual(marked('before'), ['dolor']);
+  assert.deepEqual(marked('after'), ['color']);
+});
+
+test('rendered: an added or removed list item is marked whole', () => {
+  tableDiff(longList(), [...longList({ 5: null }), '- extra item']);
+  assert.deepEqual(marked('before'), [`item 05 ${FILLER}`.trim()]);
+  assert.deepEqual(marked('after'), ['extra item']);
+});
+
+test('rendered: a word changed in a nested list item is marked', () => {
+  const nested = (word: string) => [
+    ...longList().slice(0, 11),
+    '- parent',
+    `  - child ${word} here`,
+    ...longList().slice(12),
+  ];
+  tableDiff(nested('old'), nested('new'));
+  assert.deepEqual(marked('before'), ['old']);
+  assert.deepEqual(marked('after'), ['new']);
+});
