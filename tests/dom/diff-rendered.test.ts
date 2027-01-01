@@ -1123,6 +1123,33 @@ const edges = (side: 'before' | 'after') =>
   [...sides(side)[0]!.querySelectorAll(`.pele-edge${MARK[side]}`)].map((e) => e.getAttribute('data-id'));
 const edgeLabels = (side: 'before' | 'after') => marked(side, `.pele-edge-label${MARK[side]}`);
 
+const partsDrawn = (selector: string): (string | undefined)[] =>
+  [...sides('after')[0]!.querySelectorAll(selector)].map((e) => e.getAttribute('data-diagram-part') ?? undefined);
+
+test('rendered diff: every node, edge and edge label of a drawing carries the part it is', () => {
+  rendered(edit(['  A -->|yes| B'], ['  A -->|no| B', '  B --> C']), { diagramHighlight: true });
+  for (const [selector, part] of [
+    ['.pele-node', 'node'],
+    ['.pele-edge', 'edge'],
+    ['.pele-edge-label', 'edge-label'],
+  ] as const) {
+    const found = partsDrawn(selector);
+    assert.equal(found.length > 0, true);
+    assert.deepEqual(new Set(found), new Set([part]));
+  }
+});
+
+test('rendered diff: the rules of a node, an edge and an edge label select the part, not a class of Pele', () => {
+  const rules = DIAGRAM_MARKS_CSS.trim().split('\n');
+  for (const part of ['node', 'edge', 'edge-label']) {
+    assert.equal(rules.filter((rule) => rule.startsWith(`[data-diagram-part=${part}].md-diagram-`)).length, 2);
+  }
+  assert.deepEqual(
+    rules.filter((rule) => /^\.pele-(node|edge-label)\./.test(rule)),
+    [],
+  );
+});
+
 test('rendered diff: highlights a changed node of a flowchart', () => {
   rendered(edit(['  A[Start] --> B[Check]'], ['  A[Begin] --> B[Check]']), { diagramHighlight: true });
   assert.deepEqual([nodes('before'), nodes('after')], [['Start'], ['Begin']]);
@@ -1163,12 +1190,12 @@ const rulesOf = (selector: string): string[] =>
     .filter((rule) => rule.startsWith(selector));
 
 test('rendered diff: colours the text of the label of a changed edge, not its background', () => {
-  const fills = rulesOf('.pele-edge-label').map((rule) => /text\s*{\s*fill:([^}]*?)\s*}/.exec(rule)?.[1]);
+  const fills = rulesOf('[data-diagram-part=edge-label]').map((rule) => /text\s*{\s*fill:([^}]*?)\s*}/.exec(rule)?.[1]);
   // the text takes the side colour mixed toward the foreground, so that it reads on light and on dark
   assert.deepEqual(fills, LABEL_COLOURS);
   // the box behind a label hides the line under it, and keeps the colour it was drawn with
   assert.deepEqual(
-    rulesOf('.pele-edge-label').filter((rule) => rule.includes('rect')),
+    rulesOf('[data-diagram-part=edge-label]').filter((rule) => rule.includes('rect')),
     [],
   );
 });

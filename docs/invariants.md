@@ -74,6 +74,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | graph-first-parent-continues-straight | core/graph-properties.test.ts |
 | graph-colour-hints-reproduce-the-layout | core/graph-properties.test.ts |
 | graph-colour-hints-keep-lanes-apart | core/graph-properties.test.ts |
+| graph-colour-hints-tip-takes-asked-colour-unless-an-open-lane-holds-it | core/graph-properties.test.ts |
 | graph-focus-node-in-view | core/graph-focus-properties.test.ts |
 | graph-focus-stable | core/graph-focus-properties.test.ts |
 | graph-row-keeps-its-place-in-the-view | core/graph-focus-properties.test.ts |
@@ -194,6 +195,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | fold-runs-cover-block | core/diff-fold-runs-properties.test.ts |
+| fold-runs-keep-pinned | core/diff-fold-runs-properties.test.ts |
 | fold-runs-reveal-keeps-units | core/diff-fold-runs-properties.test.ts |
 | align-units-keep-order | core/diff-fold-runs-properties.test.ts |
 | fold-pieces-stay-tiled | core/diff-fold-runs-properties.test.ts |
@@ -216,6 +218,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | diagram-highlight | dom/diff-rendered-properties.test.ts |
 | fold-keeps-changes-and-sides | dom/diff-rendered-properties.test.ts |
 | fold-block-button-round-trip | dom/diff-rendered-properties.test.ts |
+| fold-columns-keep-changes-and-sides | dom/diff-rendered-properties.test.ts |
 | diagram-marks-identical-flowchart | core/diff-diagram-properties.test.ts |
 | diagram-marks-name-the-ids-of-their-side | core/diff-diagram-properties.test.ts |
 | diagram-marks-identical-sequence | core/diff-diagram-properties.test.ts |
@@ -227,6 +230,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | sequence-blocks-in-closing-order | core/diff-diagram-properties.test.ts |
 | cell-marks-identical-grid | core/diff-words-properties.test.ts |
 | cell-marks-inserted-column | core/diff-words-properties.test.ts |
+| unpaired-inserted-line | core/diff-words-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
 | diff-skipped-lines-detected | core/diff-lines-properties.test.ts |

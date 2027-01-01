@@ -14,6 +14,7 @@ const protected = [
   tests/repo/imports.test.ts
   tests/repo/core-guard.test.ts
   tests/repo/glossary.test.ts
+  tests/repo/diagram-engine-boundary.test.ts
 ]
 
 # package.json changes often for dependencies and versions, so only the scripts used by the checks are compared.

@@ -57,13 +57,38 @@
         "checkArrowFunctionBody": false
       }
     ],
-    "typescript/strict-boolean-expressions": "error"
+    "typescript/strict-boolean-expressions": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "**/vendor/markdown.js"
+            ],
+            "importNames": [
+              "parseDiagram",
+              "renderDiagram"
+            ],
+            "message": "Pele is reached through the DiagramEngine adapter (src/dom/diagram-engine-pele.ts)."
+          }
+        ]
+      }
+    ]
   },
   "ignorePatterns": [
     ".orca/**",
     "vendor/**"
   ],
   "overrides": [
+    {
+      "files": [
+        "src/dom/diagram-engine-pele.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
     {
       "files": [
         "tests/**"

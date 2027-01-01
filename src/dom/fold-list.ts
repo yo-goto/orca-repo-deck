@@ -10,10 +10,10 @@ const numbered = (list: Element, items: readonly HTMLLIElement[]): void => {
 };
 
 const viewOf = (items: readonly HTMLLIElement[]): SideView => ({
-  items,
+  items: items.map((item) => [item]),
   makeBar: () => {
     const bar = document.createElement('li');
-    return { bar, host: bar };
+    return { elements: [bar], host: bar };
   },
 });
 

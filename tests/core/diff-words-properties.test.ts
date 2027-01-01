@@ -2,7 +2,14 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { changedCells, changedStrings, changedWords, MAX_JOINED_GAP } from '../../src/core/diff/words';
+import {
+  changedCells,
+  changedStrings,
+  changedWords,
+  unpairedColumns,
+  unpairedRows,
+  MAX_JOINED_GAP,
+} from '../../src/core/diff/words';
 
 const piece = fc.constantFrom('alpha', 'beta', '東京', '大阪', 'x', ' ', ', ');
 const text = fc.array(piece, { maxLength: 14 }).map((p) => p.join(''));
@@ -65,6 +72,39 @@ test('invariant: cell-marks-inserted-column: a column inserted anywhere is the o
       const column = before.map((_, row) => ({ row, col: at }));
       assert.deepEqual(changedCells(before, after), { before: [], after: column });
       assert.deepEqual(changedCells(after, before), { before: column, after: [] });
+    }),
+  );
+});
+
+test('invariant: unpaired-inserted-line: a column or a row inserted anywhere is the only one unpaired, on the side that has it', () => {
+  // Every heading and every row begins with its own number, so that the only way to pair them is by that.
+  const table = fc
+    .tuple(fc.integer({ min: 1, max: 5 }), fc.integer({ min: 1, max: 5 }))
+    .chain(([width, height]) =>
+      fc.tuple(
+        fc.constant(width),
+        fc.constant(height),
+        fc.integer({ min: 0, max: width }),
+        fc.integer({ min: 1, max: height }),
+      ),
+    );
+  fc.assert(
+    fc.property(table, ([width, height, col, row]) => {
+      const before = Array.from({ length: height + 1 }, (_, r) =>
+        Array.from({ length: width }, (_, c) => (r === 0 ? `h${c}` : `r${r}c${c}`)),
+      );
+      const withColumn = before.map((cells, r) => [
+        ...cells.slice(0, col),
+        r === 0 ? 'new-heading' : `n${r}`,
+        ...cells.slice(col),
+      ]);
+      assert.deepEqual(unpairedColumns(before, withColumn), { before: [], after: [col] });
+      assert.deepEqual(unpairedColumns(withColumn, before), { before: [col], after: [] });
+      const withRow = [...before.slice(0, row + 1), before[0]!.map((_, c) => `new-row${c}`), ...before.slice(row + 1)];
+      assert.deepEqual(unpairedRows(before, withRow), { before: [], after: [row + 1] });
+      assert.deepEqual(unpairedRows(withRow, before), { before: [row + 1], after: [] });
+      assert.deepEqual(unpairedRows(before, before), { before: [], after: [] });
+      assert.deepEqual(unpairedColumns(before, before), { before: [], after: [] });
     }),
   );
 });
