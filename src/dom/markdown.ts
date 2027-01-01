@@ -5,9 +5,10 @@ import { t } from '../core/i18n/i18n';
 // The blocks of a markdown document and the DOM of each one. The document is untrusted: of its HTML only
 // tables and images are shown, nothing is loaded from it and nothing in it can be clicked. An image is
 // drawn only from the data the worker read from the repository; any other one is its alt text.
-import { MarkdownIt, renderDiagram } from '../../vendor/markdown.js';
+import { MarkdownIt } from '../../vendor/markdown.js';
 
 import { blockKey } from './block-key';
+import { peleEngine } from './diagram-engine-pele';
 import { DIAGRAM_SOURCE } from './diagram-marks';
 import type { FenceText } from './fence-diff';
 import { liKeys, keepLiKeys } from './li-key';
@@ -165,7 +166,7 @@ let diagrams = 0;
 const diagram = (source: string): Node => {
   try {
     const idPrefix = `md-diagram-${++diagrams}`;
-    const drawn = clean(renderDiagram(source, { idPrefix, links: false, images: false }).svg);
+    const drawn = clean(peleEngine.render(source, { idPrefix }).svg);
     drawn.querySelector('svg')?.setAttribute(DIAGRAM_SOURCE, source);
     return drawn;
   } catch {
