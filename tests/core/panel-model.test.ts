@@ -607,3 +607,29 @@ test('onlyAttention: a new panel lists every repo', () => {
   const scanned = update(initialState, { type: 'scanned', scan: scan('/w/a') });
   assert.equal(scanned.onlyAttention, false);
 });
+
+test('update: the graph filter needs a query: it turns on with one and cannot be on without', () => {
+  const noQuery = run(initialState, { type: 'graphFilter', on: true });
+  assert.equal(noQuery.graphFilter, false);
+  const on = run(initialState, { type: 'query', tab: 'graph', text: 'fix' }, { type: 'graphFilter', on: true });
+  assert.equal(on.graphFilter, true);
+  assert.equal(update(on, { type: 'graphFilter', on: false }).graphFilter, false);
+});
+
+test('update: emptying the graph query turns the graph filter off, and typing again does not bring it back', () => {
+  const on = run(initialState, { type: 'query', tab: 'graph', text: 'fix' }, { type: 'graphFilter', on: true });
+  assert.equal(update(on, { type: 'query', tab: 'graph', text: 'fi' }).graphFilter, true);
+  const cleared = update(on, { type: 'query', tab: 'graph', text: ' ' });
+  assert.equal(cleared.graphFilter, false);
+  assert.equal(update(cleared, { type: 'query', tab: 'graph', text: 'fix' }).graphFilter, false);
+});
+
+test('update: the graph filter stays when the branch to show changes, and an empty query in another tab leaves it', () => {
+  const on = run(initialState, { type: 'query', tab: 'graph', text: 'fix' }, { type: 'graphFilter', on: true });
+  assert.equal(update(on, { type: 'target', branch: undefined }).graphFilter, true);
+  assert.equal(update(on, { type: 'query', tab: 'changes', text: '' }).graphFilter, true);
+});
+
+test('update: the graph filter is off at the start', () => {
+  assert.equal(initialState.graphFilter, false);
+});

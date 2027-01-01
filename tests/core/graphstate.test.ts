@@ -33,6 +33,20 @@ test('beginGraphLoad: records the request and clears the previous graph error', 
   assert.equal(g.commit?.hash, 'a');
 });
 
+test('beginGraphLoad: only a bigger request for the same branch is loading more', () => {
+  const g = emptyGraph(300, 'main');
+  assert.equal(beginGraphLoad(g, 300, 'main').loadingMore, false);
+  assert.equal(beginGraphLoad(g, 600, 'main').loadingMore, true);
+  assert.equal(beginGraphLoad(g, 600, 'dev').loadingMore, false);
+});
+
+test('beginGraphLoad: a refresh while more is loading still counts as loading more', () => {
+  const more = beginGraphLoad(emptyGraph(300, 'main'), 600, 'main');
+  assert.equal(beginGraphLoad(more, 600, 'main').loadingMore, true);
+  assert.equal(beginGraphLoad({ ...more, loading: false }, 600, 'main').loadingMore, false);
+  assert.equal(beginGraphLoad(more, 300, 'main').loadingMore, false);
+});
+
 test('applyGraph: keeps the open commit while it is still listed', () => {
   const g = applyGraph(selected(), page('c', 'b', 'a'));
   assert.deepEqual(g.commit?.detail, { type: 'ready', value: detail });

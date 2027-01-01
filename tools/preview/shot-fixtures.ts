@@ -246,6 +246,31 @@ export const SHOT_RENDERED: DiffPayload = {
   },
 };
 
+// An edited code block among unchanged text: shown by Pierre as one diff.
+export const SHOT_RENDERED_FENCE: DiffPayload = {
+  title: 'api · docs/client.md',
+  file: 'docs/client.md',
+  diff: unified('docs/client.md', [
+    [' ', '# Client'],
+    [' ', ''],
+    ['-', 'Create the client and send a request.'],
+    ['+', 'Create the client with a retry limit and send a request.'],
+    [' ', ''],
+    [' ', '```ts'],
+    [' ', "import { Client } from './client';"],
+    [' ', ''],
+    ['-', "const client = new Client({ url: 'https://api.example.com' });"],
+    ['+', "const client = new Client({ url: 'https://api.example.com', retries: 3 });"],
+    [' ', 'const res = await client.get("/limits");'],
+    [' ', 'console.log(res.status);'],
+    [' ', 'console.log(res.headers);'],
+    [' ', 'console.log(await res.json());'],
+    [' ', '```'],
+    [' ', ''],
+    [' ', 'Pass `retries: 0` to turn retrying off.'],
+  ]),
+};
+
 type ShotEditor = {
   readonly document: DiffPayload;
   /** What the editor shows first; Rendered is chosen by pressing its button. */
@@ -275,4 +300,5 @@ export const SHOT_EDITORS = {
   shotDiff: { document: SHOT_DIFF, view: 'text' },
   prReview: { document: PR_REVIEW_DIFF, view: 'text' },
   shotRendered: { document: SHOT_RENDERED, view: 'rendered' },
+  shotRenderedFence: { document: SHOT_RENDERED_FENCE, view: 'rendered' },
 } satisfies Record<string, ShotEditor>;

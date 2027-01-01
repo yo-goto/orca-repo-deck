@@ -154,13 +154,14 @@ graph).
 ## Graph
 
 - The commit graph has lanes, and branch and tag labels on the commits.
-- The search box above the graph finds commits by their hash and message (a part of either, case ignored; words separated by spaces must all be found). Only the commits already loaded are searched. Every row stays: the commits that match are marked, the others are dimmed, and the box shows the place of the current match (`2 / 5`). Enter, or the down arrow button in the box, goes to the next match, and Shift+Enter, or the up arrow button, to the previous one, wrapping around; the buttons are off while nothing matches. Escape clears the search. The text is not saved.
+- The toolbar of the graph has the branch selector, a search button and the View menu. The search button shows the search box in a row under the toolbar; the row also shows while the box holds text. The search box finds commits by their hash and message (a part of either, case ignored; words separated by spaces must all be found). Only the commits already loaded are searched. Every row stays: the commits that match are marked, the others are dimmed, and the box shows the place of the current match (`2 / 5`). Enter, or the down arrow button in the box, goes to the next match, and Shift+Enter, or the up arrow button, to the previous one, wrapping around; the buttons are off while nothing matches. Escape clears the search, and Escape in an empty box hides the row; the button hides it too and clears the text. The text is not saved. The filter button in the box (or Cmd+Enter) shows only the commits that match, apart from the uncommitted line and the opened commit, which stay (dimmed when they do not match). The links are drawn again between the commits left: one that passes over commits that are not shown (followed along their first parents) is dashed (a gap link), and the tooltip of its row says how many (`Commits not shown below: 34`). Commits loaded later are filtered too, and moving to the next and previous match works as before. The filter needs a query: it turns off when the box is emptied, and stays when the branch changes. When the filter ends (the box emptied, or the button pressed again), the opened commit stays where it stood in the view while the other commits come back around it. A commit keeps the colour of its lane while the filter is on (another lane that has the colour already gets a free one).
 - The lanes and the subjects are two columns that scroll sideways on their own. Opening a commit scrolls the lanes to its node and emphasizes it. A graph wider than 120px starts at that width, with a splitter (a thin line with a knob) between the columns: drag it to resize them, up to the width of the graph. The width is remembered.
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.
-- With all branches shown, the **Remotes** checkbox includes or leaves out the remote ones.
+- With all branches shown, **Remotes** in the View menu includes or leaves out the remote ones. A dot on the View button means Remotes is off.
+- The bar at the bottom of the graph frame has, on the left, `End of history` once nothing more can be loaded, or the **Load more** button while there is more (its tooltip says how many commits it loads). The button turns like the Refresh buttons and is off while it loads. On the right, the number of commits loaded comes before the button of colour swatches, which opens a menu of the schemes, each with swatches in the colours of the current theme. Choosing one writes the `graphScheme` setting and redraws the graph at once; a change in the Settings screen redraws it too.
 - Uncommitted changes are a row on top, which opens the Changes tab.
-- **Load 300 more** extends the list.
+- **Load more** extends the list.
 - Picking a commit opens the Commit pane with its author, date, message and files. The message after its first line opens on request.
 - Clicking a file of the commit opens its diff at that commit.
 
@@ -262,7 +263,7 @@ graph).
 ## Known limitations
 
 - The interface is English only (`src/core/i18n/i18n.ts`).
-- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons`, `bookmarkPathDisplay` or `graphScheme` applies when the panel is shown again
+- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons`, `bookmarkPathDisplay` or `graphScheme` applies when the panel is shown again (`graphScheme` also applies at once when it changes while the panel is shown)
   (pick another sidebar tab and come back).
 - The active workspace is found by the id Orca reports. Without it (older Orca), workspaces with the same name and branch are ambiguous when mapping the active workspace to a folder.
 - Diffs larger than 400 KB are truncated.

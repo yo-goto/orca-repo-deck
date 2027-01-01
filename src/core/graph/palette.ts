@@ -16,6 +16,18 @@ export type GraphPalette = {
   readonly uncommitted: string;
 };
 
+// The same names as `enumLabels` of the setting in `orca-plugin.json`.
+export const GRAPH_SCHEME_LABELS: Readonly<Record<GraphScheme, string>> = {
+  default: 'Default',
+  'colour-blind': 'Colour-blind safe (Okabe-Ito)',
+  muted: 'Muted (Paul Tol)',
+  vivid: 'Vivid',
+  catppuccin: 'Catppuccin (Latte / Mocha)',
+  gruvbox: 'Gruvbox',
+  tableau: 'Tableau 10',
+  'carto-safe': 'CARTO Safe',
+};
+
 export const parseGraphScheme = (raw: unknown): GraphScheme => GRAPH_SCHEMES.find((s) => s === raw) ?? 'default';
 
 const GREY = '#808080';

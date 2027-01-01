@@ -54,7 +54,7 @@ const input = (over: Partial<GraphTabInput> = {}): GraphTabInput => ({
   repo: repo(),
   branches: [],
   remotes: false,
-  search: { query: '', cursor: 0 },
+  search: { query: '', cursor: 0, filter: false },
   ...over,
 });
 
@@ -97,7 +97,7 @@ test('on a detached HEAD the current-branch choice says so', () => {
 
 test('changes in the working tree add an uncommitted line first, with the number of files', () => {
   const view = ready({ repo: repo({ staged: 1, unstaged: 2, untracked: 3, conflicts: 1 }) });
-  assert.deepEqual(view.lines[0], { type: 'uncommitted', files: 7 });
+  assert.deepEqual(view.lines[0], { type: 'uncommitted', files: 7, gaps: [] });
   assert.equal(view.lines.length, 3);
   assert.equal(view.layout.rows.length, 3);
 });
@@ -120,6 +120,11 @@ test('the commit that is open is the current line', () => {
   );
 });
 
+test('loadingMore is set only while a load of more commits is in flight', () => {
+  assert.equal(ready({ graph: graph({ loading: true, loadingMore: true }) }).loadingMore, true);
+  assert.equal(ready({ graph: graph({ loading: false, loadingMore: true }) }).loadingMore, false);
+});
+
 test('an empty notice is no notice, and the rest of the graph state is carried over', () => {
   assert.equal(ready().notice, undefined);
   const view = ready({
@@ -129,6 +134,7 @@ test('an empty notice is no notice, and the rest of the graph state is carried o
   assert.equal(view.notice, 'too long');
   assert.equal(view.hasMore, true);
   assert.equal(view.loading, true);
+  assert.equal(view.loadingMore, false);
   assert.equal(view.limit, 600);
   assert.equal(view.remotes, true);
   assert.equal(view.scrollKey, 'graph:/w/app:dev');
@@ -165,7 +171,7 @@ const searched = (query: string, cursor = 0): Partial<GraphTabInput> => ({
     head: 'c3',
     commits: [commit('c3', ['c2']), commit('c2', ['c1']), commit('c1')],
   }),
-  search: { query, cursor },
+  search: { query, cursor, filter: false },
 });
 
 test('graph search: without a query no line is marked', () => {
@@ -176,7 +182,7 @@ test('graph search: without a query no line is marked', () => {
 test('graph search: every line stays, the matches are marked and the current one is the focus', () => {
   assert.deepEqual(founds(searched('c2 s-c', 0)), ['miss', 'focus', 'miss']);
   assert.deepEqual(founds(searched('s-c', 1)), ['hit', 'focus', 'hit']);
-  assert.deepEqual(ready(searched('s-c', 1)).search, { matches: 3, position: 1 });
+  assert.deepEqual(ready(searched('s-c', 1)).search, { matches: 3, position: 1, filter: false });
 });
 
 test('graph search: a cursor past the last match stays on the last match', () => {
@@ -185,7 +191,7 @@ test('graph search: a cursor past the last match stays on the last match', () =>
 
 test('graph search: a query without a match marks every line as a miss', () => {
   assert.deepEqual(founds(searched('zzz')), ['miss', 'miss', 'miss']);
-  assert.deepEqual(ready(searched('zzz')).search, { matches: 0, position: undefined });
+  assert.deepEqual(ready(searched('zzz')).search, { matches: 0, position: undefined, filter: false });
 });
 
 test('graph search: with an uncommitted line, the marks stay on their own commits', () => {
@@ -198,4 +204,115 @@ test('graph search: with an uncommitted line, the marks stay on their own commit
 
 test('graph search: a blank query is no search, so no line is dimmed', () => {
   assert.deepEqual(founds(searched('   ')), ['none', 'none', 'none']);
+});
+
+const fourCommits = (over: Partial<GraphData> = {}): GraphData =>
+  graph({
+    head: 'c4',
+    commits: [commit('c4', ['c3']), commit('c3', ['c2']), commit('c2', ['c1']), commit('c1')],
+    ...over,
+  });
+
+const filtered = (query: string, over: Partial<GraphTabInput> = {}): Partial<GraphTabInput> => ({
+  graph: fourCommits(),
+  search: { query, cursor: 0, filter: true },
+  ...over,
+});
+
+const hashesOf = (view: ReturnType<typeof ready>): string[] =>
+  view.lines.map((l) => (l.type === 'commit' ? l.commit.hash : l.type));
+
+test('graph filter: only the matching commits stay, and the layout has a row for each', () => {
+  const view = ready(filtered('c3 s-c'));
+  assert.deepEqual(hashesOf(view), ['c3']);
+  assert.deepEqual(
+    view.layout.rows.map((r) => r.hash),
+    ['c3'],
+  );
+});
+
+test('graph filter: without the filter every commit stays', () => {
+  const view = ready({ ...filtered('c3'), search: { query: 'c3', cursor: 0, filter: false } });
+  assert.deepEqual(hashesOf(view), ['c4', 'c3', 'c2', 'c1']);
+});
+
+test('graph filter: the uncommitted line stays, and the links skip what is dropped', () => {
+  const view = ready({ ...filtered('c2'), repo: repo({ unstaged: 1 }) });
+  assert.deepEqual(hashesOf(view), ['uncommitted', 'c2']);
+  assert.deepEqual(view.layout.rows[0]?.parents, ['c2']);
+  assert.deepEqual(view.layout.rows[0]?.gaps, { c2: 2 });
+  assert.deepEqual(view.lines[0]?.gaps, [2]);
+});
+
+test('graph filter: an open commit that does not match stays dimmed', () => {
+  const open = { hash: 'c1', detail: LOADING, fileSel: undefined };
+  const view = ready(filtered('c3', { graph: fourCommits({ commit: open }) }));
+  assert.deepEqual(hashesOf(view), ['c3', 'c1']);
+  assert.deepEqual(
+    view.lines.map((l) => (l.type === 'commit' ? l.found : 'none')),
+    ['focus', 'miss'],
+  );
+});
+
+test('graph filter: an empty query turns the filter off', () => {
+  const view = ready(filtered('  '));
+  assert.deepEqual(hashesOf(view), ['c4', 'c3', 'c2', 'c1']);
+  assert.equal(view.search.filter, false);
+});
+
+test('graph filter: a query without a match leaves no commit but keeps the filter on', () => {
+  const view = ready(filtered('zzz'));
+  assert.deepEqual(hashesOf(view), []);
+  assert.deepEqual(view.search, { matches: 0, position: undefined, filter: true });
+});
+
+test('graph filter: commits loaded later are filtered too', () => {
+  const more = fourCommits({ head: 'c5', commits: [commit('c5', ['c4']), ...fourCommits().commits] });
+  assert.deepEqual(hashesOf(ready(filtered('s-c5'))), []);
+  assert.deepEqual(hashesOf(ready(filtered('s-c5', { graph: more }))), ['c5']);
+});
+
+test('graph filter: without the filter the layout key does not depend on the query', () => {
+  const key = (query: string) => ready({ ...filtered(query), search: { query, cursor: 0, filter: false } }).layout.key;
+  assert.equal(key('c3'), key('c2'));
+  assert.equal(key('c3'), key(''));
+});
+
+test('graph filter: the layout input carries every row only while the filter is on, to keep the colours', () => {
+  assert.deepEqual(
+    ready(filtered('c3')).layout.full?.map((r) => r.hash),
+    ['c4', 'c3', 'c2', 'c1'],
+  );
+  assert.equal(ready({ ...filtered('c3'), search: { query: 'c3', cursor: 0, filter: false } }).layout.full, undefined);
+});
+
+test('graph filter: the layout key changes with what is shown', () => {
+  const a = ready(filtered('c3')).layout.key;
+  const b = ready(filtered('c2')).layout.key;
+  assert.notEqual(a, b);
+  assert.notEqual(a, ready({ ...filtered('c3'), search: { query: 'c3', cursor: 0, filter: false } }).layout.key);
+});
+
+test('graph filter: a line carries the count of the commits its links pass over, for its tooltip', () => {
+  const open = { hash: 'c1', detail: LOADING, fileSel: undefined };
+  const view = ready({
+    ...filtered('s-c4', { graph: fourCommits({ commit: open }) }),
+    repo: repo({ unstaged: 1 }),
+  });
+  assert.deepEqual(
+    view.lines.map((l) => [l.type === 'commit' ? l.commit.hash : l.type, l.gaps]),
+    [
+      ['uncommitted', []],
+      ['c4', [2]],
+      ['c1', []],
+    ],
+  );
+});
+
+test('graph filter: an unfiltered line carries no count', () => {
+  const view = ready({ ...filtered('c3'), search: { query: 'c3', cursor: 0, filter: false } });
+  assert.deepEqual(
+    view.lines.map((l) => l.gaps),
+    [[], [], [], []],
+  );
 });

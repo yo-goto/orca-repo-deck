@@ -1,7 +1,8 @@
 import type { Branch, GraphCommit, GraphRef, ReadableRepo } from '../../protocol/protocol';
 
 import { REMOTE_REFS } from '../git/parse';
-import { CURRENT_BRANCH, graphRows } from '../graph/layout';
+import { filterRows } from '../graph/filter';
+import { CURRENT_BRANCH, graphRows, UNCOMMITTED } from '../graph/layout';
 import { graphMatches } from '../graph/search';
 import type { GraphData } from '../graph/state';
 import { dirtyCount } from '../repo/summary';
@@ -19,6 +20,8 @@ export type GraphSearchInput = {
   readonly query: string;
   /** Which of the matches is the current one; one past the last match is kept at the last. */
   readonly cursor: number;
+  /** Show only the matching commits. It takes a query to work: without one every commit is shown. */
+  readonly filter: boolean;
 };
 
 // oxfmt-ignore
@@ -34,8 +37,8 @@ export type BranchOption = {
 
 // oxfmt-ignore
 export type GraphLine =
-  | { readonly type: 'uncommitted'; readonly files: number }
-  | { readonly type: 'commit'; readonly commit: GraphCommit; readonly current: boolean; readonly found: Found };
+  | { readonly type: 'uncommitted'; readonly files: number; readonly gaps: readonly number[] }
+  | { readonly type: 'commit'; readonly commit: GraphCommit; readonly current: boolean; readonly found: Found; readonly gaps: readonly number[] };
 
 /** `none` while nothing is searched; otherwise whether the commit matches, and whether it is the one the search stands on. */
 export type Found = 'none' | 'miss' | 'hit' | 'focus';
@@ -44,9 +47,15 @@ export type GraphSearchView = {
   readonly matches: number;
   /** The place of the current match among the matches: `undefined` when there is none. */
   readonly position: number | undefined;
+  /** Whether only the matching commits are shown. */
+  readonly filter: boolean;
 };
 
-type LayoutInput = Pick<ReturnType<typeof graphRows>, 'rows' | 'key'> & { readonly head: string | undefined };
+type LayoutInput = Pick<ReturnType<typeof graphRows>, 'rows' | 'key'> & {
+  readonly head: string | undefined;
+  /** Every row, while the filter leaves some out: the colours of the commits that stay are those they have among all. */
+  readonly full: ReturnType<typeof graphRows>['rows'] | undefined;
+};
 
 // oxfmt-ignore
 export type GraphTabView =
@@ -56,10 +65,14 @@ export type GraphTabView =
       readonly branches: readonly BranchOption[];
       readonly remotes: boolean;
       readonly loading: boolean;
+      /** Loading more commits (the Load more button), as against a refresh. */
+      readonly loadingMore: boolean;
       readonly notice: string | undefined;
       /** One row for each of `lines`, in the same order. */
       readonly layout: LayoutInput;
       readonly lines: readonly GraphLine[];
+      /** How many commits are loaded: the lines without the uncommitted one. */
+      readonly commits: number;
       readonly search: GraphSearchView;
       readonly scrollKey: string;
       readonly hasMore: boolean;
@@ -125,24 +138,49 @@ export const graphTabView = ({ graph, repo, branches, remotes, search }: GraphTa
     if (!matches.includes(i)) return 'miss';
     return position !== undefined && matches[position] === i ? 'focus' : 'hit';
   };
-  const { rows, uncommitted, key } = graphRows(graph.commits, graph.head, { branch: graph.branch, dirty: files > 0 });
+  const all = graphRows(graph.commits, graph.head, { branch: graph.branch, dirty: files > 0 });
+  const filter = search.filter && search.query.trim() !== '';
+  // The open commit stays so that the detail does not lose its line.
+  const matched = new Set(matches);
+  const kept = new Set([
+    UNCOMMITTED,
+    ...graph.commits.filter((_, i) => matched.has(i)).map((c) => c.hash),
+    ...(graph.commit === undefined ? [] : [graph.commit.hash]),
+  ]);
+  const rows = filter ? filterRows(all.rows, kept) : all.rows;
+  const key = filter ? `${all.key}|filter:${rows.map((r) => r.hash).join(',')}` : all.key;
+  const shown = (hash: string): boolean => !filter || kept.has(hash);
+  const rowOf = new Map(rows.map((r) => [r.hash, r]));
+  const gapsOf = (hash: string): readonly number[] => {
+    const r = rowOf.get(hash);
+    return r === undefined ? [] : r.parents.flatMap((p) => r.gaps?.[p] ?? []);
+  };
   return {
     type: 'ready',
     branches: branchOptions(graph, repo, branches),
     remotes,
     loading: graph.loading,
+    loadingMore: graph.loading && graph.loadingMore,
     notice: graph.notice === '' ? undefined : graph.notice,
-    layout: { rows, key, head: graph.head },
+    layout: { rows, key, head: graph.head, full: filter ? all.rows : undefined },
     lines: [
-      ...(uncommitted ? [{ type: 'uncommitted', files } as const] : []),
-      ...graph.commits.map((commit, i): GraphLine => ({
-        type: 'commit',
-        commit,
-        current: graph.commit?.hash === commit.hash,
-        found: found(i),
-      })),
+      ...(all.uncommitted ? [{ type: 'uncommitted', files, gaps: gapsOf(UNCOMMITTED) } as const] : []),
+      ...graph.commits.flatMap((commit, i): readonly GraphLine[] =>
+        shown(commit.hash)
+          ? [
+              {
+                type: 'commit',
+                commit,
+                current: graph.commit?.hash === commit.hash,
+                found: found(i),
+                gaps: gapsOf(commit.hash),
+              },
+            ]
+          : [],
+      ),
     ],
-    search: { matches: matches.length, position },
+    commits: graph.commits.length,
+    search: { matches: matches.length, position, filter },
     scrollKey: `graph:${repo.path}:${graph.branch}`,
     hasMore: graph.hasMore,
     limit: graph.limit,
