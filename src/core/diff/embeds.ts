@@ -91,7 +91,9 @@ const nearest = (from: string, paths: readonly string[]): string | undefined => 
   return top.length === 1 ? top[0]?.path : undefined;
 };
 
-const lower = (text: string): string => text.toLowerCase();
+// A name may be composed differently in the document and in git: macOS writes accents decomposed.
+const composed = (text: string): string => text.normalize('NFC');
+const lower = (text: string): string => composed(text).toLowerCase();
 
 /** Obsidian resolves a full path, then the end of one: a bare name is the end of every path it names. */
 const candidates = ({ from, target, files }: EmbedLookup, fold: (text: string) => string): readonly string[] => {
@@ -107,6 +109,6 @@ const candidates = ({ from, target, files }: EmbedLookup, fold: (text: string) =
 
 /** The file a version has for `target`. `undefined` when there is none, or several as near as each other. */
 export const resolveEmbed = (lookup: EmbedLookup): string | undefined => {
-  const exact = candidates(lookup, (text) => text);
+  const exact = candidates(lookup, composed);
   return nearest(lookup.from, exact.length > 0 ? exact : candidates(lookup, lower));
 };

@@ -152,3 +152,27 @@ test('diff embeds: a percent sign in a path is not read as an escape', () => {
 test('diff embeds: a full path from the root wins over a nearer file that ends the same', () => {
   assert.equal(lookup('docs/n.md', 'img/100%.png', ['docs/img/100%.png', 'img/100%.png']), 'img/100%.png');
 });
+
+test('diff embeds: names with Japanese or spaces are embeds and resolve', () => {
+  assert.equal(parseEmbed('画像/ロゴ 2.png|説明 文|200')?.alt, '説明 文');
+  assert.deepEqual(splitEmbeds('前 ![[図 1.png]] 後'), [
+    { type: 'text', text: '前 ' },
+    embed('図 1.png'),
+    { type: 'text', text: ' 後' },
+  ]);
+  const files = ['画像/ロゴ.png', 'my pics/my photo.png', 'docs/ノート.md'];
+  assert.equal(lookup('docs/メモ.md', 'ロゴ.png', files), '画像/ロゴ.png');
+  assert.equal(lookup('docs/メモ.md', '画像/ロゴ.png', files), '画像/ロゴ.png');
+  assert.equal(lookup('docs/メモ.md', 'my photo.png', files), 'my pics/my photo.png');
+  assert.equal(lookup('docs/メモ.md', 'my pics/my photo.png', files), 'my pics/my photo.png');
+  assert.equal(lookup('docs/メモ.md', ' my photo.png ', files), undefined);
+});
+
+test('diff embeds: a name matches whichever way its accents are composed', () => {
+  const composed = 'ゴミ箱/ロゴ.png'.normalize('NFC');
+  const decomposed = composed.normalize('NFD');
+  assert.notEqual(composed, decomposed);
+  assert.equal(lookup('n.md', decomposed, [composed]), composed);
+  assert.equal(lookup('n.md', 'ロゴ.png'.normalize('NFD'), [composed]), composed);
+  assert.equal(lookup('n.md', composed, [decomposed]), decomposed);
+});

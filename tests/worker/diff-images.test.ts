@@ -156,6 +156,32 @@ test('diff images: picks the nearest of several files of one name and none when 
   });
 });
 
+test('diff images: finds an embedded file whose name has Japanese or spaces, composed either way', async () => {
+  const { ws, w } = await setup();
+  const logo = '画像/ロゴ 1.png';
+  const photo = 'my pics/写真 2.png'.normalize('NFD');
+  put(
+    ws,
+    'docs/メモ.md',
+    `![[ロゴ 1.png]]\n![[${logo.normalize('NFD')}]]\n![[写真 2.png|説明 文]]\n![[my pics/写真 2.png]]\n`,
+  );
+  put(ws, logo, png('logo'));
+  put(ws, photo, png('photo'));
+  commit(ws);
+  put(ws, 'docs/メモ.md', `${readFileSync(join(ws, 'docs/メモ.md'), 'utf8')}more\n`);
+
+  const { images } = await diffOf(w, ws, 'unstaged', 'docs/メモ.md');
+  const [logoUrl, photoUrl] = [url(png('logo')), url(png('photo'))];
+  const expected = {
+    '![[ロゴ 1.png]]': logoUrl,
+    [`![[${logo.normalize('NFD')}]]`]: logoUrl,
+    '![[写真 2.png]]': photoUrl,
+    '![[my pics/写真 2.png]]': photoUrl,
+  };
+  assert.deepEqual(shown(images, 'after'), expected);
+  assert.deepEqual(shown(images, 'before'), expected);
+});
+
 test('diff images: names no ignored file, symbolic link or file outside the repository in an embed', async () => {
   const { root, ws, w } = await setup();
   put(root, 'secret.png', png('secret'));
