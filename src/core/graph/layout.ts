@@ -9,6 +9,9 @@
 // Because of the attaching in 3, at most one lane waits for a given hash, so a merge is drawn
 // as links attached to the parent's lane, not as separate lanes converging on it.
 // Each link between a row and the next becomes a segment (straight or curved).
+//
+// Colours: a lane that waits for a commit keeps its colour. A lane opened for a commit takes the colour the
+// commit asks for (`GraphRow.colour`) unless an open lane has it; otherwise the lowest colour no open lane uses.
 
 export type GraphInput = {
   readonly hash: string;
