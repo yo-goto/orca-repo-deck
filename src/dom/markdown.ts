@@ -167,7 +167,9 @@ const diagram = (source: string): Node => {
   try {
     const idPrefix = `md-diagram-${++diagrams}`;
     const drawn = clean(peleEngine.render(source, { idPrefix }).svg);
-    drawn.querySelector('svg')?.setAttribute(DIAGRAM_SOURCE, source);
+    const svg = drawn.querySelector('svg');
+    if (svg !== null) peleEngine.annotate(svg);
+    svg?.setAttribute(DIAGRAM_SOURCE, source);
     return drawn;
   } catch {
     return code(source);

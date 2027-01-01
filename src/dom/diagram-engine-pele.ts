@@ -17,10 +17,10 @@ import type { DiagramEngine, DiagramPart, ParsedDiagram } from './diagram-engine
 // The circle of an optional end is a mark too, but not a path: the rule for the line colours paths only.
 // A larger view with `data-marks=off` shows the drawing as it was drawn: a rule that set `fill` could not be undone from there.
 const marksCss = (cls: string, colour: string, mark: string): string => `
-.pele-node.${cls}:not([data-marks=off] *) > :first-child { fill:var(${mark}); stroke:var(${colour}) }
+[data-diagram-part=node].${cls}:not([data-marks=off] *) > :first-child { fill:var(${mark}); stroke:var(${colour}) }
 .pele-actor.${cls}:not([data-marks=off] *) path { stroke:var(${colour}); stroke-width:2 }
-.pele-edge.${cls}:not([data-marks=off] *) path { stroke:var(${colour}); stroke-width:3 }
-.pele-edge-label.${cls}:not([data-marks=off] *) text { fill:color-mix(in srgb, var(${colour}) 65%, var(--orca-foreground)) }
+[data-diagram-part=edge].${cls}:not([data-marks=off] *) path { stroke:var(${colour}); stroke-width:3 }
+[data-diagram-part=edge-label].${cls}:not([data-marks=off] *) text { fill:color-mix(in srgb, var(${colour}) 65%, var(--orca-foreground)) }
 .pele-frame-label.${cls}:not([data-marks=off] *) { fill:color-mix(in srgb, var(${colour}) 65%, var(--orca-foreground)) }
 rect:has(+ .pele-frame-kind.${cls}):not([data-marks=off] *) { fill:var(${mark}); stroke:var(${colour}) }
 .pele-note.${cls}:not([data-marks=off] *) rect { fill:color-mix(in srgb, var(${colour}) 45%, var(--orca-background)); stroke:var(${colour}) }
@@ -75,7 +75,8 @@ const SELECTORS: Readonly<Record<DiagramPart, string>> = {
   node: '.pele-node',
   entity: '.pele-node.pele-entity',
   lifeline: '.pele-lifeline',
-  edge: '.pele-edge, .pele-edge-label',
+  edge: '.pele-edge',
+  'edge-label': '.pele-edge-label',
   note: '.pele-note',
   frame: '.pele-frame',
   'frame-kind': '.pele-frame-kind',
@@ -83,10 +84,19 @@ const SELECTORS: Readonly<Record<DiagramPart, string>> = {
   'er-attribute-text': '.pele-er-attributes text',
 };
 
+// The rules of the marks select these parts by `data-diagram-part`, which a drawing carries from the moment it is drawn.
+const TAGGED: readonly DiagramPart[] = ['node', 'edge', 'edge-label'];
+
+const annotate = (svg: Element): void => {
+  for (const part of TAGGED)
+    for (const el of svg.querySelectorAll(SELECTORS[part])) el.setAttribute('data-diagram-part', part);
+};
+
 export const peleEngine: DiagramEngine = {
   name: 'pele',
   parse,
   render: (source, { idPrefix }) => renderDiagram(source, { idPrefix, links: false, images: false }),
+  annotate,
   partsOf: (root, part) => Array.from(root.querySelectorAll(SELECTORS[part])),
   marksCss,
 };

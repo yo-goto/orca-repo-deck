@@ -68,9 +68,11 @@ const markFrames = (svg: Element, frames: readonly SequenceFrame[], { ids, cls }
 
 type Application = { readonly marks: DiagramMarks | ErMarks; readonly cls: Mark };
 
+const LINES: readonly DiagramPart[] = ['edge', 'edge-label'];
+
 // A relationship is drawn under an id that ends with its position in the source, after the numbers of its entities.
 const markRelationships = (svg: Element, { ids, cls }: Omit<Marking, 'parts'>): void => {
-  for (const el of engine.partsOf(svg, 'edge')) {
+  for (const el of LINES.flatMap((part) => engine.partsOf(svg, part))) {
     const position = /_(\d+)$/.exec(el.getAttribute('data-id') ?? '')?.[1];
     if (position !== undefined && ids.includes(position)) el.classList.add(cls);
   }
@@ -99,7 +101,7 @@ const apply = (svg: Element, drawn: ParsedDiagram, { marks, cls }: Application):
     return;
   }
   mark(svg, { parts: ['node', 'lifeline'], ids: marks.nodes, cls });
-  mark(svg, { parts: ['edge', 'note'], ids: marks.edges, cls });
+  mark(svg, { parts: ['edge', 'edge-label', 'note'], ids: marks.edges, cls });
   if (drawn.kind === 'sequence') markFrames(svg, drawn.frames, { ids: marks.edges, cls });
 };
 
