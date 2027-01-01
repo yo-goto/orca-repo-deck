@@ -7,6 +7,7 @@ import type { DiffImages, DiffStyles } from '../protocol/protocol';
 
 import { diffSides, frontmatterLength, isMarkdownPath } from '../core/diff/blocks';
 import { parseUnified } from '../core/diff/diff';
+import { embedSources, embedTarget, resolveEmbed } from '../core/diff/embeds';
 import {
   imagePath,
   imageSources,
@@ -77,6 +78,42 @@ const find = (repo: RepoDir, path: RelPath, version: FileVersion): Promise<Found
   }
 };
 
+type Listing = Promise<readonly string[]>;
+
+const NUL = '\0';
+const MAX_LISTING_BYTES = 64 << 20;
+
+/** Every path of a listing with `<mode> … \t<path>` entries that is a regular file. */
+const regularFiles = (out: string): readonly string[] =>
+  out.split(NUL).flatMap((entry) => {
+    const tab = entry.indexOf('\t');
+    return tab !== -1 && entry.startsWith('100') ? [entry.slice(tab + 1)] : [];
+  });
+
+/**
+ * The images of a version that an embed by name can mean. In the working tree the files git tracks and the
+ * ones it does not ignore, minus the ones deleted there.
+ */
+const listImages = async (repo: RepoDir, version: FileVersion): Listing => {
+  const big = { maxBuffer: MAX_LISTING_BYTES };
+  const paths = await (async (): Listing => {
+    switch (version.type) {
+      case 'worktree': {
+        const listed = await git(repo, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], big);
+        const deleted = new Set((await git(repo, ['ls-files', '-z', '--deleted'], big)).split(NUL));
+        return listed.split(NUL).filter((path) => !deleted.has(path));
+      }
+      case 'index':
+        return regularFiles(await git(repo, ['ls-files', '--stage', '-z'], big));
+      case 'tree':
+        return regularFiles(await git(repo, ['ls-tree', '-r', '-z', version.rev], big));
+      case 'none':
+        return [];
+    }
+  })();
+  return [...new Set(paths.filter((path) => imageType(path) !== undefined))];
+};
+
 /** Missing or unreadable images keep their alt text; a revoked repository still stops the request. */
 const orNothing = async <T>(action: () => Promise<T>): Promise<T | undefined> => {
   try {
@@ -92,7 +129,7 @@ const sourcesOf = async (file: string, text: string): Promise<readonly string[]>
   const { MarkdownIt } = await import('../../vendor/markdown.js');
   const lines = text.split('\n');
   const tokens = MarkdownIt({ html: true }).parse(lines.slice(frontmatterLength(lines)).join('\n'), {});
-  return [...new Set(imageSources(tokens))];
+  return [...new Set([...imageSources(tokens), ...embedSources(tokens)])];
 };
 
 type ShownDiff = {
@@ -161,8 +198,14 @@ const collect = async (repo: RepoDir, request: ShownDiff): Promise<DiffImages> =
   /** An image file is its own only image, under its path. */
   const targetsOf = async (name: 'before' | 'after', from: string) => {
     if (picture) return [{ src: file, path: from }];
-    return (await sourcesOf(file, sides[name] ?? '')).flatMap((src) => {
-      const path = imagePath(from, src);
+    const sources = await sourcesOf(file, sides[name] ?? '');
+    // Only a document with an embed needs the listing of its version.
+    const files = sources.some((src) => embedTarget(src) !== undefined)
+      ? await orNothing(() => listImages(repo, versions[name]))
+      : undefined;
+    return sources.flatMap((src) => {
+      const target = embedTarget(src);
+      const path = target === undefined ? imagePath(from, src) : resolveEmbed({ from, target, files: files ?? [] });
       return path === undefined ? [] : [{ src, path }];
     });
   };
