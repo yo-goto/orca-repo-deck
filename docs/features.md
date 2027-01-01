@@ -159,6 +159,7 @@ graph).
 - It shows the history of the current branch at first. A selector shows one local branch or all branches. A remote branch is shown from the Branches tab.
 - Clicking a branch label asks before switching to that branch.
 - With all branches shown, the **Remotes** checkbox includes or leaves out the remote ones.
+- The colour button at the end of the toolbar (the first lane colours of the current scheme) opens a menu of the schemes, each with swatches in the colours of the current theme. Choosing one writes the `graphScheme` setting and redraws the graph at once; a change in the Settings screen redraws it too.
 - Uncommitted changes are a row on top, which opens the Changes tab.
 - **Load 300 more** extends the list.
 - Picking a commit opens the Commit pane with its author, date, message and files. The message after its first line opens on request.
@@ -262,7 +263,7 @@ graph).
 ## Known limitations
 
 - The interface is English only (`src/core/i18n/i18n.ts`).
-- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons`, `bookmarkPathDisplay` or `graphScheme` applies when the panel is shown again
+- A change of `pullRequests`, `changesLayout`, `changesClick`, `htmlClick`, `fileIcons`, `bookmarkPathDisplay` or `graphScheme` applies when the panel is shown again (`graphScheme` also applies at once when it changes while the panel is shown)
   (pick another sidebar tab and come back).
 - The active workspace is found by the id Orca reports. Without it (older Orca), workspaces with the same name and branch are ambiguous when mapping the active workspace to a folder.
 - Diffs larger than 400 KB are truncated.

@@ -247,6 +247,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | ignored-setting-is-on-only-when-on | core/ignored-toggle-properties.test.ts |
 | graph-lane-colour-from-palette | core/graph-palette-properties.test.ts |
 | graph-lane-colour-cycles | core/graph-palette-properties.test.ts |
+| graph-scheme-msg-sets-only-scheme | core/model-properties.test.ts |
 | graph-scheme-setting-total | core/graph-palette-properties.test.ts |
 | graph-search-matches-hash-and-message | core/graph-search-properties.test.ts |
 | graph-search-step-stays-in-range | core/graph-search-properties.test.ts |

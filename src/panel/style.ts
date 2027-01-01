@@ -261,5 +261,8 @@ details.pr-files > summary { position:sticky; top:0; z-index:1; background:var(-
 .select.sort-control > select { padding-left:26px; padding-right:22px }
 .select::after { content:''; position:absolute; right:10px; top:50%; width:5px; height:5px; border:solid var(--dim); border-width:0 1.5px 1.5px 0; transform:translateY(-70%) rotate(45deg); pointer-events:none }
 .gtools .select { flex:1; min-width:0 } .gtools .select select { width:100% }
+.scheme-btn { flex:none; display:inline-flex; align-items:center; justify-content:center; padding:4px 6px; line-height:0 }
+.swatches { display:block; flex:none }
+.menu-item[aria-checked="true"] { font-weight:600 } .menu-item .swatches { flex:none }
 .repo-folder-bm { flex:none } .repo-folder-bm[aria-pressed="true"] svg { color:var(--c-warn); fill:currentcolor }
 `;

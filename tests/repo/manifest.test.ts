@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 
-import { GRAPH_SCHEMES } from '../../src/core/graph/palette';
+import { GRAPH_SCHEMES, GRAPH_SCHEME_LABELS } from '../../src/core/graph/palette';
 
 type Manifest = {
   screenshots: { alt: string }[];
@@ -79,4 +79,12 @@ test('graph palette: the plugin manifest setting lists every scheme, with the de
   assert.deepEqual(setting?.enum, [...GRAPH_SCHEMES]);
   assert.equal(setting?.enumLabels?.length, GRAPH_SCHEMES.length);
   assert.equal(setting?.default, 'default');
+});
+
+test('graph palette: the names in the Graph colours menu are the labels of the manifest setting', () => {
+  const setting = manifest.contributes.settings.find((s) => s.key === 'graphScheme');
+  assert.deepEqual(
+    setting?.enumLabels,
+    GRAPH_SCHEMES.map((s) => GRAPH_SCHEME_LABELS[s]),
+  );
 });

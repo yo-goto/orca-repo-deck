@@ -54,3 +54,29 @@ export const renderGraphSvg = (layout: GraphLayout, palette: GraphPalette): SVGS
   }
   return svg;
 };
+
+const SWATCH_SIZE = 8;
+const SWATCH_GAP = 2;
+
+/** A row of dots in one <svg>, so that they share a coordinate system and are rasterised the same way. */
+export const renderSwatches = (colours: readonly string[]): SVGSVGElement => {
+  const step = SWATCH_SIZE + SWATCH_GAP;
+  const svg = svgEl('svg', {
+    class: 'swatches',
+    'aria-hidden': 'true',
+    width: String(colours.length * step - SWATCH_GAP),
+    height: String(SWATCH_SIZE),
+  });
+  for (const [i, colour] of colours.entries()) {
+    svg.append(
+      svgEl('circle', {
+        class: 'swatch',
+        cx: String(i * step + SWATCH_SIZE / 2),
+        cy: String(SWATCH_SIZE / 2),
+        r: String(SWATCH_SIZE / 2),
+        fill: colour,
+      }),
+    );
+  }
+  return svg;
+};

@@ -376,6 +376,7 @@ export type Msg =
   | { readonly type: 'start'; readonly values: Startup }
   | { readonly type: 'pref'; readonly values: Prefs }
   | { readonly type: 'viewSettings'; readonly values: ViewSettings }
+  | { readonly type: 'graphScheme'; readonly scheme: GraphScheme }
   | { readonly type: 'scanned'; readonly scan: Scan; readonly pending?: readonly string[]; readonly left?: PaneScroll }
   | { readonly type: 'switched'; readonly workspaceId: string; readonly left: PaneScroll }
   | { readonly type: 'workspaceSaved'; readonly scroll: PaneScroll }
@@ -829,6 +830,8 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, ...msg.values };
     case 'viewSettings':
       return { ...s, ...msg.values };
+    case 'graphScheme':
+      return { ...s, graphScheme: msg.scheme };
     case 'scanned':
       return scanned(s, {
         scan: msg.scan,
