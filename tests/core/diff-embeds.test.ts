@@ -176,3 +176,9 @@ test('diff embeds: a name matches whichever way its accents are composed', () =>
   assert.equal(lookup('n.md', 'ロゴ.png'.normalize('NFD'), [composed]), composed);
   assert.equal(lookup('n.md', composed, [decomposed]), decomposed);
 });
+
+test('diff embeds: a heading or a block reference is not part of the name', () => {
+  assert.equal(parseEmbed('p.png#^abc123')?.target, 'p.png');
+  assert.equal(parseEmbed('p.png#Heading one|50')?.width, 50);
+  assert.equal(parseEmbed('#^abc.png'), undefined);
+});

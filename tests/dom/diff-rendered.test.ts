@@ -270,6 +270,63 @@ test('rendered diff: leaves an embed of a note as text and shows the alt of an u
   assert.equal(texts(sides('after'))[0], 'see ![[note#heading|alias]] and the chart and link');
 });
 
+const EMBED_IMAGES: DiffImages = { data: { new: PNG }, before: {}, after: { '![[a.png]]': 'new' } };
+
+test('rendered diff: draws an embed in a heading, list, quote, table, link and emphasis', () => {
+  withImages(
+    [
+      '+# head ![[a.png]]',
+      '+',
+      '+- item ![[a.png]]',
+      '+',
+      '+> quote ![[a.png]]',
+      '+',
+      '+| t |',
+      '+|---|',
+      '+| cell ![[a.png]] |',
+      '+',
+      '+[link ![[a.png]]](#x)',
+      '+',
+      '+**bold ![[a.png]]**',
+    ],
+    EMBED_IMAGES,
+  );
+  const blocks = sides('after');
+  assert.equal(blocks.length, 6);
+  for (const block of blocks) assert.equal(block.querySelectorAll('img').length, 1, block.textContent ?? '');
+});
+
+test('rendered diff: keeps an embed in code as written', () => {
+  withImages(
+    ['+`![[a.png]]` in a code span', '+', '+```', '+![[a.png]]', '+```', '+', '+    ![[a.png]]'],
+    EMBED_IMAGES,
+  );
+  assert.equal(root.querySelector('img') === null, true);
+  assert.equal(sides('after')[0]?.querySelector('code')?.textContent, '![[a.png]]');
+});
+
+test('rendered diff: never lets the name or the alt of an embed become markup', () => {
+  const name = `a"'&< c.png`;
+  withImages([`+&lt;b&gt;bold&lt;/b&gt; ![[${name}]] and ![[${name}|x"'<y &amp; z]]`], {
+    data: { new: PNG },
+    before: {},
+    after: { [`![[${name}]]`]: 'new' },
+  });
+  const [first, second] = [...(sides('after')[0]?.querySelectorAll('img') ?? [])];
+  assert.equal(sides('after')[0]?.querySelectorAll('img').length, 2);
+  assert.equal(sides('after')[0]?.textContent?.trim(), '<b>bold</b>  and');
+  assert.equal(sides('after')[0]?.querySelector('b') === null, true);
+  assert.equal(first?.getAttribute('alt'), name);
+  assert.equal(second?.getAttribute('alt'), `x"'<y & z`);
+  assert.equal(root.querySelector('[onerror], script') === null, true);
+});
+
+test('rendered diff: an embed with a tag in its name is left to the HTML rules', () => {
+  withImages(['+![[<img src=x onerror=alert(1)>.png]]'], EMBED_IMAGES);
+  assert.equal(root.querySelector('[onerror]') === null, true);
+  assert.equal(root.querySelector('img[src="x"]') === null, true);
+});
+
 test('rendered diff: marks a block whose embedded image alone was replaced', () => {
   const same = ['p1', 'p2', 'p3'].flatMap((p) => [` ${p}`, ' ']);
   withImages([' ![[a.png]]', ' ', ...same, ' ![[b.png]]', ' ', ...same, '-old text', '+new text'], {
