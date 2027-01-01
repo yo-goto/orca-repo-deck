@@ -4,6 +4,8 @@ import { test } from 'vitest';
 import {
   type Cell,
   changedCells,
+  unpairedColumns,
+  unpairedRows,
   changedStrings,
   changedWords,
   editedCells,
@@ -407,4 +409,91 @@ test('changedCells: a table against an empty one is marked whole, once per cell'
   const cells = [0, 1].flatMap((row) => [0, 1].map((col) => ({ row, col })));
   assertMarks(changedCells([], table), { before: [], after: cells });
   assertMarks(changedCells(table, []), { before: cells, after: [] });
+});
+
+test('unpaired columns: names the columns that only one side has, by their index on that side', () => {
+  const before = [
+    ['a', 'b', 'c'],
+    ['1', '2', '3'],
+  ];
+  const after = [
+    ['a', 'x', 'b', 'c'],
+    ['1', '9', '2', '3'],
+  ];
+  assert.deepEqual(unpairedColumns(before, after), { before: [], after: [1] });
+  assert.deepEqual(unpairedColumns(after, before), { before: [1], after: [] });
+});
+
+test('unpaired columns: a heading that was renamed is a pair, and a column that moved is one removed and one added', () => {
+  assert.deepEqual(
+    unpairedColumns(
+      [
+        ['a', 'b'],
+        ['1', '2'],
+      ],
+      [
+        ['a', 'z'],
+        ['1', '2'],
+      ],
+    ),
+    { before: [], after: [] },
+  );
+  assert.deepEqual(
+    unpairedColumns(
+      [
+        ['a', 'b', 'c'],
+        ['1', '2', '3'],
+      ],
+      [
+        ['b', 'c', 'a'],
+        ['2', '3', '1'],
+      ],
+    ),
+    {
+      before: [0],
+      after: [2],
+    },
+  );
+});
+
+test('unpaired rows: names the rows that only one side has, by their index on that side', () => {
+  const before = [
+    ['a', 'b'],
+    ['1', '2'],
+    ['3', '4'],
+  ];
+  const after = [
+    ['a', 'b'],
+    ['1', '2'],
+    ['9', '9'],
+    ['3', '4'],
+  ];
+  assert.deepEqual(unpairedRows(before, after), { before: [], after: [2] });
+  assert.deepEqual(unpairedRows(after, before), { before: [2], after: [] });
+});
+
+test('unpaired rows: a row that was edited is a pair with the row it came from, and only the extra ones are unpaired', () => {
+  const before = [
+    ['a', 'b'],
+    ['1', '2'],
+    ['3', '4'],
+  ];
+  assert.deepEqual(
+    unpairedRows(before, [
+      ['a', 'b'],
+      ['1', '9'],
+      ['3', '4'],
+    ]),
+    { before: [], after: [] },
+  );
+  assert.deepEqual(
+    unpairedRows(before, [
+      ['a', 'b'],
+      ['7', '7'],
+      ['8', '8'],
+      ['3', '4'],
+    ]),
+    { before: [], after: [2] },
+  );
+  assert.deepEqual(unpairedRows(before, [['a', 'b']]), { before: [1, 2], after: [] });
 });
