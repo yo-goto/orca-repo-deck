@@ -389,6 +389,7 @@ const en = {
   loadMore: 'Load more',
   tipLoadMore: 'Load {n} more commits',
   graphCommitCount: '{n} commits',
+  graphCommitCount1: '1 commit',
   graphEnd: 'End of history',
   loadingCommit: 'Loading commit...',
   graphErr: 'Graph: {msg}',
