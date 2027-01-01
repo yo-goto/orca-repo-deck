@@ -1,6 +1,6 @@
 import type { DiffMode } from '../core/diff/diff';
 
-import { FileDiff, canUseWASM, getFiletypeFromFileName } from '../../vendor/pierre-diffs.js';
+import { FileDiff, canUseWASM } from '../../vendor/pierre-diffs.js';
 
 import { isDark } from './is-dark';
 
@@ -47,14 +47,9 @@ export const drawsFenceDiff = (): boolean => canUseWASM();
 
 const PLAIN_WORD = /^[a-z0-9+#-]{1,20}$/;
 
-// The fence's language is the document's, so only a plain word is passed on. A fence names a language (python, c++) or
-// an extension (py, ts): the extension table resolves the second kind, and Pierre takes the first as it is (an unknown
-// one is drawn without colours).
-const languageOf = (lang: string): string => {
-  if (!PLAIN_WORD.test(lang)) return 'text';
-  const ofExtension = getFiletypeFromFileName(`code.${lang}`);
-  return ofExtension === 'text' ? lang : ofExtension;
-};
+// The fence's language is the document's, so only a plain word is passed on. Pierre takes a language name or an
+// extension as it is, and draws an unknown one without colours.
+const languageOf = (lang: string): string => (PLAIN_WORD.test(lang) ? lang : 'text');
 
 /** The element that shows the change; `drawsFenceDiff` must hold. */
 export const fenceDiff = (change: FenceEdit, layout: FenceLayout): HTMLElement => {
