@@ -159,6 +159,13 @@ test('graph: the button says how many more it loads only in its tooltip, and the
   assert.match(bar().textContent, new RegExp(`${GRAPH.length} commits`));
 });
 
+test('graph: the bar counts one commit in the singular', async () => {
+  commits = GRAPH.slice(0, 1);
+  await panel.pick('web');
+  await panel.pick('api');
+  assert.equal(bar().querySelector('.gtotal')?.textContent, '1 commit');
+});
+
 test('graph: load more asks for a longer graph', async () => {
   await showLongHistory();
   await panel.click(loadMore());
