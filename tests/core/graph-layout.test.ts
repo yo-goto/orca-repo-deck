@@ -109,3 +109,17 @@ test('layout: a first parent goes on in the colour of its commit, even when a lo
   assert.deepEqual([a, b], [0, 1]);
   assert.deepEqual([y, w], [1, 1]);
 });
+
+test('layout: an uncommitted link that skips commits is dotted on its first row and a gap link below it', () => {
+  const layout = layoutGraph(
+    [{ hash: 'U', parents: ['base'], uncommitted: true, gaps: { base: 1 } }, row('x', []), row('base', [])],
+    undefined,
+  );
+  assert.deepEqual(
+    layout.paths.map((p) => [p.d, p.committed, p.gapped]),
+    [
+      ['M12,12L12,36', false, true],
+      ['M12,36L12,60', true, true],
+    ],
+  );
+});
