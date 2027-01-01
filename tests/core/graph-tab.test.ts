@@ -120,6 +120,11 @@ test('the commit that is open is the current line', () => {
   );
 });
 
+test('loadingMore is set only while a load of more commits is in flight', () => {
+  assert.equal(ready({ graph: graph({ loading: true, loadingMore: true }) }).loadingMore, true);
+  assert.equal(ready({ graph: graph({ loading: false, loadingMore: true }) }).loadingMore, false);
+});
+
 test('an empty notice is no notice, and the rest of the graph state is carried over', () => {
   assert.equal(ready().notice, undefined);
   const view = ready({
@@ -129,6 +134,7 @@ test('an empty notice is no notice, and the rest of the graph state is carried o
   assert.equal(view.notice, 'too long');
   assert.equal(view.hasMore, true);
   assert.equal(view.loading, true);
+  assert.equal(view.loadingMore, false);
   assert.equal(view.limit, 600);
   assert.equal(view.remotes, true);
   assert.equal(view.scrollKey, 'graph:/w/app:dev');

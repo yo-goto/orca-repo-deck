@@ -18,6 +18,8 @@ export type GraphData = {
   readonly head: string | undefined;
   readonly hasMore: boolean;
   readonly loading: boolean;
+  /** The load in flight asks for more commits of the same branch: a refresh does not. */
+  readonly loadingMore: boolean;
   readonly limit: number;
   readonly branch: string;
   readonly commit: OpenCommit | undefined;
@@ -29,6 +31,7 @@ export const emptyGraph = (limit: number, branch: string): GraphData => ({
   head: undefined,
   hasMore: false,
   loading: true,
+  loadingMore: false,
   limit,
   branch,
   commit: undefined,
@@ -38,6 +41,7 @@ export const emptyGraph = (limit: number, branch: string): GraphData => ({
 export const beginGraphLoad = <G extends GraphData>(g: G, limit: number, branch: string): G => ({
   ...g,
   loading: true,
+  loadingMore: branch === g.branch && (limit > g.limit || (g.loading && g.loadingMore && limit === g.limit)),
   limit,
   branch,
   notice: '',
