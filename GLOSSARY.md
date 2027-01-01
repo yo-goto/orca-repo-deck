@@ -140,11 +140,11 @@ The Graph tab while the **Graph filter** is on: it shows only the commits that m
 _Avoid_: filtered view, search result graph
 
 **Gap link**:
-The dashed link in the **Filtered Graph** that joins a commit to the nearest commit still shown along its first parents, passing over commits the filter does not show. The dashes of the uncommitted line are not a gap link.
+The dashed link in the **Filtered Graph** that joins a commit to the nearest commit still shown along its first parents, passing over commits the filter does not show. The uncommitted line is dotted on its first row, and that dotting is not a gap link; where its link passes over commits, the link below that row is one.
 _Avoid_: skipped link, dashed edge, hidden link
 
 **Gap count**:
-The number in the tooltip of a row of the **Filtered Graph**: how many commits its **Gap link** passes over.
+The number in the tooltip of a row of the **Filtered Graph**: how many commits its **Gap link** passes over. The uncommitted row has it too, when its link passes over commits.
 
 **Graph bar**:
 The strip at the bottom of the Graph tab's frame, under the rows and outside their scroll. On the left it says `End of history`, or holds the **Load more** button (which turns like the Refresh button while it loads; its tooltip says how many commits it loads); on the right are the number of commits loaded and the button of colour swatches, which opens the menu of the colour schemes. It is not in the **View menu**.

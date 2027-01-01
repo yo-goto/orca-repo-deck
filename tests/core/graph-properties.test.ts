@@ -174,14 +174,15 @@ test('invariant: graph-colour-hints-reproduce-the-layout: layoutGraph: asking fo
   );
 });
 
+const askingColours = history.chain((commits) =>
+  fc
+    .array(fc.integer({ min: 0, max: 3 }), { minLength: commits.length, maxLength: commits.length })
+    .map((cs): readonly GraphRow[] => commits.map((c, i) => ({ ...c, colour: cs[i] ?? 0 }))),
+);
+
 test('invariant: graph-colour-hints-keep-lanes-apart: layoutGraph: whatever colours rows ask for, lanes that run side by side between two rows do not share one', () => {
-  const asked = history.chain((commits) =>
-    fc
-      .array(fc.integer({ min: 0, max: 3 }), { minLength: commits.length, maxLength: commits.length })
-      .map((cs): readonly GraphRow[] => commits.map((c, i) => ({ ...c, colour: cs[i] ?? 0 }))),
-  );
   fc.assert(
-    fc.property(asked, (commits) => {
+    fc.property(askingColours, (commits) => {
       const coloursByLane = new Map<string, Set<number>>();
       for (const e of edges(layoutGraph(commits, undefined))) {
         const key = `${e.from.row}:${e.to.lane}`;
@@ -195,6 +196,21 @@ test('invariant: graph-colour-hints-keep-lanes-apart: layoutGraph: whatever colo
         rowsOf.set(row, [...(rowsOf.get(row) ?? []), ...set]);
       }
       for (const colours of rowsOf.values()) assert.equal(new Set(colours).size, colours.length);
+    }),
+  );
+});
+
+test('invariant: graph-colour-hints-tip-takes-asked-colour-unless-an-open-lane-holds-it: layoutGraph: a commit that no lane waits for has the colour it asks for, unless a lane open at its row has that colour', () => {
+  fc.assert(
+    fc.property(askingColours, (commits) => {
+      const layout = layoutGraph(commits, undefined);
+      const links = edges(layout);
+      for (const [i, n] of layout.nodes.entries()) {
+        const asks = commits[i]?.colour;
+        const waited = links.some((e) => e.to.row === n.row && e.to.lane === lane(n.cx));
+        if (waited || n.colour === asks) continue;
+        assert.ok(links.some((e) => e.to.row === n.row && e.colour === asks));
+      }
     }),
   );
 });
