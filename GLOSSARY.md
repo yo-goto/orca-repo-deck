@@ -132,6 +132,9 @@ The left part of the Graph tab, with the lanes and their nodes. It scrolls sidew
 **Subject column**:
 The right part of the Graph tab, with the subject and ref labels of each commit. It scrolls sideways apart from the lanes column, and the two scroll up and down together.
 
+**Graph bar**:
+The strip at the bottom of the Graph tab's frame, under the rows and outside their scroll. On the left it says `End of history`, or holds the **Load more** button (which turns like the Refresh button while it loads; its tooltip says how many commits it loads); on the right are the number of commits loaded and the button of colour swatches, which opens the menu of the colour schemes. It is not in the **View menu**.
+
 **Menu item**:
 One action in a menu that opens from a button or a right click. It is not a row.
 
@@ -195,7 +198,7 @@ _Avoid_: hidden
 The ⊘ where an **Ignored entry** has its status letter. Its tooltip says `Ignored by .gitignore`.
 
 **View menu**:
-The icon button at the end of the search box and sort of a list that opens the switches of what the list shows, checked while on, and below a separator the actions that show their state. In Explorer it holds **Show ignored files**, which starts as the setting of the same name (once switched, the switch decides, for every repo, and is remembered), and **Bookmark the repo folder**. The files of Changes, a commit and a pull request have **Tree by folder** in it. A dot on the button means a switch that narrows or changes the list differs from what it starts as; **Tree by folder** and the actions never set it.
+The icon button at the end of the search box and sort of a list (in the Graph tab, at the end of the toolbar, holding **Remotes**) that opens the switches of what the list shows, checked while on, and below a separator the actions that show their state. In Explorer it holds **Show ignored files**, which starts as the setting of the same name (once switched, the switch decides, for every repo, and is remembered), and **Bookmark the repo folder**. The files of Changes, a commit and a pull request have **Tree by folder** in it. A dot on the button means a switch that narrows or changes the list differs from what it starts as; **Tree by folder** and the actions never set it.
 
 **Bookmark filter**:
 A switch that narrows a list to what is bookmarked: an item of the **View menu** of the Repositories pane and of the Changes tab. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.

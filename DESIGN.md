@@ -58,6 +58,15 @@ The bar above a list (Explorer, Bookmarks, Changes) has three slots, in this ord
 - An action that shows its state (the bookmark of the repo folder) is an item of the View menu, after a separator below the switches. A new action goes there, not on the bar
 - Do not add a button to the bar. If one is truly needed, it goes after the View menu
 
+## Graph toolbar and bar
+
+The toolbar of the Graph has the branch selector, the search button and the View menu. The search box is a row under the toolbar, shown only on demand. Remotes is a switch of the View menu.
+
+The Graph bar is the strip at the bottom of the graph frame, inside it. The state of the graph and what acts on the graph as a whole go there: now the end of history or the load more button on the left, and the colour schemes on the right.
+
+- Do not add a button to the toolbar. A switch goes into the View menu
+- A button of the bar shows what it is doing with the same busy state as the Refresh buttons (`iconBtn` with `progress`)
+
 ## Do / Don't
 
 | Do | Don't |
