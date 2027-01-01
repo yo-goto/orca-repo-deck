@@ -26,7 +26,7 @@ afterAll(() => panel.close());
 const settled = async (): Promise<void> => {
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
 };
-const button = (): HTMLElement | null => panel.document.querySelector<HTMLElement>('.gtools .scheme-btn');
+const button = (): HTMLElement | null => panel.document.querySelector<HTMLElement>('.gfoot .scheme-btn');
 const items = (): HTMLElement[] => [...panel.document.querySelectorAll<HTMLElement>('.menu [data-scheme]')];
 const item = (scheme: string): HTMLElement | null => items().find((i) => i.dataset.scheme === scheme) ?? null;
 const swatches = (el: HTMLElement | null): string[] =>
@@ -94,6 +94,17 @@ test('graph scheme menu: the button shows the swatches and the name of the curre
   await settled();
   assert.deepEqual(swatches(button()), paletteFor('gruvbox', 'dark').lanes.slice(0, 6));
   assert.ok(button()?.getAttribute('title')?.includes(GRAPH_SCHEME_LABELS.gruvbox) === true);
+});
+
+test('graph scheme menu: the button is in the bar under the graph, not in the toolbar nor the scrolled part', async () => {
+  assert.equal(panel.document.querySelector('.gframe > .gfoot')?.contains(button()) === true, true);
+  assert.equal(panel.document.querySelector('.gscroll')?.contains(button()) === true, false);
+  assert.equal(panel.document.querySelector('.gtools')?.contains(button()) === true, false);
+});
+
+test('graph scheme menu: the View menu of the toolbar holds no scheme', async () => {
+  await panel.click(panel.document.querySelector<HTMLElement>('.gtools button[aria-label="View"]'));
+  assert.equal(items().length, 0);
 });
 
 test('graph scheme menu: a scheme the setting does not offer falls back to the default scheme', async () => {
