@@ -143,15 +143,29 @@ export type IconButton = {
   readonly expanded?: boolean;
   /** Set only on a button that starts an action which takes a while: what the action is doing. */
   readonly progress?: ActionProgress;
+  /** Text after the icon, for a button the icon alone does not explain. */
+  readonly label?: string;
+  /** What turns while the action is busy, when that is not the idle icon. */
+  readonly busyIcon?: keyof typeof ICONS;
 };
 
 export type ActionProgress = 'idle' | 'busy' | 'ok' | 'failed';
 
 /** Icon-only button: the text lives in the tooltip (`title`) and in `aria-label`. */
-export const iconBtn = ({ icon, title, onclick, active, expanded, progress = 'idle' }: IconButton): HTMLElement => {
+export const iconBtn = ({
+  icon,
+  title,
+  onclick,
+  active,
+  expanded,
+  progress = 'idle',
+  label,
+  busyIcon = icon,
+}: IconButton): HTMLElement => {
   const b = h('button', {
     class:
       'btn ico-btn' +
+      (label === undefined ? '' : ' ico-labelled') +
       (active === true || expanded === true ? ' primary' : '') +
       (progress === 'busy' ? ' busy' : '') +
       (progress === 'ok' ? ' done-ok' : '') +
@@ -166,8 +180,9 @@ export const iconBtn = ({ icon, title, onclick, active, expanded, progress = 'id
   b.innerHTML =
     progress === 'busy'
       ? // The dots stand in for the turning icon when the system asks for less motion.
-        `<span class="ico-turn">${lineIcon(icon)}</span><span class="ico-still">${lineIcon('more')}</span>`
+        `<span class="ico-turn">${lineIcon(busyIcon)}</span><span class="ico-still">${lineIcon('more')}</span>`
       : lineIcon(progress === 'ok' ? 'check' : progress === 'failed' ? 'warning' : icon);
+  if (label !== undefined) b.append(label);
   return b;
 };
 

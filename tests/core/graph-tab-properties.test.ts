@@ -106,6 +106,16 @@ test('invariant: graph-tab-commit-lines-keep-order: the commit lines are the com
   );
 });
 
+test('invariant: graph-tab-commit-count: the count is the number of commits loaded, without the uncommitted line', () => {
+  fc.assert(
+    fc.property(inputs, ({ input, graph }) => {
+      const view = readyOf(input);
+      assert.equal(view.commits, graph.commits.length);
+      assert.equal(view.commits, view.lines.filter((l) => l.type === 'commit').length);
+    }),
+  );
+});
+
 test('invariant: graph-tab-uncommitted-line: one uncommitted line comes first, exactly when changes sit on a known HEAD of the branch shown', () => {
   fc.assert(
     fc.property(inputs, ({ input, graph, repo }) => {

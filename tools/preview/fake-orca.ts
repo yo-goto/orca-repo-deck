@@ -75,3 +75,12 @@ if (draggedTab !== undefined) {
 
 const figure = params.get('anatomy');
 if (figure !== null) measure(figure);
+
+// Scrolls a container to its end once the panel has drawn, for a state the storage cannot make.
+const scrollEnd = scenario.scrollEnd;
+if (scrollEnd !== undefined) {
+  setTimeout(() => {
+    const el = document.querySelector(scrollEnd);
+    if (el) el.scrollTop = el.scrollHeight;
+  }, 600);
+}

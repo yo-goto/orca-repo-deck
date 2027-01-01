@@ -12,10 +12,14 @@ let refuse = false;
 let copyFails = false;
 let more = false;
 let commits = GRAPH;
+let hold: Promise<void> | undefined;
 let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'graph', {
-    'repo.graph': () => ({ commits, head: 'c9', hasMore: more }),
+    'repo.graph': async () => {
+      await hold;
+      return { commits, head: 'c9', hasMore: more };
+    },
     'commit.copyHash': () => (copyFails ? { ok: false, error: 'no clipboard' } : { ok: true }),
     'repo.switch': () =>
       refuse ? { ok: false, message: 'local changes would be overwritten' } : { ok: true, message: 'Now on main' },
@@ -25,6 +29,7 @@ beforeEach(async () => {
   refuse = false;
   copyFails = false;
   more = false;
+  hold = undefined;
   commits = GRAPH;
   await panel.pick('api');
   panel.calls.length = 0;
@@ -92,13 +97,66 @@ const scrolled = (): HTMLElement => {
   return el;
 };
 const loadMore = (): Element | null =>
-  [...panel.document.querySelectorAll('button')].find((b) => b.textContent === 'Load 300 more') ?? null;
+  [...panel.document.querySelectorAll('button')].find((b) => b.textContent === 'Load more') ?? null;
 
-test('graph: the load more button is the last thing in the scrolled graph', async () => {
+const bar = (): HTMLElement => {
+  const el = panel.document.querySelector<HTMLElement>('.gframe > .gfoot');
+  assert.ok(el !== null);
+  return el;
+};
+
+test('graph: the load more button is in the bar under the graph, not in the scrolled part', async () => {
   await showLongHistory();
   const button = loadMore();
-  assert.equal(scrolled().lastElementChild?.contains(button) === true, true);
-  assert.equal(scrolled().lastElementChild?.querySelector('.grow') === null, true);
+  assert.ok(button !== null);
+  assert.equal(bar().contains(button), true);
+  assert.equal(scrolled().contains(button), false);
+});
+
+test('graph: the bar says the history has ended only when nothing more can be loaded', async () => {
+  assert.match(bar().textContent, /End of history/);
+  await showLongHistory();
+  assert.doesNotMatch(bar().textContent, /End of history/);
+});
+
+test('graph: while more history loads the button is busy and off, and the bar does not claim the end', async () => {
+  await showLongHistory();
+  let release = (): void => undefined;
+  hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await panel.click(loadMore());
+  const button = loadMore();
+  assert.equal(button?.getAttribute('aria-busy'), 'true');
+  assert.equal(button?.hasAttribute('disabled'), true);
+  assert.doesNotMatch(bar().textContent, /End of history/);
+  release();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(loadMore()?.getAttribute('aria-busy') ?? null, null);
+});
+
+test('graph: a reload that is not Load more leaves the button idle and usable', async () => {
+  await showLongHistory();
+  let release = (): void => undefined;
+  hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await panel.click(panel.document.querySelector('.gtools button[aria-label="View"]'));
+  await panel.click(panel.document.querySelector('.menu [role="menuitemcheckbox"]'));
+  const button = loadMore();
+  assert.ok(button !== null);
+  assert.equal(button.getAttribute('aria-busy'), null);
+  assert.equal(button.hasAttribute('disabled'), false);
+  release();
+  await new Promise((r) => setTimeout(r, 0));
+  await panel.click(panel.document.querySelector('.gtools button[aria-label="View"]'));
+  await panel.click(panel.document.querySelector('.menu [role="menuitemcheckbox"]'));
+});
+
+test('graph: the button says how many more it loads only in its tooltip, and the bar counts the commits loaded', async () => {
+  await showLongHistory();
+  assert.equal(loadMore()?.getAttribute('title'), 'Load 300 more commits');
+  assert.match(bar().textContent, new RegExp(`${GRAPH.length} commits`));
 });
 
 test('graph: load more asks for a longer graph', async () => {

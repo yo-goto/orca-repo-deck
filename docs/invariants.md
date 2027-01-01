@@ -170,6 +170,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | pr-viewed-outlives-load | core/pr-viewed-properties.test.ts |
 | graph-tab-lines-match-layout-rows | core/graph-tab-properties.test.ts |
 | graph-tab-commit-lines-keep-order | core/graph-tab-properties.test.ts |
+| graph-tab-commit-count | core/graph-tab-properties.test.ts |
 | graph-tab-uncommitted-line | core/graph-tab-properties.test.ts |
 | graph-tab-current-line-is-open-commit | core/graph-tab-properties.test.ts |
 | graph-tab-branch-choices-select-one | core/graph-tab-properties.test.ts |

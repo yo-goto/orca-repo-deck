@@ -108,6 +108,7 @@ export const FIGURES: readonly Figure[] = [
       { term: 'Subject column', selector: '.gsubjects', side: 'right' },
       { term: 'Ref label', selector: '.ref', side: 'right' },
       { term: 'More refs button', selector: '.ref-more', side: 'right' },
+      { term: 'Graph bar', selector: '.gfoot', side: 'right' },
     ],
   },
   {

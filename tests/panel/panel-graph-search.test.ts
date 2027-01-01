@@ -8,11 +8,13 @@ let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'changes');
   await panel.click($('button.tab[aria-label="Graph"]'));
+  await panel.click(toggle());
 });
 afterAll(() => panel.close());
 
 const $ = (selector: string): HTMLElement | null => panel.document.querySelector(selector);
 const $$ = (selector: string): HTMLElement[] => [...panel.document.querySelectorAll<HTMLElement>(selector)];
+const toggle = (): HTMLElement | null => $('.gtools button[aria-label="Find a commit"]');
 const box = (): HTMLInputElement => $('#q-graph') as HTMLInputElement;
 const rows = (cls: string): string[] => $$(`.grow.${cls} .gsub`).map((r) => r.textContent);
 const press = async (key: string, shiftKey = false): Promise<void> => {
@@ -95,4 +97,32 @@ test('panel: a blank query shows no count and no band', async () => {
   assert.ok($('.gcount') === null);
   assert.equal($$('.gstripe').length, 0);
   assert.equal($$('.grow.gmiss').length, 0);
+});
+
+test('graph toolbar: Escape in an empty box hides the search row, and the toggle opens it again', async () => {
+  await panel.type(box(), '');
+  await press('Escape');
+  assert.ok($('#q-graph') === null);
+  assert.equal(toggle()!.getAttribute('aria-pressed'), 'false');
+  await panel.click(toggle());
+  assert.ok($('#q-graph') !== null);
+  assert.equal(toggle()!.getAttribute('aria-pressed'), 'true');
+  assert.equal(panel.document.activeElement?.id, 'q-graph');
+});
+
+test('graph toolbar: closing the search with the toggle also clears the text, so no commit stays marked', async () => {
+  await panel.type(box(), 'feat');
+  assert.ok($$('.grow.ghit').length > 0);
+  await panel.click(toggle());
+  assert.ok($('#q-graph') === null);
+  assert.equal($$('.grow.ghit, .grow.gmiss').length, 0);
+  await panel.click(toggle());
+  assert.equal(box().value, '');
+});
+
+test('graph toolbar: the search row stays while the box holds text', async () => {
+  await panel.type(box(), 'feat');
+  await panel.click($('button.tab[aria-label="Changes"]'));
+  await panel.click($('button.tab[aria-label="Graph"]'));
+  assert.equal(box().value, 'feat');
 });

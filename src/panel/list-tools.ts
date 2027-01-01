@@ -229,9 +229,11 @@ export type GraphSearchBox = {
   readonly found: boolean;
   readonly onChange: () => void;
   readonly onStep: (back: boolean) => void;
+  /** Escape on an empty box. */
+  readonly onDismiss: () => void;
 };
 
-export const graphSearchBox = ({ count, found, onChange, onStep }: GraphSearchBox): HTMLElement => {
+export const graphSearchBox = ({ count, found, onChange, onStep, onDismiss }: GraphSearchBox): HTMLElement => {
   const step = (back: boolean): HTMLElement => {
     const button = iconBtn({
       icon: back ? 'chevronUp' : 'chevronDown',
@@ -250,6 +252,7 @@ export const graphSearchBox = ({ count, found, onChange, onStep }: GraphSearchBo
     label: t('searchGraph'),
     onQuery: typeQuery('graph', onChange),
     onEnter: onStep,
+    onDismiss,
     modifiers: [...(count === '' ? [] : [h('span', { class: 'muted gcount' }, count)]), step(true), step(false)],
   });
 };
