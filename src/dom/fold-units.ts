@@ -19,12 +19,13 @@ export const FOLD_CSS = `
 .md-fold-row td, li.md-fold-row, th.md-fold-col, td.md-fold-col { padding:2px 4px; font-size:11px; background:var(--diff-fold-bg) }
 th.md-fold-col, td.md-fold-col { width:1px; padding:4px 2px; text-align:center; vertical-align:top }
 td.md-fold-col { vertical-align:bottom }
+th.md-fold-col { font-weight:normal; border-bottom-style:hidden }
 .md-fold-covered { display:none }
 /* The band is the bar of the rows turned a quarter clockwise: the label at the top, the buttons at the bottom */
 .md-fold-col .md-fold-line { writing-mode:vertical-rl; container-type:normal; justify-content:flex-end; gap:4px }
 .md-fold-col .md-fold-label { display:inline-flex; align-items:center; gap:3px; padding:0 }
-.md-fold-col .md-fold-word { display:none }
-.md-fold-col .md-fold-line button { padding-block:0; padding-inline:6px }
+.md-fold-arrow { text-orientation:upright; margin-inline:-2px }
+.md-fold-col .md-fold-line button { box-sizing:border-box; width:1lh; padding-block:0; padding-inline:6px }
 .md-fold-row td { width:0; min-width:100% }
 tr[hidden] { display:table-row; visibility:collapse }
 li.md-fold-row { list-style:none; margin:2px 0 2px -1.2em }
@@ -86,6 +87,8 @@ type Direction = {
   readonly action: string;
   /** The words of the button; the columns go by the icon and the number, which stay upright in a vertical band. */
   readonly text?: Key;
+  /** What stands for the step when there are no words: a glyph that stays upright in a vertical band. */
+  readonly arrow?: string;
   readonly tip: Key;
   readonly again: Key;
   readonly icon: readonly string[];
@@ -95,6 +98,7 @@ type Vocabulary = {
   readonly limits: FoldLimits;
   readonly cls: string;
   readonly label: Key;
+  readonly folded: readonly string[];
   /** The button that opens from the end of the run, toward the start; and the one that opens from the start. */
   readonly back: Direction;
   readonly forward: Direction;
@@ -127,6 +131,8 @@ const icon = (paths: readonly string[]): SVGElement => {
 const ICONS = {
   // A folded line: the lines above and below with a gap between
   folded: ['M2 2h8', 'M2 10h8', 'M2 6h1.5', 'M5.2 6h1.6', 'M8.5 6H10'],
+  // The same, turned a quarter clockwise, for the columns
+  foldedColumns: ['M10 2v8', 'M2 2v8', 'M6 2v1.5', 'M6 5.2v1.6', 'M6 8.5V10'],
   openRows: ['M3 2.5l3 3 3-3', 'M3 6.5l3 3 3-3'],
   foldRows: ['M3 5.5l3-3 3 3', 'M3 9.5l3-3 3 3'],
   openColumns: ['M2.5 3l3 3-3 3', 'M6.5 3l3 3-3 3'],
@@ -143,6 +149,7 @@ const VOCABULARY: Readonly<Record<Axis, Vocabulary>> = {
     limits: ROW_LIMITS,
     cls: 'md-fold-row',
     label: 'diffFoldRows',
+    folded: ICONS.folded,
     back: { action: 'up', text: 'diffFoldUp', tip: 'diffFoldUpTip', again: 'diffFoldAgainUp', icon: ICONS.foldUp },
     forward: {
       action: 'down',
@@ -156,14 +163,17 @@ const VOCABULARY: Readonly<Record<Axis, Vocabulary>> = {
     limits: COLUMN_LIMITS,
     cls: 'md-fold-col',
     label: 'diffFoldColumns',
+    folded: ICONS.foldedColumns,
     back: {
       action: 'left',
+      arrow: '←',
       tip: 'diffFoldLeftTip',
       again: 'diffFoldAgainLeft',
       icon: ICONS.foldLeft,
     },
     forward: {
       action: 'right',
+      arrow: '→',
       tip: 'diffFoldRightTip',
       again: 'diffFoldAgainRight',
       icon: ICONS.foldRight,
@@ -201,7 +211,7 @@ const span = (className: string, text: string): HTMLSpanElement => {
 
 /** Folds the units around the changes; `undefined` when there is nothing to fold. */
 export const foldUnits = ({ units, sides, axis = 'row', pinned = [] }: Folding): Folder | undefined => {
-  const { limits, cls, label: labelKey, back, forward } = VOCABULARY[axis];
+  const { limits, cls, label: labelKey, folded, back, forward } = VOCABULARY[axis];
   const first = piecesOf(
     foldRuns({ count: units.length, changed: units.flatMap((u, i) => (u.changed ? [i] : [])), pinned, limits }),
   );
@@ -232,8 +242,8 @@ export const foldUnits = ({ units, sides, axis = 'row', pinned = [] }: Folding):
       (unit) => !pinnedSet.has(unit),
     );
 
-  const stepContent = ({ text, icon: paths }: Direction): readonly (string | Element)[] =>
-    text === undefined ? [icon(paths), span('md-fold-num', String(limits.step))] : [t(text, { n: limits.step })];
+  const stepContent = ({ text, arrow = '' }: Direction): readonly (string | Element)[] =>
+    text === undefined ? [span('md-fold-arrow', arrow), ` ${limits.step}`] : [t(text, { n: limits.step })];
 
   // The elements of a bar go in beside the cells of the unit; the buttons, when they are elsewhere, are removed with it.
   type Drawn = { readonly elements: readonly HTMLElement[]; readonly apart: readonly HTMLElement[] };
@@ -268,7 +278,7 @@ export const foldUnits = ({ units, sides, axis = 'row', pinned = [] }: Folding):
     label.className = 'md-fold-label';
     label.title = text;
     label.setAttribute('aria-label', text);
-    label.append(icon(ICONS.folded), span('md-fold-count', String(size)), span('md-fold-word', t('diffFoldWord')));
+    label.append(icon(folded), span('md-fold-count', String(size)), span('md-fold-word', t('diffFoldWord')));
     line.append(label);
     const step = canStep(piece, limits);
     if (step && index < pieces.length - 1 && worthOpeningToward(pieces[index + 1]))
