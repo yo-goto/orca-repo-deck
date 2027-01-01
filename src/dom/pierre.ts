@@ -8,6 +8,8 @@ import { FileDiff, canUseWASM, parsePatchFiles } from '../../vendor/pierre-diffs
 
 import { commentDraft } from './comment-draft';
 import { isStacked, markMode, renderDiff, type DiffView } from './diff';
+import { disposeFenceDiffs, setFenceDiffStyle } from './fence-diff';
+import { isDark } from './is-dark';
 import { threadList } from './threads';
 
 let drawn: FileDiff<string> | undefined;
@@ -17,15 +19,9 @@ let chosen: DiffMode | undefined;
 // Kept like the chosen mode: it stays for the next document of the tab.
 let chosenView: DocView | undefined;
 
-const isDark = (): boolean => {
-  const rgb = getComputedStyle(document.body).backgroundColor.match(/\d+(\.\d+)?/g);
-  if (!rgb) return matchMedia('(prefers-color-scheme: dark)').matches;
-  const [r = 0, g = 0, b = 0] = rgb.map(Number);
-  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
-};
-
 /** Stops the drawn diff from redrawing into its root, before something else is shown there. */
 export const disposeDiff = (): void => {
+  disposeFenceDiffs();
   drawn?.cleanUp();
   drawn = undefined;
   observer?.disconnect();
@@ -123,6 +119,7 @@ export const renderWithPierre = (root: HTMLElement, p: DiffPayload, actions: Fil
     apply = (next) => {
       markMode(root, next);
       root.querySelector('.md-doc, .img-diff, .html-doc')?.classList.toggle('stacked', isStacked(next));
+      setFenceDiffStyle(next);
     };
     apply(mode);
     return;
