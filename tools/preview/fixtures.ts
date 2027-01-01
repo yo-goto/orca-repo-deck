@@ -24,6 +24,10 @@ export type Scenario = {
   dropTarget?: string;
   /** Typed into the search box after `click`, then Enter. */
   search?: string;
+  /** Presses the graph filter button after `search`. */
+  filter?: boolean;
+  /** A container to scroll to its end after the panel has drawn. */
+  scrollEnd?: string;
 };
 
 export const ROOT = '/Users/dev/work';
@@ -434,6 +438,13 @@ export const SCENARIOS = {
     settings: {},
     handlers: base(REPOS),
   },
+  'graph-scheme-menu': {
+    title: 'Graph colours menu, open',
+    storage: selected('api', 'graph'),
+    settings: { graphScheme: 'muted' },
+    click: '.gtab .scheme-btn',
+    handlers: base(REPOS),
+  },
   'graph-colour-blind': {
     title: 'Commit graph in the colour-blind safe scheme',
     storage: selected('api', 'graph'),
@@ -480,13 +491,24 @@ export const SCENARIOS = {
     title: 'Commit graph with a search',
     storage: selected('api', 'graph'),
     settings: {},
+    click: '.gtools button[aria-label="Find a commit"]',
     handlers: base(REPOS),
     search: 'fix',
+  },
+  'graph-search-filter': {
+    title: 'Commit graph filtered to the commits a search finds',
+    storage: selected('api', 'graph'),
+    settings: {},
+    click: '.gtools button[aria-label="Find a commit"]',
+    handlers: base(REPOS),
+    search: 'feat',
+    filter: true,
   },
   'graph-search-wide': {
     title: 'Commit graph with a search that matches rows far down',
     storage: selected('api', 'graph'),
     settings: {},
+    click: '.gtools button[aria-label="Find a commit"]',
     handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
     search: 'topic 1',
   },
@@ -503,6 +525,34 @@ export const SCENARIOS = {
     handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
     // The first row is the uncommitted changes: this is the tip in the last lane.
     click: '.grow:nth-child(13)',
+  },
+  'graph-tab-end': {
+    title: 'Graph scrolled to the end, with more to load',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: true }) },
+    scrollEnd: '.gscroll',
+  },
+  'graph-tab-end-all': {
+    title: 'Graph scrolled to the end, all loaded',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: { ...base(REPOS), 'repo.graph': () => ({ commits: WIDE_GRAPH, head: 'w0', hasMore: false }) },
+    scrollEnd: '.gscroll',
+  },
+  'graph-more-loading': {
+    title: 'Commit graph while the next page loads',
+    storage: selected('api', 'graph'),
+    settings: {},
+    handlers: {
+      ...base(REPOS),
+      // The first load answers; the one for more history never does.
+      'repo.graph': (input) =>
+        (input as { limit: number }).limit > 300
+          ? new Promise(() => undefined)
+          : { commits: GRAPH, head: 'c9', hasMore: true },
+    },
+    click: '.gload',
   },
   'graph-more': {
     title: 'Commit graph with more history to load',

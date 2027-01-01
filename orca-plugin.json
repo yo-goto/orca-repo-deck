@@ -39,9 +39,9 @@
       "caption": "See Mermaid diagrams, math, tables and images of a markdown diff drawn, before and after"
     }
   ],
-  "version": "0.17.0",
+  "version": "0.18.0",
   "license": "MIT",
-  "description": "See every git repo of a folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
+  "description": "See every git repo of a multi-repo folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
   "engines": {
     "orca": ">=1.4.291"
@@ -242,7 +242,7 @@
       {
         "key": "graphScheme",
         "title": "Graph colours",
-        "description": "The colours of the lanes in the Graph tab. Some schemes have a light and a dark variant that follow the theme of Orca. Takes effect when the panel is shown again.",
+        "description": "The colours of the lanes in the Graph tab. Some schemes have a light and a dark variant that follow the theme of Orca. The Graph tab also has a menu with colour swatches for this setting.",
         "type": "string",
         "enum": ["default", "colour-blind", "muted", "vivid", "catppuccin", "gruvbox", "tableau", "carto-safe"],
         "enumLabels": [

@@ -392,6 +392,7 @@ export const renderDiff = (
               mathHighlight: p.mathHighlight !== false,
               diagramHighlight: p.diagramHighlight === true,
               foldInBlock: p.foldInBlock !== false,
+              diffStyle: mode,
             });
       case 'pictures':
         return imageDiff(p, MODES[mode].stacked);

@@ -236,6 +236,109 @@ test('rendered diff: marks a block whose image alone was replaced', () => {
   assert.equal(root.querySelector('img[alt="b"]') === null, true);
 });
 
+test('rendered diff: shows embedded images', () => {
+  withImages([' ![[a.png]]', ' ', ' in ![[a.png|alt words]] text', ' ', ' ![[note]] and ![[b.pdf|300]]', '-x', '+y'], {
+    data: { old: OLD, new: PNG },
+    before: { '![[a.png]]': 'old' },
+    after: { '![[a.png]]': 'new' },
+  });
+  assert.deepEqual(srcs('before').slice(0, 2), [OLD, OLD]);
+  assert.deepEqual(srcs('after').slice(0, 2), [PNG, PNG]);
+  assert.equal(sides('after')[1]?.querySelector('img')?.getAttribute('alt'), 'alt words');
+  assert.equal(texts(sides('after'))[1], 'in  text');
+});
+
+test('rendered diff: applies the size of an embedded image', () => {
+  withImages([' ![[a.png|300]] ![[a.png|40x20]] ![[a.png|plain]]', '-x', '+y'], {
+    data: { new: PNG },
+    before: {},
+    after: { '![[a.png]]': 'new' },
+  });
+  const [wide, both, plain] = [...(sides('after')[0]?.querySelectorAll('img') ?? [])];
+  assert.deepEqual([wide?.getAttribute('width'), wide?.getAttribute('height')], ['300', null]);
+  assert.deepEqual([both?.getAttribute('width'), both?.getAttribute('height')], ['40', '20']);
+  assert.deepEqual([plain?.getAttribute('width'), plain?.getAttribute('alt')], [null, 'plain']);
+});
+
+test('rendered diff: leaves an embed of a note as text and shows the alt of an unresolved image', () => {
+  withImages([' see ![[note#heading|alias]] and ![[gone.png|the chart]] and [[link]]', ' ', '-x', '+y'], {
+    data: {},
+    before: {},
+    after: {},
+  });
+  assert.equal(root.querySelector('img') === null, true);
+  assert.equal(texts(sides('after'))[0], 'see ![[note#heading|alias]] and the chart and link');
+});
+
+const EMBED_IMAGES: DiffImages = { data: { new: PNG }, before: {}, after: { '![[a.png]]': 'new' } };
+
+test('rendered diff: draws an embed in a heading, list, quote, table, link and emphasis', () => {
+  withImages(
+    [
+      '+# head ![[a.png]]',
+      '+',
+      '+- item ![[a.png]]',
+      '+',
+      '+> quote ![[a.png]]',
+      '+',
+      '+| t |',
+      '+|---|',
+      '+| cell ![[a.png]] |',
+      '+',
+      '+[link ![[a.png]]](#x)',
+      '+',
+      '+**bold ![[a.png]]**',
+    ],
+    EMBED_IMAGES,
+  );
+  const blocks = sides('after');
+  assert.equal(blocks.length, 6);
+  for (const block of blocks) assert.equal(block.querySelectorAll('img').length, 1, block.textContent ?? '');
+});
+
+test('rendered diff: keeps an embed in code as written', () => {
+  withImages(
+    ['+`![[a.png]]` in a code span', '+', '+```', '+![[a.png]]', '+```', '+', '+    ![[a.png]]'],
+    EMBED_IMAGES,
+  );
+  assert.equal(root.querySelector('img') === null, true);
+  assert.equal(sides('after')[0]?.querySelector('code')?.textContent, '![[a.png]]');
+});
+
+test('rendered diff: never lets the name or the alt of an embed become markup', () => {
+  const name = `a"'&< c.png`;
+  withImages([`+&lt;b&gt;bold&lt;/b&gt; ![[${name}]] and ![[${name}|x"'<y &amp; z]]`], {
+    data: { new: PNG },
+    before: {},
+    after: { [`![[${name}]]`]: 'new' },
+  });
+  const [first, second] = [...(sides('after')[0]?.querySelectorAll('img') ?? [])];
+  assert.equal(sides('after')[0]?.querySelectorAll('img').length, 2);
+  assert.equal(sides('after')[0]?.textContent?.trim(), '<b>bold</b>  and');
+  assert.equal(sides('after')[0]?.querySelector('b') === null, true);
+  assert.equal(first?.getAttribute('alt'), name);
+  assert.equal(second?.getAttribute('alt'), `x"'<y & z`);
+  assert.equal(root.querySelector('[onerror], script') === null, true);
+});
+
+test('rendered diff: an embed with a tag in its name is left to the HTML rules', () => {
+  withImages(['+![[<img src=x onerror=alert(1)>.png]]'], EMBED_IMAGES);
+  assert.equal(root.querySelector('[onerror]') === null, true);
+  assert.equal(root.querySelector('img[src="x"]') === null, true);
+});
+
+test('rendered diff: marks a block whose embedded image alone was replaced', () => {
+  const same = ['p1', 'p2', 'p3'].flatMap((p) => [` ${p}`, ' ']);
+  withImages([' ![[a.png]]', ' ', ...same, ' ![[b.png]]', ' ', ...same, '-old text', '+new text'], {
+    data: { one: OLD, two: PNG },
+    before: { '![[a.png]]': 'one', '![[b.png]]': 'one' },
+    after: { '![[a.png]]': 'two', '![[b.png]]': 'one' },
+  });
+  const rows = [...root.querySelectorAll('.md-row')];
+  assert.equal(rows[0]?.getAttribute('data-change'), 'changed');
+  assert.equal(rows[0]?.querySelector('.after img')?.getAttribute('src'), PNG);
+});
+
 test('rendered diff: never loads a remote image', () => {
   withImages(['+![remote](https://example.com/c.png)', '+', '+<img src="//example.com/d.png" alt="proto">'], {
     data: { x: 'https://example.com/c.png' },
@@ -643,9 +746,9 @@ test('rendered diff: draws wikilinks as their label', () => {
     '+',
     '+`[[Code]]` and ![[Embed]]',
     '+',
-    '+```',
-    '+[[Fence]]',
-    '+```',
+    ' ```',
+    ' [[Fence]]',
+    ' ```',
   ]);
   assert.deepEqual(
     anchors('after').map((a) => a.textContent),
@@ -1020,6 +1123,33 @@ const edges = (side: 'before' | 'after') =>
   [...sides(side)[0]!.querySelectorAll(`.pele-edge${MARK[side]}`)].map((e) => e.getAttribute('data-id'));
 const edgeLabels = (side: 'before' | 'after') => marked(side, `.pele-edge-label${MARK[side]}`);
 
+const partsDrawn = (selector: string): (string | undefined)[] =>
+  [...sides('after')[0]!.querySelectorAll(selector)].map((e) => e.getAttribute('data-diagram-part') ?? undefined);
+
+test('rendered diff: every node, edge and edge label of a drawing carries the part it is', () => {
+  rendered(edit(['  A -->|yes| B'], ['  A -->|no| B', '  B --> C']), { diagramHighlight: true });
+  for (const [selector, part] of [
+    ['.pele-node', 'node'],
+    ['.pele-edge', 'edge'],
+    ['.pele-edge-label', 'edge-label'],
+  ] as const) {
+    const found = partsDrawn(selector);
+    assert.equal(found.length > 0, true);
+    assert.deepEqual(new Set(found), new Set([part]));
+  }
+});
+
+test('rendered diff: the rules of a node, an edge and an edge label select the part, not a class of Pele', () => {
+  const rules = DIAGRAM_MARKS_CSS.trim().split('\n');
+  for (const part of ['node', 'edge', 'edge-label']) {
+    assert.equal(rules.filter((rule) => rule.startsWith(`[data-diagram-part=${part}].md-diagram-`)).length, 2);
+  }
+  assert.deepEqual(
+    rules.filter((rule) => /^\.pele-(node|edge-label)\./.test(rule)),
+    [],
+  );
+});
+
 test('rendered diff: highlights a changed node of a flowchart', () => {
   rendered(edit(['  A[Start] --> B[Check]'], ['  A[Begin] --> B[Check]']), { diagramHighlight: true });
   assert.deepEqual([nodes('before'), nodes('after')], [['Start'], ['Begin']]);
@@ -1060,12 +1190,12 @@ const rulesOf = (selector: string): string[] =>
     .filter((rule) => rule.startsWith(selector));
 
 test('rendered diff: colours the text of the label of a changed edge, not its background', () => {
-  const fills = rulesOf('.pele-edge-label').map((rule) => /text\s*{\s*fill:([^}]*?)\s*}/.exec(rule)?.[1]);
+  const fills = rulesOf('[data-diagram-part=edge-label]').map((rule) => /text\s*{\s*fill:([^}]*?)\s*}/.exec(rule)?.[1]);
   // the text takes the side colour mixed toward the foreground, so that it reads on light and on dark
   assert.deepEqual(fills, LABEL_COLOURS);
   // the box behind a label hides the line under it, and keeps the colour it was drawn with
   assert.deepEqual(
-    rulesOf('.pele-edge-label').filter((rule) => rule.includes('rect')),
+    rulesOf('[data-diagram-part=edge-label]').filter((rule) => rule.includes('rect')),
     [],
   );
 });

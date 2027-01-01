@@ -245,7 +245,7 @@ const columnPairs = (before: Grid, after: Grid): readonly Pair[] => {
 };
 
 // The columns of a side that are in no pair.
-const unpairedColumns = (width: number, pairs: readonly Pair[], side: 0 | 1): readonly number[] =>
+const unpaired = (width: number, pairs: readonly Pair[], side: 0 | 1): readonly number[] =>
   Array.from({ length: width }, (_, col) => col).filter((col) => !pairs.some((pair) => pair[side] === col));
 
 // The rows between the rows that both sides share, comparing only the cells of paired columns:
@@ -293,11 +293,11 @@ export const changedCells = (before: Grid, after: Grid): CellMarks | undefined =
   return {
     before: withoutDuplicates([
       ...gaps.flatMap((g) => g.before),
-      ...columnCells(before, unpairedColumns(widest(before), columns, 0)),
+      ...columnCells(before, unpaired(widest(before), columns, 0)),
     ]),
     after: withoutDuplicates([
       ...gaps.flatMap((g) => g.after),
-      ...columnCells(after, unpairedColumns(widest(after), columns, 1)),
+      ...columnCells(after, unpaired(widest(after), columns, 1)),
     ]),
   };
 };
@@ -334,4 +334,24 @@ export const editedCells = (before: Grid, after: Grid): readonly CellPair[] => {
           : { used: taken.used + length, pairs: [...taken.pairs, pair] },
       { used: 0, pairs: [] },
     ).pairs;
+};
+
+export type Indexes = {
+  readonly before: readonly number[];
+  readonly after: readonly number[];
+};
+
+/** The columns that one side alone has (added, deleted, or moved away), by their index on that side. */
+export const unpairedColumns = (before: Grid, after: Grid): Indexes => {
+  const pairs = columnPairs(before, after);
+  return { before: unpaired(widest(before), pairs, 0), after: unpaired(widest(after), pairs, 1) };
+};
+
+/** The rows that one side alone has (added or deleted, not edited), by their index on that side. */
+export const unpairedRows = (before: Grid, after: Grid): Indexes => {
+  const gaps = rowGaps(before, after, columnPairs(before, after));
+  return {
+    before: gaps.flatMap(({ removed, added }) => removed.slice(added.length)),
+    after: gaps.flatMap(({ removed, added }) => added.slice(removed.length)),
+  };
 };

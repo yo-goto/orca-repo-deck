@@ -141,6 +141,8 @@ export type PanelState = {
   readonly switchNotice: { readonly ok: boolean; readonly message: string } | undefined;
   readonly graph: GraphView | undefined;
   readonly graphRemotes: boolean;
+  /** Graph shows only the commits that match its query. Never on without a query. */
+  readonly graphFilter: boolean;
   /** The button of Explorer; `undefined` until pressed, when `ignoredByDefault` (the setting) decides. */
   readonly showIgnored: boolean | undefined;
   readonly ignoredByDefault: boolean;
@@ -268,6 +270,7 @@ export const initialState: PanelState = {
   switchNotice: undefined,
   graph: undefined,
   graphRemotes: true,
+  graphFilter: false,
   showIgnored: undefined,
   ignoredByDefault: false,
   tree: LOADING,
@@ -376,6 +379,7 @@ export type Msg =
   | { readonly type: 'start'; readonly values: Startup }
   | { readonly type: 'pref'; readonly values: Prefs }
   | { readonly type: 'viewSettings'; readonly values: ViewSettings }
+  | { readonly type: 'graphScheme'; readonly scheme: GraphScheme }
   | { readonly type: 'scanned'; readonly scan: Scan; readonly pending?: readonly string[]; readonly left?: PaneScroll }
   | { readonly type: 'switched'; readonly workspaceId: string; readonly left: PaneScroll }
   | { readonly type: 'workspaceSaved'; readonly scroll: PaneScroll }
@@ -460,6 +464,7 @@ export type Msg =
   | { readonly type: 'discardAskDir'; readonly key: string; readonly section: string }
   | { readonly type: 'discardClear' }
   | { readonly type: 'query'; readonly tab: QueryTab; readonly text: string }
+  | { readonly type: 'graphFilter'; readonly on: boolean }
   | { readonly type: 'showInChanges'; readonly repo: string; readonly path: string }
   | { readonly type: 'bookmarksPaneQuery'; readonly text: string }
   | { readonly type: 'bookmarksPaneSearchMode'; readonly mode: SearchMode }
@@ -829,6 +834,8 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, ...msg.values };
     case 'viewSettings':
       return { ...s, ...msg.values };
+    case 'graphScheme':
+      return { ...s, graphScheme: msg.scheme };
     case 'scanned':
       return scanned(s, {
         scan: msg.scan,
@@ -1072,9 +1079,15 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
     case 'discardClear':
       return { ...s, discard: undefined, discardDir: undefined };
     case 'query': {
-      const next = { ...s, query: { ...s.query, [msg.tab]: msg.text } };
+      const next = {
+        ...s,
+        query: { ...s.query, [msg.tab]: msg.text },
+        graphFilter: s.graphFilter && !(msg.tab === 'graph' && msg.text.trim() === ''),
+      };
       return isSearchTab(msg.tab) && msg.text.trim() === '' ? withGrep(next, msg.tab, undefined) : next;
     }
+    case 'graphFilter':
+      return { ...s, graphFilter: msg.on && s.query.graph.trim() !== '' };
     case 'showInChanges':
       return {
         ...s,

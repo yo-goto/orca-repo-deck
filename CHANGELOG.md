@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.18.0] - 2027-01-01
+
+### Added
+
+- **graph**: Link the commits that a filter leaves and dash the links that skip some
+- **graph**: Show only the matching commits of a search
+- **graph**: Keep the opened commit in place when the filter ends
+- **graph**: Keep the colour of a commit while the graph is filtered
+- **graph**: Add a colour scheme menu with swatches to the toolbar
+- **graph**: Count the loaded commits and tell more-loading from a refresh
+- **graph**: Move search, remotes and colours out of the toolbar into a bar under the graph
+- **rendered**: Draw edited, added and removed code fences with Pierre
+- **changes**: Drag changed file rows into the chat as agent references
+- **graph**: Draw the filtered graph with long dashes and no halo
+- **diff**: Parse Obsidian image embeds and resolve them among a version's files
+- **diff**: Read the images of embeds from the files of each version
+- **diff**: Show Obsidian image embeds in the rendered diff
+- **diff**: Add column limits and pinned units to fold runs
+- **diff**: Fold the unchanged columns of a wide table in the rendered diff
+- **diff**: Name the columns and rows that only one side has
+- **diff**: Give each axis its own button of the block and draw a column band as one vertical line
+- **diff**: Lay a column band out as the bar of rows turned a quarter clockwise
+
+### Fixed
+
+- **graph**: Put the colour scheme back when the setting cannot be written
+- Put multi-repo back in the plugin description so the catalog search finds it
+- **graph**: Say 1 commit in the singular in the Graph bar
+- **diff**: Match embed names however their accents are composed
+- **diff**: Do not let a symbolic link hide an embedded image in the working tree
+- **diff**: Count a column or row of one side only as no change of the other axis
+- **diff**: Size the buttons and the width of a column band like the bar of rows turned
+- **diff**: Turn the icon of a column band and size its step buttons like those of a row bar
+
 ## [0.17.0] - 2027-01-01
 
 ### Added

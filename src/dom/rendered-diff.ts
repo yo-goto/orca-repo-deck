@@ -2,11 +2,12 @@ import type { DiffImages } from '../protocol/protocol';
 
 // The two versions of a markdown file rendered block by block, side by side or one above the other.
 import { diffSides, foldRows, pairBlocks, type BlockRow } from '../core/diff/blocks';
-import type { Row } from '../core/diff/diff';
+import type { DiffMode, Row } from '../core/diff/diff';
 import { versionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
 import { DIAGRAM_MARKS_CSS, markDiagrams } from './diagram-marks';
+import { drawsFenceDiff, fenceDiff, type FenceEdit } from './fence-diff';
 import { foldList } from './fold-list';
 import { foldTable } from './fold-table';
 import { FOLD_CSS } from './fold-units';
@@ -29,6 +30,8 @@ export const RENDERED_CSS = `
 .md-block { min-width:0; overflow-x:auto; overflow-wrap:anywhere; padding:0 8px; border-left:3px solid transparent }
 .md-row:not([data-change=same]) .before:not(:empty) { border-left-color:var(--diff-del); background:var(--diff-del-bg) }
 .md-row:not([data-change=same]) .after:not(:empty) { border-left-color:var(--diff-add); background:var(--diff-add-bg) }
+.md-row.has-fence-diff { grid-template-columns:minmax(0, 1fr) }
+.md-fence-diff { min-width:0; margin:6px 0 }
 .md-block > * { margin:6px 0 }
 .md-block pre { font:12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre-wrap; padding:6px 8px; background:var(--diff-fold-bg) }
 .md-block :not(pre) > code { font:0.92em ui-monospace, SFMono-Regular, Menlo, monospace; padding:1px 5px; border:1px solid color-mix(in srgb, var(--orca-foreground) 45%, var(--orca-background)); border-radius:4px; background:color-mix(in srgb, var(--orca-foreground) 16%, var(--orca-background)) }
@@ -68,12 +71,46 @@ export type RenderedOptions = {
   readonly mathHighlight?: boolean;
   readonly diagramHighlight?: boolean;
   readonly foldInBlock?: boolean;
+  /** The layout an edited code block is drawn in; it follows the diff's mode afterwards. */
+  readonly diffStyle?: DiffMode;
+};
+
+/** The fences of a changed, added or removed block, when each side that has the block has a fence. */
+const fenceEdit = (row: BlockRow<MarkdownBlock>): FenceEdit | undefined => {
+  switch (row.type) {
+    case 'same':
+      return undefined;
+    case 'changed':
+      return row.before.fence && row.after.fence ? { before: row.before.fence, after: row.after.fence } : undefined;
+    case 'removed':
+      return row.before.fence ? { before: row.before.fence, after: undefined } : undefined;
+    case 'added':
+      return row.after.fence ? { before: undefined, after: row.after.fence } : undefined;
+  }
 };
 
 const rowEl = (row: BlockRow<MarkdownBlock>, has: Versions, options: RenderedOptions): HTMLDivElement => {
   const el = document.createElement('div');
   el.className = 'md-row';
   el.dataset['change'] = row.type;
+  const change = fenceEdit(row);
+  if (change && drawsFenceDiff()) {
+    if (row.type === 'changed') {
+      el.classList.add('has-fence-diff');
+      el.append(fenceDiff(change, { type: 'follows', style: options.diffStyle ?? 'split' }));
+      return el;
+    }
+    // A block on one side only is drawn in that side's half, as its plain block is.
+    const drawing = fenceDiff(change, { type: 'single' });
+    if (row.type === 'added') {
+      if (has.before) el.append(cell('before', undefined));
+      el.append(drawing);
+    } else {
+      el.append(drawing);
+      if (has.after) el.append(cell('after', undefined));
+    }
+    return el;
+  }
   if (has.before) el.append(cell('before', row.type === 'added' ? undefined : row.before));
   if (has.after) el.append(cell('after', row.type === 'removed' ? undefined : row.after));
   const [before, after] = Array.from(el.children);

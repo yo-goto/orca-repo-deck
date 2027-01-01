@@ -253,6 +253,69 @@ test('invariant: fold-block-button-round-trip: the block button opens every row,
   );
 });
 
+// A wide table of columns `col-<n>`, the ones in `changed` carrying a changed cell in the first row.
+const foldedWideTables = (width: number, rows: number, changed: ReadonlySet<number>): HTMLElement[] => {
+  const make = (side: 'before' | 'after'): HTMLElement => {
+    const el = document.createElement('table');
+    const head = Array.from({ length: width }, (_, c) => `<th>col-${c}</th>`).join('');
+    const body = Array.from({ length: rows }, (_, r) => {
+      const cells = Array.from({ length: width }, (_, c) =>
+        r === 0 && changed.has(c) ? `<td class="md-cell-changed">${side} ${c}</td>` : `<td>r${r}c${c}</td>`,
+      ).join('');
+      return `<tr><td>item-${r}</td>${cells}</tr>`;
+    }).join('');
+    el.innerHTML = `<thead><tr><th>name</th>${head}</tr></thead><tbody>${body}</tbody>`;
+    const block = document.createElement('div');
+    block.append(el);
+    return block;
+  };
+  const tables = [make('before'), make('after')];
+  foldTable(tables[0]!, tables[1]!);
+  return tables;
+};
+const shownColumns = (el: HTMLElement): (string | null | undefined)[] =>
+  [...el.querySelectorAll<HTMLElement>('thead th:not(.md-fold-col)')]
+    .filter((th) => th.getAttribute('hidden') === null)
+    .map((th) => th.textContent);
+// What the table says, apart from the bars and bands that the folds add
+const dataCells = (el: HTMLElement): (string | null)[] =>
+  [...el.querySelectorAll('tbody tr:not(.md-fold-row) td:not(.md-fold-col)')].map((td) => td.textContent);
+const pressableColumns = (el: HTMLElement): HTMLElement[] => [
+  ...el.querySelectorAll<HTMLElement>('.md-fold-col button, .md-fold-row button, .md-fold-tools button'),
+];
+
+const wideCase = fc.record({
+  width: fc.integer({ min: 1, max: 30 }),
+  rows: fc.integer({ min: 1, max: 30 }),
+  changed: fc.uniqueArray(fc.integer({ min: 0, max: 29 }), { maxLength: 5 }),
+  presses: fc.array(fc.record({ side: fc.constantFrom(0, 1), at: fc.nat() }), { maxLength: 14 }),
+});
+
+test('invariant: fold-columns-keep-changes-and-sides: whatever is pressed, the first column and every changed column stay shown, both sides show the same columns, and no cell is touched', () => {
+  fc.assert(
+    fc.property(wideCase, ({ width, rows, changed, presses }) => {
+      const changedColumns = new Set(changed.filter((c) => c < width));
+      const tables = foldedWideTables(width, rows, changedColumns);
+      const cells = tables.map(dataCells);
+      const holds = (): void => {
+        for (const el of tables) {
+          const shown = new Set(shownColumns(el));
+          assert.ok(shown.has('name'));
+          for (const c of changedColumns) assert.ok(shown.has(`col-${c}`));
+        }
+        assert.deepEqual(shownColumns(tables[0]!), shownColumns(tables[1]!));
+      };
+      holds();
+      for (const { side, at } of presses) {
+        const buttons = pressableColumns(tables[side]!);
+        buttons[at % Math.max(buttons.length, 1)]?.click();
+        holds();
+      }
+      assert.deepEqual(tables.map(dataCells), cells);
+    }),
+  );
+});
+
 // The items of a list before and after an edit: each is kept, deleted or edited, and may have a new one inserted after it.
 const itemEdits = fc.array(fc.tuple(fc.constantFrom('keep', 'delete', 'edit'), fc.boolean()), {
   minLength: 1,

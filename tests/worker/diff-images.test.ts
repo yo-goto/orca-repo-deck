@@ -87,6 +87,132 @@ test('diff images: a commit diff shows the parent and the commit, renamed docume
   assert.deepEqual(shown(payload.images, 'after'), { 'p.png': url(png('commit')) });
 });
 
+test('diff images: resolves an embed by name from the files of each version', async () => {
+  const { ws, w } = await setup();
+  put(ws, 'docs/a.md', '![[logo.png]]\n![[assets/chart.png|300]]\n![[Photo.PNG]]\n![[note]]\n![[gone.png]]\n');
+  put(ws, 'old/logo.png', png('old'));
+  put(ws, 'assets/chart.png', png('chart'));
+  put(ws, 'pics/photo.png', png('photo'));
+  put(ws, 'note.md', 'a note');
+  commit(ws);
+  // The logo moved: each version finds it where that version has it.
+  put(ws, 'docs/a.md', `${readFileSync(join(ws, 'docs/a.md'), 'utf8')}more\n`);
+  rmSync(join(ws, 'old'), { recursive: true });
+  put(ws, 'new/logo.png', png('new'));
+
+  const { images } = await diffOf(w, ws, 'unstaged');
+  const chart = url(png('chart'));
+  const photo = url(png('photo'));
+  assert.deepEqual(shown(images, 'before'), {
+    '![[logo.png]]': url(png('old')),
+    '![[assets/chart.png]]': chart,
+    '![[Photo.PNG]]': photo,
+  });
+  assert.deepEqual(shown(images, 'after'), {
+    '![[logo.png]]': url(png('new')),
+    '![[assets/chart.png]]': chart,
+    '![[Photo.PNG]]': photo,
+  });
+});
+
+test('diff images: resolves an embed in a commit diff and in the index', async () => {
+  const { ws, w } = await setup();
+  put(ws, 'docs/a.md', '![[p.png]]\n');
+  put(ws, 'one/p.png', png('parent'));
+  commit(ws);
+  git(ws, 'mv', 'one/p.png', 'docs/p.png');
+  put(ws, 'docs/p.png', png('commit'));
+  put(ws, 'docs/a.md', '![[p.png]]\nmore\n');
+  commit(ws);
+  const hash = git(ws, 'rev-parse', 'HEAD');
+  await w.request('file.diff.open', { path: ws, file: 'docs/a.md', changeGroup: 'staged', hash });
+  const payload = JSON.parse(readFileSync(join(ws, '.repo-deck', 'a.md.gitdiff'), 'utf8')) as { images: DiffImages };
+  assert.deepEqual(shown(payload.images, 'before'), { '![[p.png]]': url(png('parent')) });
+  assert.deepEqual(shown(payload.images, 'after'), { '![[p.png]]': url(png('commit')) });
+
+  // Staged: the index is where the after version looks, not the working tree.
+  put(ws, 'docs/a.md', '![[p.png]]\nmore\nstaged\n');
+  put(ws, 'docs/p.png', png('index'));
+  git(ws, 'add', '-A');
+  rmSync(join(ws, 'docs/p.png'));
+  const staged = (await diffOf(w, ws, 'staged')).images;
+  assert.deepEqual(shown(staged, 'after'), { '![[p.png]]': url(png('index')) });
+});
+
+test('diff images: picks the nearest of several files of one name and none when tied', async () => {
+  const { ws, w } = await setup();
+  put(ws, 'docs/a.md', '![[near.png]]\n![[tie.png]]\n![[path/deep.png]]\n');
+  put(ws, 'docs/near.png', png('near'));
+  put(ws, 'z/near.png', png('far'));
+  put(ws, 'x/tie.png', png('x'));
+  put(ws, 'y/tie.png', png('y'));
+  put(ws, 'one/path/deep.png', png('one'));
+  put(ws, 'docs/path/deep.png', png('docs'));
+
+  const { images } = await diffOf(w, ws, 'untracked');
+  assert.deepEqual(shown(images, 'after'), {
+    '![[near.png]]': url(png('near')),
+    '![[path/deep.png]]': url(png('docs')),
+  });
+});
+
+test('diff images: finds an embedded file whose name has Japanese or spaces, composed either way', async () => {
+  const { ws, w } = await setup();
+  const logo = '画像/ロゴ 1.png';
+  const photo = 'my pics/写真 2.png'.normalize('NFD');
+  put(
+    ws,
+    'docs/メモ.md',
+    `![[ロゴ 1.png]]\n![[${logo.normalize('NFD')}]]\n![[写真 2.png|説明 文]]\n![[my pics/写真 2.png]]\n`,
+  );
+  put(ws, logo, png('logo'));
+  put(ws, photo, png('photo'));
+  commit(ws);
+  put(ws, 'docs/メモ.md', `${readFileSync(join(ws, 'docs/メモ.md'), 'utf8')}more\n`);
+
+  const { images } = await diffOf(w, ws, 'unstaged', 'docs/メモ.md');
+  const [logoUrl, photoUrl] = [url(png('logo')), url(png('photo'))];
+  const expected = {
+    '![[ロゴ 1.png]]': logoUrl,
+    [`![[${logo.normalize('NFD')}]]`]: logoUrl,
+    '![[写真 2.png]]': photoUrl,
+    '![[my pics/写真 2.png]]': photoUrl,
+  };
+  assert.deepEqual(shown(images, 'after'), expected);
+  assert.deepEqual(shown(images, 'before'), expected);
+});
+
+test('diff images: a committed symbolic link does not hide the file of the same name further away', async () => {
+  const { ws, w } = await setup();
+  put(ws, 'docs/a.md', '![[logo.png]]\n');
+  put(ws, 'far/logo.png', png('far'));
+  symlinkSync('../far/logo.png', join(ws, 'docs/logo.png'));
+  commit(ws);
+  const far = { '![[logo.png]]': url(png('far')) };
+
+  // Staged: the tree of HEAD and the index. Unstaged: the index and the working tree.
+  put(ws, 'docs/a.md', '![[logo.png]]\nmore\n');
+  git(ws, 'add', '-A');
+  const staged = (await diffOf(w, ws, 'staged')).images;
+  assert.deepEqual([shown(staged, 'before'), shown(staged, 'after')], [far, far]);
+  put(ws, 'docs/a.md', '![[logo.png]]\nmore\nmore\n');
+  const unstaged = (await diffOf(w, ws, 'unstaged')).images;
+  assert.deepEqual([shown(unstaged, 'before'), shown(unstaged, 'after')], [far, far]);
+});
+
+test('diff images: names no ignored file, symbolic link or file outside the repository in an embed', async () => {
+  const { root, ws, w } = await setup();
+  put(root, 'secret.png', png('secret'));
+  put(ws, '.gitignore', 'ignored/\n');
+  put(ws, 'ignored/i.png', png('ignored'));
+  put(ws, 'real.png', png('real'));
+  symlinkSync(join(root, 'secret.png'), join(ws, 'link.png'));
+  put(ws, 'a.md', '![[i.png]] ![[link.png]] ![[../secret.png]] ![[.git/x.png]] ![[real.png]]\n');
+
+  const { images } = await diffOf(w, ws, 'untracked', 'a.md');
+  assert.deepEqual(shown(images, 'after'), { '![[real.png]]': url(png('real')) });
+});
+
 test('diff images: never reads outside the repository or through a symbolic link', async () => {
   const { root, ws, w } = await setup();
   put(root, 'secret.png', png('secret'));

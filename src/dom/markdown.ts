@@ -1,20 +1,37 @@
 import { frontmatterLength, type Block } from '../core/diff/blocks';
+import { embedSources, embedSrc, splitEmbeds, type Embed } from '../core/diff/embeds';
 import { imageSources, type VersionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
 // The blocks of a markdown document and the DOM of each one. The document is untrusted: of its HTML only
 // tables and images are shown, nothing is loaded from it and nothing in it can be clicked. An image is
 // drawn only from the data the worker read from the repository; any other one is its alt text.
-import { MarkdownIt, renderDiagram } from '../../vendor/markdown.js';
+import { MarkdownIt } from '../../vendor/markdown.js';
 
 import { blockKey } from './block-key';
+import { peleEngine } from './diagram-engine-pele';
 import { DIAGRAM_SOURCE } from './diagram-marks';
+import type { FenceText } from './fence-diff';
 import { liKeys, keepLiKeys } from './li-key';
 import { useLinks } from './links';
 import { drawMath, useMath } from './math';
 
 export type MarkdownBlock = Block & {
   readonly draw: () => Node;
+  /** Set for a code block that is shown as code; a mermaid fence is a diagram. */
+  readonly fence?: FenceText;
+};
+
+type FenceToken = {
+  readonly type: string;
+  readonly info: string;
+  readonly content: string;
+};
+
+const fenceOf = (token: FenceToken): FenceText | undefined => {
+  if (token.type !== 'code_block' && token.type !== 'fence') return undefined;
+  const lang = (token.info.trim().split(/\s+/)[0] ?? '').toLowerCase();
+  return lang === 'mermaid' ? undefined : { lang, text: token.content };
 };
 
 const md = MarkdownIt({ html: true });
@@ -111,6 +128,17 @@ rules['html_block'] = (tokens, i) => {
     : `<p class="md-omitted">${escaped(t('diffHtmlOmitted'))}</p>`;
 };
 rules['html_inline'] = (tokens, i) => shownHtml(tokens[i]?.content ?? '').querySelector('.md-alt')?.outerHTML ?? '';
+const embedText = ({ target, alt, width, height }: Embed): HTMLSpanElement => {
+  const span = imageText({ src: embedSrc(target), alt });
+  if (width !== undefined) span.dataset['width'] = String(width);
+  if (height !== undefined) span.dataset['height'] = String(height);
+  return span;
+};
+// Nothing but the text of a markdown token tells an embed from a note's: the worker reads the same text.
+rules['text'] = (tokens, i) =>
+  splitEmbeds(tokens[i]?.content ?? '')
+    .map((part) => (part.type === 'text' ? escaped(part.text) : embedText(part.embed).outerHTML))
+    .join('');
 rules['image'] = (tokens, i) => {
   const src = String(tokens[i]?.attrGet('src') ?? '');
   return imageText({ src, alt: md.renderer.renderInlineAsText(tokens[i]?.children ?? [], md.options, {}) }).outerHTML;
@@ -150,12 +178,19 @@ let diagrams = 0;
 const diagram = (source: string): Node => {
   try {
     const idPrefix = `md-diagram-${++diagrams}`;
-    const drawn = clean(renderDiagram(source, { idPrefix, links: false, images: false }).svg);
-    drawn.querySelector('svg')?.setAttribute(DIAGRAM_SOURCE, source);
+    const drawn = clean(peleEngine.render(source, { idPrefix }).svg);
+    const svg = drawn.querySelector('svg');
+    if (svg !== null) peleEngine.annotate(svg);
+    svg?.setAttribute(DIAGRAM_SOURCE, source);
     return drawn;
   } catch {
     return code(source);
   }
+};
+
+const fenceField = (token: FenceToken): { readonly fence?: FenceText } => {
+  const fence = fenceOf(token);
+  return fence ? { fence } : {};
 };
 
 /** The rendered markdown, its mermaid fences drawn (also the ones nested in a list or a quote). */
@@ -185,9 +220,7 @@ export const markdownBlocks = (text: string, image: ImageLookup): readonly Markd
       .join('\n')
       .trimEnd();
     const imagesOf = (part: Readonly<typeof own>): string =>
-      imageSources(part)
-        .map((src) => image(src)?.id ?? '')
-        .join(' ');
+      [...imageSources(part), ...embedSources(part)].map((src) => image(src)?.id ?? '').join(' ');
     const draw = () => {
       const drawing = html(md.renderer.render(own, md.options, env), image);
       keepLiKeys(drawing, liKeys(own, imagesOf));
@@ -201,6 +234,7 @@ export const markdownBlocks = (text: string, image: ImageLookup): readonly Markd
         key: blockKey(own),
         images: imagesOf(own),
         draw,
+        ...fenceField(first),
       },
     ];
   });

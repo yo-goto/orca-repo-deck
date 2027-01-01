@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import {
+  COLUMN_LIMITS,
   FOLD_STEP,
   MIN_FOLD_RUN,
   alignUnits,
@@ -160,6 +161,19 @@ test('invariant: fold-pieces-refold-to-start: folding every origin again gives b
         folded.filter((p) => p.origin !== undefined),
         first.filter((p) => p.origin !== undefined),
       );
+    }),
+  );
+});
+
+test('invariant: fold-runs-keep-pinned: a pinned unit is never folded, and the limits of the columns still tile the units and show the changed ones', () => {
+  fc.assert(
+    fc.property(blocks, ({ count, changed }) => {
+      const runs = foldRuns({ count, changed, pinned: [0], limits: COLUMN_LIMITS });
+      if (count === 0) return assert.deepEqual(runs, []);
+      assert.ok(covers(runs, 0, count));
+      assert.ok(runs.every((r) => !r.folded || r.start > 0));
+      assert.ok(runs.filter((r) => r.folded).every((r) => r.end - r.start >= COLUMN_LIMITS.minRun));
+      assert.ok(changed.every((i) => runs.some((r) => !r.folded && r.start <= i && i < r.end)));
     }),
   );
 });

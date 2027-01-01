@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 
-import { GRAPH_SCHEMES } from '../../src/core/graph/palette';
+import { GRAPH_SCHEMES, GRAPH_SCHEME_LABELS } from '../../src/core/graph/palette';
 
 type Manifest = {
+  description: string;
   screenshots: { alt: string }[];
   contributes: {
     settings: { key: string; enum?: string[]; enumLabels?: string[]; default?: string }[];
@@ -32,6 +33,16 @@ test('manifest: the file list of a custom editor fits the catalog summary', () =
   for (const { id, extensions, filenames = [] } of manifest.contributes.customEditors) {
     assert.ok([...extensions, ...filenames].join(', ').length <= 160, id);
   }
+});
+
+// The catalog search matches the name and the description, not the keywords or the README.
+test('manifest: the description contains "multi-repo", which the catalog search looks for', () => {
+  assert.ok(manifest.description.includes('multi-repo'));
+});
+
+test('package.json: the description is the one of the manifest', () => {
+  const pkg: { description: string } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.description, manifest.description);
 });
 
 // Orca refuses to load the whole plugin over this limit.
@@ -79,4 +90,12 @@ test('graph palette: the plugin manifest setting lists every scheme, with the de
   assert.deepEqual(setting?.enum, [...GRAPH_SCHEMES]);
   assert.equal(setting?.enumLabels?.length, GRAPH_SCHEMES.length);
   assert.equal(setting?.default, 'default');
+});
+
+test('graph palette: the names in the Graph colours menu are the labels of the manifest setting', () => {
+  const setting = manifest.contributes.settings.find((s) => s.key === 'graphScheme');
+  assert.deepEqual(
+    setting?.enumLabels,
+    GRAPH_SCHEMES.map((s) => GRAPH_SCHEME_LABELS[s]),
+  );
 });

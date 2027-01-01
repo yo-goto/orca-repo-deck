@@ -1,4 +1,12 @@
-import { changedCells, changedStrings, changedWords, editedCells, type Range } from '../core/diff/words';
+import {
+  changedCells,
+  changedStrings,
+  changedWords,
+  editedCells,
+  unpairedColumns,
+  unpairedRows,
+  type Range,
+} from '../core/diff/words';
 
 import { liOf, listsIn, listUnits, sameOwn } from './list-units';
 
@@ -113,6 +121,16 @@ const markCells = (before: Element, after: Element): void => {
     [ra, marks.after],
   ] as const)
     for (const { row, col } of cells) rows[row]?.children[col]?.classList.add('md-cell-changed');
+  // A column that one side alone has changes a cell of every row, and is no change of the rows themselves;
+  // a row that one side alone has, a cell of every column.
+  const [cols, lines] = [unpairedColumns(grids[0], grids[1]), unpairedRows(grids[0], grids[1])];
+  for (const [rows, sideCols, sideRows] of [
+    [rb, cols.before, lines.before],
+    [ra, cols.after, lines.after],
+  ] as const) {
+    for (const row of rows) for (const col of sideCols) row.children[col]?.classList.add('md-cell-column');
+    for (const row of sideRows) for (const cell of rows[row]?.children ?? []) cell.classList.add('md-cell-row');
+  }
   for (const { before: b, after: a } of editedCells(grids[0], grids[1])) {
     const [cb, ca] = [rb[b.row]?.children[b.col], ra[a.row]?.children[a.col]];
     if (cb && ca) markWords(cb, ca);

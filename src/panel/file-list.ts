@@ -91,19 +91,34 @@ type RowState = {
   readonly onclick: () => void;
   readonly actions?: Child[] | undefined;
   readonly menu?: ((e: MouseEvent) => void) | undefined;
+  /** What the row puts on a drag; without it the row cannot be dragged. */
+  readonly dragText?: string | undefined;
 };
 
 /** A file row: icon colored by state, name, folder (flat list only), state letter on the right. */
 const fileRow = (
   f: FileEntry,
   tree: boolean,
-  { key, selected, onclick, actions = [], menu }: RowState,
+  { key, selected, onclick, actions = [], menu, dragText }: RowState,
 ): HTMLElement => {
   const i = f.path.lastIndexOf('/');
   const desc = rowDir(f.path, tree, f.origPath);
   return h(
     'div',
-    { class: 'row' + (selected ? ' cur' : ''), 'data-key': key, onclick, ...(menu && { oncontextmenu: menu }) },
+    {
+      class: 'row' + (selected ? ' cur' : ''),
+      'data-key': key,
+      onclick,
+      ...(menu && { oncontextmenu: menu }),
+      ...(dragText !== undefined && {
+        draggable: 'true',
+        ondragstart: (e: DragEvent) => {
+          if (!e.dataTransfer) return;
+          e.dataTransfer.setData('text/plain', dragText);
+          e.dataTransfer.effectAllowed = 'copy';
+        },
+      }),
+    },
     h(
       'div',
       { class: 'title frow' },
@@ -123,6 +138,8 @@ export type FileListView<T> = {
   readonly actions?: (f: T) => Child[];
   readonly below?: (f: T) => Node | undefined;
   readonly menu?: (f: T) => (e: MouseEvent) => void;
+  /** What a file row puts on a drag; `undefined` keeps the row from being dragged. */
+  readonly dragText?: (f: T) => string | undefined;
   readonly dirMenu?: (files: readonly T[], path: string, folds: () => RowActions) => (e: MouseEvent) => void;
   readonly dirActions?: (files: readonly T[], path: string) => Child[];
   readonly dirBelow?: (files: readonly T[], path: string) => Node | undefined;
@@ -130,7 +147,7 @@ export type FileListView<T> = {
 
 /** File list, flat or as a tree, according to `S.fileView`. */
 export const fileList = <T extends FileEntry>(files: readonly T[], view: FileListView<T>): HTMLElement => {
-  const { scope, isSelected, onSelect, actions, below, menu, dirActions, dirBelow, dirMenu } = view;
+  const { scope, isSelected, onSelect, actions, below, menu, dragText, dirActions, dirBelow, dirMenu } = view;
   const row = (f: T, tree: boolean): Node[] => {
     const r = fileRow(f, tree, {
       key: `file:${JSON.stringify([scope, f.path])}`,
@@ -138,6 +155,7 @@ export const fileList = <T extends FileEntry>(files: readonly T[], view: FileLis
       onclick: () => onSelect(f),
       actions: actions?.(f),
       menu: menu?.(f),
+      dragText: dragText?.(f),
     });
     const b = below?.(f);
     return b ? [r, b] : [r];

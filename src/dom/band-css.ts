@@ -5,6 +5,7 @@ export const bandRules = (scope: string, attr: string): string => `
 ${scope} [${attr}=del] { background:var(--diff-del-bg) }
 ${scope} [${attr}=add] { background:var(--diff-add-bg) }
 ${scope} td { position:relative }
+${scope} th { position:relative }
 ${scope} tr[${attr}] > :first-child::before { content:''; position:absolute; top:-1px; bottom:-1px; right:100%; width:9px }
 ${scope} tr[${attr}=del] > :first-child::before { background:var(--diff-del-bg); box-shadow:inset 3px 0 0 var(--diff-del) }
 ${scope} tr[${attr}=add] > :first-child::before { background:var(--diff-add-bg); box-shadow:inset 3px 0 0 var(--diff-add) }

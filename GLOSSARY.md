@@ -132,6 +132,23 @@ The left part of the Graph tab, with the lanes and their nodes. It scrolls sidew
 **Subject column**:
 The right part of the Graph tab, with the subject and ref labels of each commit. It scrolls sideways apart from the lanes column, and the two scroll up and down together.
 
+**Graph filter**:
+The button in the search box of the Graph tab (and Cmd+Enter) that shows only the commits that match the search, the uncommitted line and the opened commit. It is off while the box is empty, and the search clearing the box turns it off.
+
+**Filtered Graph**:
+The Graph tab while the **Graph filter** is on: it shows only the commits that match the search, the uncommitted line and the opened commit, and joins them with **Gap links**.
+_Avoid_: filtered view, search result graph
+
+**Gap link**:
+The dashed link in the **Filtered Graph** that joins a commit to the nearest commit still shown along its first parents, passing over commits the filter does not show. The uncommitted line is dotted on its first row, and that dotting is not a gap link; where its link passes over commits, the link below that row is one.
+_Avoid_: skipped link, dashed edge, hidden link
+
+**Gap count**:
+The number in the tooltip of a row of the **Filtered Graph**: how many commits its **Gap link** passes over. The uncommitted row has it too, when its link passes over commits.
+
+**Graph bar**:
+The strip at the bottom of the Graph tab's frame, under the rows and outside their scroll. On the left it says `End of history`, or holds the **Load more** button (which turns like the Refresh button while it loads; its tooltip says how many commits it loads); on the right are the number of commits loaded and the button of colour swatches, which opens the menu of the colour schemes. It is not in the **View menu**.
+
 **Menu item**:
 One action in a menu that opens from a button or a right click. It is not a row.
 
@@ -195,7 +212,7 @@ _Avoid_: hidden
 The ⊘ where an **Ignored entry** has its status letter. Its tooltip says `Ignored by .gitignore`.
 
 **View menu**:
-The icon button at the end of the search box and sort of a list that opens the switches of what the list shows, checked while on, and below a separator the actions that show their state. In Explorer it holds **Show ignored files**, which starts as the setting of the same name (once switched, the switch decides, for every repo, and is remembered), and **Bookmark the repo folder**. The files of Changes, a commit and a pull request have **Tree by folder** in it. A dot on the button means a switch that narrows or changes the list differs from what it starts as; **Tree by folder** and the actions never set it.
+The icon button at the end of the search box and sort of a list (in the Graph tab, at the end of the toolbar, holding **Remotes**) that opens the switches of what the list shows, checked while on, and below a separator the actions that show their state. In Explorer it holds **Show ignored files**, which starts as the setting of the same name (once switched, the switch decides, for every repo, and is remembered), and **Bookmark the repo folder**. The files of Changes, a commit and a pull request have **Tree by folder** in it. A dot on the button means a switch that narrows or changes the list differs from what it starts as; **Tree by folder** and the actions never set it.
 
 **Bookmark filter**:
 A switch that narrows a list to what is bookmarked: an item of the **View menu** of the Repositories pane and of the Changes tab. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
