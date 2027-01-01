@@ -1,6 +1,6 @@
 import { alignUnits } from '../core/diff/fold-runs';
 
-import { foldColumns } from './fold-columns';
+import { foldColumns, joinBands } from './fold-columns';
 import { addFoldTools, foldUnits, type SideView } from './fold-units';
 import { hasChange } from './unified-merge';
 
@@ -36,7 +36,18 @@ export const foldTable = (before: Element, after: Element): void => {
   // The columns first: their bands are cells of the rows, and the bars of the rows are drawn around them.
   const columns = foldColumns(before, after);
   const rows = units && foldUnits({ units, sides: { before: viewOf(rb), after: viewOf(ra) } });
-  if (columns && rows) columns.onChange(rows.refresh);
+  const tables = [before, after].flatMap((el) => el.querySelector('table') ?? []);
+  const join = (): void => {
+    for (const table of tables) joinBands(table);
+  };
+  if (columns) {
+    columns.onChange(() => {
+      rows?.refresh();
+      join();
+    });
+    rows?.onChange(join);
+    join();
+  }
   addFoldTools(
     [before, after],
     [rows, columns].flatMap((folder) => folder ?? []),

@@ -29,13 +29,15 @@ const changedColumns = (items: readonly Cells[]): readonly number[] =>
       : [],
   );
 
-// A band is a header cell, with the buttons, over a plain cell for each row; the folded rows have theirs too, so that the columns line up.
+// A band is a header cell, with the label, over a plain cell for each row; the folded rows have theirs too, so that the columns line up.
+// The buttons start in the first row, and `joinBands` keeps them in the first cell that shows.
 const viewOf = (items: readonly Cells[]): SideView => ({
   items,
   makeBar: () => {
     const rows = items[0]?.length ?? 1;
     const elements = Array.from({ length: rows }, (_, row) => document.createElement(row === 0 ? 'th' : 'td'));
-    return { elements, host: elements[0] ?? document.createElement('th') };
+    const [host = document.createElement('th'), tools] = elements;
+    return tools ? { elements, host, tools } : { elements, host };
   },
 });
 
@@ -72,4 +74,39 @@ export const foldMergedColumns = (table: Element): Folder | undefined => {
     pinned: [0],
     sides: { before: { items: [], makeBar: viewOf([]).makeBar }, after: viewOf(items) },
   });
+};
+
+const isHidden = (row: Element): boolean => row.hasAttribute('hidden');
+
+/**
+ * Joins the cells of each band that the bars of folded rows do not cut: one tall cell for each run of shown rows, with the
+ * buttons of the band in the first. Call it again after the rows or the columns fold or open.
+ */
+export const joinBands = (table: Element): void => {
+  const head = table.querySelector('thead tr');
+  const rows = Array.from(table.querySelectorAll('tbody tr'));
+  if (!head) return;
+  const runs = rows.reduce<Element[][]>((all, row) => {
+    if (isFoldBar(row)) return [...all, []];
+    const last = all.at(-1);
+    return last ? [...all.slice(0, -1), [...last, row]] : [[row]];
+  }, []);
+  for (const [c, cell] of Array.from(head.children).entries()) {
+    if (!cell.classList.contains('md-fold-col')) continue;
+    const at = (row: Element): Element | undefined => row.children[c];
+    for (const row of rows.filter((r) => !isFoldBar(r))) {
+      at(row)?.classList.remove('md-fold-covered');
+      at(row)?.removeAttribute('rowspan');
+    }
+    const buttons = rows.flatMap((row) => Array.from(at(row)?.querySelectorAll('.md-fold-buttons') ?? []));
+    const anchors = runs.flatMap((run) => {
+      const shown = run.filter((row) => !isHidden(row));
+      const [first, last] = [shown[0], shown.at(-1)];
+      for (const row of run) if (row !== first) at(row)?.classList.add('md-fold-covered');
+      if (!first || !last) return [];
+      at(first)?.setAttribute('rowspan', String(run.indexOf(last) - run.indexOf(first) + 1));
+      return [at(first)];
+    });
+    if (anchors[0]) anchors[0].append(...buttons);
+  }
 };

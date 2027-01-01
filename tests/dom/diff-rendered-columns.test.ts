@@ -110,8 +110,16 @@ const openAllRows = (): void => {
 const openAllColumns = (): void => {
   while (colBands('after').length > 0) pressCol('after', 0, 'all');
 };
+// The buttons of a band sit in the cell of its column under the header, which is the first one that shows.
+const bandButtons = (band: Element | undefined): HTMLElement[] => {
+  const column = band instanceof HTMLTableCellElement ? band.cellIndex + 1 : 0;
+  return [
+    ...(band?.closest('table')?.querySelectorAll<HTMLElement>(`tbody td.md-fold-col:nth-child(${column}) button`) ??
+      []),
+  ];
+};
 const pressCol = (side: 'before' | 'after', band: number, action: string): void => {
-  const target = colBands(side)[band]?.querySelector<HTMLElement>(`[data-action=${action}]`);
+  const target = bandButtons(colBands(side)[band]).find((b) => b.dataset['action'] === action);
   assert.ok(target, `no ${action} button in column band ${band}`);
   target.click();
 };
@@ -120,12 +128,20 @@ const pressRow = (side: 'before' | 'after', bar: number, action: string): void =
   assert.ok(target, `no ${action} button in row bar ${bar}`);
   target.click();
 };
-const actions = (band: Element | undefined): (string | null)[] =>
-  [...(band?.querySelectorAll('button') ?? [])].map((b) => b.getAttribute('data-action'));
+const actions = (band: Element | undefined): (string | undefined)[] =>
+  bandButtons(band).map((b) => b.dataset['action']);
 const heads = (from: number, to: number): string[] =>
   Array.from({ length: to - from + 1 }, (_, i) => `c${pad2(from + i)}`);
-const blockButton = (side: 'before' | 'after'): string | null | undefined =>
-  sides(side)[0]!.querySelector('.md-fold-tools button')?.getAttribute('data-action');
+type Axis = 'row' | 'column';
+const blockButton = (side: 'before' | 'after', axis: Axis): string | null | undefined =>
+  sides(side)[0]!.querySelector(`.md-fold-tools [data-axis=${axis}]`)?.getAttribute('data-action');
+const pressBlock = (side: 'before' | 'after', axis: Axis): void => {
+  const target = sides(side)[0]!.querySelector<HTMLElement>(`.md-fold-tools [data-axis=${axis}]`);
+  assert.ok(target, `no block button for the ${axis}s`);
+  target.click();
+};
+const blockAxes = (side: 'before' | 'after'): (string | undefined)[] =>
+  [...sides(side)[0]!.querySelectorAll<HTMLElement>('.md-fold-tools button')].map((b) => b.dataset['axis']);
 const CHANGE = { '3:8': 'changed' } as const;
 const { context, step, minUnits } = COLUMN_LIMITS;
 const aroundEight = ['name', ...heads(8 - context, 8 + context)];
@@ -242,7 +258,77 @@ test('rendered columns: says in words what its band and buttons do', () => {
   tableDiff(wideTable(5), wideTable(5, CHANGE));
   const band = colBands('after')[0]!;
   assert.match(band.querySelector('.md-fold-label')?.getAttribute('aria-label') ?? '', /6 unchanged columns/);
-  assert.match(band.querySelector('[data-action=left]')?.getAttribute('aria-label') ?? '', /left/);
+  const left = bandButtons(band).find((b) => b.dataset['action'] === 'left');
+  assert.match(left?.getAttribute('aria-label') ?? '', /left/);
+});
+
+// A band is one tall cell for the rows between two bars of folded rows, and the buttons are in the first.
+const bandCells = (side: 'before' | 'after', band: number): HTMLTableCellElement[] => {
+  const column = (colBands(side)[band] as HTMLTableCellElement).cellIndex + 1;
+  return [
+    ...tableOf(side).querySelectorAll<HTMLTableCellElement>(
+      `tbody tr:not(.md-fold-row) td.md-fold-col:nth-child(${column})`,
+    ),
+  ];
+};
+const joined = (cells: readonly HTMLTableCellElement[]): HTMLTableCellElement[] =>
+  cells.filter((cell) => !cell.classList.contains('md-fold-covered'));
+const TWO_RUNS = { '15:8': 'changed', '25:8': 'changed' } as const;
+
+test('rendered columns: a band is one cell for each run of shown rows, the height of the run', () => {
+  tableDiff(wideTable(30), wideTable(30, TWO_RUNS));
+  for (const side of ['before', 'after'] as const) {
+    const cells = joined(bandCells(side, 0));
+    assert.deepEqual(
+      cells.map((cell) => cell.rowSpan),
+      [2 * FOLD_CONTEXT + 1, 2 * FOLD_CONTEXT + 1],
+    );
+    assert.ok(cells.every((cell) => cell.closest('tr')!.getAttribute('hidden') === null));
+  }
+});
+
+test('rendered columns: the buttons of a band are in its first cell, and the label in the header', () => {
+  tableDiff(wideTable(30), wideTable(30, TWO_RUNS));
+  const [first, second] = joined(bandCells('after', 0));
+  assert.ok(first!.querySelector('[data-action=all]'));
+  assert.equal(second!.querySelectorAll('button').length, 0);
+  assert.equal(colBands('after')[0]!.querySelectorAll('button').length, 0);
+  assert.ok(colBands('after')[0]!.querySelector('.md-fold-label'));
+});
+
+test('rendered columns: the cells of a band join again when the rows open and fold', () => {
+  tableDiff(wideTable(30), wideTable(30, TWO_RUNS));
+  pressBlock('after', 'row');
+  const opened = joined(bandCells('after', 0));
+  assert.equal(
+    opened.reduce((sum, cell) => sum + cell.rowSpan, 0),
+    30,
+  );
+  assert.ok(opened[0]!.querySelector('[data-action=all]'));
+  assert.equal(opened.filter((cell) => cell.querySelector('button') !== null).length, 1);
+  pressBlock('after', 'row');
+  assert.deepEqual(
+    joined(bandCells('after', 0)).map((cell) => cell.rowSpan),
+    [2 * FOLD_CONTEXT + 1, 2 * FOLD_CONTEXT + 1],
+  );
+});
+
+test('rendered columns: a bar of rows that are opened again cuts the band, as a bar of folded rows does', () => {
+  tableDiff(wideTable(30), wideTable(30, TWO_RUNS));
+  openAllRows();
+  const spans = joined(bandCells('after', 0)).map((cell) => cell.rowSpan);
+  assert.ok(spans.length > 1);
+  assert.equal(
+    spans.reduce((a, b) => a + b, 0),
+    30,
+  );
+});
+
+test('rendered columns: the buttons of a band stay in a cell that shows when the rows above are folded', () => {
+  tableDiff(wideTable(30), wideTable(30, { '25:8': 'changed' }));
+  const [only] = joined(bandCells('after', 0));
+  assert.ok(only!.querySelector('[data-action=all]'));
+  assert.ok(only!.closest('tr')!.getAttribute('hidden') === null);
 });
 
 // Rows and columns fold on their own: what shows is the open rows times the open columns.
@@ -280,44 +366,65 @@ test('rendered columns: a bar of folded rows spans the shown cells of the table,
   assert.equal(span(), shown());
 });
 
-test('rendered columns: the button of the block opens rows and columns together, and folds them together again', () => {
+test('rendered columns: a table folded both ways has a button of the block for the rows and one for the columns', () => {
   tableDiff(wideTable(30), wideTable(30, BIG));
-  assert.equal(blockButton('after'), 'open-block');
-  sides('after')[0]!.querySelector<HTMLElement>('[data-action=open-block]')!.click();
+  assert.deepEqual(blockAxes('before'), ['row', 'column']);
+  assert.deepEqual(blockAxes('after'), ['row', 'column']);
+});
+
+test('rendered columns: the button of the rows opens the rows only, and folds them again', () => {
+  tableDiff(wideTable(30), wideTable(30, BIG));
+  pressBlock('after', 'row');
   assert.equal(shownRows('after').length, 30);
-  assert.equal(shownHeads('after').length, COLS + 1);
-  assert.equal(blockButton('after'), 'fold-block');
-  sides('after')[0]!.querySelector<HTMLElement>('[data-action=fold-block]')!.click();
-  assert.deepEqual(shownRows('after'), aroundFifteen);
   assert.deepEqual(shownHeads('after'), aroundEight);
+  assert.equal(blockButton('after', 'row'), 'fold-block');
+  assert.equal(blockButton('after', 'column'), 'open-block');
+  pressBlock('after', 'row');
+  assert.deepEqual(shownRows('after'), aroundFifteen);
+  assert.equal(blockButton('after', 'row'), 'open-block');
 });
 
-test('rendered columns: the button of the block keeps offering to open while only columns, or only rows, are folded', () => {
+test('rendered columns: the button of the columns opens the columns only, and folds them again', () => {
   tableDiff(wideTable(30), wideTable(30, BIG));
-  openAllColumns();
-  assert.ok(foldedRowBars('after').length > 0);
-  assert.equal(blockButton('after'), 'open-block');
-  openAllRows();
-  assert.equal(blockButton('after'), 'fold-block');
-
-  tableDiff(wideTable(30), wideTable(30, BIG));
-  openAllRows();
-  assert.ok(colBands('after').length > 0);
-  assert.equal(blockButton('after'), 'open-block');
-  openAllColumns();
-  assert.equal(blockButton('after'), 'fold-block');
-});
-
-test('rendered columns: the button of the block of the before side works on both sides', () => {
-  tableDiff(wideTable(30), wideTable(30, BIG));
-  sides('before')[0]!.querySelector<HTMLElement>('[data-action=open-block]')!.click();
+  pressBlock('after', 'column');
   assert.equal(shownHeads('after').length, COLS + 1);
+  assert.deepEqual(shownRows('after'), aroundFifteen);
+  assert.equal(blockButton('after', 'column'), 'fold-block');
+  assert.equal(blockButton('after', 'row'), 'open-block');
+  pressBlock('after', 'column');
+  assert.deepEqual(shownHeads('after'), aroundEight);
+  assert.equal(blockButton('after', 'column'), 'open-block');
+});
+
+test('rendered columns: each button of the block follows its own axis when the bands of the table are pressed', () => {
+  tableDiff(wideTable(30), wideTable(30, BIG));
+  openAllColumns();
+  assert.equal(blockButton('after', 'column'), 'fold-block');
+  assert.equal(blockButton('after', 'row'), 'open-block');
+  openAllRows();
+  assert.equal(blockButton('after', 'row'), 'fold-block');
+
+  tableDiff(wideTable(30), wideTable(30, BIG));
+  openAllRows();
+  assert.equal(blockButton('after', 'row'), 'fold-block');
+  assert.equal(blockButton('after', 'column'), 'open-block');
+  openAllColumns();
+  assert.equal(blockButton('after', 'column'), 'fold-block');
+});
+
+test('rendered columns: the buttons of the block of the before side work on both sides', () => {
+  tableDiff(wideTable(30), wideTable(30, BIG));
+  pressBlock('before', 'column');
+  assert.equal(shownHeads('after').length, COLS + 1);
+  assert.deepEqual(shownRows('after'), aroundFifteen);
+  pressBlock('before', 'row');
   assert.equal(shownRows('after').length, 30);
 });
 
 test('rendered columns: a table long but not wide folds its rows only, as before', () => {
   tableDiff(wideTable(30, {}, 3), wideTable(30, { '15:2': 'changed' }, 3));
   assert.equal(colBands('after').length, 0);
+  assert.deepEqual(blockAxes('after'), ['row']);
   assert.equal(shownRows('after').length, 2 * FOLD_CONTEXT + 1);
   assert.equal(shownHeads('after').length, 4);
 });
@@ -325,6 +432,7 @@ test('rendered columns: a table long but not wide folds its rows only, as before
 test('rendered columns: a table wide but short folds its columns only', () => {
   tableDiff(wideTable(MIN_FOLD_UNITS - 1), wideTable(MIN_FOLD_UNITS - 1, { '3:8': 'changed' }));
   assert.equal(rowBars('after').length, 0);
+  assert.deepEqual(blockAxes('after'), ['column']);
   assert.deepEqual(shownHeads('after'), aroundEight);
 });
 
@@ -347,16 +455,21 @@ test('rendered columns: folds the columns of a merged table in the Unified layou
   );
 });
 
-test('rendered columns: opens the columns of a merged table, and the button of the block opens them with its rows', () => {
+test('rendered columns: the merged table has a button of the block for each axis, and each opens its own', () => {
   tableDiff(wideTable(30), wideTable(30, BIG));
   button('Unified')?.click();
   const table = root.querySelector('.md-merged table')!;
-  const band = table.querySelector<HTMLElement>('thead th.md-fold-col [data-action=all]')!;
+  const band = table.querySelector<HTMLElement>('tbody td.md-fold-col [data-action=all]')!;
   band.click();
   assert.ok([...table.querySelectorAll('thead th:not([hidden]):not(.md-fold-col)')].length > aroundEight.length);
-  root.querySelector<HTMLElement>('.md-merged [data-action=open-block]')!.click();
+  const press = (axis: Axis): void =>
+    root.querySelector<HTMLElement>(`.md-merged [data-axis=${axis}][data-action=open-block]`)!.click();
+  press('column');
   assert.equal([...table.querySelectorAll('thead th.md-fold-col .md-fold-label')].length, 0);
   assert.equal([...table.querySelectorAll('thead th:not([hidden]):not(.md-fold-col)')].length, COLS + 1);
+  assert.ok(table.querySelectorAll('tbody tr.md-fold-row .md-fold-label').length > 0);
+  press('row');
+  assert.equal(table.querySelectorAll('tbody tr.md-fold-row .md-fold-label').length, 0);
 });
 
 // A column that one side alone has changes a cell of every row, but it does not make a row a changed one.

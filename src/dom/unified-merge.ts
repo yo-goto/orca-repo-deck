@@ -1,7 +1,7 @@
 import { MAX_MERGE_LENGTH, alignUnits, type Unit } from '../core/diff/fold-runs';
 
 import { bandRules } from './band-css';
-import { foldMergedColumns } from './fold-columns';
+import { foldMergedColumns, joinBands } from './fold-columns';
 import { addFoldTools, foldUnits, type Bar, type Folder } from './fold-units';
 import { liOf, listUnits, listsIn, sameOwn } from './list-units';
 
@@ -129,7 +129,14 @@ const mergeTable = ({ before, after, fold: folding }: Pair): Merged | undefined 
         return { elements: [bar], host };
       })
     : undefined;
-  if (columns && folder) columns.onChange(folder.refresh);
+  if (columns) {
+    columns.onChange(() => {
+      folder?.refresh();
+      joinBands(table);
+    });
+    folder?.onChange(() => joinBands(table));
+    joinBands(table);
+  }
   return { el: table, folders: [folder, columns].flatMap((f) => f ?? []), changed: true };
 };
 

@@ -17,11 +17,13 @@ import { t, type Key } from '../core/i18n/i18n';
 
 export const FOLD_CSS = `
 .md-fold-row td, li.md-fold-row, th.md-fold-col, td.md-fold-col { padding:2px 4px; font-size:11px; background:var(--diff-fold-bg) }
-th.md-fold-col, td.md-fold-col { width:56px; text-align:center; vertical-align:middle }
-td.md-fold-col { padding:0 }
-.md-fold-col .md-fold-line { flex-direction:column; justify-content:center; gap:3px }
-.md-fold-col .md-fold-label { flex-direction:column; margin:0; padding:0 }
+th.md-fold-col, td.md-fold-col { width:28px; text-align:center; vertical-align:top }
+td.md-fold-col { padding:4px 0 }
+.md-fold-covered { display:none }
+.md-fold-col .md-fold-line { writing-mode:vertical-rl; container-type:normal; justify-content:flex-start; gap:6px }
+.md-fold-col .md-fold-label { margin:0; padding:0 }
 .md-fold-col .md-fold-word { display:none }
+.md-fold-col button { padding:6px 2px }
 .md-fold-row td { width:0; min-width:100% }
 tr[hidden] { display:table-row; visibility:collapse }
 li.md-fold-row { list-style:none; margin:2px 0 2px -1.2em }
@@ -31,7 +33,7 @@ li.md-fold-row { list-style:none; margin:2px 0 2px -1.2em }
 .md-fold-line { display:flex; justify-content:flex-end; align-items:center; gap:4px; white-space:nowrap; container-type:inline-size }
 .md-fold-row .md-fold-label { display:inline-flex; align-items:center; gap:3px; margin-right:auto; padding-right:8px }
 @container (max-width: 190px) { .md-fold-word { display:none } }
-.md-fold-tools { display:flex; justify-content:flex-end; margin:4px 0 }
+.md-fold-tools { display:flex; justify-content:flex-end; gap:6px; margin:4px 0 }
 `;
 
 export const SIDES = ['before', 'after'] as const;
@@ -39,6 +41,7 @@ export type Side = (typeof SIDES)[number];
 
 /** What a block can do to all of its folds at once, and what it tells about them. */
 export type Folder = {
+  readonly axis: Axis;
   readonly openAll: () => void;
   readonly foldAll: () => void;
   /** Draws the bars again, for what changed around the folds (the number of cells of a row). */
@@ -55,6 +58,8 @@ export type Cells = readonly HTMLElement[];
 export type Bar = {
   readonly elements: readonly HTMLElement[];
   readonly host: HTMLElement;
+  /** Where the buttons go, when that is not the host (the label stays there). */
+  readonly tools?: HTMLElement;
 };
 
 export type SideView = {
@@ -78,7 +83,8 @@ type Folding = {
 type Direction = {
   /** The action of the button, and the side the fold line moves to. */
   readonly action: string;
-  readonly text: Key;
+  /** The words of the button; the columns go by the icon and the number, which stay upright in a vertical band. */
+  readonly text?: Key;
   readonly tip: Key;
   readonly again: Key;
   readonly icon: readonly string[];
@@ -120,8 +126,10 @@ const icon = (paths: readonly string[]): SVGElement => {
 const ICONS = {
   // A folded line: the lines above and below with a gap between
   folded: ['M2 2h8', 'M2 10h8', 'M2 6h1.5', 'M5.2 6h1.6', 'M8.5 6H10'],
-  openBlock: ['M3 2.5l3 3 3-3', 'M3 6.5l3 3 3-3'],
-  foldBlock: ['M3 5.5l3-3 3 3', 'M3 9.5l3-3 3 3'],
+  openRows: ['M3 2.5l3 3 3-3', 'M3 6.5l3 3 3-3'],
+  foldRows: ['M3 5.5l3-3 3 3', 'M3 9.5l3-3 3 3'],
+  openColumns: ['M2.5 3l3 3-3 3', 'M6.5 3l3 3-3 3'],
+  foldColumns: ['M5.5 3l-3 3 3 3', 'M9.5 3l-3 3 3 3'],
   // The chevron points where the fold line moves; the line stays on the side of the fold
   foldUp: ['M2.5 9.5h7', 'M3.5 6.5L6 4l2.5 2.5'],
   foldDown: ['M2.5 2.5h7', 'M3.5 5.5L6 8l2.5-2.5'],
@@ -149,14 +157,12 @@ const VOCABULARY: Readonly<Record<Axis, Vocabulary>> = {
     label: 'diffFoldColumns',
     back: {
       action: 'left',
-      text: 'diffFoldLeft',
       tip: 'diffFoldLeftTip',
       again: 'diffFoldAgainLeft',
       icon: ICONS.foldLeft,
     },
     forward: {
       action: 'right',
-      text: 'diffFoldRight',
       tip: 'diffFoldRightTip',
       again: 'diffFoldAgainRight',
       icon: ICONS.foldRight,
@@ -166,7 +172,7 @@ const VOCABULARY: Readonly<Record<Axis, Vocabulary>> = {
 
 type ButtonSpec = {
   readonly action: string;
-  readonly content: readonly (string | SVGElement)[];
+  readonly content: readonly (string | Element)[];
   readonly run: () => void;
   /** What the button does in words, for the tooltip and a screen reader. */
   readonly tip?: string;
@@ -225,25 +231,36 @@ export const foldUnits = ({ units, sides, axis = 'row', pinned = [] }: Folding):
       (unit) => !pinnedSet.has(unit),
     );
 
-  const bar = (side: Side, piece: Piece, index: number): readonly HTMLElement[] => {
+  const stepContent = ({ text, icon: paths }: Direction): readonly (string | Element)[] =>
+    text === undefined ? [icon(paths), span('md-fold-num', String(limits.step))] : [t(text, { n: limits.step })];
+
+  // The elements of a bar go in beside the cells of the unit; the buttons, when they are elsewhere, are removed with it.
+  type Drawn = { readonly elements: readonly HTMLElement[]; readonly apart: readonly HTMLElement[] };
+  const bar = (side: Side, piece: Piece, index: number): Drawn => {
     const foldBelow = foldBelowOf(index);
-    const { elements, host } = sides[side].makeBar();
+    const { elements, host, tools = host } = sides[side].makeBar();
     for (const el of elements) el.classList.add(cls);
     const size = piece.end - piece.start;
     const line = document.createElement('span');
     line.className = 'md-fold-line';
     host.append(line);
+    const actions = tools === host ? line : document.createElement('span');
+    const apart = actions === line ? [] : [actions];
+    if (actions !== line) {
+      actions.className = 'md-fold-line md-fold-buttons';
+      tools.append(actions);
+    }
     if (!piece.folded) {
       const [toward, direction] = foldBelow ? ([back.action, back] as const) : ([forward.action, forward] as const);
       const again = button({
         action: 'again',
-        content: [icon(direction.icon), String(size)],
+        content: [icon(direction.icon), span('md-fold-num', String(size))],
         run: () => press(refoldPiece(pieces, index)),
         tip: t(direction.again, { n: size }),
       });
       again.dataset['toward'] = toward;
-      line.append(again);
-      return elements;
+      actions.append(again);
+      return { elements, apart };
     }
     const text = t(labelKey, { n: size });
     const label = document.createElement('span');
@@ -254,31 +271,31 @@ export const foldUnits = ({ units, sides, axis = 'row', pinned = [] }: Folding):
     line.append(label);
     const step = canStep(piece, limits);
     if (step && index < pieces.length - 1 && worthOpeningToward(pieces[index + 1]))
-      line.append(
+      actions.append(
         button({
           action: back.action,
-          content: [t(back.text, { n: limits.step })],
+          content: stepContent(back),
           run: () => press(openPiece(pieces, index, { edge: 'end', step: limits.step, minRun: limits.minRun })),
           tip: t(back.tip, { n: limits.step }),
         }),
       );
     if (step && index > 0 && worthOpeningToward(pieces[index - 1]))
-      line.append(
+      actions.append(
         button({
           action: forward.action,
-          content: [t(forward.text, { n: limits.step })],
+          content: stepContent(forward),
           run: () => press(openPiece(pieces, index, { edge: 'start', step: limits.step, minRun: limits.minRun })),
           tip: t(forward.tip, { n: limits.step }),
         }),
       );
-    line.append(
+    actions.append(
       button({
         action: 'all',
         content: [t('diffFoldAll')],
         run: () => press(openPiece(pieces, index, { edge: 'all', step: limits.step, minRun: limits.minRun })),
       }),
     );
-    return elements;
+    return { elements, apart };
   };
 
   const draw = (): void => {
@@ -295,8 +312,8 @@ export const foldUnits = ({ units, sides, axis = 'row', pinned = [] }: Folding):
         const foldBelow = foldBelowOf(index);
         const place = (where: 'before' | 'after', anchor: Cells | undefined): void => {
           if (!anchor) return;
-          const elements = bar(side, piece, index);
-          bars[side].push(...elements);
+          const { elements, apart } = bar(side, piece, index);
+          bars[side].push(...elements, ...apart);
           for (const [k, el] of elements.entries()) anchor[k]?.[where](el);
         };
         if (piece.folded || (piece.origin !== undefined && !foldBelow)) place('before', items[0]);
@@ -307,6 +324,7 @@ export const foldUnits = ({ units, sides, axis = 'row', pinned = [] }: Folding):
 
   draw();
   return {
+    axis,
     openAll: () => press(openAll(pieces)),
     foldAll: () => press(first),
     refresh: draw,
@@ -317,41 +335,63 @@ export const foldUnits = ({ units, sides, axis = 'row', pinned = [] }: Folding):
   };
 };
 
+type BlockButton = {
+  readonly open: { readonly icon: readonly string[]; readonly tip: Key };
+  readonly fold: { readonly icon: readonly string[]; readonly tip: Key };
+};
+
+const BLOCK_BUTTONS: Readonly<Record<Axis, BlockButton>> = {
+  row: {
+    open: { icon: ICONS.openRows, tip: 'diffBlockOpenRows' },
+    fold: { icon: ICONS.foldRows, tip: 'diffBlockFoldRows' },
+  },
+  column: {
+    open: { icon: ICONS.openColumns, tip: 'diffBlockOpenColumns' },
+    fold: { icon: ICONS.foldColumns, tip: 'diffBlockFoldColumns' },
+  },
+};
+
+const AXES: readonly Axis[] = ['row', 'column'];
+
 /**
- * One button above each cell of the block (each side of an edited block, or its one merged drawing) that opens
- * all the folds of the block while any remains folded, and folds them all again once none does.
+ * Above each cell of the block (each side of an edited block, or its one merged drawing), one button for each axis that
+ * folds: it opens all the folds of the axis while any remains folded, and folds them all again once none does.
  */
 export const addFoldTools = (cells: readonly Element[], folders: readonly Folder[]): void => {
-  if (folders.length === 0) return;
+  const axes = AXES.filter((axis) => folders.some((folder) => folder.axis === axis));
+  if (axes.length === 0) return;
   const holders = cells.map((cell) => {
     const tools = document.createElement('div');
     tools.className = 'md-fold-tools';
     cell.prepend(tools);
     return tools;
   });
-  const draw = (): void => {
-    const open = folders.some((folder) => folder.isFolded());
-    for (const tools of holders)
-      tools.replaceChildren(
-        open
-          ? button({
-              action: 'open-block',
-              content: [icon(ICONS.openBlock)],
-              run: () => {
-                for (const folder of folders) folder.openAll();
-              },
-              tip: t('diffBlockOpen'),
-            })
-          : button({
-              action: 'fold-block',
-              content: [icon(ICONS.foldBlock)],
-              run: () => {
-                for (const folder of folders) folder.foldAll();
-              },
-              tip: t('diffBlockFold'),
-            }),
-      );
-  };
-  for (const folder of folders) folder.onChange(draw);
-  draw();
+  const slots = axes.map((axis) => {
+    const own = folders.filter((folder) => folder.axis === axis);
+    const draw = (): void => {
+      const { open, fold } = BLOCK_BUTTONS[axis];
+      const opening = own.some((folder) => folder.isFolded());
+      const { icon: paths, tip } = opening ? open : fold;
+      for (const tools of holders) {
+        const next = button({
+          action: opening ? 'open-block' : 'fold-block',
+          content: [icon(paths)],
+          run: () => {
+            for (const folder of own) {
+              if (opening) folder.openAll();
+              else folder.foldAll();
+            }
+          },
+          tip: t(tip),
+        });
+        next.dataset['axis'] = axis;
+        const old = tools.children[axes.indexOf(axis)];
+        if (old) old.replaceWith(next);
+        else tools.append(next);
+      }
+    };
+    for (const folder of own) folder.onChange(draw);
+    return draw;
+  });
+  for (const draw of slots) draw();
 };
