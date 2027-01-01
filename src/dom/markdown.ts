@@ -9,12 +9,27 @@ import { MarkdownIt, renderDiagram } from '../../vendor/markdown.js';
 
 import { blockKey } from './block-key';
 import { DIAGRAM_SOURCE } from './diagram-marks';
+import type { FenceText } from './fence-diff';
 import { liKeys, keepLiKeys } from './li-key';
 import { useLinks } from './links';
 import { drawMath, useMath } from './math';
 
 export type MarkdownBlock = Block & {
   readonly draw: () => Node;
+  /** Set for a code block that is shown as code; a mermaid fence is a diagram. */
+  readonly fence?: FenceText;
+};
+
+type FenceToken = {
+  readonly type: string;
+  readonly info: string;
+  readonly content: string;
+};
+
+const fenceOf = (token: FenceToken): FenceText | undefined => {
+  if (token.type !== 'code_block' && token.type !== 'fence') return undefined;
+  const lang = (token.info.trim().split(/\s+/)[0] ?? '').toLowerCase();
+  return lang === 'mermaid' ? undefined : { lang, text: token.content };
 };
 
 const md = MarkdownIt({ html: true });
@@ -158,6 +173,11 @@ const diagram = (source: string): Node => {
   }
 };
 
+const fenceField = (token: FenceToken): { readonly fence?: FenceText } => {
+  const fence = fenceOf(token);
+  return fence ? { fence } : {};
+};
+
 /** The rendered markdown, its mermaid fences drawn (also the ones nested in a list or a quote). */
 const html = (markup: string, image: ImageLookup): DocumentFragment => {
   const template = document.createElement('template');
@@ -201,6 +221,7 @@ export const markdownBlocks = (text: string, image: ImageLookup): readonly Markd
         key: blockKey(own),
         images: imagesOf(own),
         draw,
+        ...fenceField(first),
       },
     ];
   });
