@@ -181,8 +181,17 @@ test('panel: the filtered graph draws a dashed link, and the row says how many c
     await press('Escape');
   }
   assert.ok($$('.grow:not(.unc)').every((r) => !(r.getAttribute('title') ?? '').includes('not shown')));
-  // The whole graph keeps its halos.
+  // The whole graph keeps its halos, and the one under the dashed uncommitted line is dashed too, so its gaps show no band.
   assert.ok(haloPaths() > 0);
+  const dashed = $$('.gsvg path[stroke-dasharray]').filter(
+    (l) => l.getAttribute('stroke') !== 'var(--orca-background)',
+  );
+  assert.ok(dashed.length > 0);
+  assert.ok(
+    dashed.every(
+      (l) => l.previousElementSibling?.getAttribute('stroke-dasharray') === l.getAttribute('stroke-dasharray'),
+    ),
+  );
 });
 
 test('panel: the filter stays on and says no match when nothing matches', async () => {
