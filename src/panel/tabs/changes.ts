@@ -15,7 +15,7 @@ import {
   sameFile,
   stageable,
 } from '../../core/repo/changes';
-import { onDisk } from '../../core/repo/explorer';
+import { agentRef, onDisk } from '../../core/repo/explorer';
 import { folderKey } from '../../core/repo/folds';
 
 import { previewDiff, openDiff, clickFile, noticeError, isBookmarked } from '../actions';
@@ -143,6 +143,10 @@ const historyAction = (repo: RepoStatus, f: ChangedFile): MenuAction | undefined
   const label = historyShown(S.hist, S.selFile, f) ? 'menuCloseHistory' : 'menuHistory';
   return closing({ label: t(label), title: t('tipHistory') }, () => toggleHistory(repo, f));
 };
+
+/** A file gone from disk has nothing for an agent to read; a rename drags the new path, which `f.path` is. */
+const changeDragText = (repo: RepoStatus, f: ChangedFile): string | undefined =>
+  maybeOnDisk(repo, f.path) ? agentRef(S.workspacePath, `${repo.path}/${f.path}`) : undefined;
 
 const NO_LISTING = { paths: [], dirs: [], ignored: [], total: 0 };
 
@@ -277,6 +281,7 @@ const changesList = (repo: RepoStatus, files: readonly ChangedFile[], total: num
         onSelect: (f) => clickChanged(repo, f),
         actions: (f) => fileActions(repo, f),
         menu: (f) => fileMenu(repo, f),
+        dragText: (f) => changeDragText(repo, f),
         dirMenu: (files, dir, folds) =>
           folderMenu(repo, { key: dirKey(dir), open: folderKey(scope, dir), files, dir, folds }),
         below: (f) => viewDiscard(repo, f) ?? viewHistory(repo, f),
