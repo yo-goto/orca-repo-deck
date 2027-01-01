@@ -184,7 +184,7 @@ const scanRow =
     const found = lanes.findIndex((l) => l?.hash === c.hash);
     const lane = found < 0 ? freeLane(lanes) : found;
     // 2. incoming segments
-    const waiting = found < 0 ? undefined : lanes[lane];
+    const waiting = lanes[lane];
     const colour = waiting ? waiting.colour : colourOr(wanted.get(c.hash), lanes, () => freeColour(lanes));
     const flushed = flushIncoming(lanes, row);
     const committed = c.uncommitted !== true;
@@ -257,12 +257,13 @@ export const layoutGraph = (
     .sort((a, b) => a.row - b.row)
     .reduce<Trace>(
       ({ runs, paths }, s) => {
+        const gapped = s.gap > 0;
         if (s.x1 !== s.x2) {
           const [xa, ya, xb, yb] = [px(s.x1), py(s.row), px(s.x2), py(s.row + 1)];
           const d = `M${xa},${ya}C${xa},${ya + bend} ${xb},${yb - bend} ${xb},${yb}`;
-          return { runs, paths: [...paths, { d, colour: s.colour, committed: s.committed, gapped: s.gap > 0 }] };
+          return { runs, paths: [...paths, { d, colour: s.colour, committed: s.committed, gapped }] };
         }
-        const key = `${s.x1}|${s.colour}|${s.committed}|${s.gap > 0}`;
+        const key = `${s.x1}|${s.colour}|${s.committed}|${gapped}`;
         const run = runs.get(key);
         if (run && run.y2 === s.row)
           return { runs: new Map([...runs].map(([k, r]) => [k, k === key ? { ...r, y2: s.row + 1 } : r])), paths };
@@ -272,7 +273,7 @@ export const layoutGraph = (
           y2: s.row + 1,
           colour: s.colour,
           committed: s.committed,
-          gapped: s.gap > 0,
+          gapped,
         };
         return {
           runs: new Map([...[...runs].filter(([k]) => k !== key), [key, started] as const]),

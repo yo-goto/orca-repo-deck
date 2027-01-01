@@ -101,3 +101,11 @@ test('layout: colourLike gives a row nothing when the full graph does not have i
   const rows = colourLike([{ hash: 'other', parents: [] }], branches, undefined);
   assert.equal(rows[0]?.colour, undefined);
 });
+
+test('layout: a first parent goes on in the colour of its commit, even when a lower colour is free', () => {
+  // a and b run side by side (colours 0 and 1); a ends at z, which frees colour 0 while b's line goes on.
+  const rows: readonly GraphRow[] = [row('a', ['z']), row('b', ['y']), row('z', []), row('y', ['w']), row('w', [])];
+  const { a, b, y, w } = colours(rows);
+  assert.deepEqual([a, b], [0, 1]);
+  assert.deepEqual([y, w], [1, 1]);
+});
