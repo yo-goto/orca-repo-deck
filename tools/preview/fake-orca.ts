@@ -23,6 +23,7 @@ const typeQuery = (): void => {
   box.dispatchEvent(new Event('input', { bubbles: true }));
   // The panel draws the box again on input: press Enter in the new one.
   document.querySelector('input.search')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  if (scenario.filter === true) document.querySelector<HTMLElement>('.gfilter')?.click();
 };
 
 const clicks = typeof scenario.click === 'string' ? [scenario.click] : (scenario.click ?? []);
@@ -75,3 +76,12 @@ if (draggedTab !== undefined) {
 
 const figure = params.get('anatomy');
 if (figure !== null) measure(figure);
+
+// Scrolls a container to its end once the panel has drawn, for a state the storage cannot make.
+const scrollEnd = scenario.scrollEnd;
+if (scrollEnd !== undefined) {
+  setTimeout(() => {
+    const el = document.querySelector(scrollEnd);
+    if (el) el.scrollTop = el.scrollHeight;
+  }, 600);
+}

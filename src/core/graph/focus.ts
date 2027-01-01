@@ -16,3 +16,12 @@ export const focusScroll = (
     top: rowTop < top ? rowTop : Math.max(top, rowBottom - height),
   };
 };
+
+/** Where a row stood: its place in the list, and how far the view was scrolled. */
+type RowPlace = { readonly index: number; readonly scrollTop: number };
+
+type KeepRow = { readonly from: RowPlace; readonly to: number; readonly rowHeight: number };
+
+/** The scroll top that shows a row, now at place `to` in the list, as far from the top of the view as it stood in `from`. */
+export const scrollToKeepRow = ({ from, to, rowHeight }: KeepRow): number =>
+  Math.max(0, to * rowHeight - (from.index * rowHeight - from.scrollTop));

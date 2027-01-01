@@ -72,8 +72,11 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | graph-lines-continuous-between-commits | core/graph-properties.test.ts |
 | graph-uncommitted-only-top-row-and-link | core/graph-properties.test.ts |
 | graph-first-parent-continues-straight | core/graph-properties.test.ts |
+| graph-colour-hints-reproduce-the-layout | core/graph-properties.test.ts |
+| graph-colour-hints-keep-lanes-apart | core/graph-properties.test.ts |
 | graph-focus-node-in-view | core/graph-focus-properties.test.ts |
 | graph-focus-stable | core/graph-focus-properties.test.ts |
+| graph-row-keeps-its-place-in-the-view | core/graph-focus-properties.test.ts |
 | graph-column-drag-bounds | core/column-properties.test.ts |
 | graph-column-within-graph | core/column-properties.test.ts |
 | graph-full-history-no-line-off-bottom | core/graph-properties.test.ts |
@@ -170,6 +173,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | pr-viewed-outlives-load | core/pr-viewed-properties.test.ts |
 | graph-tab-lines-match-layout-rows | core/graph-tab-properties.test.ts |
 | graph-tab-commit-lines-keep-order | core/graph-tab-properties.test.ts |
+| graph-tab-commit-count | core/graph-tab-properties.test.ts |
 | graph-tab-uncommitted-line | core/graph-tab-properties.test.ts |
 | graph-tab-current-line-is-open-commit | core/graph-tab-properties.test.ts |
 | graph-tab-branch-choices-select-one | core/graph-tab-properties.test.ts |
@@ -190,6 +194,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | rendered-sides-rebuild-versions | core/diff-blocks-properties.test.ts |
 | rendered-frontmatter-is-closed | core/diff-blocks-properties.test.ts |
 | fold-runs-cover-block | core/diff-fold-runs-properties.test.ts |
+| fold-runs-keep-pinned | core/diff-fold-runs-properties.test.ts |
 | fold-runs-reveal-keeps-units | core/diff-fold-runs-properties.test.ts |
 | align-units-keep-order | core/diff-fold-runs-properties.test.ts |
 | fold-pieces-stay-tiled | core/diff-fold-runs-properties.test.ts |
@@ -208,6 +213,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | diagram-highlight | dom/diff-rendered-properties.test.ts |
 | fold-keeps-changes-and-sides | dom/diff-rendered-properties.test.ts |
 | fold-block-button-round-trip | dom/diff-rendered-properties.test.ts |
+| fold-columns-keep-changes-and-sides | dom/diff-rendered-properties.test.ts |
 | diagram-marks-identical-flowchart | core/diff-diagram-properties.test.ts |
 | diagram-marks-name-the-ids-of-their-side | core/diff-diagram-properties.test.ts |
 | diagram-marks-identical-sequence | core/diff-diagram-properties.test.ts |
@@ -219,6 +225,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | sequence-blocks-in-closing-order | core/diff-diagram-properties.test.ts |
 | cell-marks-identical-grid | core/diff-words-properties.test.ts |
 | cell-marks-inserted-column | core/diff-words-properties.test.ts |
+| unpaired-inserted-line | core/diff-words-properties.test.ts |
 | rendered-only-without-lines | core/diff-rendered-properties.test.ts |
 | one-sided-diff-from-header | core/diff-rendered-properties.test.ts |
 | diff-skipped-lines-detected | core/diff-lines-properties.test.ts |
@@ -251,3 +258,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | graph-scheme-setting-total | core/graph-palette-properties.test.ts |
 | graph-search-matches-hash-and-message | core/graph-search-properties.test.ts |
 | graph-search-step-stays-in-range | core/graph-search-properties.test.ts |
+| graph-filter-links-stay-between-kept-rows | core/graph-filter-properties.test.ts |
+| graph-filter-keeps-everything-when-all-match | core/graph-filter-properties.test.ts |
+| graph-filter-gaps-count-the-first-parent-line | core/graph-filter-properties.test.ts |
+| model-graph-filter-needs-a-query | core/model-properties.test.ts |

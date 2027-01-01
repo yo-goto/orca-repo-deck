@@ -13,18 +13,36 @@ const svgEl = <K extends keyof SVGElementTagNameMap>(
 };
 
 /** Draws the layout into a new <svg>. The fill of the "current" nodes is the page's background. */
-export const renderGraphSvg = (layout: GraphLayout, palette: GraphPalette): SVGSVGElement => {
+export type GraphSvgOptions = { readonly halo: boolean };
+
+export const renderGraphSvg = (
+  layout: GraphLayout,
+  palette: GraphPalette,
+  { halo }: GraphSvgOptions,
+): SVGSVGElement => {
   const svg = svgEl('svg', { width: String(layout.width), height: String(layout.height) });
   for (const p of layout.paths) {
-    // Halo in the background color under the line: separates strokes that cross.
-    svg.append(svgEl('path', { d: p.d, fill: 'none', stroke: 'var(--orca-background)', 'stroke-width': '4' }));
+    const gapLink = p.committed && p.gapped;
+    // Halo in the background color under the line: separates strokes that cross. The Filtered Graph has none (its long dashes read on their own), and the uncommitted line's is dashed like it, so the gaps show no band.
+    if (halo) {
+      svg.append(
+        svgEl('path', {
+          d: p.d,
+          fill: 'none',
+          stroke: 'var(--orca-background)',
+          'stroke-width': '4',
+          ...(p.committed ? {} : { 'stroke-dasharray': '2px' }),
+        }),
+      );
+    }
     svg.append(
       svgEl('path', {
         d: p.d,
         fill: 'none',
         stroke: laneColour(palette, p.colour, p.committed),
-        'stroke-width': '2',
+        'stroke-width': gapLink ? '2.5' : '2',
         ...(p.committed ? {} : { 'stroke-dasharray': '2px' }),
+        ...(gapLink ? { 'stroke-dasharray': '7px 3px', class: 'gaplink' } : {}),
       }),
     );
   }

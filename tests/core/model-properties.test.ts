@@ -175,10 +175,17 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
     .map(([p, dir]): Msg => ({ type: 'ignoredFailed', path: p, dir, message: 'm' })),
   fc
     .tuple(
-      fc.constantFrom('changes' as const, 'explorer' as const, 'bookmarks' as const, 'branches' as const),
+      fc.constantFrom(
+        'changes' as const,
+        'explorer' as const,
+        'bookmarks' as const,
+        'branches' as const,
+        'graph' as const,
+      ),
       fc.constantFrom('', ' ', 'a', 'ab'),
     )
     .map(([tab, text]): Msg => ({ type: 'query', tab, text })),
+  fc.boolean().map((on): Msg => ({ type: 'graphFilter', on })),
   fc
     .tuple(searchTab, fc.constantFrom('path' as const, 'content' as const))
     .map(([tab, mode]): Msg => ({ type: 'searchMode', tab, mode })),
@@ -919,6 +926,23 @@ test('invariant: model-button-shows-one-state: a button is never busy while it s
     fc.property(fc.array(action, { maxLength: 30 }), (msgs) => {
       const s = msgs.reduce(update, initialState);
       for (const key of s.busy) assert.equal(s.finished.has(key), false);
+    }),
+  );
+});
+
+test('invariant: model-graph-filter-needs-a-query: the graph filter is never on while the graph query is empty', () => {
+  const action: fc.Arbitrary<Msg> = fc.oneof(
+    fc.constantFrom('', ' ', 'a', 'ab').map((text): Msg => ({ type: 'query', tab: 'graph', text })),
+    fc.boolean().map((on): Msg => ({ type: 'graphFilter', on })),
+    { arbitrary: fc.constant<Msg>({ type: 'graphFilter', on: true }), weight: 3 },
+  );
+  fc.assert(
+    fc.property(fc.array(action, { maxLength: 30 }), (msgs) => {
+      msgs.reduce((s, m) => {
+        const next = update(s, m);
+        assert.ok(!next.graphFilter || next.query.graph.trim() !== '');
+        return next;
+      }, initialState);
     }),
   );
 });

@@ -6,6 +6,7 @@ import {
   FOLD_STEP,
   MIN_FOLD_RUN,
   MIN_FOLD_UNITS,
+  COLUMN_LIMITS,
   alignUnits,
   canStep,
   foldRuns,
@@ -187,4 +188,54 @@ test('can step: is false when a step would leave less than the minimum run, and 
 test('can step: measures the length of a piece that does not start at the first unit', () => {
   assert.equal(canStep({ folded: true, start: 20, end: 20 + FOLD_STEP + MIN_FOLD_RUN - 1, origin: 0 }), false);
   assert.equal(canStep({ folded: true, start: 20, end: 20 + FOLD_STEP + MIN_FOLD_RUN, origin: 0 }), true);
+});
+
+// Columns fold with their own limits, and the first one is pinned.
+const { context, minUnits, minRun, step } = COLUMN_LIMITS;
+
+test('fold runs: columns keep the units around a change and the pinned first one, and fold the rest', () => {
+  const runs = foldRuns({ count: 15, changed: [7], pinned: [0], limits: COLUMN_LIMITS });
+  assert.deepEqual(shape(runs), [
+    'show:0-1',
+    `fold:1-${7 - context}`,
+    `show:${7 - context}-${7 + context + 1}`,
+    `fold:${7 + context + 1}-15`,
+  ]);
+});
+
+test('fold runs: shows the units between the pinned one and a change instead of folding fewer than the minimum run', () => {
+  const runs = foldRuns({ count: 15, changed: [3], pinned: [0], limits: COLUMN_LIMITS });
+  assert.deepEqual(shape(runs), [`show:0-${3 + context + 1}`, `fold:${3 + context + 1}-15`]);
+});
+
+test('fold runs: keeps a pinned unit shown when the change is at the far end', () => {
+  const runs = foldRuns({ count: 15, changed: [14], pinned: [0], limits: COLUMN_LIMITS });
+  assert.deepEqual(shape(runs), ['show:0-1', `fold:1-${14 - context}`, `show:${14 - context}-15`]);
+});
+
+test('fold runs: a block of columns shorter than the column minimum is shown whole, and one of the minimum is folded', () => {
+  assert.deepEqual(shape(foldRuns({ count: minUnits - 1, changed: [4], pinned: [0], limits: COLUMN_LIMITS })), [
+    `show:0-${minUnits - 1}`,
+  ]);
+  assert.ok(
+    foldRuns({ count: minUnits, changed: [minUnits - 1], pinned: [0], limits: COLUMN_LIMITS }).some((r) => r.folded),
+  );
+});
+
+test('fold runs: the limits of the rows stay the defaults', () => {
+  assert.deepEqual(
+    shape(foldRuns({ count: 24, changed: [11] })),
+    shape(foldRuns({ count: 24, changed: [11], pinned: [] })),
+  );
+});
+
+test('reveal run: opens the rest too when fewer than the given minimum run would stay folded', () => {
+  const run: Run = { folded: true, start: 1, end: 1 + step + minRun - 1 };
+  assert.deepEqual(shape(revealRun(run, { edge: 'end', step, minRun })), [`show:1-${run.end}`]);
+});
+
+test('can step: the step of the columns is judged by the column limits', () => {
+  const piece = { folded: true, start: 1, end: 1 + step + minRun, origin: 0 };
+  assert.equal(canStep(piece, COLUMN_LIMITS), true);
+  assert.equal(canStep({ ...piece, end: piece.end - 1 }, COLUMN_LIMITS), false);
 });

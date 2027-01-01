@@ -158,8 +158,10 @@ test('panel: the splitter keys resize the commit list and are remembered', async
 
 test('panel: the branch filter and the remotes box reload the graph', async () => {
   await choose('main');
-  await panel.click($('.stack.gfill input[type="checkbox"]'));
+  await panel.click($('.gtools button[aria-label="View"]'));
+  await panel.click($('.menu [role="menuitemcheckbox"]'));
   assert.equal(panel.storage.get('graphRemotes'), false);
+  assert.ok($('.gtools button[aria-label="View"]')!.classList.contains('has-dot'));
   assert.deepEqual(panel.requests('repo.graph'), [
     { path: API, limit: 300, remotes: true, branch: 'main' },
     { path: API, limit: 300, remotes: false, branch: 'main' },

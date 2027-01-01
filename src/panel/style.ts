@@ -177,12 +177,12 @@ details:not(.dir) > .list { padding-left:12px }
 .vsplit + .pane { border-top:0 }
 .vsplit:focus-visible { outline:1px solid var(--ring); outline-offset:-1px }
 .cmsg-one { font-size:var(--text-sm); opacity:.9 }
-.gscroll { flex:1 1 0; overflow:auto; scrollbar-gutter:stable; min-height:80px; container-type:inline-size; border:1px solid var(--line); border-radius:var(--radius) }
-.ginner { position:relative; display:flex; align-items:flex-start }
+.gframe { flex:1 1 0; min-height:80px; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius) }
+.gscroll { flex:1 1 0; min-height:0; overflow:auto; scrollbar-gutter:stable; container-type:inline-size }
+.ginner { flex:none; position:relative; display:flex; align-items:flex-start }
 .gstripe { position:absolute; left:0; right:0; pointer-events:none }
 .gstripe.ghit { background:color-mix(in srgb, var(--sel) 50%, transparent) }
 .gstripe.gfocus { background:var(--sel); outline:1px solid var(--ring); outline-offset:-1px }
-.gmore { display:flex; flex-direction:column; padding:4px }
 .glanes { flex:none; min-width:32px; max-width:calc(100% - 85px); overflow:auto hidden }
 .gline { flex:none; align-self:stretch; width:1px; background:var(--line) }
 .gsplit { align-self:stretch; width:7px; cursor:col-resize }
@@ -261,7 +261,15 @@ details.pr-files > summary { position:sticky; top:0; z-index:1; background:var(-
 .select.sort-control > select { padding-left:26px; padding-right:22px }
 .select::after { content:''; position:absolute; right:10px; top:50%; width:5px; height:5px; border:solid var(--dim); border-width:0 1.5px 1.5px 0; transform:translateY(-70%) rotate(45deg); pointer-events:none }
 .gtools .select { flex:1; min-width:0 } .gtools .select select { width:100% }
-.scheme-btn { flex:none; display:inline-flex; align-items:center; justify-content:center; padding:4px 6px; line-height:0 }
+.gfoot { flex:none; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border-top:1px solid var(--line) }
+.gtotal { margin-left:auto; font-size:var(--text-xs) }
+.gstatus { display:flex; align-items:center; gap:8px; min-width:0; font-size:var(--text-xs) }
+.gload { gap:4px; padding:1px 8px 1px 5px; font-size:var(--text-xs); border-color:transparent; background:var(--hover) }
+.gload:disabled { cursor:default }
+.gload:hover:not(:disabled) { background:var(--sel) }
+.scheme-btn { flex:none; display:inline-flex; align-items:center; justify-content:center; line-height:0; padding:3px 6px; border-color:transparent }
+.scheme-btn:hover { background:var(--hover) }
+.gbar { display:flex; flex-direction:column; gap:4px }
 .swatches { display:block; flex:none }
 .menu-item[aria-checked="true"] { font-weight:600 } .menu-item .swatches { flex:none }
 .repo-folder-bm { flex:none } .repo-folder-bm[aria-pressed="true"] svg { color:var(--c-warn); fill:currentcolor }
