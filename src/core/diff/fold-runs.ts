@@ -12,6 +12,29 @@ export const MIN_FOLD_RUN = 3;
 /** How many units one press of a fold's button opens. */
 export const FOLD_STEP = 5;
 
+/** How a block of one kind of unit is folded. */
+export type FoldLimits = {
+  /** Units kept on each side of a changed one. */
+  readonly context: number;
+  /** A block with fewer units than this is never folded. */
+  readonly minUnits: number;
+  /** A run of unchanged units shorter than this is shown instead of folded. */
+  readonly minRun: number;
+  /** How many units one press of a fold's button opens. */
+  readonly step: number;
+};
+
+/** The limits of rows and items. */
+export const ROW_LIMITS: FoldLimits = {
+  context: FOLD_CONTEXT,
+  minUnits: MIN_FOLD_UNITS,
+  minRun: MIN_FOLD_RUN,
+  step: FOLD_STEP,
+};
+
+/** The limits of the columns of a table: a table is rarely as wide as it is long, so they are smaller. */
+export const COLUMN_LIMITS: FoldLimits = { context: 1, minUnits: 8, minRun: 3, step: 3 };
+
 /** Past this many characters on either side, the Unified layout does not merge an edited table or list: it keeps the two drawings. */
 export const MAX_MERGE_LENGTH = 100_000;
 
@@ -26,6 +49,9 @@ type FoldInput = {
   readonly count: number;
   /** Indexes of the units that changed. */
   readonly changed: readonly number[];
+  /** Indexes of the units that are kept whether or not they changed (the first column of a table). */
+  readonly pinned?: readonly number[];
+  readonly limits?: FoldLimits;
 };
 
 const span = (from: number, to: number): readonly number[] => Array.from({ length: to - from }, (_, i) => from + i);
@@ -36,15 +62,15 @@ const merged = (runs: readonly Run[]): readonly Run[] =>
     return last && last.folded === run.folded ? [...acc.slice(0, -1), { ...last, end: run.end }] : [...acc, run];
   }, []);
 
-/** Keeps the changed units and `FOLD_CONTEXT` on each side, and folds the rest; short blocks and short runs stay shown. */
-export const foldRuns = ({ count, changed }: FoldInput): readonly Run[] => {
+/** Keeps the changed units and `context` on each side, and the pinned ones, and folds the rest; short blocks and short runs stay shown. */
+export const foldRuns = ({ count, changed, pinned = [], limits = ROW_LIMITS }: FoldInput): readonly Run[] => {
   if (count === 0) return [];
-  if (count < MIN_FOLD_UNITS || changed.length === 0) return [{ folded: false, start: 0, end: count }];
-  const kept = new Set(changed.flatMap((i) => span(i - FOLD_CONTEXT, i + FOLD_CONTEXT + 1)));
+  if (count < limits.minUnits || changed.length === 0) return [{ folded: false, start: 0, end: count }];
+  const kept = new Set([...changed.flatMap((i) => span(i - limits.context, i + limits.context + 1)), ...pinned]);
   const starts = span(0, count).filter((i) => i === 0 || kept.has(i) !== kept.has(i - 1));
   const runs = starts.map((start, j) => ({ folded: !kept.has(start), start, end: starts[j + 1] ?? count }));
   return merged(
-    runs.map((run) => (run.folded && run.end - run.start < MIN_FOLD_RUN ? { ...run, folded: false } : run)),
+    runs.map((run) => (run.folded && run.end - run.start < limits.minRun ? { ...run, folded: false } : run)),
   );
 };
 
@@ -52,13 +78,15 @@ type Reveal = {
   /** `all` opens the whole run; the others open `step` units from that edge of it. */
   readonly edge: 'start' | 'end' | 'all';
   readonly step: number;
+  /** What stays folded is never shorter than this; `MIN_FOLD_RUN` by default. */
+  readonly minRun?: number;
 };
 
-/** The runs a folded run becomes when it is opened: what stays folded is never shorter than `MIN_FOLD_RUN`. */
-export const revealRun = (run: Run, { edge, step }: Reveal): readonly Run[] => {
+/** The runs a folded run becomes when it is opened: what stays folded is never shorter than the minimum run. */
+export const revealRun = (run: Run, { edge, step, minRun = MIN_FOLD_RUN }: Reveal): readonly Run[] => {
   const length = run.end - run.start;
   const all: readonly Run[] = [{ folded: false, start: run.start, end: run.end }];
-  if (edge === 'all' || length - step < MIN_FOLD_RUN) return all;
+  if (edge === 'all' || length - step < minRun) return all;
   if (edge === 'start') {
     return [
       { folded: false, start: run.start, end: run.start + step },
@@ -175,4 +203,5 @@ export const refoldPiece = (pieces: readonly Piece[], index: number): readonly P
 };
 
 /** Whether a press of a step button opens only part of the piece; otherwise only "all" is worth offering. */
-export const canStep = (piece: Piece): boolean => piece.end - piece.start - FOLD_STEP >= MIN_FOLD_RUN;
+export const canStep = (piece: Piece, { step, minRun }: FoldLimits = ROW_LIMITS): boolean =>
+  piece.end - piece.start - step >= minRun;

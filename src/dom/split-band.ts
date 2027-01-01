@@ -37,7 +37,9 @@ const bandsOf = (
 };
 
 const headerBands = ({ before, after }: Drawings): readonly Band[] => {
-  const rows = (el: Element): readonly Element[] => Array.from(el.querySelectorAll('thead tr')).filter(hasChange);
+  // A column that one side alone has changes the header, whatever it does to the rows.
+  const changed = (row: Element): boolean => row.querySelector('.md-cell-changed') !== null;
+  const rows = (el: Element): readonly Element[] => Array.from(el.querySelectorAll('thead tr')).filter(changed);
   return [
     ...rows(before).map((el) => ({ el, side: 'del' as const })),
     ...rows(after).map((el) => ({ el, side: 'add' as const })),

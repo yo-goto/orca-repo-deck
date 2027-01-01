@@ -1,6 +1,7 @@
 import { MAX_MERGE_LENGTH, alignUnits, type Unit } from '../core/diff/fold-runs';
 
 import { bandRules } from './band-css';
+import { foldMergedColumns, joinBands } from './fold-columns';
 import { addFoldTools, foldUnits, type Bar, type Folder } from './fold-units';
 import { liOf, listUnits, listsIn, sameOwn } from './list-units';
 
@@ -71,7 +72,7 @@ const fold = (units: readonly Unit[], places: readonly Place[], makeBar: () => B
     units: units.map((unit, i) => ({ before: undefined, after: i, changed: unit.changed })),
     sides: {
       before: { items: [], makeBar },
-      after: { items: places.flatMap((place) => place.els.at(-1) ?? []), makeBar },
+      after: { items: places.flatMap((place) => place.els.at(-1) ?? []).map((el) => [el]), makeBar },
     },
   });
 
@@ -84,9 +85,15 @@ type Pair = {
 export const bodyRows = (el: Element): readonly HTMLTableRowElement[] =>
   Array.from(el.querySelectorAll('tr')).filter((row) => row.closest('thead') === null);
 
-export const hasChange = (row: Element): boolean => row.querySelector('.md-cell-changed') !== null;
+// A cell of a column that one side alone has is no change of its row.
+export const hasChange = (row: Element): boolean => row.querySelector('.md-cell-changed:not(.md-cell-column)') !== null;
 
-const columnsOf = (table: Element): number | undefined => table.querySelector('tr')?.children.length;
+// A bar is as wide as the cells that show, which the folds of the columns change.
+const shownCells = (table: Element): number =>
+  Math.max(
+    1,
+    Array.from(table.querySelector('tr')?.children ?? []).filter((cell) => !cell.hasAttribute('hidden')).length,
+  );
 
 const mergeTable = ({ before, after, fold: folding }: Pair): Merged | undefined => {
   const [tb, ta] = [before.querySelector('table'), after.querySelector('table')];
@@ -112,16 +119,25 @@ const mergeTable = ({ before, after, fold: folding }: Pair): Merged | undefined 
   }));
   if (places.some((place) => place.els.length === 0)) return undefined;
   tbody.replaceChildren(...places.flatMap((place) => place.els));
-  const columns = columnsOf(table) ?? 1;
+  // The columns first: their bands are cells of the rows, and the bars of the rows are drawn around them.
+  const columns = folding ? foldMergedColumns(table) : undefined;
   const folder = folding
     ? fold(units, places, () => {
         const bar = document.createElement('tr');
         const host = bar.insertCell();
-        host.colSpan = columns;
-        return { bar, host };
+        host.colSpan = shownCells(table);
+        return { elements: [bar], host };
       })
     : undefined;
-  return { el: table, folders: folder ? [folder] : [], changed: true };
+  if (columns) {
+    columns.onChange(() => {
+      folder?.refresh();
+      joinBands(table);
+    });
+    folder?.onChange(() => joinBands(table));
+    joinBands(table);
+  }
+  return { el: table, folders: [folder, columns].flatMap((f) => f ?? []), changed: true };
 };
 
 type NestedMerge = {
@@ -178,7 +194,7 @@ const mergeLists = ({ before, after, fold: folding }: Pair): Merged | undefined 
   const folder = folding
     ? fold(units, places, () => {
         const bar = document.createElement('li');
-        return { bar, host: bar };
+        return { elements: [bar], host: bar };
       })
     : undefined;
   const nested = places.flatMap((place) => place.nested);
