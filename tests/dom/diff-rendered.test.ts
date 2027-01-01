@@ -236,6 +236,52 @@ test('rendered diff: marks a block whose image alone was replaced', () => {
   assert.equal(root.querySelector('img[alt="b"]') === null, true);
 });
 
+test('rendered diff: shows embedded images', () => {
+  withImages([' ![[a.png]]', ' ', ' in ![[a.png|alt words]] text', ' ', ' ![[note]] and ![[b.pdf|300]]', '-x', '+y'], {
+    data: { old: OLD, new: PNG },
+    before: { '![[a.png]]': 'old' },
+    after: { '![[a.png]]': 'new' },
+  });
+  assert.deepEqual(srcs('before').slice(0, 2), [OLD, OLD]);
+  assert.deepEqual(srcs('after').slice(0, 2), [PNG, PNG]);
+  assert.equal(sides('after')[1]?.querySelector('img')?.getAttribute('alt'), 'alt words');
+  assert.equal(texts(sides('after'))[1], 'in  text');
+});
+
+test('rendered diff: applies the size of an embedded image', () => {
+  withImages([' ![[a.png|300]] ![[a.png|40x20]] ![[a.png|plain]]', '-x', '+y'], {
+    data: { new: PNG },
+    before: {},
+    after: { '![[a.png]]': 'new' },
+  });
+  const [wide, both, plain] = [...(sides('after')[0]?.querySelectorAll('img') ?? [])];
+  assert.deepEqual([wide?.getAttribute('width'), wide?.getAttribute('height')], ['300', null]);
+  assert.deepEqual([both?.getAttribute('width'), both?.getAttribute('height')], ['40', '20']);
+  assert.deepEqual([plain?.getAttribute('width'), plain?.getAttribute('alt')], [null, 'plain']);
+});
+
+test('rendered diff: leaves an embed of a note as text and shows the alt of an unresolved image', () => {
+  withImages([' see ![[note#heading|alias]] and ![[gone.png|the chart]] and [[link]]', ' ', '-x', '+y'], {
+    data: {},
+    before: {},
+    after: {},
+  });
+  assert.equal(root.querySelector('img') === null, true);
+  assert.equal(texts(sides('after'))[0], 'see ![[note#heading|alias]] and the chart and link');
+});
+
+test('rendered diff: marks a block whose embedded image alone was replaced', () => {
+  const same = ['p1', 'p2', 'p3'].flatMap((p) => [` ${p}`, ' ']);
+  withImages([' ![[a.png]]', ' ', ...same, ' ![[b.png]]', ' ', ...same, '-old text', '+new text'], {
+    data: { one: OLD, two: PNG },
+    before: { '![[a.png]]': 'one', '![[b.png]]': 'one' },
+    after: { '![[a.png]]': 'two', '![[b.png]]': 'one' },
+  });
+  const rows = [...root.querySelectorAll('.md-row')];
+  assert.equal(rows[0]?.getAttribute('data-change'), 'changed');
+  assert.equal(rows[0]?.querySelector('.after img')?.getAttribute('src'), PNG);
+});
+
 test('rendered diff: never loads a remote image', () => {
   withImages(['+![remote](https://example.com/c.png)', '+', '+<img src="//example.com/d.png" alt="proto">'], {
     data: { x: 'https://example.com/c.png' },

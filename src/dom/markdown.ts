@@ -1,4 +1,5 @@
 import { frontmatterLength, type Block } from '../core/diff/blocks';
+import { embedSources, embedSrc, splitEmbeds, type Embed } from '../core/diff/embeds';
 import { imageSources, type VersionImage } from '../core/diff/images';
 import { t } from '../core/i18n/i18n';
 
@@ -126,6 +127,17 @@ rules['html_block'] = (tokens, i) => {
     : `<p class="md-omitted">${escaped(t('diffHtmlOmitted'))}</p>`;
 };
 rules['html_inline'] = (tokens, i) => shownHtml(tokens[i]?.content ?? '').querySelector('.md-alt')?.outerHTML ?? '';
+const embedText = ({ target, alt, width, height }: Embed): HTMLSpanElement => {
+  const span = imageText({ src: embedSrc(target), alt });
+  if (width !== undefined) span.dataset['width'] = String(width);
+  if (height !== undefined) span.dataset['height'] = String(height);
+  return span;
+};
+// Nothing but the text of a markdown token tells an embed from a note's: the worker reads the same text.
+rules['text'] = (tokens, i) =>
+  splitEmbeds(tokens[i]?.content ?? '')
+    .map((part) => (part.type === 'text' ? escaped(part.text) : embedText(part.embed).outerHTML))
+    .join('');
 rules['image'] = (tokens, i) => {
   const src = String(tokens[i]?.attrGet('src') ?? '');
   return imageText({ src, alt: md.renderer.renderInlineAsText(tokens[i]?.children ?? [], md.options, {}) }).outerHTML;
@@ -205,9 +217,7 @@ export const markdownBlocks = (text: string, image: ImageLookup): readonly Markd
       .join('\n')
       .trimEnd();
     const imagesOf = (part: Readonly<typeof own>): string =>
-      imageSources(part)
-        .map((src) => image(src)?.id ?? '')
-        .join(' ');
+      [...imageSources(part), ...embedSources(part)].map((src) => image(src)?.id ?? '').join(' ');
     const draw = () => {
       const drawing = html(md.renderer.render(own, md.options, env), image);
       keepLiKeys(drawing, liKeys(own, imagesOf));
