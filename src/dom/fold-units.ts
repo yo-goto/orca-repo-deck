@@ -17,14 +17,14 @@ import { t, type Key } from '../core/i18n/i18n';
 
 export const FOLD_CSS = `
 .md-fold-row td, li.md-fold-row, th.md-fold-col, td.md-fold-col { padding:2px 4px; font-size:11px; background:var(--diff-fold-bg) }
-th.md-fold-col, td.md-fold-col { width:28px; text-align:center; vertical-align:top }
-td.md-fold-col { padding:4px 0; vertical-align:bottom }
+th.md-fold-col, td.md-fold-col { width:1px; padding:4px 2px; text-align:center; vertical-align:top }
+td.md-fold-col { vertical-align:bottom }
 .md-fold-covered { display:none }
 /* The band is the bar of the rows turned a quarter clockwise: the label at the top, the buttons at the bottom */
 .md-fold-col .md-fold-line { writing-mode:vertical-rl; container-type:normal; justify-content:flex-end; gap:4px }
 .md-fold-col .md-fold-label { display:inline-flex; align-items:center; gap:3px; padding:0 }
 .md-fold-col .md-fold-word { display:none }
-.md-fold-col button { padding-block:0; padding-inline:6px }
+.md-fold-col .md-fold-line button { padding-block:0; padding-inline:6px }
 .md-fold-row td { width:0; min-width:100% }
 tr[hidden] { display:table-row; visibility:collapse }
 li.md-fold-row { list-style:none; margin:2px 0 2px -1.2em }
