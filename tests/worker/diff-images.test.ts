@@ -182,6 +182,24 @@ test('diff images: finds an embedded file whose name has Japanese or spaces, com
   assert.deepEqual(shown(images, 'before'), expected);
 });
 
+test('diff images: a committed symbolic link does not hide the file of the same name further away', async () => {
+  const { ws, w } = await setup();
+  put(ws, 'docs/a.md', '![[logo.png]]\n');
+  put(ws, 'far/logo.png', png('far'));
+  symlinkSync('../far/logo.png', join(ws, 'docs/logo.png'));
+  commit(ws);
+  const far = { '![[logo.png]]': url(png('far')) };
+
+  // Staged: the tree of HEAD and the index. Unstaged: the index and the working tree.
+  put(ws, 'docs/a.md', '![[logo.png]]\nmore\n');
+  git(ws, 'add', '-A');
+  const staged = (await diffOf(w, ws, 'staged')).images;
+  assert.deepEqual([shown(staged, 'before'), shown(staged, 'after')], [far, far]);
+  put(ws, 'docs/a.md', '![[logo.png]]\nmore\nmore\n');
+  const unstaged = (await diffOf(w, ws, 'unstaged')).images;
+  assert.deepEqual([shown(unstaged, 'before'), shown(unstaged, 'after')], [far, far]);
+});
+
 test('diff images: names no ignored file, symbolic link or file outside the repository in an embed', async () => {
   const { root, ws, w } = await setup();
   put(root, 'secret.png', png('secret'));

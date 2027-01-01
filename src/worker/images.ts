@@ -91,17 +91,18 @@ const regularFiles = (out: string): readonly string[] =>
   });
 
 /**
- * The images of a version that an embed by name can mean. In the working tree the files git tracks and the
- * ones it does not ignore, minus the ones deleted there.
+ * The images of a version that an embed by name can mean. In the working tree the regular files git tracks,
+ * minus the ones deleted there, and the ones it neither tracks nor ignores.
  */
 const listImages = async (repo: RepoDir, version: FileVersion): Listing => {
   const big = { maxBuffer: MAX_LISTING_BYTES };
   const paths = await (async (): Listing => {
     switch (version.type) {
       case 'worktree': {
-        const listed = await git(repo, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], big);
+        const tracked = regularFiles(await git(repo, ['ls-files', '--stage', '-z'], big));
+        const untracked = (await git(repo, ['ls-files', '-z', '--others', '--exclude-standard'], big)).split(NUL);
         const deleted = new Set((await git(repo, ['ls-files', '-z', '--deleted'], big)).split(NUL));
-        return listed.split(NUL).filter((path) => !deleted.has(path));
+        return [...tracked.filter((path) => !deleted.has(path)), ...untracked];
       }
       case 'index':
         return regularFiles(await git(repo, ['ls-files', '--stage', '-z'], big));
