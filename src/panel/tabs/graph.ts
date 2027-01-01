@@ -490,7 +490,7 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
       key: v.layout.key,
       paletteKey,
       layout,
-      svg: renderGraphSvg(layout, paletteFor(S.graphScheme, theme)),
+      svg: renderGraphSvg(layout, paletteFor(S.graphScheme, theme), { halo: full === undefined }),
     };
   }
   const { layout, svg } = drawn;

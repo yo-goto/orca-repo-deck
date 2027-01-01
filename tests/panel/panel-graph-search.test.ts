@@ -102,6 +102,8 @@ test('panel: a blank query shows no count and no band', async () => {
 });
 
 const shown = (): string[] => $$('.grow:not(.unc) .gsub').map((r) => r.textContent);
+const haloPaths = (): number =>
+  $$('.gsvg path').filter((p) => p.getAttribute('stroke') === 'var(--orca-background)').length;
 const filterButton = (): HTMLElement => $('.gfilter')!;
 
 test('panel: the filter button and Cmd+Enter toggle the filter', async () => {
@@ -164,7 +166,11 @@ test('panel: the filtered graph draws a dashed link, and the row says how many c
       shown().map((t) => t.split(':')[0]),
       ['feat', 'feat', 'feat'],
     );
-    assert.ok($$('.gsvg path[stroke-dasharray]').length > 0);
+    const gapLinks = $$('.gsvg path.gaplink');
+    assert.ok(gapLinks.length > 0);
+    // Long dashes; the filtered graph draws no halo under any line.
+    assert.ok(gapLinks.every((l) => l.getAttribute('stroke-dasharray') === '7px 3px'));
+    assert.equal(haloPaths(), 0);
     assert.equal($$('.gsvg circle.node').length, $$('.grow').length);
     // c9 reaches c5 past c8, and c5 reaches c1 past c3 and c2.
     const titles = $$('.grow:not(.unc)').map((r) => r.getAttribute('title') ?? '');
@@ -175,6 +181,8 @@ test('panel: the filtered graph draws a dashed link, and the row says how many c
     await press('Escape');
   }
   assert.ok($$('.grow:not(.unc)').every((r) => !(r.getAttribute('title') ?? '').includes('not shown')));
+  // The whole graph keeps its halos.
+  assert.ok(haloPaths() > 0);
 });
 
 test('panel: the filter stays on and says no match when nothing matches', async () => {
