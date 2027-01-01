@@ -23,6 +23,7 @@ g.ResizeObserver = class {
 };
 
 const { renderWithPierre } = await import('../../src/dom/pierre');
+const { RENDERED_CSS } = await import('../../src/dom/rendered-diff');
 
 /** A full-context diff, one entry per line, each starting with ' ', '-' or '+'. */
 const diffOf = (lines: readonly string[]): string => ['@@ -1 +1 @@', ...lines].join('\n');
@@ -356,4 +357,90 @@ test('rendered columns: opens the columns of a merged table, and the button of t
   root.querySelector<HTMLElement>('.md-merged [data-action=open-block]')!.click();
   assert.equal([...table.querySelectorAll('thead th.md-fold-col .md-fold-label')].length, 0);
   assert.equal([...table.querySelectorAll('thead th:not([hidden]):not(.md-fold-col)')].length, COLS + 1);
+});
+
+// A column that one side alone has changes a cell of every row, but it does not make a row a changed one.
+const withColumn = (rows: readonly string[]): string[] =>
+  rows.map((line, i) => line.replace(/^\| ([^|]+) \|/, `| $1 | ${i === 0 ? 'new' : i === 1 ? '-' : `n${i}`} |`));
+const withoutColumn = (rows: readonly string[]): string[] =>
+  rows.map((line) => line.replace(/^(\| [^|]+ \|)[^|]+\|/, '$1'));
+const bandedRows = (side: 'before' | 'after'): (string | undefined)[] =>
+  [...tableOf(side).querySelectorAll('tbody tr[data-band]')].map((tr) => text(tr.firstElementChild!));
+const bandedHeads = (side: 'before' | 'after'): number => tableOf(side).querySelectorAll('thead tr[data-band]').length;
+
+test('rendered columns: an added column does not make every row a changed one, so the rows still fold around an edit', () => {
+  tableDiff(wideTable(30), withColumn(wideTable(30, BIG)));
+  assert.deepEqual(shownRows('after'), aroundFifteen);
+  assert.deepEqual(shownRows('before'), aroundFifteen);
+  assert.deepEqual(bandedRows('after'), ['item-15']);
+  assert.deepEqual(bandedRows('before'), ['item-15']);
+});
+
+test('rendered columns: a deleted column does not make every row a changed one, so the rows still fold around an edit', () => {
+  tableDiff(wideTable(30), withoutColumn(wideTable(30, BIG)));
+  assert.deepEqual(shownRows('after'), aroundFifteen);
+  assert.deepEqual(bandedRows('before'), ['item-15']);
+});
+
+test('rendered columns: the band marks the header row when a column is added, deleted, renamed or moved', () => {
+  tableDiff(wideTable(5), withColumn(wideTable(5)));
+  assert.deepEqual([bandedHeads('before'), bandedHeads('after')], [0, 1]);
+  tableDiff(wideTable(5), withoutColumn(wideTable(5)));
+  assert.deepEqual([bandedHeads('before'), bandedHeads('after')], [1, 0]);
+  tableDiff(
+    wideTable(5),
+    wideTable(5).map((line, i) => (i === 0 ? line.replace('c05', 'renamed') : line)),
+  );
+  assert.deepEqual([bandedHeads('before'), bandedHeads('after')], [1, 1]);
+  const moved = wideTable(5).map((line) => line.replace(/\| ([^|]+) \| ([^|]+) \|/, '| $1 | $2 |'));
+  const swap = (line: string): string => {
+    const cells = line.split('|').slice(1, -1);
+    return `|${[cells[0], cells[2], cells[1], ...cells.slice(3)].join('|')}|`;
+  };
+  tableDiff(moved, moved.map(swap));
+  assert.deepEqual([bandedHeads('before'), bandedHeads('after')], [1, 1]);
+});
+
+test('rendered columns: a table without a change in its header has no band on it', () => {
+  tableDiff(wideTable(5), wideTable(5, CHANGE));
+  assert.deepEqual([bandedHeads('before'), bandedHeads('after')], [0, 0]);
+});
+
+test('rendered columns: lets the band of a header row reach the edge, as the one of a row does', () => {
+  assert.match(RENDERED_CSS, /\.md-banded th \{ position:relative \}/);
+});
+
+// A row that one side alone has changes a cell of every column, but it does not make a column a changed one.
+const withRow = (rows: readonly string[]): string[] => [
+  ...rows.slice(0, 2 + 10),
+  `| item-10a | ${Array.from({ length: COLS }, (_, c) => `added-${c + 1}`).join(' | ')} |`,
+  ...rows.slice(2 + 10),
+];
+const withoutRow = (rows: readonly string[]): string[] => rows.filter((line) => !line.startsWith('| item-10 |'));
+
+test('rendered columns: an added row does not make every column a changed one, so the columns still fold around an edit', () => {
+  tableDiff(wideTable(30), withRow(wideTable(30, BIG)));
+  assert.deepEqual(shownHeads('after'), aroundEight);
+  assert.deepEqual(shownHeads('before'), aroundEight);
+});
+
+test('rendered columns: a deleted row does not make every column a changed one, so the columns still fold around an edit', () => {
+  tableDiff(wideTable(30), withoutRow(wideTable(30, BIG)));
+  assert.deepEqual(shownHeads('after'), aroundEight);
+  assert.deepEqual(shownHeads('before'), aroundEight);
+});
+
+test('rendered columns: a table with a column and a row of only one side folds both ways around an edit', () => {
+  tableDiff(wideTable(30), withRow(withColumn(wideTable(30, BIG))));
+  // the rows around the added one stay too, and those two runs meet
+  const expected = Array.from({ length: 9 }, (_, i) => `item-${pad2(9 + i)}`);
+  assert.deepEqual(
+    shownRows('after').filter((r) => r !== 'item-10a'),
+    expected,
+  );
+  assert.deepEqual(
+    shownHeads('after').filter((h) => h !== 'new'),
+    // c01 stays too: it is next to the column that only the after side has
+    ['name', 'c01', ...heads(8 - context, 8 + context)],
+  );
 });

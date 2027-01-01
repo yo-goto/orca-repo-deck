@@ -85,7 +85,8 @@ type Pair = {
 export const bodyRows = (el: Element): readonly HTMLTableRowElement[] =>
   Array.from(el.querySelectorAll('tr')).filter((row) => row.closest('thead') === null);
 
-export const hasChange = (row: Element): boolean => row.querySelector('.md-cell-changed') !== null;
+// A cell of a column that one side alone has is no change of its row.
+export const hasChange = (row: Element): boolean => row.querySelector('.md-cell-changed:not(.md-cell-column)') !== null;
 
 // A bar is as wide as the cells that show, which the folds of the columns change.
 const shownCells = (table: Element): number =>

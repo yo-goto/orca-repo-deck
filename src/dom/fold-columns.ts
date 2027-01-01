@@ -21,8 +21,13 @@ export const columnCells = (table: Element): readonly Cells[] | undefined => {
   );
 };
 
+// A cell of a row that one side alone has is no change of its column.
 const changedColumns = (items: readonly Cells[]): readonly number[] =>
-  items.flatMap((cells, c) => (cells.some((cell) => cell.classList.contains('md-cell-changed')) ? [c] : []));
+  items.flatMap((cells, c) =>
+    cells.some((cell) => cell.classList.contains('md-cell-changed') && !cell.classList.contains('md-cell-row'))
+      ? [c]
+      : [],
+  );
 
 // A band is a header cell, with the buttons, over a plain cell for each row; the folded rows have theirs too, so that the columns line up.
 const viewOf = (items: readonly Cells[]): SideView => ({

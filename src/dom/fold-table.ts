@@ -2,13 +2,12 @@ import { alignUnits } from '../core/diff/fold-runs';
 
 import { foldColumns } from './fold-columns';
 import { addFoldTools, foldUnits, type SideView } from './fold-units';
+import { hasChange } from './unified-merge';
 
 // Folds the unchanged rows and columns of a long or wide table of an edited block, on both sides together.
 
 const bodyRows = (el: Element): readonly HTMLTableRowElement[] =>
   Array.from(el.querySelectorAll('tr')).filter((row) => row.closest('thead') === null);
-
-const hasChange = (row: Element): boolean => row.querySelector('.md-cell-changed') !== null;
 
 // A bar is as wide as the cells that show, which the folds of the columns change.
 const shownCells = (row: HTMLTableRowElement | undefined): number =>
