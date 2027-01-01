@@ -20,7 +20,8 @@ g.ResizeObserver = class {
   disconnect() {}
 };
 
-const { renderWithPierre } = await import('../../src/dom/pierre');
+const { disposeDiff, renderWithPierre } = await import('../../src/dom/pierre');
+const { renderDiff } = await import('../../src/dom/diff');
 
 const root = document.createElement('div');
 document.body.append(root);
@@ -192,3 +193,121 @@ test('rendered code diff: the diff is drawn in the style of the mode it opens in
   await settle();
   assert.equal(pierreMode(), 'unified');
 });
+
+const drawnLines = (host: Element | undefined): number => host?.shadowRoot?.querySelectorAll('[data-line]').length ?? 0;
+const modeButton = (mode: string) => root.querySelector<HTMLButtonElement>(`.dl button[data-mode=${mode}]`);
+
+test('rendered code diff: the fence is plain text at first and gets its colours after', async () => {
+  renderWithPierre(root, {
+    title: 'unstaged',
+    file: 'doc.md',
+    diff: ['@@ -1 +1 @@', ' # Doc', ' ', '+```ts', '+const a = 1; // c', '+```'].join('\n'),
+    layout: 'split',
+    view: 'rendered',
+  });
+  assert.equal(colours('change-addition') <= 1, true);
+  assert.equal(shadowText().includes('const a = 1;'), true);
+  await settle();
+  assert.equal(colours('change-addition') > 1, true);
+});
+
+test('rendered code diff: disposing the diff empties its fences', async () => {
+  await show(EDITED);
+  const host = hosts()[0];
+  disposeDiff();
+  await settle();
+  assert.equal(drawnLines(host), 0);
+});
+
+test('rendered code diff: a fence drawn before the diff is disposed is not redrawn by a later layout change', async () => {
+  await show(EDITED);
+  const host = hosts()[0];
+  const button = modeButton('unified');
+  disposeDiff();
+  button?.click();
+  await settle();
+  assert.equal(drawnLines(host), 0);
+});
+
+test('rendered code diff: the colours of a fence are not drawn when the diff is disposed before they come', async () => {
+  renderWithPierre(root, {
+    title: 'unstaged',
+    file: 'doc.md',
+    diff: ['@@ -1 +1 @@', ...EDITED].join('\n'),
+    layout: 'split',
+    view: 'rendered',
+  });
+  const host = hosts()[0];
+  disposeDiff();
+  await settle();
+  assert.equal(drawnLines(host), 0);
+});
+
+test('rendered code diff: an added fence stays a single column when the layout changes', async () => {
+  await show([' # Doc', ' ', '+```ts', '+const a = 1;', '+```']);
+  assert.equal(pierreMode(), 'unified');
+  modeButton('unified')?.click();
+  await settle();
+  modeButton('split')?.click();
+  await settle();
+  assert.equal(pierreMode(), 'unified');
+});
+
+test('rendered code diff: the first drawing takes the style the diff opens in', async () => {
+  const root2 = document.createElement('div');
+  document.body.append(root2);
+  renderDiff(
+    root2,
+    { title: 't', file: 'doc.md', diff: ['@@ -1 +1 @@', ...EDITED].join('\n') },
+    { mode: 'unified', view: { current: 'rendered', onView: () => {} } },
+  );
+  await settle();
+  const type = root2.querySelector('diffs-container')?.shadowRoot?.querySelector('pre')?.dataset.diffType;
+  assert.equal(type, 'single');
+});
+
+test('rendered code diff: a file added as a whole draws its fence alone in its row', async () => {
+  await show(['+```ts', '+const a = 1;', '+```']);
+  const row = [...root.querySelectorAll('.md-row')].find((r) => r.querySelector('diffs-container'));
+  assert.equal(row?.children.length, 1);
+});
+
+test.each(['TS', 'Python', 'RUST'])(
+  'rendered code diff: a %s fence is highlighted whatever the case of its name',
+  async (lang) => {
+    await show([' # Doc', ' ', '+```' + lang, '+const a = 1; // c', '+fn main() { return 1; }', '+```']);
+    assert.equal(colours('change-addition') > 1, true);
+  },
+);
+
+test('rendered code diff: an edited indented code block is one Pierre diff', async () => {
+  await show([' # Doc', ' ', '-    const a = 1;', '+    const a = 2;']);
+  assert.equal(hosts().length, 1);
+  assert.equal(shadowText().includes('const a = 2;'), true);
+});
+
+test('rendered code diff: a fence inside a list stays a plain block', async () => {
+  await show([
+    ' # Doc',
+    ' ',
+    '-- a',
+    '-  ```ts',
+    '-  const a = 1;',
+    '-  ```',
+    '+- a',
+    '+  ```ts',
+    '+  const a = 2;',
+    '+  ```',
+  ]);
+  assert.equal(hosts().length, 0);
+  assert.equal(root.querySelectorAll('.md-block.after pre').length > 0, true);
+});
+
+test.each(['constructor', 'prototype', '__proto__', 'tostring'])(
+  'rendered code diff: a fence named %s is drawn without failing',
+  async (lang) => {
+    await show([' # Doc', ' ', '+```' + lang, '+const a = 1;', '+```']);
+    assert.equal(hosts().length, 1);
+    assert.equal(shadowText().includes('const a = 1;'), true);
+  },
+);

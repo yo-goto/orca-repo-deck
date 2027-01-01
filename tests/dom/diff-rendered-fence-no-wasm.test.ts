@@ -41,3 +41,20 @@ test('rendered code diff: without WebAssembly an edited code block stays two pla
   assert.equal(root.querySelectorAll('.md-block.before pre').length, 1);
   assert.equal(root.querySelectorAll('.md-block.after pre').length, 1);
 });
+
+test.each([
+  ['added', ['+```ts', '+const a = 1;', '+```']],
+  ['removed', ['-```ts', '-const a = 1;', '-```']],
+])('rendered code diff: without WebAssembly a %s code block stays a plain block', (_, lines) => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  renderWithPierre(root, {
+    title: 'unstaged',
+    file: 'doc.md',
+    diff: ['@@ -1 +1 @@', ' # Doc', ' ', ...lines].join('\n'),
+    layout: 'split',
+    view: 'rendered',
+  });
+  assert.equal(root.querySelector('diffs-container') === null, true);
+  assert.equal(root.querySelectorAll('.md-block pre').length, 1);
+});
