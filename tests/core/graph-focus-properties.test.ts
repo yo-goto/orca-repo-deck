@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { focusScroll } from '../../src/core/graph/focus';
+import { focusScroll, scrollToKeepRow } from '../../src/core/graph/focus';
 
 const ROW = 24;
 const nodes = fc.record({
@@ -32,5 +32,24 @@ test('invariant: graph-focus-stable: focusing again does not move', () => {
       const first = focusScroll(node, view, ROW);
       assert.deepEqual(focusScroll(node, { ...view, top: first.top }, ROW), first);
     }),
+  );
+});
+
+test('invariant: graph-row-keeps-its-place-in-the-view: the row stands as far from the top as before, unless that needs a scroll above the start', () => {
+  fc.assert(
+    fc.property(
+      fc.nat(500),
+      fc.nat(500),
+      fc.nat(20000),
+      fc.integer({ min: 1, max: 40 }),
+      (from, to, scrollTop, rowHeight) => {
+        const top = scrollToKeepRow({ from: { index: from, scrollTop }, to, rowHeight });
+        assert.ok(top >= 0);
+        const before = from * rowHeight - scrollTop;
+        const after = to * rowHeight - top;
+        assert.ok(after === before || top === 0);
+        assert.equal(scrollToKeepRow({ from: { index: from, scrollTop }, to: from, rowHeight }), scrollTop);
+      },
+    ),
   );
 });

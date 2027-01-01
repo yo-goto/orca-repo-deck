@@ -1,7 +1,7 @@
 import { type GraphCommit, type ReadableRepo } from '../../protocol/protocol';
 
-import { focusScroll } from '../../core/graph/focus';
-import { layoutGraph, type GraphLayout } from '../../core/graph/layout';
+import { focusScroll, scrollToKeepRow } from '../../core/graph/focus';
+import { colourLike, layoutGraph, type GraphLayout } from '../../core/graph/layout';
 import { GRAPH_SCHEMES, GRAPH_SCHEME_LABELS, paletteFor, type GraphScheme } from '../../core/graph/palette';
 import { stepMatch } from '../../core/graph/search';
 import {
@@ -71,6 +71,26 @@ const stepSearch = (v: ReadyView, back: boolean): void => {
   searchCursor = { query: S.query.graph, index };
   renderNow();
   document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+};
+
+type OpenRowPlace = { readonly hash: string; readonly index: number; readonly scrollTop: number };
+
+/** Where the opened commit stands in the drawn graph, to bring it back there once the rows around it change. */
+const openRowPlace = (): OpenRowPlace | undefined => {
+  const scroller = document.querySelector<HTMLElement>('.gscroll');
+  const lanes = [...document.querySelectorAll<HTMLElement>('.glane')];
+  const index = lanes.findIndex((el) => el.classList.contains('cur'));
+  const hash = lanes[index]?.dataset.hash;
+  if (scroller === null || hash === undefined) return undefined;
+  return { hash, index, scrollTop: scroller.scrollTop };
+};
+
+/** Scrolls the redrawn graph so that the commit stands as far from the top of the view as it did at `place`. */
+const keepOpenRow = (place: OpenRowPlace): void => {
+  const scroller = document.querySelector<HTMLElement>('.gscroll');
+  const to = [...document.querySelectorAll<HTMLElement>('.glane')].findIndex((el) => el.dataset.hash === place.hash);
+  if (scroller === null || to < 0) return;
+  scroller.scrollTop = scrollToKeepRow({ from: place, to, rowHeight: GRAPH_ROW });
 };
 
 const countLabel = (v: ReadyView): string => {
@@ -174,8 +194,11 @@ let searchOpen = false;
 
 const closeSearch = (): void => {
   searchOpen = false;
+  // Closing the row empties the box, which ends the filter: the opened commit stays where it is in the view.
+  const place = S.graphFilter ? openRowPlace() : undefined;
   if (S.query.graph !== '') dispatch({ type: 'query', tab: 'graph', text: '' });
-  else renderNow();
+  renderNow();
+  if (place) keepOpenRow(place);
 };
 
 const searchToggle = (shown: boolean): HTMLElement =>
@@ -252,10 +275,22 @@ const toolbar = (repo: ReadableRepo, v: ReadyView): HTMLElement => {
         graphSearchBox({
           count: countLabel(v),
           found: v.search.matches > 0,
+          filter: v.search.filter,
+          onFilter: () => {
+            // Back to every commit, the opened one stays where it is in the view; otherwise the current match is brought in.
+            const place = v.search.filter ? openRowPlace() : undefined;
+            dispatch({ type: 'graphFilter', on: !v.search.filter });
+            renderNow();
+            if (place) keepOpenRow(place);
+            else document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+          },
           onChange: () => {
+            // Emptying the box ends the filter: the opened commit stays where it is in the view.
+            const place = v.search.filter && !S.graphFilter ? openRowPlace() : undefined;
             searchCursor = { query: S.query.graph, index: 0 };
             renderNow();
-            document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
+            if (place) keepOpenRow(place);
+            else document.querySelector<HTMLElement>('.glane.gfocus')?.scrollIntoView({ block: 'nearest' });
           },
           onStep: (back) => {
             stepSearch(v, back);
@@ -355,6 +390,10 @@ const graphRefs = (c: GraphCommit): Child[] => {
 /** One line of the graph as its two halves, one in each column. */
 type LinePair = { readonly lane: HTMLElement; readonly text: HTMLElement };
 
+/** The tooltip of a line, with how many commits its links pass over when they pass over some. */
+const withGaps = (title: string, gaps: readonly number[]): string =>
+  gaps.length === 0 ? title : `${title}\n${t('graphGapsBelow', { n: gaps.join(', ') })}`;
+
 const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
   if (line.type === 'uncommitted')
     return linePair(
@@ -366,7 +405,7 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
         onclick: () => {
           setPref('tab', 'changes');
         },
-        title: t('tipOpenChanges'),
+        title: withGaps(t('tipOpenChanges'), line.gaps),
       },
     );
   const c = line.commit;
@@ -385,7 +424,7 @@ const graphLine = (line: GraphTabLine, repo: ReadableRepo): LinePair => {
         openCommitMenu(e, repo, c);
       },
       onclick: () => void selectCommit(repo.path, c),
-      title: `${c.hash.slice(0, 7)} · ${c.author} · ${fmtDate(c.at)}`,
+      title: withGaps(`${c.hash.slice(0, 7)} · ${c.author} · ${fmtDate(c.at)}`, line.gaps),
     },
   );
 };
@@ -429,7 +468,7 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
     repo,
     branches: knownBranches(),
     remotes: S.graphRemotes,
-    search: { query: S.query.graph, cursor: cursorFor(S.query.graph) },
+    search: { query: S.query.graph, cursor: cursorFor(S.query.graph), filter: S.graphFilter },
   });
   const root = h('div', { class: 'stack gfill' });
   if (v.type === 'loading') {
@@ -442,12 +481,16 @@ export const viewGraph = (repo: ReadableRepo): HTMLElement => {
   const theme = currentTheme();
   const paletteKey = `${S.graphScheme}/${theme}`;
   if (drawn?.key !== v.layout.key || drawn.paletteKey !== paletteKey) {
-    const layout = drawn?.key === v.layout.key ? drawn.layout : layoutGraph(v.layout.rows, v.layout.head);
+    const { rows, full, head } = v.layout;
+    const layout =
+      drawn?.key === v.layout.key
+        ? drawn.layout
+        : layoutGraph(full === undefined ? rows : colourLike(rows, full, head), head);
     drawn = {
       key: v.layout.key,
       paletteKey,
       layout,
-      svg: renderGraphSvg(layout, paletteFor(S.graphScheme, theme)),
+      svg: renderGraphSvg(layout, paletteFor(S.graphScheme, theme), { halo: full === undefined }),
     };
   }
   const { layout, svg } = drawn;

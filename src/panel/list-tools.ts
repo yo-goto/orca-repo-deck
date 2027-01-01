@@ -102,6 +102,8 @@ export type SearchBox = {
   readonly onQuery: SearchTools['onQuery'];
   /** `back` for Shift+Enter. */
   readonly onEnter?: ((back: boolean) => void) | undefined;
+  /** Cmd+Enter (Ctrl+Enter), outside a Japanese conversion. */
+  readonly onCommandEnter?: (() => void) | undefined;
   /** Escape on an empty box. */
   readonly onDismiss?: (() => void) | undefined;
   /** Buttons for what changes the search itself, inside the box at its end. */
@@ -114,6 +116,7 @@ export const searchBox = ({
   label,
   onQuery,
   onEnter,
+  onCommandEnter,
   onDismiss,
   modifiers = [],
 }: SearchBox): HTMLElement => {
@@ -132,6 +135,11 @@ export const searchBox = ({
     oncompositionend: input,
     onkeydown: (e: KeyboardEvent) => {
       // Enter and Escape also end a Japanese conversion: only those outside one act on the box.
+      if (e.key === 'Enter' && !e.isComposing && (e.metaKey || e.ctrlKey) && onCommandEnter) {
+        e.preventDefault();
+        onCommandEnter();
+        return;
+      }
       if (e.key === 'Enter' && !e.isComposing && onEnter) {
         e.preventDefault();
         onEnter(e.shiftKey);
@@ -227,13 +235,31 @@ export type GraphSearchBox = {
   readonly count: string;
   /** Whether there is a match to go to. */
   readonly found: boolean;
+  /** Whether only the matching commits are shown. */
+  readonly filter: boolean;
+  readonly onFilter: () => void;
   readonly onChange: () => void;
   readonly onStep: (back: boolean) => void;
   /** Escape on an empty box. */
   readonly onDismiss: () => void;
 };
 
-export const graphSearchBox = ({ count, found, onChange, onStep, onDismiss }: GraphSearchBox): HTMLElement => {
+const filterButton = (on: boolean, onclick: () => void): HTMLElement => {
+  const button = iconBtn({ icon: 'filter', title: t('tipGraphFilter'), onclick, active: on });
+  button.classList.add('gfilter');
+  if (S.query.graph.trim() === '') button.setAttribute('disabled', '');
+  return button;
+};
+
+export const graphSearchBox = ({
+  count,
+  found,
+  filter,
+  onFilter,
+  onChange,
+  onStep,
+  onDismiss,
+}: GraphSearchBox): HTMLElement => {
   const step = (back: boolean): HTMLElement => {
     const button = iconBtn({
       icon: back ? 'chevronUp' : 'chevronDown',
@@ -252,8 +278,14 @@ export const graphSearchBox = ({ count, found, onChange, onStep, onDismiss }: Gr
     label: t('searchGraph'),
     onQuery: typeQuery('graph', onChange),
     onEnter: onStep,
+    onCommandEnter: onFilter,
     onDismiss,
-    modifiers: [...(count === '' ? [] : [h('span', { class: 'muted gcount' }, count)]), step(true), step(false)],
+    modifiers: [
+      ...(count === '' ? [] : [h('span', { class: 'muted gcount' }, count)]),
+      filterButton(filter, onFilter),
+      step(true),
+      step(false),
+    ],
   });
 };
 

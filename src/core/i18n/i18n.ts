@@ -355,6 +355,8 @@ const en = {
   searchGraph: 'Find a commit',
   tipPreviousMatch: 'Previous match (Shift+Enter)',
   tipNextMatch: 'Next match (Enter)',
+  graphGapsBelow: 'Commits not shown below: {n}',
+  tipGraphFilter: 'Show only matching commits (Cmd+Enter)',
   graphMatchCount: '{pos} / {n}',
   graphNoMatch: 'No match',
   noBranchMatch: 'No branches match "{q}"',

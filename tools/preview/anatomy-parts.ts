@@ -112,6 +112,16 @@ export const FIGURES: readonly Figure[] = [
     ],
   },
   {
+    name: 'graph-filter',
+    title: 'Graph filter',
+    scenario: 'graph-search-filter',
+    height: 560,
+    parts: [
+      { term: 'Graph filter', selector: '.gfilter', side: 'right' },
+      { term: 'Gap link', selector: '.gsvg path.gaplink', side: 'right' },
+    ],
+  },
+  {
     name: 'bookmarks',
     title: 'Staged mark',
     scenario: 'bookmarks',
@@ -166,6 +176,8 @@ export const FIGURES: readonly Figure[] = [
 /** Terms under Screen and Markers in GLOSSARY.md that no image shows, each with the reason. */
 export const EXCLUDED: Readonly<Record<string, string>> = {
   'Repo search': 'shown only after its header button is pressed',
+  'Filtered Graph': 'a state of the whole Graph tab, not a part of it',
+  'Gap count': 'shown only in the tooltip of a row, which an image does not show',
   'More actions menu': 'shown only while the Repositories header is too narrow for its buttons',
   'Editor diff view': "Chosen in Orca's editor, which the preview does not draw.",
   'Rendered diff': 'Shown in the Git Diff tab, which these images do not cover.',

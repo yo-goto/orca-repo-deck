@@ -132,6 +132,20 @@ The left part of the Graph tab, with the lanes and their nodes. It scrolls sidew
 **Subject column**:
 The right part of the Graph tab, with the subject and ref labels of each commit. It scrolls sideways apart from the lanes column, and the two scroll up and down together.
 
+**Graph filter**:
+The button in the search box of the Graph tab (and Cmd+Enter) that shows only the commits that match the search, the uncommitted line and the opened commit. It is off while the box is empty, and the search clearing the box turns it off.
+
+**Filtered Graph**:
+The Graph tab while the **Graph filter** is on: it shows only the commits that match the search, the uncommitted line and the opened commit, and joins them with **Gap links**.
+_Avoid_: filtered view, search result graph
+
+**Gap link**:
+The dashed link in the **Filtered Graph** that joins a commit to the nearest commit still shown along its first parents, passing over commits the filter does not show. The dashes of the uncommitted line are not a gap link.
+_Avoid_: skipped link, dashed edge, hidden link
+
+**Gap count**:
+The number in the tooltip of a row of the **Filtered Graph**: how many commits its **Gap link** passes over.
+
 **Graph bar**:
 The strip at the bottom of the Graph tab's frame, under the rows and outside their scroll. On the left it says `End of history`, or holds the **Load more** button (which turns like the Refresh button while it loads; its tooltip says how many commits it loads); on the right are the number of commits loaded and the button of colour swatches, which opens the menu of the colour schemes. It is not in the **View menu**.
 

@@ -24,6 +24,8 @@ export type Scenario = {
   dropTarget?: string;
   /** Typed into the search box after `click`, then Enter. */
   search?: string;
+  /** Presses the graph filter button after `search`. */
+  filter?: boolean;
   /** A container to scroll to its end after the panel has drawn. */
   scrollEnd?: string;
 };
@@ -492,6 +494,15 @@ export const SCENARIOS = {
     click: '.gtools button[aria-label="Find a commit"]',
     handlers: base(REPOS),
     search: 'fix',
+  },
+  'graph-search-filter': {
+    title: 'Commit graph filtered to the commits a search finds',
+    storage: selected('api', 'graph'),
+    settings: {},
+    click: '.gtools button[aria-label="Find a commit"]',
+    handlers: base(REPOS),
+    search: 'feat',
+    filter: true,
   },
   'graph-search-wide': {
     title: 'Commit graph with a search that matches rows far down',
