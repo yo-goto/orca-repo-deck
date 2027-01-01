@@ -23,6 +23,7 @@ g.ResizeObserver = class {
 };
 
 const { renderWithPierre } = await import('../../src/dom/pierre');
+const { foldTable } = await import('../../src/dom/fold-table');
 const { RENDERED_CSS } = await import('../../src/dom/rendered-diff');
 
 /** A full-context diff, one entry per line, each starting with ' ', '-' or '+'. */
@@ -472,6 +473,23 @@ test('rendered columns: the merged table has a button of the block for each axis
   assert.equal(table.querySelectorAll('tbody tr.md-fold-row .md-fold-label').length, 0);
 });
 
+test('rendered columns: the band of the merged table is joined in the same way, with its buttons at the foot', () => {
+  tableDiff(wideTable(30), wideTable(30, BIG));
+  button('Unified')?.click();
+  const table = root.querySelector('.md-merged table')!;
+  const at = (table.querySelector('thead th.md-fold-col') as HTMLTableCellElement).cellIndex + 1;
+  const cells = [
+    ...table.querySelectorAll<HTMLTableCellElement>(`tbody tr:not(.md-fold-row) td.md-fold-col:nth-child(${at})`),
+  ].filter((cell) => !cell.classList.contains('md-fold-covered'));
+  const shown = table.querySelectorAll('tbody tr:not(.md-fold-row):not([hidden])').length;
+  assert.equal(
+    cells.reduce((sum, cell) => sum + cell.rowSpan, 0),
+    shown,
+  );
+  assert.ok(cells.at(-1)!.querySelector('[data-action=all]'));
+  assert.equal(cells.filter((cell) => cell.querySelector('button') !== null).length, 1);
+});
+
 // A column that one side alone has changes a cell of every row, but it does not make a row a changed one.
 const withColumn = (rows: readonly string[]): string[] =>
   rows.map((line, i) => line.replace(/^\| ([^|]+) \|/, `| $1 | ${i === 0 ? 'new' : i === 1 ? '-' : `n${i}`} |`));
@@ -556,4 +574,22 @@ test('rendered columns: a table with a column and a row of only one side folds b
     // c01 stays too: it is next to the column that only the after side has
     ['name', 'c01', ...heads(8 - context, 8 + context)],
   );
+});
+
+test('rendered columns: a table whose rows have different numbers of cells is not folded by column', () => {
+  const make = (shortRow: boolean): HTMLElement => {
+    const block = document.createElement('div');
+    const head = Array.from({ length: 15 }, (_, c) => `<th>c${c}</th>`).join('');
+    const cells = (n: number): string => Array.from({ length: n }, (_, c) => `<td>${c}</td>`).join('');
+    block.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody><tr>${cells(15)}</tr><tr>${cells(shortRow ? 14 : 15)}</tr></tbody></table>`;
+    block.querySelector('td')!.classList.add('md-cell-changed');
+    return block;
+  };
+  const bands = (shortRow: boolean): number => {
+    const [before, after] = [make(shortRow), make(shortRow)];
+    foldTable(before, after);
+    return after.querySelectorAll('.md-fold-col').length;
+  };
+  assert.ok(bands(false) > 0);
+  assert.equal(bands(true), 0);
 });
