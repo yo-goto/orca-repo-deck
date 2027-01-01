@@ -41,7 +41,7 @@
   ],
   "version": "0.17.0",
   "license": "MIT",
-  "description": "See every git repo of a folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
+  "description": "See every git repo of a multi-repo folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
   "repository": "https://github.com/yo-goto/orca-repo-deck",
   "engines": {
     "orca": ">=1.4.291"

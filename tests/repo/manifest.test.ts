@@ -5,6 +5,7 @@ import { test } from 'vitest';
 import { GRAPH_SCHEMES, GRAPH_SCHEME_LABELS } from '../../src/core/graph/palette';
 
 type Manifest = {
+  description: string;
   screenshots: { alt: string }[];
   contributes: {
     settings: { key: string; enum?: string[]; enumLabels?: string[]; default?: string }[];
@@ -32,6 +33,16 @@ test('manifest: the file list of a custom editor fits the catalog summary', () =
   for (const { id, extensions, filenames = [] } of manifest.contributes.customEditors) {
     assert.ok([...extensions, ...filenames].join(', ').length <= 160, id);
   }
+});
+
+// The catalog search matches the name and the description, not the keywords or the README.
+test('manifest: the description contains "multi-repo", which the catalog search looks for', () => {
+  assert.ok(manifest.description.includes('multi-repo'));
+});
+
+test('package.json: the description is the one of the manifest', () => {
+  const pkg: { description: string } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.description, manifest.description);
 });
 
 // Orca refuses to load the whole plugin over this limit.
