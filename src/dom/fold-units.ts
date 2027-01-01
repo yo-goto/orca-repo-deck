@@ -18,12 +18,13 @@ import { t, type Key } from '../core/i18n/i18n';
 export const FOLD_CSS = `
 .md-fold-row td, li.md-fold-row, th.md-fold-col, td.md-fold-col { padding:2px 4px; font-size:11px; background:var(--diff-fold-bg) }
 th.md-fold-col, td.md-fold-col { width:28px; text-align:center; vertical-align:top }
-td.md-fold-col { padding:4px 0 }
+td.md-fold-col { padding:4px 0; vertical-align:bottom }
 .md-fold-covered { display:none }
-.md-fold-col .md-fold-line { writing-mode:vertical-rl; container-type:normal; justify-content:flex-start; gap:6px }
-.md-fold-col .md-fold-label { margin:0; padding:0 }
+/* The band is the bar of the rows turned a quarter clockwise: the label at the top, the buttons at the bottom */
+.md-fold-col .md-fold-line { writing-mode:vertical-rl; container-type:normal; justify-content:flex-end; gap:4px }
+.md-fold-col .md-fold-label { display:inline-flex; align-items:center; gap:3px; padding:0 }
 .md-fold-col .md-fold-word { display:none }
-.md-fold-col button { padding:6px 2px }
+.md-fold-col button { padding-block:0; padding-inline:6px }
 .md-fold-row td { width:0; min-width:100% }
 tr[hidden] { display:table-row; visibility:collapse }
 li.md-fold-row { list-style:none; margin:2px 0 2px -1.2em }
@@ -133,8 +134,8 @@ const ICONS = {
   // The chevron points where the fold line moves; the line stays on the side of the fold
   foldUp: ['M2.5 9.5h7', 'M3.5 6.5L6 4l2.5 2.5'],
   foldDown: ['M2.5 2.5h7', 'M3.5 5.5L6 8l2.5-2.5'],
-  foldLeft: ['M9.5 2.5v7', 'M6.5 3.5L4 6l2.5 2.5'],
-  foldRight: ['M2.5 2.5v7', 'M5.5 3.5L8 6 5.5 8.5'],
+  foldLeft: ['M2 6h8', 'M5 3L2 6l3 3'],
+  foldRight: ['M2 6h8', 'M7 3l3 3-3 3'],
 } as const;
 
 const VOCABULARY: Readonly<Record<Axis, Vocabulary>> = {

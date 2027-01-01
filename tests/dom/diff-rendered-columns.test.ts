@@ -262,7 +262,7 @@ test('rendered columns: says in words what its band and buttons do', () => {
   assert.match(left?.getAttribute('aria-label') ?? '', /left/);
 });
 
-// A band is one tall cell for the rows between two bars of folded rows, and the buttons are in the first.
+// A band is one tall cell for the rows between two bars of folded rows, and the buttons are in the last.
 const bandCells = (side: 'before' | 'after', band: number): HTMLTableCellElement[] => {
   const column = (colBands(side)[band] as HTMLTableCellElement).cellIndex + 1;
   return [
@@ -287,11 +287,11 @@ test('rendered columns: a band is one cell for each run of shown rows, the heigh
   }
 });
 
-test('rendered columns: the buttons of a band are in its first cell, and the label in the header', () => {
+test('rendered columns: the buttons of a band are in its last cell, at the foot of the band, and the label in the header', () => {
   tableDiff(wideTable(30), wideTable(30, TWO_RUNS));
-  const [first, second] = joined(bandCells('after', 0));
-  assert.ok(first!.querySelector('[data-action=all]'));
-  assert.equal(second!.querySelectorAll('button').length, 0);
+  const [first, last] = joined(bandCells('after', 0));
+  assert.ok(last!.querySelector('[data-action=all]'));
+  assert.equal(first!.querySelectorAll('button').length, 0);
   assert.equal(colBands('after')[0]!.querySelectorAll('button').length, 0);
   assert.ok(colBands('after')[0]!.querySelector('.md-fold-label'));
 });
@@ -304,7 +304,7 @@ test('rendered columns: the cells of a band join again when the rows open and fo
     opened.reduce((sum, cell) => sum + cell.rowSpan, 0),
     30,
   );
-  assert.ok(opened[0]!.querySelector('[data-action=all]'));
+  assert.ok(opened.at(-1)!.querySelector('[data-action=all]'));
   assert.equal(opened.filter((cell) => cell.querySelector('button') !== null).length, 1);
   pressBlock('after', 'row');
   assert.deepEqual(

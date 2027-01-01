@@ -30,7 +30,7 @@ const changedColumns = (items: readonly Cells[]): readonly number[] =>
   );
 
 // A band is a header cell, with the label, over a plain cell for each row; the folded rows have theirs too, so that the columns line up.
-// The buttons start in the first row, and `joinBands` keeps them in the first cell that shows.
+// The buttons start in the first row, and `joinBands` keeps them in the last cell that shows.
 const viewOf = (items: readonly Cells[]): SideView => ({
   items,
   makeBar: () => {
@@ -80,7 +80,7 @@ const isHidden = (row: Element): boolean => row.hasAttribute('hidden');
 
 /**
  * Joins the cells of each band that the bars of folded rows do not cut: one tall cell for each run of shown rows, with the
- * buttons of the band in the first. Call it again after the rows or the columns fold or open.
+ * buttons of the band in the last, at the foot of the band. Call it again after the rows or the columns fold or open.
  */
 export const joinBands = (table: Element): void => {
   const head = table.querySelector('thead tr');
@@ -107,6 +107,6 @@ export const joinBands = (table: Element): void => {
       at(first)?.setAttribute('rowspan', String(run.indexOf(last) - run.indexOf(first) + 1));
       return [at(first)];
     });
-    if (anchors[0]) anchors[0].append(...buttons);
+    anchors.at(-1)?.append(...buttons);
   }
 };
