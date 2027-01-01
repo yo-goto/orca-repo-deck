@@ -13,6 +13,7 @@ import type {
 import type { Revocation } from '../../protocol/trust';
 
 import { isSearchable } from '../git/grep';
+import type { GraphScheme } from '../graph/palette';
 import {
   applyGraph,
   beginCommit,
@@ -168,6 +169,7 @@ export type PanelState = {
   readonly prEnabled: boolean;
   readonly fileIcons: boolean;
   readonly bookmarkPathDisplay: PathDisplay;
+  readonly graphScheme: GraphScheme;
   readonly commitMsg: ReadonlyMap<string, string>;
   readonly commitHeight: string;
   readonly committing: boolean;
@@ -291,6 +293,7 @@ export const initialState: PanelState = {
   prEnabled: false,
   fileIcons: false,
   bookmarkPathDisplay: 'start',
+  graphScheme: 'default',
   commitMsg: new Map(),
   commitHeight: '',
   committing: false,
@@ -366,6 +369,7 @@ type Startup = Pick<
   | 'prEnabled'
   | 'fileIcons'
   | 'bookmarkPathDisplay'
+  | 'graphScheme'
   | 'ignoredByDefault'
 > &
   Partial<Pick<PanelState, 'workspaces' | 'selected' | 'restoreScroll' | 'restoreReposScroll'>>;
@@ -375,6 +379,7 @@ export type Msg =
   | { readonly type: 'start'; readonly values: Startup }
   | { readonly type: 'pref'; readonly values: Prefs }
   | { readonly type: 'viewSettings'; readonly values: ViewSettings }
+  | { readonly type: 'graphScheme'; readonly scheme: GraphScheme }
   | { readonly type: 'scanned'; readonly scan: Scan; readonly pending?: readonly string[]; readonly left?: PaneScroll }
   | { readonly type: 'switched'; readonly workspaceId: string; readonly left: PaneScroll }
   | { readonly type: 'workspaceSaved'; readonly scroll: PaneScroll }
@@ -829,6 +834,8 @@ const reduce = (s: PanelState, msg: Msg): PanelState => {
       return { ...s, ...msg.values };
     case 'viewSettings':
       return { ...s, ...msg.values };
+    case 'graphScheme':
+      return { ...s, graphScheme: msg.scheme };
     case 'scanned':
       return scanned(s, {
         scan: msg.scan,

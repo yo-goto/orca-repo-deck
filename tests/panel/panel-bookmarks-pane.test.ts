@@ -121,7 +121,7 @@ test('bookmarks pane: focus stays on the row of the pane it was on', async () =>
     (r) => r.querySelector('.fname')?.textContent === 'README.md',
   )!;
   own.focus();
-  await panel.click(panel.document.querySelector('.header button[aria-label="Refresh all repos"]'));
+  await panel.click(panel.document.querySelector('.pane-repos button[aria-label="Refresh all repos"]'));
   assert.equal(focused(), 'repo');
 });
 
@@ -138,7 +138,7 @@ test('bookmarks pane: stage takes the changes of the repo of the row and reads t
 
 test('bookmarks pane: a repo that cannot be read says so under its heading, the others stay', async () => {
   infraFails = true;
-  await panel.click(panel.document.querySelector('.header button[aria-label="Refresh all repos"]'));
+  await panel.click(panel.document.querySelector('.pane-repos button[aria-label="Refresh all repos"]'));
   assert.ok(row('web', 'package.json') !== undefined);
   assert.equal(panel.document.querySelector('.header .notice.err')?.textContent, 'boom');
   assert.ok(row('infra', 'README.md') !== undefined, 'a failed reload keeps the rows');

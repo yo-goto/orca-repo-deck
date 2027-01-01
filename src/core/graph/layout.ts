@@ -31,21 +31,6 @@ export type GraphGrid = {
 };
 
 export const DEFAULT_GRID: GraphGrid = { x: 16, y: 24, offsetX: 12, offsetY: 12 };
-export const GRAPH_COLOURS: readonly string[] = [
-  '#4e9af1',
-  '#e5604d',
-  '#5cc16a',
-  '#e0a030',
-  '#9b6bd6',
-  '#2bb5a8',
-  '#d65aa0',
-  '#8aa63a',
-  '#d9794a',
-  '#6f86d6',
-  '#c9b038',
-  '#5aa0b8',
-];
-export const UNCOMMITTED_COLOUR = '#808080';
 
 export type GraphPath = {
   readonly d: string;

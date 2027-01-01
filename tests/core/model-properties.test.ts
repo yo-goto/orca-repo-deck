@@ -7,6 +7,7 @@ import type { ChangedFile, ReadableRepo, RepoStatus } from '../../src/protocol/p
 import type { Revocation } from '../../src/protocol/trust';
 
 import { isSearchable } from '../../src/core/git/grep';
+import { GRAPH_SCHEMES } from '../../src/core/graph/palette';
 import { initialState, update, type Msg, type PanelState } from '../../src/core/panel/model';
 import { TABS } from '../../src/core/panel/prefs';
 import { LOADING } from '../../src/core/remote';
@@ -73,9 +74,11 @@ const plainMsg: fc.Arbitrary<Msg> = fc.oneof(
       rendersHtml: fc.boolean(),
       fileIcons: fc.boolean(),
       bookmarkPathDisplay: fc.constantFrom('start' as const, 'middle' as const),
+      graphScheme: fc.constantFrom('default' as const, 'muted' as const),
       ignoredByDefault: fc.boolean(),
     })
     .map((values): Msg => ({ type: 'viewSettings', values })),
+  fc.constantFrom(...GRAPH_SCHEMES).map((scheme): Msg => ({ type: 'graphScheme', scheme })),
   readRepo.map((r): Msg => ({ type: 'repoRead', repo: r })),
   readRepo.map((r): Msg => ({ type: 'statusRead', repo: r })),
   path.map((p): Msg => ({ type: 'statusUnread', path: p })),
@@ -940,6 +943,16 @@ test('invariant: model-graph-filter-needs-a-query: the graph filter is never on 
         assert.ok(!next.graphFilter || next.query.graph.trim() !== '');
         return next;
       }, initialState);
+    }),
+  );
+});
+
+test('invariant: graph-scheme-msg-sets-only-scheme: the graphScheme message changes the scheme and nothing else', () => {
+  fc.assert(
+    fc.property(fc.constantFrom(...GRAPH_SCHEMES), (scheme) => {
+      const after = update(initialState, { type: 'graphScheme', scheme });
+      assert.deepEqual({ ...after, graphScheme: initialState.graphScheme }, initialState);
+      assert.equal(after.graphScheme, scheme);
     }),
   );
 });

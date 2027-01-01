@@ -643,9 +643,9 @@ test('rendered diff: draws wikilinks as their label', () => {
     '+',
     '+`[[Code]]` and ![[Embed]]',
     '+',
-    '+```',
-    '+[[Fence]]',
-    '+```',
+    ' ```',
+    ' [[Fence]]',
+    ' ```',
   ]);
   assert.deepEqual(
     anchors('after').map((a) => a.textContent),

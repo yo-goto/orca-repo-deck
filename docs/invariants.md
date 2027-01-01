@@ -146,6 +146,10 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | repo-row-name-title-is-full-name | core/repo-row-properties.test.ts |
 | repo-row-arrows-iff-out-of-sync | core/repo-row-properties.test.ts |
 | repo-row-detached-never-lacks-upstream | core/repo-row-properties.test.ts |
+| header-actions-narrower-never-shows-more | core/header-actions-properties.test.ts |
+| header-actions-fits-or-folds-everything | core/header-actions-properties.test.ts |
+| header-actions-folds-lowest-rank-first | core/header-actions-properties.test.ts |
+| header-actions-count-shrinks-first | core/header-actions-properties.test.ts |
 | elapsed-floors-to-its-unit | core/elapsed-properties.test.ts |
 | elapsed-never-younger-with-age | core/elapsed-properties.test.ts |
 | pr-parse-total | core/pr-properties.test.ts |
@@ -169,6 +173,7 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | pr-viewed-outlives-load | core/pr-viewed-properties.test.ts |
 | graph-tab-lines-match-layout-rows | core/graph-tab-properties.test.ts |
 | graph-tab-commit-lines-keep-order | core/graph-tab-properties.test.ts |
+| graph-tab-commit-count | core/graph-tab-properties.test.ts |
 | graph-tab-uncommitted-line | core/graph-tab-properties.test.ts |
 | graph-tab-current-line-is-open-commit | core/graph-tab-properties.test.ts |
 | graph-tab-branch-choices-select-one | core/graph-tab-properties.test.ts |
@@ -244,6 +249,10 @@ Generate a [test guarantees report](test-guarantees.md) to read the descriptions
 | ignored-toggle-wins-over-setting | core/ignored-toggle-properties.test.ts |
 | ignored-toggle-reads-only-its-own-values | core/ignored-toggle-properties.test.ts |
 | ignored-setting-is-on-only-when-on | core/ignored-toggle-properties.test.ts |
+| graph-lane-colour-from-palette | core/graph-palette-properties.test.ts |
+| graph-lane-colour-cycles | core/graph-palette-properties.test.ts |
+| graph-scheme-msg-sets-only-scheme | core/model-properties.test.ts |
+| graph-scheme-setting-total | core/graph-palette-properties.test.ts |
 | graph-search-matches-hash-and-message | core/graph-search-properties.test.ts |
 | graph-search-step-stays-in-range | core/graph-search-properties.test.ts |
 | graph-filter-links-stay-between-kept-rows | core/graph-filter-properties.test.ts |

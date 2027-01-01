@@ -99,7 +99,7 @@ The pane between the Repositories pane and the Repo pane. It lists the bookmarks
 _Avoid_: global bookmarks, all bookmarks
 
 **Header**:
-The fixed top of the panel: two rows (the root name with the panel-wide actions, then the **Source line**) and the notices below them.
+The fixed top of the panel: two rows (the root name, then the **Source line**) and the notices below them. The panel-wide actions are in the Repositories pane header.
 
 **Pane**:
 A vertical part of the panel that can be collapsed and scrolls on its own. There are three: the Repositories pane, the Repo pane (labeled Details, for the selected repo) and the Commit pane (the selected commit).
@@ -137,6 +137,9 @@ The button in the search box of the Graph tab (and Cmd+Enter) that shows only th
 
 **Gap count**:
 The number in the tooltip of a row of the filtered Graph tab: how many commits its dashed link passes over, which the filter does not show. A link joins a commit to the nearest commit still shown along its first parents.
+
+**Graph bar**:
+The strip at the bottom of the Graph tab's frame, under the rows and outside their scroll. On the left it says `End of history`, or holds the **Load more** button (which turns like the Refresh button while it loads; its tooltip says how many commits it loads); on the right are the number of commits loaded and the button of colour swatches, which opens the menu of the colour schemes. It is not in the **View menu**.
 
 **Menu item**:
 One action in a menu that opens from a button or a right click. It is not a row.
@@ -201,10 +204,10 @@ _Avoid_: hidden
 The ⊘ where an **Ignored entry** has its status letter. Its tooltip says `Ignored by .gitignore`.
 
 **View menu**:
-The icon button at the end of the search box and sort of a list that opens the switches of what the list shows, checked while on, and below a separator the actions that show their state. In Explorer it holds **Show ignored files**, which starts as the setting of the same name (once switched, the switch decides, for every repo, and is remembered), and **Bookmark the repo folder**. The files of Changes, a commit and a pull request have **Tree by folder** in it. A dot on the button means a switch that narrows or changes the list differs from what it starts as; **Tree by folder** and the actions never set it.
+The icon button at the end of the search box and sort of a list (in the Graph tab, at the end of the toolbar, holding **Remotes**) that opens the switches of what the list shows, checked while on, and below a separator the actions that show their state. In Explorer it holds **Show ignored files**, which starts as the setting of the same name (once switched, the switch decides, for every repo, and is remembered), and **Bookmark the repo folder**. The files of Changes, a commit and a pull request have **Tree by folder** in it. A dot on the button means a switch that narrows or changes the list differs from what it starts as; **Tree by folder** and the actions never set it.
 
 **Bookmark filter**:
-A switch that narrows a list to what is bookmarked: the Only bookmarked button of the Repositories pane, and an item of the **View menu** in the Changes tab. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
+A switch that narrows a list to what is bookmarked: an item of the **View menu** of the Repositories pane and of the Changes tab. In the Changes tab that is the changes of bookmarked files and of files under bookmarked folders. In the Repositories pane it is the repos that have a repo bookmark, not those with other bookmarks.
 _Avoid_: star filter
 
 **Shortened path**:
@@ -218,7 +221,13 @@ The box at the top of the Branches tab. It narrows the local and remote branches
 The search box of the Repositories pane. It lists the repos whose name or branch matches.
 
 **Attention button**:
-The red `!N` button in the first row of the header. N counts the repos that are unreadable or in conflict, each once, and its tooltip names the two counts. It is not shown at zero. Pressing it narrows the Repositories pane to those repos, and pressing it again lists every repo.
+The red `!N` button at the start of the buttons of the Repositories pane header; it stays while the pane is collapsed. N counts the repos that are unreadable or in conflict, each once, and its tooltip names the two counts. It is not shown at zero. Pressing it narrows the Repositories pane to those repos, and pressing it again lists every repo.
+
+**Refresh menu**:
+The split button at the end of the Repositories pane header. Its left part refreshes every repo; its arrow opens a menu with **Refresh all** and **Fetch all**. It stays while the pane is collapsed, and shows a running fetch as busy.
+
+**More actions menu**:
+The `…` button of the Repositories pane header, shown only while the header is too narrow for all its buttons. It holds what was folded, in this order of folding: the hidden counter, the skipped counter, the **View menu**, the search. A dot on it means the skipped counter is folded.
 
 **Source line**:
 The second row of the header. It names the workspace the panel lists. When the panel lists the `rootDir` setting instead, or cannot tell which workspace is active, it says so in the warning color, with a warning mark.

@@ -58,7 +58,7 @@ export type ViewSwitch = {
   readonly toggle: () => void;
 };
 
-const menuItem = (sw: ViewSwitch, close: () => void): HTMLElement =>
+export const menuItem = (sw: ViewSwitch, close: () => void): HTMLElement =>
   h(
     'button',
     {
@@ -240,6 +240,8 @@ export type GraphSearchBox = {
   readonly onFilter: () => void;
   readonly onChange: () => void;
   readonly onStep: (back: boolean) => void;
+  /** Escape on an empty box. */
+  readonly onDismiss: () => void;
 };
 
 const filterButton = (on: boolean, onclick: () => void): HTMLElement => {
@@ -249,7 +251,15 @@ const filterButton = (on: boolean, onclick: () => void): HTMLElement => {
   return button;
 };
 
-export const graphSearchBox = ({ count, found, filter, onFilter, onChange, onStep }: GraphSearchBox): HTMLElement => {
+export const graphSearchBox = ({
+  count,
+  found,
+  filter,
+  onFilter,
+  onChange,
+  onStep,
+  onDismiss,
+}: GraphSearchBox): HTMLElement => {
   const step = (back: boolean): HTMLElement => {
     const button = iconBtn({
       icon: back ? 'chevronUp' : 'chevronDown',
@@ -269,6 +279,7 @@ export const graphSearchBox = ({ count, found, filter, onFilter, onChange, onSte
     onQuery: typeQuery('graph', onChange),
     onEnter: onStep,
     onCommandEnter: onFilter,
+    onDismiss,
     modifiers: [
       ...(count === '' ? [] : [h('span', { class: 'muted gcount' }, count)]),
       filterButton(filter, onFilter),

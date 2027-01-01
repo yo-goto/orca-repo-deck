@@ -2,17 +2,21 @@ import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
 
+import { paletteFor } from '../../src/core/graph/palette';
+
 import { mountPanel, type MountedPanel } from './panel-harness';
 
 let panel: MountedPanel;
 beforeAll(async () => {
   panel = await mountPanel(Window, 'changes');
   await panel.click($('button.tab[aria-label="Graph"]'));
+  await panel.click(toggle());
 });
 afterAll(() => panel.close());
 
 const $ = (selector: string): HTMLElement | null => panel.document.querySelector(selector);
 const $$ = (selector: string): HTMLElement[] => [...panel.document.querySelectorAll<HTMLElement>(selector)];
+const toggle = (): HTMLElement | null => $('.gtools button[aria-label="Find a commit"]');
 const box = (): HTMLInputElement => $('#q-graph') as HTMLInputElement;
 const rows = (cls: string): string[] => $$(`.grow.${cls} .gsub`).map((r) => r.textContent);
 const press = async (key: string, shiftKey = false, metaKey = false): Promise<void> => {
@@ -183,6 +187,48 @@ test('panel: the filter stays on and says no match when nothing matches', async 
   await press('Escape');
 });
 
+test('panel: closing the search row after a filter keeps the opened commit where it stood in the view', async () => {
+  await panel.type(box(), 'feat');
+  await press('Enter', false, true);
+  await openRow('initial commit');
+  scroller().scrollTop = 10;
+  const before = openIndex();
+  await panel.click(toggle());
+  const after = openIndex();
+  assert.ok(after > before);
+  assert.equal(scroller().scrollTop, after * 24 - (before * 24 - 10));
+  await panel.click(toggle());
+});
+
+const inScheme = (scheme: 'default' | 'muted', colour: string): boolean => {
+  const palette = paletteFor(scheme, 'dark');
+  return colour === palette.uncommitted || palette.lanes.includes(colour);
+};
+
+const nodeColours = (): string[] =>
+  $$('.glanes circle.node').map((n) => {
+    const fill = n.getAttribute('fill') ?? '';
+    return fill.startsWith('var(') ? (n.getAttribute('stroke') ?? '') : fill;
+  });
+
+test('panel: a filtered graph is drawn in the colours of the graph scheme, and follows a change of it', async () => {
+  panel.document.documentElement.dataset.theme = 'dark';
+  await panel.type(box(), 'feat');
+  await press('Enter', false, true);
+  try {
+    assert.ok(nodeColours().every((c) => inScheme('default', c)));
+    panel.settings.graphScheme = 'muted';
+    panel.changeSetting('graphScheme');
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+    assert.ok(nodeColours().every((c) => inScheme('muted', c)));
+    assert.equal(shown().length, 3);
+  } finally {
+    panel.settings.graphScheme = 'default';
+    panel.changeSetting('graphScheme');
+    await press('Escape');
+  }
+});
+
 const openRow = async (text: string): Promise<void> => {
   await panel.click($$('.grow:not(.unc)').find((r) => r.textContent.includes(text)) ?? null);
 };
@@ -212,4 +258,32 @@ test('panel: turning the filter off keeps the opened commit where it stood in th
   assert.ok(after > before);
   assert.equal(scroller().scrollTop, after * 24 - (before * 24 - 10));
   await press('Escape');
+});
+
+test('graph toolbar: Escape in an empty box hides the search row, and the toggle opens it again', async () => {
+  await panel.type(box(), '');
+  await press('Escape');
+  assert.ok($('#q-graph') === null);
+  assert.equal(toggle()!.getAttribute('aria-pressed'), 'false');
+  await panel.click(toggle());
+  assert.ok($('#q-graph') !== null);
+  assert.equal(toggle()!.getAttribute('aria-pressed'), 'true');
+  assert.equal(panel.document.activeElement?.id, 'q-graph');
+});
+
+test('graph toolbar: closing the search with the toggle also clears the text, so no commit stays marked', async () => {
+  await panel.type(box(), 'feat');
+  assert.ok($$('.grow.ghit').length > 0);
+  await panel.click(toggle());
+  assert.ok($('#q-graph') === null);
+  assert.equal($$('.grow.ghit, .grow.gmiss').length, 0);
+  await panel.click(toggle());
+  assert.equal(box().value, '');
+});
+
+test('graph toolbar: the search row stays while the box holds text', async () => {
+  await panel.type(box(), 'feat');
+  await panel.click($('button.tab[aria-label="Changes"]'));
+  await panel.click($('button.tab[aria-label="Graph"]'));
+  assert.equal(box().value, 'feat');
 });

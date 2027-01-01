@@ -65,10 +65,14 @@ export type GraphTabView =
       readonly branches: readonly BranchOption[];
       readonly remotes: boolean;
       readonly loading: boolean;
+      /** Loading more commits (the Load more button), as against a refresh. */
+      readonly loadingMore: boolean;
       readonly notice: string | undefined;
       /** One row for each of `lines`, in the same order. */
       readonly layout: LayoutInput;
       readonly lines: readonly GraphLine[];
+      /** How many commits are loaded: the lines without the uncommitted one. */
+      readonly commits: number;
       readonly search: GraphSearchView;
       readonly scrollKey: string;
       readonly hasMore: boolean;
@@ -156,6 +160,7 @@ export const graphTabView = ({ graph, repo, branches, remotes, search }: GraphTa
     branches: branchOptions(graph, repo, branches),
     remotes,
     loading: graph.loading,
+    loadingMore: graph.loading && graph.loadingMore,
     notice: graph.notice === '' ? undefined : graph.notice,
     layout: { rows, key, head: graph.head, full: filter ? all.rows : undefined },
     lines: [
@@ -174,6 +179,7 @@ export const graphTabView = ({ graph, repo, branches, remotes, search }: GraphTa
           : [],
       ),
     ],
+    commits: graph.commits.length,
     search: { matches: matches.length, position, filter },
     scrollKey: `graph:${repo.path}:${graph.branch}`,
     hasMore: graph.hasMore,

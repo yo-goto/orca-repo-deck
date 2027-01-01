@@ -2,8 +2,8 @@
   "name": "orca-repo-deck",
   "private": true,
   "type": "module",
-  "version": "0.16.0",
-  "description": "See every git repo of a folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
+  "version": "0.17.0",
+  "description": "See every git repo of a multi-repo folder in one Orca panel. Scans only what you trust, and draws Mermaid, math and tables in diffs.",
   "scripts": {
     "types": "orca plugin types .",
     "typecheck": "pnpm run types && tsc -p tsconfig.json && tsc -p src/core/tsconfig.json",

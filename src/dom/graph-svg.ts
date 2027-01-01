@@ -1,8 +1,7 @@
-import { GRAPH_COLOURS, UNCOMMITTED_COLOUR, type GraphLayout } from '../core/graph/layout';
+import type { GraphLayout } from '../core/graph/layout';
+import { laneColour, type GraphPalette } from '../core/graph/palette';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const colourOf = (i: number, committed: boolean): string =>
-  (committed ? GRAPH_COLOURS[i % GRAPH_COLOURS.length] : undefined) ?? UNCOMMITTED_COLOUR;
 
 const svgEl = <K extends keyof SVGElementTagNameMap>(
   tag: K,
@@ -14,7 +13,7 @@ const svgEl = <K extends keyof SVGElementTagNameMap>(
 };
 
 /** Draws the layout into a new <svg>. The fill of the "current" nodes is the page's background. */
-export const renderGraphSvg = (layout: GraphLayout): SVGSVGElement => {
+export const renderGraphSvg = (layout: GraphLayout, palette: GraphPalette): SVGSVGElement => {
   const svg = svgEl('svg', { width: String(layout.width), height: String(layout.height) });
   for (const p of layout.paths) {
     // Halo in the background color under the line: separates strokes that cross.
@@ -23,7 +22,7 @@ export const renderGraphSvg = (layout: GraphLayout): SVGSVGElement => {
       svgEl('path', {
         d: p.d,
         fill: 'none',
-        stroke: colourOf(p.colour, p.committed),
+        stroke: laneColour(palette, p.colour, p.committed),
         'stroke-width': '2',
         ...(p.committed ? {} : { 'stroke-dasharray': '2px' }),
         ...(p.committed && p.gapped ? { 'stroke-dasharray': '3px 4px' } : {}),
@@ -31,7 +30,7 @@ export const renderGraphSvg = (layout: GraphLayout): SVGSVGElement => {
     );
   }
   for (const n of layout.nodes) {
-    const colour = colourOf(n.colour, n.committed);
+    const colour = laneColour(palette, n.colour, n.committed);
     // Drawn for every node, shown only on the opened one (`.sel`): a lane-colour ring around a gap in the background colour.
     svg.append(
       svgEl('circle', {
@@ -51,6 +50,32 @@ export const renderGraphSvg = (layout: GraphLayout): SVGSVGElement => {
         cy: String(n.cy),
         r: '4',
         ...(n.current ? { fill: 'var(--orca-background)', stroke: colour, 'stroke-width': '2' } : { fill: colour }),
+      }),
+    );
+  }
+  return svg;
+};
+
+const SWATCH_SIZE = 8;
+const SWATCH_GAP = 2;
+
+/** A row of dots in one <svg>, so that they share a coordinate system and are rasterised the same way. */
+export const renderSwatches = (colours: readonly string[]): SVGSVGElement => {
+  const step = SWATCH_SIZE + SWATCH_GAP;
+  const svg = svgEl('svg', {
+    class: 'swatches',
+    'aria-hidden': 'true',
+    width: String(colours.length * step - SWATCH_GAP),
+    height: String(SWATCH_SIZE),
+  });
+  for (const [i, colour] of colours.entries()) {
+    svg.append(
+      svgEl('circle', {
+        class: 'swatch',
+        cx: String(i * step + SWATCH_SIZE / 2),
+        cy: String(SWATCH_SIZE / 2),
+        r: String(SWATCH_SIZE / 2),
+        fill: colour,
       }),
     );
   }

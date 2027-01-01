@@ -6,12 +6,13 @@ import { tip } from '../dom/tooltip';
 
 import { latest } from './async';
 import { h } from './dom';
+import { syncGraphScheme } from './graph-scheme';
 import { refresh, showActiveWorkspace, takeReveal, trustChanged } from './loaders';
 import { app, saveView } from './persist';
 import { probe, applyColorScheme, draw } from './render';
 import { ignoreGone } from './session';
 import { watchShown } from './shown';
-import { S, dispatch, render, setRenderer } from './state';
+import { dispatch, render, setRenderer } from './state';
 import { STYLE } from './style';
 
 document.body.append(app, probe, tip);
@@ -20,7 +21,7 @@ setRenderer(draw);
 new MutationObserver(() => {
   const before = document.documentElement.dataset.theme;
   applyColorScheme();
-  if (S.fileIcons && document.documentElement.dataset.theme !== before) render();
+  if (document.documentElement.dataset.theme !== before) render();
 }).observe(document.documentElement, {
   attributes: true,
   attributeFilter: ['style', 'class'],
@@ -37,7 +38,16 @@ const readViewSettings = async (): Promise<ViewSettings> =>
   parseViewSettings(
     await read(
       (k) => orca.settings.get(k),
-      ['pullRequests', 'changesLayout', 'changesClick', 'htmlClick', 'fileIcons', 'bookmarkPathDisplay', 'showIgnored'],
+      [
+        'pullRequests',
+        'changesLayout',
+        'changesClick',
+        'htmlClick',
+        'fileIcons',
+        'bookmarkPathDisplay',
+        'graphScheme',
+        'showIgnored',
+      ],
     ),
   );
 
@@ -78,6 +88,12 @@ const shownChanged = async (shown: boolean): Promise<void> => {
   restartAutoRefresh(sec);
   await refresh();
 };
+
+// The Settings screen and the menu of the Graph tab write the same setting.
+orca.settings.onDidChange(({ key }) => {
+  if (key !== 'graphScheme') return;
+  void syncGraphScheme();
+});
 
 // startup: saved preferences, first load, events, auto-refresh
 void (async () => {

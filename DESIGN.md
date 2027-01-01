@@ -12,7 +12,7 @@ Guidelines for the look and interaction of the Repo Deck panel (`src/panel/`) an
 
 - The words for the parts of the panel are in `GLOSSARY.md`
 - The panel is a fixed header over panes. The Bookmarks pane covers every repo, so it sits apart from the Repo pane of the selected one, and its header tells about changes while it is collapsed. Each pane scrolls on its own, so that a long repo list never pushes the selected repo out of sight. Which panes there are and how tall they are is decided in `src/core/panel/panes.ts`
-- A pane header stays visible and collapses its pane. The Repositories and Details headers show their buttons only while the pane is open. The panel header's buttons have the same size, spacing and borderless look as the pane header's. The panel header is two rows: the root name with the buttons, then the source line, which is dim for a workspace and in `--c-warn` with a mark for anything else. Keep it to those two rows: a count of repos that needs a place goes in the Repositories header, and a state that needs a person's attention goes in the first row as one small count button (the attention button), not as a bordered chip. Do not scroll the panel as a whole, and give every new scroll container a `data-scroll` key so that a render keeps its position, both down and sideways
+- A pane header stays visible and collapses its pane. The Repositories and Details headers show their buttons only while the pane is open, except what acts on every repo rather than on the list (the attention button and the refresh menu), which stays when it is collapsed. The panel header's buttons have the same size, spacing and borderless look as the pane header's. The panel header is two rows: the root name, then the source line, which is dim for a workspace and in `--c-warn` with a mark for anything else. Keep it to those two rows, with no buttons of the list or of every repo: a count of repos goes in the Repositories header, and a state that needs a person's attention goes there as one small count button (the attention button), not as a bordered chip. When the Repositories header is too narrow, the count shrinks to the shown number first, then the buttons fold into the More actions menu, lowest rank first (`src/core/panel/header-actions.ts`); the title may still be cut Do not scroll the panel as a whole, and give every new scroll container a `data-scroll` key so that a render keeps its position, both down and sideways
 - The Repo pane is labeled `Details:` followed by the selected repo's path relative to the root. Color the path with `--c-info`, keep it visible when collapsed, and preserve its end when space is short. Its tooltip shows the absolute path
 - The Commit pane is labeled `Commit:` followed by the first ten characters of the hash, in monospace and `--c-purple`. The tooltip shows the full hash, and the header stays the same when collapsed
 - Pack information densely. Choose text sizes from `--text-*` and corner radii from `--radius*` in `src/panel/style.ts` (stylelint rejects other `font-size` and `border-radius` values). Use `--radius-pill` for chips and badges. When none fits, add a token instead of writing the value inline
@@ -57,6 +57,15 @@ The bar above a list (Explorer, Bookmarks, Changes) has three slots, in this ord
 - A choice of how the list is drawn (flat or tree) is a switch of the View menu too, but it never marks the View button: the dot is for what narrows or changes the list
 - An action that shows its state (the bookmark of the repo folder) is an item of the View menu, after a separator below the switches. A new action goes there, not on the bar
 - Do not add a button to the bar. If one is truly needed, it goes after the View menu
+
+## Graph toolbar and bar
+
+The toolbar of the Graph has the branch selector, the search button and the View menu. The search box is a row under the toolbar, shown only on demand. Remotes is a switch of the View menu.
+
+The Graph bar is the strip at the bottom of the graph frame, inside it. The state of the graph and what acts on the graph as a whole go there: now the end of history or the load more button on the left, and the colour schemes on the right.
+
+- Do not add a button to the toolbar. A switch goes into the View menu
+- A button of the bar shows what it is doing with the same busy state as the Refresh buttons (`iconBtn` with `progress`)
 
 ## Do / Don't
 

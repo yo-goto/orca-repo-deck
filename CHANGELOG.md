@@ -1,5 +1,62 @@
 # Changelog
 
+## [0.17.0] - 2027-01-01
+
+### Added
+
+- **diff**: Compare ER diagrams by entity, attribute row and relationship
+- **diff**: Highlight the changes inside an ER diagram of a rendered diff
+- **diff**: Match table columns by heading in the rendered diff
+- **worker**: Take showIgnored in the repo.tree request
+- **panel**: Toggle ignored entries with a button in Explorer
+- **panel**: Give Explorer a list toolbar of search, sort, view menu and actions
+- **panel**: Put the switches of Bookmarks and Changes in the View menu
+- **changes**: Reveal files and folders in Explorer from the Changes menu
+- **changes**: Add copy path items to the Changes context menu
+- Add Copy Path in Workspace to the file and folder menus
+- **panel**: Move flat/tree and the repo folder star into the View menu
+- **diff**: Add pure fold-run planning for long tables and lists
+- **diff**: Align the units of the two sides of an edited block
+- **diff**: Add open, refold and open-all of fold pieces
+- **diff**: Fold the unchanged rows of a long table in the rendered diff
+- **diff**: Fold the unchanged items of a long list, nested lists included
+- **diff**: Put one linked block button on both sides and use icons in the fold bar
+- **diff**: Add the foldInBlock setting to turn the fold inside long blocks off
+- **core**: Add the source line, the attention count and filter, and the count label
+- **panel**: Show the header in two rows with an attention button
+- **graph**: Show the commit hash at the start of every row
+- **rendered**: Mark only the changed rows and items with the change band in Split
+- **worker**: Add commit.copyHash to put a commit hash on the clipboard
+- **graph**: Copy the full or short hash from the right-click menu of a commit
+- **graph**: Add lane colour schemes with light and dark variants
+- **graph**: Draw the graph in the selected colour scheme
+- **settings**: Add the graphScheme setting
+- **panel**: Add fitActions to fold header buttons into an overflow by priority
+- **panel**: Move refresh and fetch into a split button in the Repositories header
+- **panel**: Move the attention button into the Repositories header
+- **panel**: Let the count take a short form before header buttons fold
+- **panel**: Move the list filters and the tree switch into a View menu in the Repositories header
+- **panel**: Fold the Repositories header buttons into a More actions menu as it narrows
+- **graph**: Search commits by hash and message
+
+### Fixed
+
+- **diff**: Colour the circle of an optional end of a marked ER relationship
+- **panel**: Keep Refresh buttons visible without hover until they finish
+- **editor**: Defer the diff redraw out of the ResizeObserver callback
+- **diff**: Compare the items of a changed list in pairs for word marks
+- **panel**: Let a refused call of a left-over page pass instead of leaving it uncaught
+- **diff**: Point the fold-again arrow where the fold line moves
+- **diff**: Pair the items of an edited list by likeness and mark every changed one
+- **rendered**: Draw the right of a row band with an outline so the block does not scroll sideways
+- **diff**: Join the word marks that short common words cut into pieces
+- **worker**: Copy the full hash when commit.copyHash gets an abbreviated one
+- **panel**: Name the header action type without the word the glossary avoids
+- **panel**: Keep the whole title before the header buttons fold
+- **panel**: Line up the labels of the More actions menu
+- **graph**: Draw search matches as one band and tighten the search box
+- **panel**: Drop the chevronDown icon that dev also added
+
 ## [0.16.0] - 2026-12-30
 
 ### Added

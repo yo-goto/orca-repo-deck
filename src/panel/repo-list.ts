@@ -13,11 +13,15 @@ import {
 
 import { folderKey, progressOf } from './action-progress';
 import { noticeError } from './actions';
-import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass, viewToggle } from './dom';
-import { searchBox } from './list-tools';
+import { attentionButton } from './attention-button';
+import { type Child, type IconButton, h, iconBtn, muted, rowBtn, pill, statusClass } from './dom';
+import { FOLD_KEYS, foldedKeys, watchPaneHead, type FoldKey } from './header-fit';
+import { menuItem, searchBox, viewMenu, type ViewSwitch } from './list-tools';
 import { refresh, refreshFolder, select } from './loaders';
+import { openPopup } from './menu';
 import { viewPane } from './pane';
 import { saveView, setPref } from './persist';
+import { refreshSplit } from './refresh-split';
 import { call } from './rpc';
 import { folderDisclosure } from './section';
 import { t, S, dispatch, dispatchQuietly, renderNow } from './state';
@@ -154,10 +158,6 @@ const viewRepos = (body: ReposBody): HTMLElement => {
   );
 };
 
-const setRepoView = (v: 'flat' | 'tree'): void => {
-  setPref('repoView', v);
-};
-
 const trustDir = async (path: string): Promise<void> => {
   const r = await call('trust.add', { path }, { label: t('lblTrust') });
   if (r && !r.ok) noticeError('lblTrust', r.error);
@@ -180,20 +180,29 @@ const countBtn = ({ count, ...button }: CountButton): HTMLElement => {
 };
 
 /** Stays while repos are skipped, so that the dismissed notice can be opened again. */
-const skippedCounter = ({ count, open }: NonNullable<ReposActions['skipped']>): HTMLElement => {
+const toggleSkipped = ({ open }: NonNullable<ReposActions['skipped']>): void => {
+  if (open) return dismissSkipped();
+  dispatch({ type: 'skippedOpen' });
+};
+
+const skippedCounter = (skipped: NonNullable<ReposActions['skipped']>): HTMLElement => {
+  const { count, open } = skipped;
   const b = countBtn({
     icon: 'warning',
     title: `${t('skippedCount', { n: count })}: ${t('tipShowSkipped')}`,
     count,
-    onclick: () => {
-      if (open) return dismissSkipped();
-      dispatch({ type: 'skippedOpen' });
-    },
+    onclick: () => toggleSkipped(skipped),
   });
   b.classList.add('skip-btn');
   // Not `expanded` of `iconBtn`: the notice opens away from the header, and the button keeps its warning look.
   b.setAttribute('aria-expanded', String(open));
   return b;
+};
+
+const toggleHidden = (): void => {
+  const before = S.selected;
+  dispatch({ type: 'showHidden', on: !S.showHidden });
+  if (S.selected !== before) saveView();
 };
 
 const hiddenCounter = ({ count, active }: NonNullable<ReposActions['hidden']>): HTMLElement =>
@@ -202,28 +211,30 @@ const hiddenCounter = ({ count, active }: NonNullable<ReposActions['hidden']>): 
     title: `${t('hiddenCount', { n: count })}: ${t('tipShowHidden')}`,
     count,
     active,
-    onclick: () => {
-      const before = S.selected;
-      dispatch({ type: 'showHidden', on: !S.showHidden });
-      if (S.selected !== before) saveView();
-    },
+    onclick: toggleHidden,
   });
 
-const changesFilter = (active: boolean): HTMLElement =>
-  iconBtn({
-    icon: 'filter',
-    title: t('onlyDirty'),
-    active,
-    onclick: () => setPref('onlyDirty', !S.onlyDirty),
-  });
-
-const bookmarkedFilter = (active: boolean): HTMLElement =>
-  iconBtn({
-    icon: 'star',
-    title: t('tipBookmarkedOnly'),
-    active,
-    onclick: () => setPref('reposBookmarked', !S.reposBookmarked),
-  });
+/** What the list shows: the switches of the View menu. Only the tree starts on. */
+const repoViewSwitches = (a: ReposActions): readonly ViewSwitch[] => [
+  {
+    label: t('onlyDirty'),
+    checked: a.onlyDirty,
+    changed: a.onlyDirty,
+    toggle: () => setPref('onlyDirty', !S.onlyDirty),
+  },
+  {
+    label: t('tipBookmarkedOnly'),
+    checked: a.reposBookmarked,
+    changed: a.reposBookmarked,
+    toggle: () => setPref('reposBookmarked', !S.reposBookmarked),
+  },
+  {
+    label: t('tipTree'),
+    checked: a.repoView === 'tree',
+    changed: a.repoView !== 'tree',
+    toggle: () => setPref('repoView', S.repoView === 'tree' ? 'flat' : 'tree'),
+  },
+];
 
 const SEARCH_ID = 'q-repos';
 
@@ -267,31 +278,121 @@ const repoSearchRow = (query: string): HTMLElement =>
     }),
   );
 
-const repoActions = (a: ReposActions | undefined): Child[] =>
-  a === undefined
+const folds = (key: FoldKey, button: HTMLElement): HTMLElement => {
+  button.dataset.fold = key;
+  return button;
+};
+
+const plainMenuItem = (label: string, run: () => void, close: () => void): HTMLElement =>
+  h(
+    'button',
+    {
+      class: 'menu-item',
+      role: 'menuitem',
+      onclick: () => {
+        close();
+        run();
+      },
+    },
+    // The column of the check marks beside it, so that the labels line up.
+    h('span', { class: 'menu-check' }),
+    h('span', { class: 'menu-label' }, label),
+  );
+
+/** What a folded button stands for, in the order the header shows them. */
+const foldedMenuItems = (folded: readonly FoldKey[], a: ReposActions, close: () => void): HTMLElement[] =>
+  FOLD_KEYS.filter((key) => folded.includes(key)).flatMap((key): HTMLElement[] => {
+    switch (key) {
+      case 'search':
+        return [
+          plainMenuItem(
+            t('tipRepoSearch'),
+            () => (a.searchOpen ? document.getElementById(SEARCH_ID)?.focus() : openSearch()),
+            close,
+          ),
+        ];
+      case 'skipped': {
+        const { skipped } = a;
+        return skipped === undefined
+          ? []
+          : [plainMenuItem(t('skippedCount', { n: skipped.count }), () => toggleSkipped(skipped), close)];
+      }
+      case 'hidden':
+        return a.hidden === undefined
+          ? []
+          : [
+              menuItem(
+                {
+                  label: t('hiddenCount', { n: a.hidden.count }),
+                  checked: a.hidden.active,
+                  changed: false,
+                  toggle: toggleHidden,
+                },
+                close,
+              ),
+            ];
+      case 'view':
+        return [
+          h('div', { class: 'menu-sep', role: 'separator' }),
+          ...repoViewSwitches(a).map((sw) => menuItem(sw, close)),
+        ];
+    }
+  });
+
+/** Stands for the buttons that do not fit: shown by `fitPaneHead` only while some are folded. */
+const overflowButton = (): HTMLElement => {
+  const button = iconBtn({
+    icon: 'more',
+    title: t('tipMoreActions'),
+    onclick: () => {
+      const a = reposPaneView(S, false).actions;
+      const head = button.closest<HTMLElement>('.pane-head');
+      if (a === undefined || head === null) return;
+      const popup = openPopup(
+        { anchor: button },
+        t('tipMoreActions'),
+        foldedMenuItems(foldedKeys(head), a, () => popup.close()),
+      );
+    },
+  });
+  button.classList.add('overflow-btn');
+  button.setAttribute('aria-haspopup', 'menu');
+  button.hidden = true;
+  return button;
+};
+
+/** The attention and refresh buttons stay while the pane is collapsed: they act on every repo, not on the list. */
+const repoActions = (a: ReposActions | undefined): Child[] => [
+  attentionButton(),
+  ...(a === undefined
     ? []
     : [
-        searchToggle(a.searchOpen),
-        a.skipped && skippedCounter(a.skipped),
-        a.hidden && hiddenCounter(a.hidden),
-        changesFilter(a.onlyDirty),
-        bookmarkedFilter(a.reposBookmarked),
-        viewToggle(a.repoView, [t('tipRepoFlat'), t('tipRepoTree')], setRepoView),
-      ];
+        folds('search', searchToggle(a.searchOpen)),
+        a.skipped && folds('skipped', skippedCounter(a.skipped)),
+        a.hidden && folds('hidden', hiddenCounter(a.hidden)),
+        folds('view', viewMenu(repoViewSwitches(a))),
+        overflowButton(),
+      ]),
+  ...refreshSplit(),
+];
 
 export const viewReposPane = (size: PaneSize): HTMLElement => {
   const v = reposPaneView(S, size.type === 'collapsed');
   const { query } = v;
-  return viewPane({
+  const pane = viewPane({
     id: 'repos',
     size,
     title: t('paneRepos'),
     count: v.countLabel,
+    countShort: String(v.count),
     actions: repoActions(v.actions),
     ...(query !== undefined && { lead: () => [repoSearchRow(query)] }),
     body: () => viewRepos(v.body),
     scrollKey: 'repos',
   });
+  const head = pane.querySelector<HTMLElement>('.pane-head');
+  if (head !== null) watchPaneHead(head);
+  return pane;
 };
 
 export const trustBtn = (path: string, label: string): HTMLElement => {
