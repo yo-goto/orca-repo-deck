@@ -82,6 +82,13 @@ test('panel: a recreated file row is draggable', async () => {
   for (const r of back) assert.deepEqual(await dragged(r), { 'text/plain': '@api/src/back.ts' });
 });
 
+test('panel: a changes file row drags the same reference in the tree view', async () => {
+  await setTree(panel, true);
+  assert.deepEqual(await dragged(rows('session.ts')[0]!), { 'text/plain': '@api/src/session.ts' });
+  assert.equal(await dragged(rows('gone.ts')[0]!), undefined);
+  await setTree(panel, false);
+});
+
 test('panel: a changes folder row is not draggable, like an explorer folder row', async () => {
   await setTree(panel, true);
   const summary = panel.document.querySelector('.pane-repo > .pane-body details.dir > summary')!;
